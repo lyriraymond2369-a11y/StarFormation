@@ -19,6 +19,6 @@ MonoBehaviour:
   defenseSoftCap: 200
   damageVariance: 0.05
   maxTurns: 30
-  baseLinkBonus: 0.08
+  baseLinkBonus: 0.2
   centerSlotEnergyBonus: 0.2
   maxDeployCount: 3

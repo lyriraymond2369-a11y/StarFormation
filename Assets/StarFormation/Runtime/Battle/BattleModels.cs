@@ -23,7 +23,7 @@ namespace StarFormation.Battle
 
         public BattleRules(float counterMultiplier = 1.5f, float counteredMultiplier = 0.75f,
             int energyPerAction = 25, int energyMax = 100, float defenseSoftCap = 200f,
-            float damageVariance = 0.05f, int maxTurns = 30, float baseLinkBonus = 0.08f,
+            float damageVariance = 0.05f, int maxTurns = 30, float baseLinkBonus = 0.20f,
             float centerSlotEnergyBonus = 0.20f, int maxDeployCount = 3)
         {
             if (counterMultiplier <= 0 || counteredMultiplier <= 0 || energyPerAction <= 0 || energyMax <= 0 ||
@@ -56,7 +56,7 @@ namespace StarFormation.Battle
         public float UltimatePower { get; }
 
         public BattleUnitDefinition(string id, string displayName, ElementType element, int maxHp, int attack,
-            int defense, int speed, float normalPower = 1f, float ultimatePower = 2.2f)
+            int defense, int speed, float normalPower = 1f, float ultimatePower = 2.0f)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Unit id is required.", nameof(id));
             if (maxHp <= 0 || attack <= 0 || defense < 0 || speed <= 0 || normalPower <= 0 || ultimatePower <= 0)

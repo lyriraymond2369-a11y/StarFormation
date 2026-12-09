@@ -15,10 +15,10 @@ MonoBehaviour:
   id: spirit_solar_01
   displayName: "\u65E5\xB7\u714C"
   element: 0
-  baseHp: 800
+  baseHp: 760
   baseAttack: 130
   baseDefense: 40
-  baseSpeed: 90
+  baseSpeed: 100
   normalSkill: {fileID: 11400000, guid: accd1cdeeb99aeb42897965d8be5bf79, type: 2}
   ultimateSkill: {fileID: 11400000, guid: dd05955929edc3143b1d7e12e0a20627, type: 2}
   unlockStageId: S1-1

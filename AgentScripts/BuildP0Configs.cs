@@ -18,16 +18,21 @@ public static class BuildP0Configs
 
         var ultimate = CreateOrLoad<SkillConfig>("Assets/StarFormation/Configs/Skills/Skill_Ultimate.asset");
         Set(ultimate, "id", "skill_ultimate"); Set(ultimate, "displayName", "星辉爆发"); Set(ultimate, "type", SkillType.Ultimate);
-        Set(ultimate, "power", 2.2f); Set(ultimate, "targetRule", TargetRule.FrontFirst); Set(ultimate, "description", "能量满时释放的强力攻击。"); Set(ultimate, "energyCost", 100);
+        Set(ultimate, "power", 2.0f); Set(ultimate, "targetRule", TargetRule.FrontFirst); Set(ultimate, "description", "能量满时释放的强力攻击。"); Set(ultimate, "energyCost", 100);
 
-        CreateSpirit("spirit_solar_01", "日·煌", ElementType.Solar, 800, 130, 40, 90, "S1-1", new Color(1f, 0.55f, 0.1f), normal, ultimate);
-        CreateSpirit("spirit_solar_02", "日·灼", ElementType.Solar, 900, 110, 50, 80, "S1-2", new Color(1f, 0.35f, 0.08f), normal, ultimate);
-        CreateSpirit("spirit_lunar_01", "月·潮", ElementType.Lunar, 1500, 75, 80, 50, "S1-1", new Color(0.3f, 0.35f, 1f), normal, ultimate);
-        CreateSpirit("spirit_lunar_02", "月·渊", ElementType.Lunar, 1300, 85, 70, 60, "S1-3", new Color(0.35f, 0.15f, 0.75f), normal, ultimate);
-        CreateSpirit("spirit_astral_01", "星·芒", ElementType.Astral, 1100, 100, 60, 75, "S1-2", new Color(0.35f, 0.95f, 1f), normal, ultimate);
-        CreateSpirit("spirit_astral_02", "星·轨", ElementType.Astral, 1000, 105, 55, 85, "S1-4", new Color(0.65f, 0.95f, 1f), normal, ultimate);
+        CreateSpirit("spirit_solar_01", "日·煌", ElementType.Solar, 760, 130, 40, 100, "S1-1", new Color(1f, 0.55f, 0.1f), normal, ultimate);
+        CreateSpirit("spirit_solar_02", "日·灼", ElementType.Solar, 830, 115, 50, 85, "S1-2", new Color(1f, 0.35f, 0.08f), normal, ultimate);
+        CreateSpirit("spirit_lunar_01", "月·潮", ElementType.Lunar, 1000, 85, 80, 55, "S1-1", new Color(0.3f, 0.35f, 1f), normal, ultimate);
+        CreateSpirit("spirit_lunar_02", "月·渊", ElementType.Lunar, 960, 92, 70, 65, "S1-3", new Color(0.35f, 0.15f, 0.75f), normal, ultimate);
+        CreateSpirit("spirit_astral_01", "星·芒", ElementType.Astral, 870, 105, 60, 78, "S1-2", new Color(0.35f, 0.95f, 1f), normal, ultimate);
+        CreateSpirit("spirit_astral_02", "星·轨", ElementType.Astral, 850, 110, 55, 90, "S1-4", new Color(0.65f, 0.95f, 1f), normal, ultimate);
 
-        CreateOrLoad<BattleGlobalConfig>("Assets/StarFormation/Configs/Battle/BattleGlobalConfig.asset");
+        var global = CreateOrLoad<BattleGlobalConfig>("Assets/StarFormation/Configs/Battle/BattleGlobalConfig.asset");
+        Set(global, "counterMultiplier", 1.5f); Set(global, "counteredMultiplier", 0.75f);
+        Set(global, "energyPerAction", 25); Set(global, "energyMax", 100);
+        Set(global, "defenseSoftCap", 200f); Set(global, "damageVariance", 0.05f);
+        Set(global, "maxTurns", 30); Set(global, "baseLinkBonus", 0.20f);
+        Set(global, "centerSlotEnergyBonus", 0.20f); Set(global, "maxDeployCount", 3);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         return "Created P0 defaults: 1 global config, 2 skills, 6 spirits.";

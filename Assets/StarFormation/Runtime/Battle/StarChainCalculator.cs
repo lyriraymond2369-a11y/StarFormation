@@ -43,9 +43,7 @@ namespace StarFormation.Battle
             var bonuses = new Dictionary<int, float>();
             foreach (var pair in counts)
             {
-                int linkCount = pair.Value;
-                float perLink = linkCount == 0 ? 0f : baseLinkBonus * (1f + 0.5f * (linkCount - 1));
-                bonuses[pair.Key] = linkCount * perLink;
+                bonuses[pair.Key] = pair.Value * baseLinkBonus;
             }
             return new StarChainResult(links, counts, bonuses);
         }

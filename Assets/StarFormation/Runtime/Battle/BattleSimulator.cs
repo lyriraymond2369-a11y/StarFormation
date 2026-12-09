@@ -59,12 +59,16 @@ namespace StarFormation.Battle
                     float mitigation = request.Rules.DefenseSoftCap / (target.Definition.Defense + request.Rules.DefenseSoftCap);
                     double variance = 1d + ((rng.NextDouble() * 2d - 1d) * request.Rules.DamageVariance);
                     double rawDamage = actor.Definition.Attack * power * counter * (1f + actor.LinkBonus) * mitigation * variance;
-                    int damage = Math.Max(1, (int)Math.Round(rawDamage, MidpointRounding.AwayFromZero));
+                    int damage = Math.Max(1, (int)Math.Floor(rawDamage));
                     target.Hp = Math.Max(0, target.Hp - damage);
                     events.Add(new DamageEvent(turn, actor.Side, actor.Definition.Id, actor.Slot, target.Definition.Id, target.Slot,
                         damage, target.Hp, actor.Definition.Element, target.Definition.Element, actor.LinkBonus));
                     if (!target.IsAlive)
+                    {
                         events.Add(new DeathEvent(turn, target.Side, target.Definition.Id, target.Slot));
+                        RecalculateChains(player, request.Player.EnableStarChains, request.Rules, turn, events);
+                        RecalculateChains(enemy, request.Enemy.EnableStarChains, request.Rules, turn, events);
+                    }
 
                     if (enemy.All(u => !u.IsAlive))
                         return End(BattleOutcome.PlayerVictory, BattleEndReason.AllEnemiesDefeated, turn, events);
@@ -86,6 +90,8 @@ namespace StarFormation.Battle
             if (team.Formation.Count > maxCount) throw new ArgumentException($"{side} exceeds deploy limit {maxCount}.");
             if (team.Formation.Select(e => e.Slot).Distinct().Count() != team.Formation.Count)
                 throw new ArgumentException($"{side} formation contains duplicate slots.");
+            if (team.Formation.Select(e => e.Unit.Id).Distinct().Count() != team.Formation.Count)
+                throw new ArgumentException($"{side} formation contains duplicate spirit ids.");
             return team.Formation.Select(e => new UnitState
             { Side = side, Slot = e.Slot, Definition = e.Unit, Hp = e.Unit.MaxHp }).ToList();
         }

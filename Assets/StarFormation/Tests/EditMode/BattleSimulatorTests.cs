@@ -10,7 +10,7 @@ namespace StarFormation.Tests
     public sealed class BattleSimulatorTests
     {
         private static BattleUnitDefinition Unit(string id, ElementType element = ElementType.Solar,
-            int hp = 1000, int attack = 100, int defense = 50, int speed = 50, float ultimate = 2.2f)
+            int hp = 1000, int attack = 100, int defense = 50, int speed = 50, float ultimate = 2.0f)
             => new(id, id, element, hp, attack, defense, speed, 1f, ultimate);
         private static BattleTeam Team(params FormationEntry[] entries) => new(entries);
         private static FormationEntry At(int slot, BattleUnitDefinition unit) => new(slot, unit);
@@ -72,7 +72,7 @@ namespace StarFormation.Tests
             var orthogonal = StarChainCalculator.Calculate(new Dictionary<int, ElementType>
             { [1] = ElementType.Solar, [2] = ElementType.Solar, [4] = ElementType.Solar }, 0.08f);
             Assert.That(orthogonal.LinkCounts[1], Is.EqualTo(2));
-            Assert.That(orthogonal.AttackBonuses[1], Is.EqualTo(0.24f).Within(0.0001f));
+            Assert.That(orthogonal.AttackBonuses[1], Is.EqualTo(0.16f).Within(0.0001f));
             Assert.That(orthogonal.AttackBonuses[2], Is.EqualTo(0.08f).Within(0.0001f));
             var diagonal = StarChainCalculator.Calculate(new Dictionary<int, ElementType>
             { [1] = ElementType.Solar, [5] = ElementType.Solar }, 0.08f);
@@ -108,20 +108,23 @@ namespace StarFormation.Tests
         [Test]
         public void MultiFormationSimulation_PrintsDeterministicSummary()
         {
-            var solar = Unit("solar", ElementType.Solar, 800, 130, 40, 90);
-            var lunar = Unit("lunar", ElementType.Lunar, 1000, 85, 80, 55);
-            var astral = Unit("astral", ElementType.Astral, 870, 105, 60, 78);
+            var solar1 = Unit("solar1", ElementType.Solar, 760, 130, 40, 100);
+            var solar2 = Unit("solar2", ElementType.Solar, 830, 115, 50, 85);
+            var lunar1 = Unit("lunar1", ElementType.Lunar, 1000, 85, 80, 55);
+            var lunar2 = Unit("lunar2", ElementType.Lunar, 960, 92, 70, 65);
+            var astral1 = Unit("astral1", ElementType.Astral, 870, 105, 60, 78);
+            var astral2 = Unit("astral2", ElementType.Astral, 850, 110, 55, 90);
             var formations = new Dictionary<string, BattleTeam>
             {
-                ["SolarChain"] = Team(At(1, solar), At(2, solar), At(4, solar)),
-                ["Mixed"] = Team(At(1, solar), At(2, lunar), At(4, astral)),
-                ["AstralChain"] = Team(At(1, astral), At(2, astral), At(4, astral))
+                ["SolarChain"] = Team(At(1, solar1), At(2, solar2), At(4, lunar1)),
+                ["Mixed"] = Team(At(1, solar1), At(2, lunar1), At(4, astral1)),
+                ["AstralChain"] = Team(At(1, astral1), At(2, astral2), At(4, solar1))
             };
             var enemies = new Dictionary<string, BattleTeam>
             {
-                ["SolarFront"] = Team(At(1, solar), At(2, solar), At(3, solar)),
-                ["LunarFront"] = Team(At(1, lunar), At(2, lunar), At(3, lunar)),
-                ["MixedFront"] = Team(At(1, solar), At(2, lunar), At(3, astral))
+                ["SolarFront"] = Team(At(1, solar1), At(2, solar2), At(3, lunar1)),
+                ["LunarFront"] = Team(At(1, lunar1), At(2, lunar2), At(3, astral1)),
+                ["MixedFront"] = Team(At(1, solar1), At(2, lunar1), At(3, astral1))
             };
             var rules = new BattleRules();
             foreach (var player in formations)

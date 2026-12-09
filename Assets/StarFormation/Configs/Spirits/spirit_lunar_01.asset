@@ -15,10 +15,10 @@ MonoBehaviour:
   id: spirit_lunar_01
   displayName: "\u6708\xB7\u6F6E"
   element: 1
-  baseHp: 1500
-  baseAttack: 75
+  baseHp: 1000
+  baseAttack: 85
   baseDefense: 80
-  baseSpeed: 50
+  baseSpeed: 55
   normalSkill: {fileID: 11400000, guid: accd1cdeeb99aeb42897965d8be5bf79, type: 2}
   ultimateSkill: {fileID: 11400000, guid: dd05955929edc3143b1d7e12e0a20627, type: 2}
   unlockStageId: S1-1

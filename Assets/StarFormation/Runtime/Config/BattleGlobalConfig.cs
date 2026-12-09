@@ -14,7 +14,7 @@ namespace StarFormation.Config
         [SerializeField, Min(1f)] private float defenseSoftCap = 200f;
         [SerializeField, Range(0f, 1f)] private float damageVariance = 0.05f;
         [SerializeField, Min(1)] private int maxTurns = 30;
-        [SerializeField, Min(0f)] private float baseLinkBonus = 0.08f;
+        [SerializeField, Min(0f)] private float baseLinkBonus = 0.20f;
         [SerializeField, Min(0f)] private float centerSlotEnergyBonus = 0.20f;
         [SerializeField, Range(1, 6)] private int maxDeployCount = 3;
 
