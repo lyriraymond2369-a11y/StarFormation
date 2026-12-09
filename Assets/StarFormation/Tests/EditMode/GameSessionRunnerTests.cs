@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using StarFormation.Battle;
@@ -50,11 +51,12 @@ namespace StarFormation.Tests
         }
 
         private static StageConfig CreateStage(string id, int deployLimit, int playerLevelHint,
-            int firstClearStardust, int repeatStardust)
+            int firstClearStardust, int repeatStardust, int stageOrder = 1)
         {
             var stage = ScriptableObject.CreateInstance<StageConfig>();
             SetField(stage, "id", id);
             SetField(stage, "deployLimit", deployLimit);
+            SetField(stage, "stageOrder", stageOrder);
             SetField(stage, "playerLevelHint", playerLevelHint);
             SetField(stage, "firstClearRewards", new[]
             {
@@ -193,6 +195,66 @@ namespace StarFormation.Tests
             SaveData loaded = _service.Load().Data;
             Assert.That(loaded.stardust, Is.EqualTo(110));
             Assert.That(loaded.stages, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Run_PlayerLevelHint_DoesNotAdvanceHighestClearedStage()
+        {
+            // Order defaults to 1 but PlayerLevelHint is 9; highestClearedStage must follow Order, not the hint.
+            StageConfig stage = CreateStage("stage_hint", deployLimit: 3, playerLevelHint: 9,
+                firstClearStardust: 100, repeatStardust: 10, stageOrder: 2);
+            try
+            {
+                var runner = new GameSessionRunner(_service, stage, DeterministicRules());
+                var player = new List<FormationEntry> { At(1, StrongPlayer) };
+                GameSessionResult result = runner.Run(player, Team(At(1, WeakEnemy)), seed: 1);
+
+                Assert.That(result.Status, Is.EqualTo(SessionStatus.Victory));
+                SaveData loaded = _service.Load().Data;
+                Assert.That(loaded.highestClearedStage, Is.EqualTo(2),
+                    "highestClearedStage must use StageOrder (2), not PlayerLevelHint (9).");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(stage);
+            }
+        }
+
+        [Test]
+        public void Run_ExplicitStageOrder_AdvancesHighestClearedStage()
+        {
+            StageConfig stage = CreateStage("stage_order7", deployLimit: 3, playerLevelHint: 1,
+                firstClearStardust: 100, repeatStardust: 10, stageOrder: 7);
+            try
+            {
+                var runner = new GameSessionRunner(_service, stage, DeterministicRules());
+                var player = new List<FormationEntry> { At(1, StrongPlayer) };
+                runner.Run(player, Team(At(1, WeakEnemy)), seed: 1);
+
+                SaveData loaded = _service.Load().Data;
+                Assert.That(loaded.highestClearedStage, Is.EqualTo(7));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(stage);
+            }
+        }
+
+        [Test]
+        public void Run_DifferentSeed_CanChangeRetryOutcome()
+        {
+            // Equal-strength sides with damage variance produce seed-dependent outcomes; reusing the same
+            // seed across retries would deterministically reproduce the same result. We assert the seed is
+            // threaded into the battle (BattleStartedEvent.Seed) so retries can actually differ.
+            var rules = new BattleRules(damageVariance: 0.5d, maxTurns: 4, maxDeployCount: 3);
+            var player = new List<FormationEntry> { At(1, Unit("p", ElementType.Solar, 200, 40, 0, 50)) };
+            var enemy = Team(At(1, Unit("e", ElementType.Astral, 200, 40, 0, 50)));
+
+            GameSessionResult a = new GameSessionRunner(_service, _stage, rules).Run(player, enemy, seed: 11);
+            GameSessionResult b = new GameSessionRunner(_service, _stage, rules).Run(player, enemy, seed: 12);
+
+            Assert.That(a.Battle.Events.OfType<BattleStartedEvent>().First().Seed, Is.EqualTo(11));
+            Assert.That(b.Battle.Events.OfType<BattleStartedEvent>().First().Seed, Is.EqualTo(12));
         }
     }
 }

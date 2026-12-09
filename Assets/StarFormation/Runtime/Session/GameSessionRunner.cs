@@ -98,7 +98,7 @@ namespace StarFormation.Session
             try
             {
                 settlement = StageProgressService.ApplyAndPersist(_saveService, save, _stageConfig.Id,
-                    _stageConfig.PlayerLevelHint, playerWon, _stageConfig.FirstClearRewards, _stageConfig.RepeatRewards);
+                    _stageConfig.StageOrder, playerWon, _stageConfig.FirstClearRewards, _stageConfig.RepeatRewards);
             }
             catch (SaveVersionConflictException ex)
             {
