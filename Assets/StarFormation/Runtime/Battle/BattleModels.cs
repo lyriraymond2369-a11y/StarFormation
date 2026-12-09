@@ -7,24 +7,25 @@ namespace StarFormation.Battle
     public enum BattleSide { Player, Enemy }
     public enum BattleOutcome { PlayerVictory, PlayerDefeat }
     public enum BattleEndReason { AllEnemiesDefeated, AllPlayersDefeated, TurnLimit }
+    public enum CounterRelation { Countered = -1, Neutral = 0, Advantage = 1 }
 
     public sealed class BattleRules
     {
-        public float CounterMultiplier { get; }
-        public float CounteredMultiplier { get; }
+        public double CounterMultiplier { get; }
+        public double CounteredMultiplier { get; }
         public int EnergyPerAction { get; }
         public int EnergyMax { get; }
-        public float DefenseSoftCap { get; }
-        public float DamageVariance { get; }
+        public double DefenseSoftCap { get; }
+        public double DamageVariance { get; }
         public int MaxTurns { get; }
-        public float BaseLinkBonus { get; }
-        public float CenterSlotEnergyBonus { get; }
+        public double BaseLinkBonus { get; }
+        public double CenterSlotEnergyBonus { get; }
         public int MaxDeployCount { get; }
 
-        public BattleRules(float counterMultiplier = 1.5f, float counteredMultiplier = 0.75f,
-            int energyPerAction = 25, int energyMax = 100, float defenseSoftCap = 200f,
-            float damageVariance = 0.05f, int maxTurns = 30, float baseLinkBonus = 0.20f,
-            float centerSlotEnergyBonus = 0.20f, int maxDeployCount = 3)
+        public BattleRules(double counterMultiplier = 1.5d, double counteredMultiplier = 0.75d,
+            int energyPerAction = 25, int energyMax = 100, double defenseSoftCap = 200d,
+            double damageVariance = 0.05d, int maxTurns = 30, double baseLinkBonus = 0.20d,
+            double centerSlotEnergyBonus = 0.20d, int maxDeployCount = 3)
         {
             if (counterMultiplier <= 0 || counteredMultiplier <= 0 || energyPerAction <= 0 || energyMax <= 0 ||
                 defenseSoftCap <= 0 || damageVariance < 0 || damageVariance > 1 || maxTurns <= 0 ||
@@ -52,11 +53,11 @@ namespace StarFormation.Battle
         public int Attack { get; }
         public int Defense { get; }
         public int Speed { get; }
-        public float NormalPower { get; }
-        public float UltimatePower { get; }
+        public double NormalPower { get; }
+        public double UltimatePower { get; }
 
         public BattleUnitDefinition(string id, string displayName, ElementType element, int maxHp, int attack,
-            int defense, int speed, float normalPower = 1f, float ultimatePower = 2.0f)
+            int defense, int speed, double normalPower = 1d, double ultimatePower = 2.0d)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Unit id is required.", nameof(id));
             if (maxHp <= 0 || attack <= 0 || defense < 0 || speed <= 0 || normalPower <= 0 || ultimatePower <= 0)
@@ -105,7 +106,26 @@ namespace StarFormation.Battle
         public BattleEndReason EndReason { get; }
         public int Turns { get; }
         public IReadOnlyList<BattleEvent> Events { get; }
-        public BattleResult(BattleOutcome outcome, BattleEndReason reason, int turns, IReadOnlyList<BattleEvent> events)
-        { Outcome = outcome; EndReason = reason; Turns = turns; Events = events; }
+        public BattleSummary Summary { get; }
+        public BattleResult(BattleOutcome outcome, BattleEndReason reason, int turns, IReadOnlyList<BattleEvent> events, BattleSummary summary)
+        { Outcome = outcome; EndReason = reason; Turns = turns; Events = events; Summary = summary; }
+    }
+
+    public sealed class BattleSummary
+    {
+        public int PlayerTotalDamage { get; }
+        public int EnemyTotalDamage { get; }
+        public double PlayerLinkContributionPercent { get; }
+        public double EnemyLinkContributionPercent { get; }
+        public int PlayerSurvivors { get; }
+        public int EnemySurvivors { get; }
+        public BattleSummary(int playerDamage, int enemyDamage, double playerLinkContributionPercent,
+            double enemyLinkContributionPercent, int playerSurvivors, int enemySurvivors)
+        {
+            PlayerTotalDamage = playerDamage; EnemyTotalDamage = enemyDamage;
+            PlayerLinkContributionPercent = playerLinkContributionPercent;
+            EnemyLinkContributionPercent = enemyLinkContributionPercent;
+            PlayerSurvivors = playerSurvivors; EnemySurvivors = enemySurvivors;
+        }
     }
 }

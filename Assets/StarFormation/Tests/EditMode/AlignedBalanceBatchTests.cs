@@ -83,6 +83,37 @@ namespace StarFormation.Tests
                 Enemy(15, 1f, (1, "lunar_01"), (2, "lunar_02"), (4, "solar_01")), rules, samples);
         }
 
+        [Test]
+        public void FinalStageAcceptance_UsesCounterVanguardCriteria()
+        {
+            const int samples = 120;
+            var rules = new BattleRules();
+            BattleTeam s14Enemy = Enemy(4, 0.95f, (1, "lunar_01"), (2, "lunar_02"), (3, "astral_01"));
+            var s14Layouts = new[]
+            {
+                Team(4, true, (1, "solar_01"), (2, "solar_02"), (4, "lunar_01")),
+                Team(4, true, (1, "solar_01"), (3, "solar_02"), (5, "lunar_01")),
+                Team(4, true, (1, "solar_01"), (2, "lunar_01"), (5, "solar_02"))
+            };
+            Assert.That(s14Layouts.All(team => Wins(team, s14Enemy, rules, samples) == samples), Is.True,
+                "S1-4 two Solar counters must win in all three audited layouts.");
+            Assert.That(Wins(Team(4, true, (1, "solar_01"), (2, "lunar_01"), (4, "astral_01")), s14Enemy, rules, samples), Is.LessThanOrEqualTo(48));
+            Assert.That(Wins(Team(4, true, (1, "astral_01"), (2, "astral_02"), (4, "lunar_01")), s14Enemy, rules, samples), Is.Zero);
+
+            BattleTeam s15Enemy = Enemy(5, 0.95f, (1, "astral_01"), (2, "solar_01"), (3, "lunar_01"));
+            Assert.That(Wins(Team(5, true, (1, "lunar_01"), (2, "lunar_02"), (4, "solar_01")), s15Enemy, rules, samples), Is.EqualTo(samples));
+            Assert.That(Wins(Team(5, true, (1, "astral_01"), (2, "astral_02"), (4, "lunar_01")), s15Enemy, rules, samples), Is.EqualTo(samples));
+            Assert.That(Wins(Team(5, true, (1, "solar_01"), (2, "solar_02"), (4, "lunar_01")), s15Enemy, rules, samples), Is.LessThanOrEqualTo(48));
+        }
+
+        private static int Wins(BattleTeam player, BattleTeam enemy, BattleRules rules, int samples)
+        {
+            int wins = 0;
+            for (int seed = 0; seed < samples; seed++)
+                if (new BattleSimulator().Simulate(new BattleRequest(player, enemy, rules, seed)).Outcome == BattleOutcome.PlayerVictory) wins++;
+            return wins;
+        }
+
         private static void Run(string label, BattleTeam player, BattleTeam enemy, BattleRules rules, int samples)
         {
             var stats = new BatchStats();

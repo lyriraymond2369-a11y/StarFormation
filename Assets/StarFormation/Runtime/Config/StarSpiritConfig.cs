@@ -39,16 +39,12 @@ namespace StarFormation.Config
             if (ultimateSkill.Type != SkillType.Ultimate) throw new InvalidOperationException($"{id}: ultimate skill has the wrong type.");
         }
 
-        public BattleUnitDefinition ToBattleDefinition(float statScale = 1f)
+        public BattleUnitDefinition ToBattleDefinition(int level = 1, double enemyStatScale = 1d)
         {
             ValidateOrThrow();
-            if (statScale <= 0f) throw new ArgumentOutOfRangeException(nameof(statScale));
-            return new BattleUnitDefinition(
-                id, displayName, element,
-                Mathf.Max(1, Mathf.RoundToInt(baseHp * statScale)),
-                Mathf.Max(1, Mathf.RoundToInt(baseAttack * statScale)),
-                Mathf.Max(0, Mathf.RoundToInt(baseDefense * statScale)),
+            var baseUnit = new BattleUnitDefinition(id, displayName, element, baseHp, baseAttack, baseDefense,
                 baseSpeed, normalSkill.Power, ultimateSkill.Power);
+            return BattleStatScaler.Scale(baseUnit, level, enemyStatScale);
         }
     }
 }

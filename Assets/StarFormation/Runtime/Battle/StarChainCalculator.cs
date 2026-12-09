@@ -15,14 +15,14 @@ namespace StarFormation.Battle
     {
         public IReadOnlyList<StarChainLink> Links { get; }
         public IReadOnlyDictionary<int, int> LinkCounts { get; }
-        public IReadOnlyDictionary<int, float> AttackBonuses { get; }
-        public StarChainResult(IReadOnlyList<StarChainLink> links, IReadOnlyDictionary<int, int> counts, IReadOnlyDictionary<int, float> bonuses)
+        public IReadOnlyDictionary<int, double> AttackBonuses { get; }
+        public StarChainResult(IReadOnlyList<StarChainLink> links, IReadOnlyDictionary<int, int> counts, IReadOnlyDictionary<int, double> bonuses)
         { Links = links; LinkCounts = counts; AttackBonuses = bonuses; }
     }
 
     public static class StarChainCalculator
     {
-        public static StarChainResult Calculate(IReadOnlyDictionary<int, ElementType> occupiedSlots, float baseLinkBonus)
+        public static StarChainResult Calculate(IReadOnlyDictionary<int, ElementType> occupiedSlots, double baseLinkBonus)
         {
             if (occupiedSlots == null) throw new ArgumentNullException(nameof(occupiedSlots));
             if (baseLinkBonus < 0f) throw new ArgumentOutOfRangeException(nameof(baseLinkBonus));
@@ -40,7 +40,7 @@ namespace StarFormation.Battle
                 TryAdd(pair.Key, right, pair.Value, occupiedSlots, links, counts);
                 TryAdd(pair.Key, down, pair.Value, occupiedSlots, links, counts);
             }
-            var bonuses = new Dictionary<int, float>();
+            var bonuses = new Dictionary<int, double>();
             foreach (var pair in counts)
             {
                 bonuses[pair.Key] = pair.Value * baseLinkBonus;
