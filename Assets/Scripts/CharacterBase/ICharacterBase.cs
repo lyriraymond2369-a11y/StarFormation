@@ -1,0 +1,62 @@
+using System;
+
+namespace StarGrid.Core
+{
+    /// <summary>
+    /// 角色实体对外契约，统一约束身份标识、九宫格站位、属性访问（继承 IAttribute）、
+    /// 生命周期入口与状态变更事件；外部系统应优先依赖本接口而非具体实现类。
+    /// </summary>
+    public interface ICharacterBase : IAttribute
+    {
+        /// <summary>实体唯一实例标识。</summary>
+        string InstanceId { get; }
+
+        /// <summary>职业定位。</summary>
+        RoleType RoleType { get; }
+
+        /// <summary>所属阵营。</summary>
+        TeamSide TeamSide { get; }
+
+        /// <summary>九宫格槽位编号（1–9，从左到右、从上到下）。</summary>
+        int SlotIndex { get; }
+
+        /// <summary>九宫格行索引（0–2）。</summary>
+        int Row { get; }
+
+        /// <summary>九宫格列索引（0–2）。</summary>
+        int Col { get; }
+
+        /// <summary>站位是否已锁定（战斗期锁定后不可修改 SlotIndex）。</summary>
+        bool IsSlotLocked { get; }
+
+        /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
+        event Action<ICharacterBase, int, int> HpChanged;
+
+        /// <summary>HP 首次从大于 0 降为 0 时触发，每个实体最多触发一次。</summary>
+        event Action<ICharacterBase> Died;
+
+        /// <summary>单位回合开始时触发（阵亡单位不触发）。</summary>
+        event Action<ICharacterBase> TurnStarted;
+
+        /// <summary>单位回合结束时触发（阵亡单位不触发）。</summary>
+        event Action<ICharacterBase> TurnEnded;
+
+        /// <summary>布阵期槽位变更时触发：(self, previousSlot, currentSlot)。</summary>
+        event Action<ICharacterBase, int, int> SlotChanged;
+
+        /// <summary>布阵期调整九宫格槽位编号（1–9）；战斗期锁定时抛出 InvalidOperationException。</summary>
+        void SetSlotIndex(int slotIndex);
+
+        /// <summary>进入战斗时锁定槽位，后续不可再变更站位。</summary>
+        void LockSlot();
+
+        /// <summary>单位回合开始生命周期入口。</summary>
+        void OnTurnStart();
+
+        /// <summary>单位回合结束生命周期入口。</summary>
+        void OnTurnEnd();
+
+        /// <summary>清理所有外部事件订阅，防止战斗结束或销毁后的引用残留。</summary>
+        void Cleanup();
+    }
+}

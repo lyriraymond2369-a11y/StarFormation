@@ -1,8 +1,0 @@
-{
-  "name": "StarFormation.Tests.EditMode",
-  "rootNamespace": "StarFormation.Tests",
-  "references": ["StarFormation.Runtime"],
-  "optionalUnityReferences": ["TestAssemblies"],
-  "includePlatforms": ["Editor"],
-  "autoReferenced": false
-}
