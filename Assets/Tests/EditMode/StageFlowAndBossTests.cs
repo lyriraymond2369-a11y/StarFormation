@@ -885,6 +885,108 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
+        // T06.5：P3 过载“叠层 / 纯查询算伤”拆耦契约
+        // ==================================================================
+
+        [Test]
+        public void Phase3_AdvanceOverloadStackOnce_ComputeOverloadTickDamage_PerTargetMaxHp_IsPureQuery()
+        {
+            ICharacterBase boss = CreateBoss(100, 20);
+            BossPhaseController controller = CreatePhaseController(boss);
+            Assert.AreEqual(BossPhase.Phase3, controller.EvaluatePhase());
+
+            StubCharacter[] targets =
+            {
+                new StubCharacter { MaxHp = 20, CurrentHp = 20 },
+                new StubCharacter { MaxHp = 80, CurrentHp = 80 },
+                new StubCharacter { MaxHp = 100, CurrentHp = 100 },
+                new StubCharacter { MaxHp = 160, CurrentHp = 160 },
+                new StubCharacter { MaxHp = 300, CurrentHp = 300 }
+            };
+            int[] expectedDamages = { 1, 4, 5, 8, 15 };
+
+            // 叠层前纯查询应返回 0，且不得自行叠层。
+            Assert.AreEqual(0, controller.ComputeOverloadTickDamage(targets[0]));
+            Assert.AreEqual(0, controller.OverloadStacks);
+
+            // 单回合仅调用 1 次叠层。
+            Assert.AreEqual(1, controller.AdvanceOverloadStack());
+            Assert.AreEqual(1, controller.OverloadStacks);
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                int damage = controller.ComputeOverloadTickDamage(targets[i]);
+                Assert.AreEqual(
+                    expectedDamages[i],
+                    damage,
+                    "目标 MaxHp=" + targets[i].MaxHp + " 时 1 层过载跳伤应为其 MaxHp 的 5%。");
+                Assert.AreEqual(targets[i].MaxHp, targets[i].CurrentHp, "纯查询不得暗改目标 HP。");
+                Assert.AreEqual(1, controller.OverloadStacks, "对第 " + (i + 1) + " 个目标查询后层数必须保持 1。");
+            }
+
+            // 第二轮重复查询仍保持 1 层且结果不变，证明是无副作用的纯查询。
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Assert.AreEqual(expectedDamages[i], controller.ComputeOverloadTickDamage(targets[i]));
+                Assert.AreEqual(1, controller.OverloadStacks);
+            }
+        }
+
+        [Test]
+        public void ComputeOverloadTickDamage_NullTarget_ThrowsArgumentNullException_WithoutStacking()
+        {
+            ICharacterBase boss = CreateBoss(100, 20);
+            BossPhaseController controller = CreatePhaseController(boss);
+            Assert.AreEqual(BossPhase.Phase3, controller.EvaluatePhase());
+
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(
+                () => controller.ComputeOverloadTickDamage(null));
+            Assert.AreEqual("target", ex.ParamName);
+            Assert.AreEqual(0, controller.OverloadStacks, "纯查询抛异常时不得叠层。");
+
+            controller.AdvanceOverloadStack();
+            Assert.Throws<ArgumentNullException>(() => controller.ComputeOverloadTickDamage(null));
+            Assert.AreEqual(1, controller.OverloadStacks, "已有层数不得因纯查询异常而变化。");
+        }
+
+        [Test]
+        public void ComputeOverloadTickDamage_OutsidePhase3_OrZeroStackOrNonPositiveMaxHp_ReturnsZero()
+        {
+            StubCharacter target = new StubCharacter { MaxHp = 100, CurrentHp = 100 };
+
+            // Phase1：直接调用两个拆分 API 均不得叠层。
+            BossPhaseController phase1Controller = CreatePhaseController(CreateBoss(100, 100));
+            Assert.AreEqual(BossPhase.Phase1, phase1Controller.CurrentPhase);
+            Assert.AreEqual(0, phase1Controller.AdvanceOverloadStack());
+            Assert.AreEqual(0, phase1Controller.OverloadStacks);
+            Assert.AreEqual(0, phase1Controller.AdvanceOverloadStack());
+            Assert.AreEqual(0, phase1Controller.OverloadStacks, "Phase1 不得叠层。");
+            Assert.AreEqual(0, phase1Controller.ComputeOverloadTickDamage(target));
+            Assert.AreEqual(0, phase1Controller.OverloadStacks);
+
+            // Phase2：同样不得叠层。
+            BossPhaseController phase2Controller = CreatePhaseController(CreateBoss(100, 66));
+            Assert.AreEqual(BossPhase.Phase2, phase2Controller.EvaluatePhase());
+            Assert.AreEqual(0, phase2Controller.AdvanceOverloadStack());
+            Assert.AreEqual(0, phase2Controller.OverloadStacks);
+            Assert.AreEqual(0, phase2Controller.AdvanceOverloadStack());
+            Assert.AreEqual(0, phase2Controller.OverloadStacks, "Phase2 不得叠层。");
+            Assert.AreEqual(0, phase2Controller.ComputeOverloadTickDamage(target));
+            Assert.AreEqual(0, phase2Controller.OverloadStacks);
+
+            // Phase3：尚未叠层时返回 0；MaxHp <= 0 时返回 0 且不改变层数。
+            BossPhaseController phase3Controller = CreatePhaseController(CreateBoss(100, 20));
+            Assert.AreEqual(BossPhase.Phase3, phase3Controller.EvaluatePhase());
+            Assert.AreEqual(0, phase3Controller.ComputeOverloadTickDamage(target));
+            Assert.AreEqual(0, phase3Controller.OverloadStacks);
+
+            phase3Controller.AdvanceOverloadStack();
+            StubCharacter zeroMaxTarget = new StubCharacter { MaxHp = 0, CurrentHp = 0 };
+            Assert.AreEqual(0, phase3Controller.ComputeOverloadTickDamage(zeroMaxTarget));
+            Assert.AreEqual(1, phase3Controller.OverloadStacks, "MaxHp<=0 的纯查询不得改变层数。");
+        }
+
+        // ==================================================================
         // 辅助流程方法
         // ==================================================================
 

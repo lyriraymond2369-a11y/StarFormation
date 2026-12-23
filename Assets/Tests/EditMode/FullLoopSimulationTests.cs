@@ -14,10 +14,10 @@ using StarGrid.Core.Stage;
 namespace StarGrid.Tests.EditMode
 {
     /// <summary>
-    /// T06 整局闭环纯 C# 回放与冒烟测试：
+    /// T06 整局闭环纯 C# 回放与冒烟测试（T06.5 更新）：
     /// SpriteDraftService（选 5 只不重复精灵）→ GridFormation（3×3 布阵）→ StageManager（三关流转）
-    /// → BattlePipeline（测试层注入 Math.Max(0, atk - def) 计算器 + MaxRounds=50）→ BuffSystem（3 选 1 永久叠加）
-    /// → Stage3 挂载 BossPhaseController（P1/P2/P3 阶段切换、P2 相位偏移闪避、P3 过载叠层）。
+    /// → BattlePipeline（直接使用默认 DefaultDamageCalculator，已允许 0 伤害；MaxRounds=50 安全兜底）→ BuffSystem（3 选 1 永久叠加）
+    /// → Stage3 挂载 BossPhaseController（P1/P2/P3 阶段切换、P2 相位偏移闪避、P3 拆分后的 AdvanceOverloadStack() + ComputeOverloadTickDamage(target) 按各自 MaxHp 独立结算）。
     /// 全程仅使用公开 API 串联，不修改任何核心层业务实现。
     /// </summary>
     [TestFixture]
@@ -287,14 +287,15 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 测试层伤害计算器：允许 0 伤害 + Boss Phase2 相位偏移闪避
+        // 测试层伤害计算器：直接委托默认 DefaultDamageCalculator（允许 0 伤害）+ Boss Phase2 相位偏移闪避
         // ==================================================================
 
-        private sealed class ZeroFloorDamageCalculator : IDamageCalculator
+        private sealed class BossDodgeDefaultDamageCalculator : IDamageCalculator
         {
+            private readonly DefaultDamageCalculator _defaultCalculator = new DefaultDamageCalculator();
             private readonly BossRuntime _bossRuntime;
 
-            public ZeroFloorDamageCalculator(BossRuntime bossRuntime)
+            public BossDodgeDefaultDamageCalculator(BossRuntime bossRuntime)
             {
                 _bossRuntime = bossRuntime;
             }
@@ -316,7 +317,7 @@ namespace StarGrid.Tests.EditMode
                     return 0;
                 }
 
-                return Math.Max(0, attacker.Attack - defender.Defense);
+                return _defaultCalculator.CalculateDamage(attacker, defender);
             }
         }
 
@@ -335,7 +336,7 @@ namespace StarGrid.Tests.EditMode
                 DodgeRounds = new List<int>();
                 OverloadRounds = new List<int>();
                 OverloadStacksPerTick = new List<int>();
-                OverloadDamagePerTick = new List<int>();
+                OverloadDamageSummaries = new List<string>();
             }
 
             public SimUnit Boss { get; }
@@ -346,7 +347,7 @@ namespace StarGrid.Tests.EditMode
             public List<string> TransitionDescriptions { get; }
             public List<int> OverloadRounds { get; }
             public List<int> OverloadStacksPerTick { get; }
-            public List<int> OverloadDamagePerTick { get; }
+            public List<string> OverloadDamageSummaries { get; }
 
             public bool TryConsumeDodge(ICharacterBase attacker, ICharacterBase defender)
             {
@@ -607,7 +608,7 @@ namespace StarGrid.Tests.EditMode
             BattlePipeline pipeline = new BattlePipeline(
                 config,
                 new RowPriorityTargetSelector(config),
-                new ZeroFloorDamageCalculator(null));
+                new BossDodgeDefaultDamageCalculator(null));
             pipeline.Initialize(playerUnits, enemyUnits);
 
             BattleResult battleResult = pipeline.RunToEnd();
@@ -635,7 +636,7 @@ namespace StarGrid.Tests.EditMode
             BattlePipeline pipeline = new BattlePipeline(
                 config,
                 new RowPriorityTargetSelector(config),
-                new ZeroFloorDamageCalculator(bossRuntime));
+                new BossDodgeDefaultDamageCalculator(bossRuntime));
 
             pipeline.ActionExecuted += record =>
             {
@@ -652,24 +653,32 @@ namespace StarGrid.Tests.EditMode
                 int upcomingRound = pipeline.CurrentRound + 1;
                 bossRuntime.CurrentRound = upcomingRound;
 
-                // P3 自毁倒计时：每回合全场叠加 1 层过载（由 API 叠层并返回单次跳伤，本测试按全场存活我方结算）。
+                // P3 自毁倒计时：每回合仅调用 1 次 AdvanceOverloadStack() 叠 1 层，
+                // 再用纯查询 ComputeOverloadTickDamage(target) 对每名存活我方按自身 MaxHp 独立结算跳伤。
                 if (bossRuntime.Controller.CurrentPhase == BossPhase.Phase3)
                 {
-                    SimUnit carrier = players.FirstOrDefault(p => p.IsAlive);
-                    if (carrier != null)
+                    if (players.Any(p => p.IsAlive))
                     {
-                        int tickDamage = bossRuntime.Controller.AdvanceOverloadAndComputeTickDamage(carrier);
+                        int stacks = bossRuntime.Controller.AdvanceOverloadStack();
                         bossRuntime.OverloadRounds.Add(upcomingRound);
-                        bossRuntime.OverloadStacksPerTick.Add(bossRuntime.Controller.OverloadStacks);
-                        bossRuntime.OverloadDamagePerTick.Add(tickDamage);
+                        bossRuntime.OverloadStacksPerTick.Add(stacks);
 
+                        List<string> perTarget = new List<string>();
                         for (int i = 0; i < players.Count; i++)
                         {
-                            if (players[i].IsAlive)
+                            SimUnit player = players[i];
+                            if (!player.IsAlive)
                             {
-                                players[i].TakeDamage(tickDamage);
+                                continue;
                             }
+
+                            int tickDamage = bossRuntime.Controller.ComputeOverloadTickDamage(player);
+                            player.TakeDamage(tickDamage);
+                            perTarget.Add(
+                                "槽位" + player.SlotIndex + "(MaxHp " + player.MaxHp + ")=" + tickDamage);
                         }
+
+                        bossRuntime.OverloadDamageSummaries.Add(string.Join("、", perTarget));
                     }
                 }
 
@@ -820,7 +829,7 @@ namespace StarGrid.Tests.EditMode
             for (int i = 0; i < runtime.OverloadStacksPerTick.Count; i++)
             {
                 yield return "第" + runtime.OverloadRounds[i] + "回合 " + runtime.OverloadStacksPerTick[i]
-                    + " 层 / 单次跳伤 " + runtime.OverloadDamagePerTick[i];
+                    + " 层 / 跳伤 " + runtime.OverloadDamageSummaries[i];
             }
         }
 
@@ -983,7 +992,7 @@ namespace StarGrid.Tests.EditMode
             long totalRounds = 0;
             var outcomeCounts = new Dictionary<BattleOutcome, int>();
 
-            TestContext.WriteLine("================ T06 整局闭环冒烟统计（3 组固定种子 × 20 局） ================");
+            TestContext.WriteLine("================ T06.5 整局闭环冒烟统计（3 组固定种子 × 20 局） ================");
 
             foreach (int groupSeed in groupSeeds)
             {

@@ -313,12 +313,13 @@ namespace StarGrid.Tests.EditMode
         }
 
         [TestCase(50, 5, 45)]
-        [TestCase(10, 10, 1)]
-        [TestCase(5, 20, 1)]
-        [TestCase(0, 0, 1)]
+        [TestCase(10, 10, 0)]
+        [TestCase(5, 20, 0)]
+        [TestCase(0, 0, 0)]
+        [TestCase(0, 5, 0)]
         [TestCase(1, 0, 1)]
         [TestCase(100, 0, 100)]
-        public void DefaultDamageCalculator_ReturnsMaxOne_OfAttackMinusDefense(
+        public void DefaultDamageCalculator_ReturnsMaxZero_OfAttackMinusDefense(
             int attack,
             int defense,
             int expected)
@@ -615,7 +616,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void B06_DefaultDamage_HasMinimumOnePoint()
+        public void B06_DefaultDamage_AllowsZeroDamage_WhenAttackNotGreaterThanDefense()
         {
             BattlePipeline pipeline = CreatePipeline();
             ICharacterBase player = CreateUnit(TeamSide.Player, 1, maxHp: 100, atk: 5, def: 10, speed: 10, instanceId: "P1");
@@ -624,12 +625,51 @@ namespace StarGrid.Tests.EditMode
             Initialize(pipeline, Units(player), Units(enemy));
             Assert.IsTrue(pipeline.StepRound());
 
+            Assert.AreEqual(2, pipeline.ActionLog.Count, "双方仍应按顺位各出手 1 次。");
             BattleActionRecord record = pipeline.ActionLog[0];
-            Assert.AreEqual(1, record.RawDamage, "攻防持平时默认伤害应保底 1。");
-            Assert.AreEqual(1, record.ActualDamage);
-            Assert.AreEqual(9, record.TargetRemainingHp);
+            Assert.AreEqual("P1", record.ActorId);
+            Assert.AreEqual(0, record.RawDamage, "ATK=5 < DEF=20 时默认伤害应为 0（不再保底 1）。");
+            Assert.AreEqual(0, record.ActualDamage);
+            Assert.AreEqual(10, record.TargetRemainingHp);
             Assert.IsFalse(record.TargetDefeated);
-            Assert.AreEqual(9, enemy.CurrentHp);
+            Assert.AreEqual(10, enemy.CurrentHp);
+
+            BattleActionRecord counter = pipeline.ActionLog[1];
+            Assert.AreEqual("E1", counter.ActorId);
+            Assert.AreEqual(0, counter.RawDamage);
+            Assert.AreEqual(0, counter.ActualDamage);
+            Assert.AreEqual(100, player.CurrentHp, "反击同样允许 0 伤害。");
+        }
+
+        [Test]
+        public void B06_AllZeroDamage_MutualAttack_EndsWithMaxRoundsReached()
+        {
+            BattlePipeline pipeline = CreatePipeline(maxRounds: 5);
+            ICharacterBase player = CreateUnit(TeamSide.Player, 1, maxHp: 100, atk: 5, def: 20, speed: 10, instanceId: "P1");
+            ICharacterBase enemy = CreateUnit(TeamSide.Enemy, 1, maxHp: 100, atk: 5, def: 20, speed: 10, instanceId: "E1");
+
+            int endedCount = 0;
+            BattleOutcome endedOutcome = BattleOutcome.Ongoing;
+            pipeline.BattleEnded += outcome =>
+            {
+                endedCount++;
+                endedOutcome = outcome;
+            };
+
+            Initialize(pipeline, Units(player), Units(enemy));
+            BattleResult result = pipeline.RunToEnd();
+
+            Assert.AreEqual(BattleOutcome.MaxRoundsReached, result.Outcome, "全 0 伤害互殴必须由 MaxRounds 兜底判停。");
+            Assert.AreEqual(5, result.TotalRounds);
+            Assert.AreEqual(5, result.PlayerTurns);
+            Assert.AreEqual(5, result.EnemyTurns);
+            Assert.AreEqual(10, result.ActionLog.Count);
+            Assert.IsTrue(result.ActionLog.All(r => r.RawDamage == 0 && r.ActualDamage == 0));
+            Assert.AreEqual(100, player.CurrentHp);
+            Assert.AreEqual(100, enemy.CurrentHp);
+            Assert.AreEqual(1, endedCount);
+            Assert.AreEqual(BattleOutcome.MaxRoundsReached, endedOutcome);
+            Assert.IsFalse(pipeline.StepRound(), "终局后 StepRound 应返回 false。");
         }
 
         [Test]
@@ -1073,7 +1113,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(2, pipeline.ActionLog.Count, "本回合应仅有 P1 与 E2 两次实际出手。");
             Assert.AreEqual(1, pipeline.PlayerTurnCount);
             Assert.AreEqual(1, pipeline.EnemyTurnCount);
-            Assert.AreEqual(99, player.CurrentHp, "E2 仅造成 1 点保底伤害；若 E1 反击则会额外扣除 30 点。");
+            Assert.AreEqual(100, player.CurrentHp, "E2 攻击 5 低于 P1 防御 20，应造成 0 伤害；若 E1 反击则会额外扣除 30 点。");
             Assert.AreEqual(2, selector.CallCount, "E1 被跳过后不应进入索敌，索敌调用次数应为 P1 + E2 共 2 次。");
         }
 
@@ -1195,8 +1235,10 @@ namespace StarGrid.Tests.EditMode
             SeededRandomSource random = new SeededRandomSource(seed);
             int playerWinCount = 0;
             int enemyWinCount = 0;
+            int maxRoundsReachedCount = 0;
 
             const int totalBattles = 200;
+            const int safeMaxRounds = 50;
             for (int battleIndex = 0; battleIndex < totalBattles; battleIndex++)
             {
                 string label = $"seed={seed}, battle={battleIndex}";
@@ -1213,7 +1255,7 @@ namespace StarGrid.Tests.EditMode
                     ? TeamSide.Player
                     : TeamSide.Enemy;
 
-                BattlePipeline pipeline = CreatePipeline();
+                BattlePipeline pipeline = CreatePipeline(maxRounds: safeMaxRounds);
                 int battleEndedCount = 0;
                 BattleOutcome endedOutcome = BattleOutcome.Ongoing;
                 int actionExecutedCount = 0;
@@ -1227,14 +1269,17 @@ namespace StarGrid.Tests.EditMode
                 Initialize(pipeline, players, enemies);
                 BattleResult result = pipeline.RunToEnd();
 
-                // 不变量 1：必然终止且分出胜负（无回合上限配置，不得停在 MaxRoundsReached）。
+                // 不变量 1：必然终止；允许在极端高防低攻组合下由 MaxRounds=50 安全兜底判停。
                 Assert.IsTrue(
-                    result.Outcome == BattleOutcome.PlayerWin || result.Outcome == BattleOutcome.EnemyWin,
-                    "不变量1：每场战斗必须终止并产生 PlayerWin/EnemyWin。 " + label);
+                    result.Outcome == BattleOutcome.PlayerWin
+                        || result.Outcome == BattleOutcome.EnemyWin
+                        || result.Outcome == BattleOutcome.MaxRoundsReached,
+                    "不变量1：每场战斗必须终止并产生合法 Outcome。 " + label);
+                Assert.AreNotEqual(BattleOutcome.Ongoing, result.Outcome, "不变量1：不得停在 Ongoing。 " + label);
                 Assert.AreEqual(expectedFirstMover, result.FirstMover,
                     "先手阵营应与开战存活 SPD 总和一致。 " + label);
 
-                // 不变量 2：胜负与存活状态一致。
+                // 不变量 2：胜负与存活状态一致（MaxRoundsReached 不强制全灭）。
                 if (result.Outcome == BattleOutcome.PlayerWin)
                 {
                     playerWinCount++;
@@ -1245,7 +1290,7 @@ namespace StarGrid.Tests.EditMode
                         players.Any(u => u.IsAlive && u.CurrentHp > 0),
                         "不变量2：PlayerWin 时我方至少应有 1 人存活。 " + label);
                 }
-                else
+                else if (result.Outcome == BattleOutcome.EnemyWin)
                 {
                     enemyWinCount++;
                     Assert.IsTrue(
@@ -1254,6 +1299,12 @@ namespace StarGrid.Tests.EditMode
                     Assert.IsTrue(
                         enemies.Any(u => u.IsAlive && u.CurrentHp > 0),
                         "不变量2：EnemyWin 时敌方至少应有 1 人存活。 " + label);
+                }
+                else
+                {
+                    maxRoundsReachedCount++;
+                    Assert.AreEqual(safeMaxRounds, result.TotalRounds,
+                        "不变量2：MaxRoundsReached 应恰好停在 MaxRounds。 " + label);
                 }
 
                 // 不变量 3：日志数量等于双轨小回合之和。
@@ -1287,7 +1338,7 @@ namespace StarGrid.Tests.EditMode
                         "不变量4：ActorTeam 不得与 Target 同阵营。 " + label);
                     Assert.AreEqual(actor.SlotIndex, record.ActorSlot, "ActorSlot 与 Actor 不符。 " + label);
                     Assert.AreEqual(target.SlotIndex, record.TargetSlot, "TargetSlot 与 Target 不符。 " + label);
-                    Assert.GreaterOrEqual(record.RawDamage, 1, "不变量4：RawDamage 必须 >= 1。 " + label);
+                    Assert.GreaterOrEqual(record.RawDamage, 0, "不变量4：RawDamage 必须 >= 0（允许 0 伤害）。 " + label);
                     Assert.GreaterOrEqual(record.ActualDamage, 0, "不变量4：ActualDamage 必须 >= 0。 " + label);
                     Assert.LessOrEqual(record.ActualDamage, record.RawDamage,
                         "不变量4：ActualDamage 必须 <= RawDamage。 " + label);
@@ -1323,6 +1374,10 @@ namespace StarGrid.Tests.EditMode
 
             Assert.Greater(playerWinCount, 0, "200 场随机战斗应覆盖至少一次 PlayerWin。");
             Assert.Greater(enemyWinCount, 0, "200 场随机战斗应覆盖至少一次 EnemyWin。");
+            TestContext.WriteLine(
+                "Seed=" + seed + "：PlayerWin=" + playerWinCount
+                + "，EnemyWin=" + enemyWinCount
+                + "，MaxRoundsReached=" + maxRoundsReachedCount);
         }
     }
 }
