@@ -28,8 +28,8 @@ Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心�
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | T00 | CharacterBase 与双接口契约 | 已完成 | 无 | [CharacterBase_设计任务包_v1.2.md](./CharacterBase_设计任务包_v1.2.md) | 已完成 | 纯 C# 零 UnityEngine 依赖，private 封装，override 优先 |
 | T01 | `.asmdef` 与 CharacterBase EditMode 单测 | WorkBuddy | T00 | — | 已完成（`b058f4f`，71/71 绿灯） | 两个 `.asmdef` 就绪，71 项测试全绿并提交 Git |
-| T02 | GameConfig 与 GridFormation 实现 | Neon（实现）+ WorkBuddy（单测与 Git） | T01 | `docs/tasks/T02_Config_And_GridFormation.md` | **待开始（下一步）** | 实现 `IGameConfig` 与 `IGridFormation`（1–9 格自由布阵、锁定禁改、复用 `GridCoord`） |
-| T03 | 横排顺位索敌器 `ITargetSelector` | Neon（实现）+ WorkBuddy（单测与 Git） | T02 | `docs/tasks/T03_TargetSelector.md` | 待开始 | 同排优先，无存活先上后下（1→2→3，2→1→3，3→2→1），剔除阵亡与空位 |
+| T02 | GameConfig 与 GridFormation 实现 | Neon（实现）+ WorkBuddy（单测与 Git） | T01 | [T02_Config_And_GridFormation.md](../tasks/T02_Config_And_GridFormation.md) | 已完成（`83e5e8a` / `aab4164`，125/125 绿灯，4/4 变异捕获） | 实现 `IGameConfig` 与 `IGridFormation`（1–9 格自由布阵、锁定禁改、复用 `GridCoord`） |
+| T03 | 横排顺位索敌器 `ITargetSelector` | Neon（实现）+ WorkBuddy（单测与 Git） | T02 | `docs/tasks/T03_TargetSelector.md` | **待开始（下一步）** | 同排优先，无存活先上后下（1→2→3，2→1→3，3→2→1），剔除阵亡与空位 |
 | T04 | 战斗调度器与伤害结算管线 | Neon（实现）+ WorkBuddy（单测与 Git） | T02, T03 | `docs/tasks/T04_BattlePipeline.md` | 待开始 | 存活 SPD 总和定先手（相同我方先）；压缩顺位交替出手；双轨回合计数；全灭判胜负 |
 | T05 | 3 关关卡流转与 Boss 三阶段机制 | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | `docs/tasks/T05_StageFlow_And_Boss.md` | 待开始 | Stage1→2→3→Win/GameOver；Boss 血量阈值切换 P1/P2/P3 |
 | T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | `docs/tasks/T06_Draft_And_BuffSystem.md` | 待开始 | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff |
