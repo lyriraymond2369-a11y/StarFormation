@@ -512,14 +512,30 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void F11_GridCoord_MatchesRowColFormula_AndCharacterBase()
+        public void F11_GridCoord_MatchesColumnMajorFormula_AndCharacterBase()
         {
+            // T07.5 黄金真值表（ColumnMajor）：Slot -> (Row, Col)
+            int[,] expected =
+            {
+                { 1, 0, 0 }, { 2, 1, 0 }, { 3, 2, 0 },
+                { 4, 0, 1 }, { 5, 1, 1 }, { 6, 2, 1 },
+                { 7, 0, 2 }, { 8, 1, 2 }, { 9, 2, 2 }
+            };
+
             Assert.AreEqual(new KeyValuePair<int, int>(0, 0), RowColOfGridCoord(1));
             Assert.AreEqual(new KeyValuePair<int, int>(1, 1), RowColOfGridCoord(5));
             Assert.AreEqual(new KeyValuePair<int, int>(2, 2), RowColOfGridCoord(9));
+            Assert.AreEqual(new KeyValuePair<int, int>(2, 0), RowColOfGridCoord(3),
+                "槽位 3 应为下排前排 (Row=2, Col=0)。");
+            Assert.AreEqual(new KeyValuePair<int, int>(0, 2), RowColOfGridCoord(7),
+                "槽位 7 应为上排后排 (Row=0, Col=2)。");
 
-            for (int slot = 1; slot <= 9; slot++)
+            for (int i = 0; i < expected.GetLength(0); i++)
             {
+                int slot = expected[i, 0];
+                int expectedRow = expected[i, 1];
+                int expectedCol = expected[i, 2];
+
                 GridCoord coord = new GridCoord(slot, 3);
                 ICharacterBase character = new CharacterBase(
                     RoleType.Balanced,
@@ -528,15 +544,24 @@ namespace StarGrid.Tests.EditMode
                     maxHpOverride: 100);
 
                 Assert.AreEqual(slot, coord.SlotIndex);
-                Assert.AreEqual((slot - 1) / 3, coord.Row, "GridCoord.Row 不符 (slot - 1) / cols。");
-                Assert.AreEqual((slot - 1) % 3, coord.Col, "GridCoord.Col 不符 (slot - 1) % cols。");
+                Assert.AreEqual(expectedRow, coord.Row, "GridCoord.Row 不符列主序真值表 (slot - 1) % rows。");
+                Assert.AreEqual(expectedCol, coord.Col, "GridCoord.Col 不符列主序真值表 (slot - 1) / rows。");
                 Assert.AreEqual(character.Row, coord.Row, "GridCoord.Row 应与 CharacterBase.Row 一致。");
                 Assert.AreEqual(character.Col, coord.Col, "GridCoord.Col 应与 CharacterBase.Col 一致。");
             }
 
-            GridCoord lastInCustomGrid = new GridCoord(8, 4);
-            Assert.AreEqual(1, lastInCustomGrid.Row);
-            Assert.AreEqual(3, lastInCustomGrid.Col);
+            // 默认构造参数 rows = 3：GridCoord(slot) 与 GridCoord(slot, 3) 等价。
+            GridCoord defaultCtor = new GridCoord(8);
+            GridCoord explicitRows = new GridCoord(8, 3);
+            Assert.AreEqual(1, defaultCtor.Row);
+            Assert.AreEqual(2, defaultCtor.Col);
+            Assert.AreEqual(explicitRows.Row, defaultCtor.Row);
+            Assert.AreEqual(explicitRows.Col, defaultCtor.Col);
+
+            // 非方阵：参数语义为竖排格数 rows（列主序 Row=(slot-1)%rows）。
+            GridCoord customRows = new GridCoord(8, 4);
+            Assert.AreEqual(3, customRows.Row);
+            Assert.AreEqual(1, customRows.Col);
         }
 
         private static KeyValuePair<int, int> RowColOfGridCoord(int slotIndex)

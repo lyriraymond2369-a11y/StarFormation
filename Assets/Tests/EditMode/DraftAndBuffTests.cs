@@ -1231,7 +1231,8 @@ namespace StarGrid.Tests.EditMode
             system.RollChoices(1);
             system.ApplyChoice("adj-def-2");
 
-            // slot 1 与 slot 3：3 列网格下同一行但距离 2；2 列网格下 slot3 换行到 slot1 正下方（曼哈顿 1）。
+            // T07.5 列主序下 slot 1 与 slot 3 在默认竖排 3 格时同列距离 2（不邻接）；
+            // 传 2 时 slot3 变到 slot1 正下方（曼哈顿 1）。转置不改变曼哈顿距离结论。
             Dictionary<int, string> snapshot = Snapshot(
                 new KeyValuePair<int, string>(1, "ally"),
                 new KeyValuePair<int, string>(3, "self"));

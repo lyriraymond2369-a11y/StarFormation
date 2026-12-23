@@ -313,22 +313,23 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(expected, unit.InstanceId);
         }
 
+        // T07.5 列主序真值表：Row=(slot-1)%3（0上/1中/2下），Col=(slot-1)/3（0前/1中/2后）。
         [TestCase(1, 0, 0)]
-        [TestCase(2, 0, 1)]
-        [TestCase(3, 0, 2)]
-        [TestCase(4, 1, 0)]
+        [TestCase(2, 1, 0)]
+        [TestCase(3, 2, 0)]
+        [TestCase(4, 0, 1)]
         [TestCase(5, 1, 1)]
-        [TestCase(6, 1, 2)]
-        [TestCase(7, 2, 0)]
-        [TestCase(8, 2, 1)]
+        [TestCase(6, 2, 1)]
+        [TestCase(7, 0, 2)]
+        [TestCase(8, 1, 2)]
         [TestCase(9, 2, 2)]
         public void Constructor_MapsSlotIndexToRowAndCol(int slotIndex, int expectedRow, int expectedCol)
         {
             ICharacterBase unit = CreateFixedUnit(maxHp: 100, slotIndex: slotIndex);
 
             Assert.AreEqual(slotIndex, unit.SlotIndex);
-            Assert.AreEqual(expectedRow, unit.Row, "Row 应为 (slot - 1) / 3。");
-            Assert.AreEqual(expectedCol, unit.Col, "Col 应为 (slot - 1) % 3。");
+            Assert.AreEqual(expectedRow, unit.Row, "Row 应为 (slot - 1) % 3（列主序）。");
+            Assert.AreEqual(expectedCol, unit.Col, "Col 应为 (slot - 1) / 3（列主序）。");
         }
 
         [Test]
@@ -857,8 +858,8 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(unit.IsSlotLocked);
             Assert.Throws<InvalidOperationException>(() => unit.SetSlotIndex(6));
             Assert.AreEqual(3, unit.SlotIndex);
-            Assert.AreEqual(0, unit.Row);
-            Assert.AreEqual(2, unit.Col);
+            Assert.AreEqual(2, unit.Row, "槽位 3 在列主序下为上/中/下中的下排（Row=2）。");
+            Assert.AreEqual(0, unit.Col, "槽位 3 在列主序下为前排（Col=0）。");
             Assert.AreEqual(0, slotChangedCount);
         }
 
