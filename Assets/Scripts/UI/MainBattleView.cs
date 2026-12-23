@@ -503,9 +503,9 @@ namespace StarGrid.UI
 
                         if (buffChoiceLabels != null && i < buffChoiceLabels.Length && buffChoiceLabels[i] != null)
                         {
-                            buffChoiceLabels[i].text = $"{buff.DisplayName}\n{buff.Description}";
+                            buffChoiceLabels[i].text = $"<size=32>{buff.DisplayName}</size>\n\n{buff.Description}";
                         }
-                    }
+}
                     else
                     {
                         _buffChoiceIds.Add(string.Empty);
