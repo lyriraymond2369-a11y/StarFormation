@@ -50,6 +50,7 @@ namespace StarGrid.UI
         [SerializeField] private Button deployButton;
         [SerializeField] private Button startBattleButton;
         [SerializeField] private Button stageRulesButton;
+        [SerializeField] private Button characterInfoButton;
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private Button settingsButton;
 
@@ -58,7 +59,9 @@ namespace StarGrid.UI
         [SerializeField] private Transform deployGridRoot;
         [SerializeField] private UnitSlotView[] deploySlots;
         [SerializeField] private Button[] rosterButtons;
+        [SerializeField] private Image[] rosterButtonPortraits;
         [SerializeField] private TMP_Text[] rosterButtonLabels;
+        [SerializeField] private CharacterPortraitEntry[] portraitEntries;
         [SerializeField] private TMP_Text deploySummaryText;
         [SerializeField] private TMP_Text deploySpeedText;
         [SerializeField] private TMP_Text deployCountText;
@@ -95,12 +98,14 @@ namespace StarGrid.UI
         private readonly Dictionary<int, UnitSlotView> _deploySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly List<string> _rosterUnitIds = new List<string>();
         private readonly List<string> _buffChoiceIds = new List<string>();
+        private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
         private bool _initialized;
 
         public event Action DeployRequested;
         public event Action StartBattleRequested;
         public event Action StageRulesRequested;
+        public event Action CharacterInfoRequested;
         public event Action ReturnToStartRequested;
         public event Action SettingsRequested;
         public event Action StageRulesCloseRequested;
@@ -142,6 +147,7 @@ namespace StarGrid.UI
 
             _initialized = true;
 
+            RebuildPortraitLookup();
             ResolveAndConfigureGridSlots(TeamSide.Player, playerGridRoot, ref playerSlots, _playerSlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
@@ -159,19 +165,22 @@ namespace StarGrid.UI
         public void RenderBoard(
             TeamSide teamSide,
             IReadOnlyList<ICharacterBase> units,
-            Func<ICharacterBase, string> titleSelector = null)
+            Func<ICharacterBase, string> titleSelector = null,
+            Func<ICharacterBase, Sprite> portraitSelector = null)
         {
             InitializeIfNeeded();
+
+            Func<ICharacterBase, Sprite> resolvedPortraitSelector = portraitSelector ?? ResolvePortraitForUnit;
 
             Dictionary<int, UnitSlotView> targetLookup = teamSide == TeamSide.Player
                 ? _playerSlotByIndex
                 : _enemySlotByIndex;
 
-            BindLookupToUnits(targetLookup, units, titleSelector);
+            BindLookupToUnits(targetLookup, units, titleSelector, resolvedPortraitSelector);
 
             if (teamSide == TeamSide.Player && _deploySlotByIndex.Count > 0)
             {
-                BindLookupToUnits(_deploySlotByIndex, units, titleSelector);
+                BindLookupToUnits(_deploySlotByIndex, units, titleSelector, resolvedPortraitSelector);
             }
         }
 
@@ -483,6 +492,11 @@ namespace StarGrid.UI
             {
                 startBattleButton.interactable = canStartBattle;
             }
+
+            if (characterInfoButton != null)
+            {
+                characterInfoButton.interactable = canDeploy;
+            }
         }
 
         /// <summary>
@@ -561,17 +575,26 @@ namespace StarGrid.UI
                     _rosterUnitIds.Add(unit.UnitId);
                     btn.gameObject.SetActive(true);
 
-                    bool isDeployed = deployedUnitToSlot.TryGetValue(unit.UnitId, out int slotIdx);
                     bool isSelected = StringComparer.Ordinal.Equals(unit.UnitId, selectedUnitId);
+                    CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
+                    Sprite portrait = ResolvePortraitByUnitId(unit.UnitId);
+
+                    Image portraitImg = rosterButtonPortraits != null && i < rosterButtonPortraits.Length
+                        ? rosterButtonPortraits[i]
+                        : null;
+                    bool hasPortrait = portraitImg != null && portrait != null;
+                    if (portraitImg != null)
+                    {
+                        portraitImg.sprite = portrait;
+                        portraitImg.gameObject.SetActive(hasPortrait);
+                    }
 
                     if (rosterButtonLabels != null && i < rosterButtonLabels.Length && rosterButtonLabels[i] != null)
                     {
-                        CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
-                        string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
-                        string stateTag = isDeployed ? $"[#{slotIdx}格]" : "[备战]";
                         string prefix = isSelected ? "> " : string.Empty;
-                        rosterButtonLabels[i].text =
-                            $"{prefix}{profile.DisplayName} ({roleName}) {stateTag}\nHP {unit.MaxHp}  ATK {unit.Attack}  DEF {unit.Defense}  SPD {unit.Speed}";
+                        rosterButtonLabels[i].text = hasPortrait
+                            ? $"{prefix}HP {unit.MaxHp}"
+                            : $"{prefix}{profile.DisplayName}\nHP {unit.MaxHp}";
                     }
                 }
                 else
@@ -897,7 +920,8 @@ namespace StarGrid.UI
         private static void BindLookupToUnits(
             Dictionary<int, UnitSlotView> lookup,
             IReadOnlyList<ICharacterBase> units,
-            Func<ICharacterBase, string> titleSelector)
+            Func<ICharacterBase, string> titleSelector,
+            Func<ICharacterBase, Sprite> portraitSelector)
         {
             var unitBySlot = new Dictionary<int, ICharacterBase>(GridSlotMapping.SlotCount);
             if (units != null)
@@ -917,13 +941,48 @@ namespace StarGrid.UI
                 if (unitBySlot.TryGetValue(kvp.Key, out ICharacterBase unit))
                 {
                     string title = titleSelector != null ? titleSelector(unit) : null;
-                    kvp.Value.BindUnit(unit, title);
+                    Sprite portrait = portraitSelector != null ? portraitSelector(unit) : null;
+                    kvp.Value.BindUnit(unit, title, portrait);
                 }
                 else
                 {
                     kvp.Value.UnbindUnit();
                 }
             }
+        }
+
+        private void RebuildPortraitLookup()
+        {
+            _portraitLookup.Clear();
+            if (portraitEntries == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < portraitEntries.Length; i++)
+            {
+                CharacterPortraitEntry entry = portraitEntries[i];
+                if (!string.IsNullOrWhiteSpace(entry.unitId) && entry.portraitSprite != null)
+                {
+                    _portraitLookup[entry.unitId.Trim()] = entry.portraitSprite;
+                }
+            }
+        }
+
+        private Sprite ResolvePortraitForUnit(ICharacterBase unit)
+        {
+            return unit != null ? ResolvePortraitByUnitId(unit.InstanceId) : null;
+        }
+
+        private Sprite ResolvePortraitByUnitId(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return null;
+            }
+
+            _portraitLookup.TryGetValue(unitId.Trim(), out Sprite sprite);
+            return sprite;
         }
 
         private void BindButtonListeners()
@@ -941,6 +1000,11 @@ namespace StarGrid.UI
             if (stageRulesButton != null)
             {
                 stageRulesButton.onClick.AddListener(HandleStageRulesClicked);
+            }
+
+            if (characterInfoButton != null)
+            {
+                characterInfoButton.onClick.AddListener(HandleCharacterInfoClicked);
             }
 
             if (returnToStartButton != null)
@@ -1039,6 +1103,11 @@ namespace StarGrid.UI
             if (stageRulesButton != null)
             {
                 stageRulesButton.onClick.RemoveListener(HandleStageRulesClicked);
+            }
+
+            if (characterInfoButton != null)
+            {
+                characterInfoButton.onClick.RemoveListener(HandleCharacterInfoClicked);
             }
 
             if (returnToStartButton != null)
@@ -1142,6 +1211,7 @@ namespace StarGrid.UI
         private void HandleDeployButtonClicked() => DeployRequested?.Invoke();
         private void HandleStartBattleClicked() => StartBattleRequested?.Invoke();
         private void HandleStageRulesClicked() => StageRulesRequested?.Invoke();
+        private void HandleCharacterInfoClicked() => CharacterInfoRequested?.Invoke();
         private void HandleReturnToStartClicked() => ReturnToStartRequested?.Invoke();
         private void HandleSettingsClicked() => SettingsRequested?.Invoke();
         private void HandleStageRulesCloseClicked() => StageRulesCloseRequested?.Invoke();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using StarGrid.Core;
+using StarGrid.Core.Character;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -21,7 +22,7 @@ namespace StarGrid.UI
     }
 
     /// <summary>
-    /// 单个九宫格槽位视图：展示槽位编号、职业简称、HP 条与数值、速度值，
+    /// 单个九宫格槽位视图：精简展示角色图片（无图时回退显示 DisplayName）+ 血量，
     /// 并负责受击闪白、分类飘字、阵亡置灰、攻击/受击高亮与鼠标悬停事件转发。
     /// 仅通过 ICharacterBase 契约读取快照并订阅事件。
     /// </summary>
@@ -35,6 +36,7 @@ namespace StarGrid.UI
         [SerializeField] private Button slotButton;
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Image borderImage;
+        [SerializeField] private Image portraitImage;
         [SerializeField] private Image hpFillImage;
         [SerializeField] private GameObject unitContentRoot;
         [SerializeField] private TMP_Text slotNumberText;
@@ -70,6 +72,7 @@ namespace StarGrid.UI
 
         private ICharacterBase _boundUnit;
         private string _displayTitleOverride;
+        private Sprite _portraitSprite;
         private bool _replayMode;
         private bool _isActing;
         private bool _isTargetHighlighted;
@@ -151,14 +154,15 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 绑定角色接口实例并订阅生命周期与血量事件。
+        /// 绑定角色接口实例并订阅生命周期与血量事件（支持可选角色立绘，无图自动回退 DisplayName）。
         /// </summary>
-        public void BindUnit(ICharacterBase unit, string displayTitleOverride = null)
+        public void BindUnit(ICharacterBase unit, string displayTitleOverride = null, Sprite portraitSprite = null)
         {
             UnbindUnit();
 
             _boundUnit = unit;
             _displayTitleOverride = displayTitleOverride;
+            _portraitSprite = portraitSprite;
 
             if (_boundUnit == null)
             {
@@ -191,6 +195,7 @@ namespace StarGrid.UI
             }
 
             _displayTitleOverride = null;
+            _portraitSprite = null;
             _isActing = false;
             _isTargetHighlighted = false;
             _displayAlive = false;
@@ -471,21 +476,34 @@ namespace StarGrid.UI
                 unitContentRoot.SetActive(hasUnit);
             }
 
+            if (slotNumberText != null)
+            {
+                slotNumberText.gameObject.SetActive(!hasUnit);
+            }
+
+            if (speedText != null)
+            {
+                speedText.text = string.Empty;
+                speedText.gameObject.SetActive(false);
+            }
+
             if (!hasUnit)
             {
+                if (portraitImage != null)
+                {
+                    portraitImage.sprite = null;
+                    portraitImage.gameObject.SetActive(false);
+                }
+
                 if (roleLabelText != null)
                 {
                     roleLabelText.text = string.Empty;
+                    roleLabelText.gameObject.SetActive(false);
                 }
 
                 if (hpText != null)
                 {
                     hpText.text = string.Empty;
-                }
-
-                if (speedText != null)
-                {
-                    speedText.text = string.Empty;
                 }
 
                 if (hpFillImage != null)
@@ -511,13 +529,21 @@ namespace StarGrid.UI
                 return;
             }
 
-            string title = !string.IsNullOrEmpty(_displayTitleOverride)
+            string displayName = !string.IsNullOrEmpty(_displayTitleOverride)
                 ? _displayTitleOverride
-                : FormatRoleShortName(_boundUnit.RoleType);
+                : CharacterProfileCatalog.ResolveForUnit(_boundUnit).DisplayName;
+
+            bool hasPortrait = portraitImage != null && _portraitSprite != null;
+            if (portraitImage != null)
+            {
+                portraitImage.sprite = _portraitSprite;
+                portraitImage.gameObject.SetActive(hasPortrait);
+            }
 
             if (roleLabelText != null)
             {
-                roleLabelText.text = _displayAlive ? title : $"{title}(阵亡)";
+                roleLabelText.text = displayName;
+                roleLabelText.gameObject.SetActive(!hasPortrait);
             }
 
             int safeMaxHp = Mathf.Max(1, _displayMaxHp);
@@ -532,11 +558,6 @@ namespace StarGrid.UI
             if (hpText != null)
             {
                 hpText.text = $"{_displayHp}/{safeMaxHp}";
-            }
-
-            if (speedText != null)
-            {
-                speedText.text = $"SPD {_displaySpeed}";
             }
 
             if (backgroundImage != null)

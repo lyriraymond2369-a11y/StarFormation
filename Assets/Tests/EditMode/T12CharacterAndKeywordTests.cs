@@ -201,6 +201,8 @@ namespace StarGrid.Tests.EditMode
             {
                 Assert.IsTrue(catalog.ProfilesByUnitId.TryGetValue(unitId, out CharacterProfile profile), "缺少档案：" + unitId);
                 Assert.IsTrue(AllProfileFieldsNonEmpty(profile), "档案字段为空：" + unitId);
+                Assert.IsNotNull(profile.PassiveName, "PassiveName 不应为 null：" + unitId);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(profile.PassiveDescription), "PassiveDescription 空值回退缺失：" + unitId);
                 Assert.AreEqual(profile.DisplayName, profile.DisplayName.Trim(), "DisplayName 未去除首尾空白：" + unitId);
                 Assert.AreEqual(profile.Title, profile.Title.Trim(), "Title 未去除首尾空白：" + unitId);
                 Assert.AreEqual(profile.BasicAttackName, profile.BasicAttackName.Trim(), "BasicAttackName 未去除首尾空白：" + unitId);
@@ -458,6 +460,34 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("普攻描述", trimmed.BasicAttackDescription);
             Assert.AreEqual("星轨协奏", trimmed.UltimateName);
             Assert.AreEqual("大招描述", trimmed.UltimateDescription);
+
+            // T12.6 被动字段：旧 6 参构造默认空名 + “待实装”，null/空白输入完全安全，显式值去首尾空白
+            CharacterProfile passiveDefault = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述");
+            Assert.AreEqual(string.Empty, passiveDefault.PassiveName);
+            Assert.AreEqual("待实装", passiveDefault.PassiveDescription);
+
+            CharacterProfile passiveNullSafe = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: null, passiveDescription: null);
+            Assert.AreEqual(string.Empty, passiveNullSafe.PassiveName);
+            Assert.AreEqual("待实装", passiveNullSafe.PassiveDescription);
+
+            CharacterProfile passiveWhitespaceSafe = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: "   ", passiveDescription: " \t ");
+            Assert.AreEqual(string.Empty, passiveWhitespaceSafe.PassiveName);
+            Assert.AreEqual("待实装", passiveWhitespaceSafe.PassiveDescription);
+
+            CharacterProfile passiveTrimmed = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: "  星核余晖  ", passiveDescription: "  回合开始时获得[伤害提升]。 ");
+            Assert.AreEqual("星核余晖", passiveTrimmed.PassiveName);
+            Assert.AreEqual("回合开始时获得[伤害提升]。", passiveTrimmed.PassiveDescription);
+
+            // 被动字段只读：不暴露 public setter
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveName)).GetSetMethod(nonPublic: false));
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveDescription)).GetSetMethod(nonPublic: false));
 
             Assert.Throws<ArgumentNullException>(() => new KeywordDefinition(null, "名", KeywordCategory.Attack, "描述"));
             Assert.Throws<ArgumentException>(() => new KeywordDefinition("  ", "名", KeywordCategory.Attack, "描述"));

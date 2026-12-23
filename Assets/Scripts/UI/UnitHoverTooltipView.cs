@@ -243,6 +243,83 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// T12.6 单技能槽悬停显示入口：用于角色信息页的普攻/被动/大招槽悬停展示，
+        /// 仅展示该技能标题、高亮 [词条] 描述与关联侧边词条说明卡。
+        /// </summary>
+        public void ShowSkillSlot(
+            string skillTitle,
+            string skillDescription,
+            Vector2 screenPosition,
+            KeywordTextParser keywordParser = null)
+        {
+            KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
+
+            if (titleText != null)
+            {
+                titleText.text = skillTitle ?? string.Empty;
+            }
+
+            string rawDescription = skillDescription ?? string.Empty;
+            KeywordParseResult parseResult = !string.IsNullOrWhiteSpace(rawDescription)
+                ? parser.Parse(rawDescription)
+                : null;
+            string highlightedDescription = parseResult != null
+                ? KeywordTooltipCardView.FormatRichText(parseResult)
+                : rawDescription;
+
+            if (skillNameText != null)
+            {
+                skillNameText.gameObject.SetActive(false);
+                skillNameText.text = string.Empty;
+            }
+
+            if (ultimateNameText != null)
+            {
+                ultimateNameText.gameObject.SetActive(false);
+                ultimateNameText.text = string.Empty;
+            }
+
+            if (ultimateDescriptionText != null)
+            {
+                ultimateDescriptionText.gameObject.SetActive(false);
+                ultimateDescriptionText.text = string.Empty;
+            }
+
+            if (skillDescriptionText != null)
+            {
+                bool hasDesc = !string.IsNullOrWhiteSpace(highlightedDescription);
+                skillDescriptionText.gameObject.SetActive(hasDesc);
+                skillDescriptionText.text = highlightedDescription;
+
+                if (statsText != null)
+                {
+                    statsText.text = string.Empty;
+                }
+            }
+            else if (statsText != null)
+            {
+                statsText.text = highlightedDescription;
+            }
+
+            if (buffListText != null)
+            {
+                buffListText.text = string.Empty;
+            }
+
+            var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            AppendKeywords(parseResult, seen, collected);
+            BindKeywordSideCards(collected, parser);
+
+            if (tooltipRoot != null)
+            {
+                tooltipRoot.SetActive(true);
+            }
+
+            UpdatePosition(screenPosition);
+        }
+
+        /// <summary>
         /// 隐藏悬停主浮窗及侧边关联词条详情卡。
         /// </summary>
         public void Hide()

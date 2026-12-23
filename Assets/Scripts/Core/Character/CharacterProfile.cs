@@ -13,6 +13,8 @@ namespace StarGrid.Core.Character
         private readonly string _basicAttackDescription;
         private readonly string _ultimateName;
         private readonly string _ultimateDescription;
+        private readonly string _passiveName;
+        private readonly string _passiveDescription;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -32,13 +34,21 @@ namespace StarGrid.Core.Character
         /// <summary>角色大招精确描述（允许嵌入 [词条名] 令牌；未实装结算时标注“大招·待实装”）。</summary>
         public string UltimateDescription => _ultimateDescription;
 
+        /// <summary>角色被动技能名称（只读占位字段，未配置时为空字符串）。</summary>
+        public string PassiveName => _passiveName;
+
+        /// <summary>角色被动技能描述（只读占位字段，未配置时默认“待实装”）。</summary>
+        public string PassiveDescription => _passiveDescription;
+
         public CharacterProfile(
             string displayName,
             string title,
             string basicAttackName,
             string basicAttackDescription,
             string ultimateName,
-            string ultimateDescription)
+            string ultimateDescription,
+            string passiveName = null,
+            string passiveDescription = null)
         {
             if (displayName == null)
             {
@@ -106,6 +116,8 @@ namespace StarGrid.Core.Character
             _basicAttackDescription = basicAttackDescription.Trim();
             _ultimateName = ultimateName.Trim();
             _ultimateDescription = ultimateDescription.Trim();
+            _passiveName = string.IsNullOrWhiteSpace(passiveName) ? string.Empty : passiveName.Trim();
+            _passiveDescription = string.IsNullOrWhiteSpace(passiveDescription) ? "待实装" : passiveDescription.Trim();
         }
     }
 }

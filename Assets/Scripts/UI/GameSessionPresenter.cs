@@ -29,6 +29,7 @@ namespace StarGrid.UI
         [Header("T11 StartPage & Settings References")]
         [SerializeField] private StartPageView startPageView;
         [SerializeField] private SettingsPanelView settingsPanelView;
+        [SerializeField] private CharacterInfoPageView characterInfoPageView;
         [SerializeField] private GameObject mainPageRoot;
 
         [Header("Session & Playback Settings")]
@@ -121,6 +122,7 @@ namespace StarGrid.UI
                 mainBattleView.DeployRequested += HandleDeployRequested;
                 mainBattleView.StartBattleRequested += HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested += HandleStageRulesRequested;
+                mainBattleView.CharacterInfoRequested += HandleCharacterInfoRequested;
                 mainBattleView.ReturnToStartRequested += HandleReturnToStartRequested;
                 mainBattleView.SettingsRequested += HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested += HandleStageRulesCloseRequested;
@@ -149,6 +151,11 @@ namespace StarGrid.UI
                 settingsPanelView.SaveRequested += HandleSettingsSaveRequested;
                 settingsPanelView.CloseRequested += HandleSettingsCloseRequested;
             }
+
+            if (characterInfoPageView != null)
+            {
+                characterInfoPageView.CloseRequested += HandleCharacterInfoCloseRequested;
+            }
         }
 
         private void Start()
@@ -163,6 +170,8 @@ namespace StarGrid.UI
             startPageView?.InitializeIfNeeded();
             settingsPanelView?.InitializeIfNeeded();
             settingsPanelView?.SetVisible(false);
+            characterInfoPageView?.InitializeIfNeeded();
+            characterInfoPageView?.SetVisible(false);
 
             if (startPageView != null)
             {
@@ -186,6 +195,7 @@ namespace StarGrid.UI
                 mainBattleView.DeployRequested -= HandleDeployRequested;
                 mainBattleView.StartBattleRequested -= HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested -= HandleStageRulesRequested;
+                mainBattleView.CharacterInfoRequested -= HandleCharacterInfoRequested;
                 mainBattleView.ReturnToStartRequested -= HandleReturnToStartRequested;
                 mainBattleView.SettingsRequested -= HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested -= HandleStageRulesCloseRequested;
@@ -214,6 +224,11 @@ namespace StarGrid.UI
                 settingsPanelView.SaveRequested -= HandleSettingsSaveRequested;
                 settingsPanelView.CloseRequested -= HandleSettingsCloseRequested;
             }
+
+            if (characterInfoPageView != null)
+            {
+                characterInfoPageView.CloseRequested -= HandleCharacterInfoCloseRequested;
+            }
         }
 
         private void OnDestroy()
@@ -241,6 +256,7 @@ namespace StarGrid.UI
             mainBattleView?.HideUnitHoverTooltip();
             mainBattleView?.ClearAllActingHighlights();
             settingsPanelView?.Close();
+            characterInfoPageView?.Close();
 
             if (mainPageRoot != null)
             {
@@ -324,6 +340,7 @@ namespace StarGrid.UI
             DeployInitialStarterFormation();
 
             mainBattleView.HideAllModals();
+            characterInfoPageView?.Close();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearBattleLog();
@@ -512,6 +529,22 @@ namespace StarGrid.UI
             mainBattleView.HideStageRulesModal();
         }
 
+        private void HandleCharacterInfoRequested()
+        {
+            if (_isBattlePlaying || _draftService == null || characterInfoPageView == null)
+            {
+                return;
+            }
+
+            mainBattleView.HideUnitHoverTooltip();
+            characterInfoPageView.Open(_draftService.Roster);
+        }
+
+        private void HandleCharacterInfoCloseRequested()
+        {
+            characterInfoPageView?.Close();
+        }
+
         private void HandleStartBattleRequested()
         {
             if (_isBattlePlaying || _stageManager == null)
@@ -528,6 +561,7 @@ namespace StarGrid.UI
             _isBattlePlaying = true;
             _skipRequested = false;
             mainBattleView.HideAllModals();
+            characterInfoPageView?.Close();
             mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearBattleLog();
             mainBattleView.SetPrimaryButtonsInteractable(false, false);
