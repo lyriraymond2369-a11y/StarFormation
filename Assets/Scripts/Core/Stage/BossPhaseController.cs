@@ -1,4 +1,5 @@
 using System;
+using StarGrid.Core.Config;
 
 namespace StarGrid.Core.Stage
 {
@@ -7,11 +8,18 @@ namespace StarGrid.Core.Stage
     /// </summary>
     public sealed class BossPhaseController
     {
-        private const double Phase1Threshold = 0.66;
-        private const double Phase2Threshold = 0.33;
-        private const double OverloadDamageRatioPerStack = 0.05;
+        private const double DefaultPhase1Threshold = DefaultConfigSnapshot.DefaultPhase1MinHpRatio;
+        private const double DefaultPhase2Threshold = DefaultConfigSnapshot.DefaultPhase2MinHpRatio;
+        private const bool DefaultPhase2DodgeOnEvenRounds = DefaultConfigSnapshot.DefaultPhase2DodgeOnEvenRounds;
+        private const int DefaultOverloadStacksPerRound = DefaultConfigSnapshot.DefaultOverloadStacksPerRound;
+        private const double DefaultOverloadDamageRatioPerStack = DefaultConfigSnapshot.DefaultOverloadDamageRatioPerStack;
 
         private readonly ICharacterBase _boss;
+        private readonly double _phase1Threshold;
+        private readonly double _phase2Threshold;
+        private readonly bool _phase2DodgeOnEvenRounds;
+        private readonly int _overloadStacksPerRound;
+        private readonly double _overloadDamageRatioPerStack;
         private BossPhase _currentPhase;
         private int _overloadStacks;
 
@@ -25,13 +33,29 @@ namespace StarGrid.Core.Stage
         public event Action<BossPhaseTransition> PhaseChanged;
 
         /// <summary>
-        /// 构造 Boss 三阶段控制器。
+        /// 构造 Boss 三阶段控制器（使用默认三阶段阈值与过载参数）。
         /// </summary>
         /// <param name="boss">被监控的 Boss 实体契约。</param>
         /// <exception cref="ArgumentNullException">当 <paramref name="boss"/> 为 null 时抛出。</exception>
         public BossPhaseController(ICharacterBase boss)
+            : this(boss, phaseConfig: null)
+        {
+        }
+
+        /// <summary>
+        /// 构造 Boss 三阶段控制器，支持注入只读 <see cref="BossPhaseConfigDto"/>（传 null 时回落至默认参数）。
+        /// </summary>
+        /// <param name="boss">被监控的 Boss 实体契约。</param>
+        /// <param name="phaseConfig">可选的只读 Boss 阶段配置。</param>
+        /// <exception cref="ArgumentNullException">当 <paramref name="boss"/> 为 null 时抛出。</exception>
+        public BossPhaseController(ICharacterBase boss, BossPhaseConfigDto phaseConfig)
         {
             _boss = boss ?? throw new ArgumentNullException(nameof(boss));
+            _phase1Threshold = phaseConfig != null ? phaseConfig.Phase1MinHpRatio : DefaultPhase1Threshold;
+            _phase2Threshold = phaseConfig != null ? phaseConfig.Phase2MinHpRatio : DefaultPhase2Threshold;
+            _phase2DodgeOnEvenRounds = phaseConfig != null ? phaseConfig.Phase2DodgeOnEvenRounds : DefaultPhase2DodgeOnEvenRounds;
+            _overloadStacksPerRound = phaseConfig != null ? phaseConfig.OverloadStacksPerRound : DefaultOverloadStacksPerRound;
+            _overloadDamageRatioPerStack = phaseConfig != null ? phaseConfig.OverloadDamageRatioPerStack : DefaultOverloadDamageRatioPerStack;
             _currentPhase = BossPhase.Phase1;
             _overloadStacks = 0;
         }
@@ -63,19 +87,20 @@ namespace StarGrid.Core.Stage
         /// </summary>
         public bool IsPhaseShiftDodgeActive(int roundIndex)
         {
-            return _currentPhase == BossPhase.Phase2
+            return _phase2DodgeOnEvenRounds
+                && _currentPhase == BossPhase.Phase2
                 && roundIndex > 0
                 && roundIndex % 2 == 0;
         }
 
         /// <summary>
-        /// 在 Phase3 时叠加 1 层【过载】并返回当前层数；非 Phase3 时不叠层并直接返回原值。
+        /// 在 Phase3 时叠加【过载】层数（默认每回合 1 层）并返回当前层数；非 Phase3 时不叠层并直接返回原值。
         /// </summary>
         public int AdvanceOverloadStack()
         {
             if (_currentPhase == BossPhase.Phase3)
             {
-                _overloadStacks++;
+                _overloadStacks += _overloadStacksPerRound;
             }
 
             return _overloadStacks;
@@ -98,7 +123,7 @@ namespace StarGrid.Core.Stage
                 return 0;
             }
 
-            double rawDamage = target.MaxHp * OverloadDamageRatioPerStack * _overloadStacks;
+            double rawDamage = target.MaxHp * _overloadDamageRatioPerStack * _overloadStacks;
             if (rawDamage >= int.MaxValue)
             {
                 return int.MaxValue;
@@ -139,14 +164,14 @@ namespace StarGrid.Core.Stage
             return (double)_boss.CurrentHp / _boss.MaxHp;
         }
 
-        private static BossPhase ResolvePhase(double hpRatio)
+        private BossPhase ResolvePhase(double hpRatio)
         {
-            if (hpRatio > Phase1Threshold)
+            if (hpRatio > _phase1Threshold)
             {
                 return BossPhase.Phase1;
             }
 
-            if (hpRatio > Phase2Threshold)
+            if (hpRatio > _phase2Threshold)
             {
                 return BossPhase.Phase2;
             }
