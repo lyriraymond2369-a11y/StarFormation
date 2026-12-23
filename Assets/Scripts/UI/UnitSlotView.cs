@@ -3,16 +3,29 @@ using System.Collections;
 using StarGrid.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarGrid.UI
 {
     /// <summary>
+    /// 飘字分类（普通伤害 / 0 伤格挡 / 治疗 / Buff 短标签 / Boss 阶段与过载）。
+    /// </summary>
+    public enum FloatingFeedbackKind
+    {
+        NormalDamage = 0,
+        ZeroDamage = 1,
+        Heal = 2,
+        BuffTag = 3,
+        BossPhaseOrOverload = 4
+    }
+
+    /// <summary>
     /// 单个九宫格槽位视图：展示槽位编号、职业简称、HP 条与数值、速度值，
-    /// 并负责受击闪白、飘字、阵亡置灰与当前出手高亮等纯表现反馈。
+    /// 并负责受击闪白、分类飘字、阵亡置灰、攻击/受击高亮与鼠标悬停事件转发。
     /// 仅通过 ICharacterBase 契约读取快照并订阅事件。
     /// </summary>
-    public sealed class UnitSlotView : MonoBehaviour
+    public sealed class UnitSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         [Header("Slot Identity")]
         [SerializeField] private TeamSide teamSide = TeamSide.Player;
@@ -39,6 +52,7 @@ namespace StarGrid.UI
         [SerializeField] private Color enemyBackgroundColor = new Color(0.290f, 0.133f, 0.204f, 0.90f);
         [SerializeField] private Color enemyBorderColor = new Color(0.984f, 0.443f, 0.522f, 0.95f); // Rose glow
         [SerializeField] private Color actingHighlightColor = new Color(0.992f, 0.878f, 0.278f, 1.0f); // Gold glow
+        [SerializeField] private Color targetHighlightColor = new Color(0.976f, 0.451f, 0.086f, 1.0f); // Orange-crimson target glow
         [SerializeField] private Color selectedHighlightColor = new Color(0.204f, 0.827f, 0.600f, 1.0f); // Emerald glow
         [SerializeField] private Color hitFlashColor = new Color(1.0f, 1.0f, 1.0f, 0.95f);
         [SerializeField] private Color defeatedBackgroundColor = new Color(0.145f, 0.165f, 0.200f, 0.60f);
@@ -47,10 +61,18 @@ namespace StarGrid.UI
         [SerializeField] private Color hpWarningColor = new Color(0.961f, 0.620f, 0.043f, 1.0f);
         [SerializeField] private Color hpCriticalColor = new Color(0.937f, 0.267f, 0.267f, 1.0f);
 
+        [Header("Floating Feedback Palette")]
+        [SerializeField] private Color floatingDamageColor = new Color(0.973f, 0.443f, 0.443f, 1.0f); // #F87171
+        [SerializeField] private Color floatingZeroDamageColor = new Color(0.886f, 0.910f, 0.941f, 1.0f); // #E2E8F0
+        [SerializeField] private Color floatingHealColor = new Color(0.204f, 0.827f, 0.600f, 1.0f); // #34D399
+        [SerializeField] private Color floatingBuffTagColor = new Color(0.984f, 0.749f, 0.141f, 1.0f); // #FBBF24
+        [SerializeField] private Color floatingOverloadColor = new Color(0.753f, 0.518f, 0.988f, 1.0f); // #C084FC
+
         private ICharacterBase _boundUnit;
         private string _displayTitleOverride;
         private bool _replayMode;
         private bool _isActing;
+        private bool _isTargetHighlighted;
         private bool _isSelected;
         private bool _displayAlive;
         private int _displayHp;
@@ -63,8 +85,13 @@ namespace StarGrid.UI
         public int SlotIndex => slotIndex;
         public ICharacterBase BoundUnit => _boundUnit;
         public bool HasUnit => _boundUnit != null;
+        public int DisplayHp => _displayHp;
+        public int DisplayMaxHp => _displayMaxHp;
+        public bool DisplayAlive => _displayAlive;
 
         public event Action<UnitSlotView> Clicked;
+        public event Action<UnitSlotView, Vector2> Hovered;
+        public event Action<UnitSlotView> HoverExited;
 
         private void Awake()
         {
@@ -91,6 +118,19 @@ namespace StarGrid.UI
             UnbindUnit();
         }
 
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (_boundUnit != null && eventData != null)
+            {
+                Hovered?.Invoke(this, eventData.position);
+            }
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            HoverExited?.Invoke(this);
+        }
+
         /// <summary>
         /// 配置该槽位所属阵营与核心层逻辑编号（1..9）。
         /// </summary>
@@ -103,7 +143,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 设置是否处于战斗回放模式：回放期暂停核心事件的瞬时覆盖，改由 ActionLog 逐条驱动表现。
+        /// 设置是否处于战斗回放模式：回放期暂停核心事件的瞬时覆盖，改由事件流逐条驱动表现。
         /// </summary>
         public void SetReplayMode(bool isReplayMode)
         {
@@ -152,6 +192,7 @@ namespace StarGrid.UI
 
             _displayTitleOverride = null;
             _isActing = false;
+            _isTargetHighlighted = false;
             _displayAlive = false;
             _displayHp = 0;
             _displayMaxHp = 0;
@@ -200,6 +241,15 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 设置受击目标高亮态（与出手高亮区分，便于辨识“谁打谁”）。
+        /// </summary>
+        public void SetTargetHighlight(bool active)
+        {
+            _isTargetHighlighted = active;
+            RefreshVisualState();
+        }
+
+        /// <summary>
         /// 设置布阵选中高亮态。
         /// </summary>
         public void SetSelectedHighlight(bool selected)
@@ -209,9 +259,14 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 播放受击闪白、伤害飘字并更新血量与阵亡态。
+        /// 播放受击闪白、分类伤害飘字并更新血量与阵亡态。
         /// </summary>
-        public void PlayHitFeedback(int actualDamage, int remainingHp, bool defeated, string customLabel = null)
+        public void PlayHitFeedback(
+            int actualDamage,
+            int remainingHp,
+            bool defeated,
+            string customLabel = null,
+            FloatingFeedbackKind? feedbackKindOverride = null)
         {
             if (_boundUnit == null)
             {
@@ -220,6 +275,9 @@ namespace StarGrid.UI
 
             ApplyReplaySnapshot(remainingHp, _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp, !defeated);
 
+            FloatingFeedbackKind kind = feedbackKindOverride ??
+                (actualDamage > 0 ? FloatingFeedbackKind.NormalDamage : FloatingFeedbackKind.ZeroDamage);
+
             string label;
             if (!string.IsNullOrEmpty(customLabel))
             {
@@ -227,14 +285,14 @@ namespace StarGrid.UI
             }
             else if (actualDamage <= 0)
             {
-                label = "0";
+                label = "0 格挡";
             }
             else
             {
                 label = $"-{actualDamage}";
             }
 
-            ShowFloatingText(label, actualDamage > 0 ? hpCriticalColor : Color.white);
+            PlayCategorizedFloatingText(label, kind);
 
             if (isActiveAndEnabled && backgroundImage != null)
             {
@@ -245,6 +303,31 @@ namespace StarGrid.UI
 
                 _hitFlashRoutine = StartCoroutine(HitFlashCoroutine());
             }
+        }
+
+        /// <summary>
+        /// 播放回合续航等青绿治疗飘字并更新血量。
+        /// </summary>
+        public void PlayHealFeedback(int healAmount, int remainingHp, string tagLabel = null)
+        {
+            if (_boundUnit == null || healAmount <= 0)
+            {
+                return;
+            }
+
+            ApplyReplaySnapshot(remainingHp, _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp, true);
+            string label = string.IsNullOrWhiteSpace(tagLabel)
+                ? $"+{healAmount}"
+                : $"{tagLabel} +{healAmount}";
+            PlayCategorizedFloatingText(label, FloatingFeedbackKind.Heal);
+        }
+
+        /// <summary>
+        /// 按分类颜色播放飘字（伤害 / 0 伤 / 治疗 / Buff 标签 / Boss 过载）。
+        /// </summary>
+        public void PlayCategorizedFloatingText(string message, FloatingFeedbackKind kind)
+        {
+            ShowFloatingText(message, ResolveFloatingColor(kind));
         }
 
         /// <summary>
@@ -289,6 +372,25 @@ namespace StarGrid.UI
             }
         }
 
+        private Color ResolveFloatingColor(FloatingFeedbackKind kind)
+        {
+            switch (kind)
+            {
+                case FloatingFeedbackKind.NormalDamage:
+                    return floatingDamageColor;
+                case FloatingFeedbackKind.ZeroDamage:
+                    return floatingZeroDamageColor;
+                case FloatingFeedbackKind.Heal:
+                    return floatingHealColor;
+                case FloatingFeedbackKind.BuffTag:
+                    return floatingBuffTagColor;
+                case FloatingFeedbackKind.BossPhaseOrOverload:
+                    return floatingOverloadColor;
+                default:
+                    return Color.white;
+            }
+        }
+
         private void HandleSlotClicked()
         {
             Clicked?.Invoke(this);
@@ -317,6 +419,7 @@ namespace StarGrid.UI
             _displayHp = 0;
             _displayAlive = false;
             _isActing = false;
+            _isTargetHighlighted = false;
             RefreshVisualState();
         }
 
@@ -456,6 +559,10 @@ namespace StarGrid.UI
                 {
                     borderImage.color = actingHighlightColor;
                 }
+                else if (_isTargetHighlighted)
+                {
+                    borderImage.color = targetHighlightColor;
+                }
                 else if (_isSelected)
                 {
                     borderImage.color = selectedHighlightColor;
@@ -508,7 +615,7 @@ namespace StarGrid.UI
 
         private IEnumerator HideFloatingTextCoroutine()
         {
-            yield return new WaitForSeconds(0.65f);
+            yield return new WaitForSeconds(0.75f);
 
             if (floatingFeedbackText != null)
             {

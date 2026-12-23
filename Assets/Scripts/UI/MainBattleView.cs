@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 using StarGrid.Core.Stage;
 using TMPro;
@@ -12,8 +13,9 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// 主界面与弹窗薄壳视图：
-    /// 负责双棋盘 18 格槽位镜像绑定、速度/先手实时展示、双方 Buff/Debuff 竖条渲染以及 4 个弹窗开关。
+    /// 主界面与弹窗薄壳视图（对齐 Axure 五页布局：mainpage / combatpage / deploypage / choosebuffpage / combatoverpage / levelrulepage）：
+    /// 负责双棋盘 18 格槽位镜像绑定、顶部三段式攻击队列与回合计数、悬停角色属性与 Buff 浮窗、
+    /// 战后 3 选 1 卡片元数据绑定、布阵保存/退出分离及战斗结算双按钮交互。
     /// 不持有任何战斗规则逻辑，仅转发用户交互事件给 GameSessionPresenter。
     /// </summary>
     public sealed class MainBattleView : MonoBehaviour
@@ -31,41 +33,59 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text headerStatusText;
         [SerializeField] private TMP_Text battleToastText;
 
-        [Header("Side Buff / Debuff Bars")]
+        [Header("Side Buff / Debuff Bars (Legacy / MainPage)")]
         [SerializeField] private TMP_Text playerBuffListText;
         [SerializeField] private TMP_Text enemyBuffListText;
 
-        [Header("Primary Action Buttons")]
+        [Header("T08 CombatPage HUD")]
+        [SerializeField] private GameObject combatHudRoot;
+        [SerializeField] private CombatTurnQueueView turnQueueView;
+        [SerializeField] private UnitHoverTooltipView hoverTooltipView;
+        [SerializeField] private BattleLogPanelView battleLogPanel;
+        [SerializeField] private Button skipBattleButton;
+        [SerializeField] private GameObject[] mainPageOnlyObjects;
+
+        [Header("Primary Action Buttons (MainPage)")]
         [SerializeField] private Button deployButton;
         [SerializeField] private Button startBattleButton;
         [SerializeField] private Button stageRulesButton;
 
-        [Header("Modal: Panel_Deploy")]
+        [Header("Modal: Panel_Deploy (deploypage)")]
         [SerializeField] private GameObject panelDeploy;
         [SerializeField] private Transform deployGridRoot;
         [SerializeField] private UnitSlotView[] deploySlots;
         [SerializeField] private Button[] rosterButtons;
         [SerializeField] private TMP_Text[] rosterButtonLabels;
         [SerializeField] private TMP_Text deploySummaryText;
+        [SerializeField] private TMP_Text deploySpeedText;
+        [SerializeField] private TMP_Text deployCountText;
+        [SerializeField] private TMP_Text deployBuffListText;
         [SerializeField] private Button deployConfirmButton;
+        [SerializeField] private Button deployExitButton;
 
-        [Header("Modal: Panel_StageRules")]
+        [Header("Modal: Panel_StageRules (levelrulepage)")]
         [SerializeField] private GameObject panelStageRules;
         [SerializeField] private TMP_Text stageRulesTitleText;
         [SerializeField] private TMP_Text stageRulesBodyText;
         [SerializeField] private Button stageRulesCloseButton;
 
-        [Header("Modal: Panel_BuffDraft")]
+        [Header("Modal: Panel_BuffDraft (choosebuffpage)")]
         [SerializeField] private GameObject panelBuffDraft;
         [SerializeField] private TMP_Text buffDraftTitleText;
+        [SerializeField] private GameObject buffChoiceCardsRoot;
+        [SerializeField] private BuffChoiceCardView[] buffChoiceCards;
         [SerializeField] private Button[] buffChoiceButtons;
         [SerializeField] private TMP_Text[] buffChoiceLabels;
+        [SerializeField] private Button buffDraftCloseButton;
+        [SerializeField] private bool allowSkipBuffChoice;
 
-        [Header("Modal: Panel_Result")]
+        [Header("Modal: Panel_Result (combatoverpage)")]
         [SerializeField] private GameObject panelResult;
         [SerializeField] private TMP_Text resultTitleText;
         [SerializeField] private TMP_Text resultSummaryText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private TMP_Text restartButtonLabel;
+        [SerializeField] private Button resultReturnMainButton;
 
         private readonly Dictionary<int, UnitSlotView> _playerSlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly Dictionary<int, UnitSlotView> _enemySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
@@ -80,10 +100,17 @@ namespace StarGrid.UI
         public event Action StageRulesRequested;
         public event Action StageRulesCloseRequested;
         public event Action DeployConfirmRequested;
+        public event Action DeployExitRequested;
         public event Action<int> DeploySlotClicked;
         public event Action<string> RosterUnitClicked;
         public event Action<string> BuffChoiceSelected;
+        public event Action BuffDraftCloseRequested;
         public event Action RestartRequested;
+        public event Action ResultPrimaryActionRequested;
+        public event Action ResultReturnMainRequested;
+        public event Action SkipBattleRequested;
+        public event Action<UnitSlotView, Vector2> SlotHovered;
+        public event Action<UnitSlotView> SlotHoverExited;
 
         private void Awake()
         {
@@ -110,12 +137,14 @@ namespace StarGrid.UI
 
             _initialized = true;
 
-            ResolveAndConfigureGridSlots(TeamSide.Player, playerGridRoot, ref playerSlots, _playerSlotByIndex, false);
-            ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false);
-            ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true);
+            ResolveAndConfigureGridSlots(TeamSide.Player, playerGridRoot, ref playerSlots, _playerSlotByIndex, false, true);
+            ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false, true);
+            ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
 
             BindButtonListeners();
             HideAllModals();
+            SetCombatHudVisible(false);
+            HideUnitHoverTooltip();
             SetBattleToast(string.Empty);
         }
 
@@ -158,6 +187,107 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 切换 combatpage 专属 HUD（顶部攻击队列、跳过按钮等）显隐。
+        /// </summary>
+        public void SetCombatHudVisible(bool visible)
+        {
+            if (combatHudRoot != null)
+            {
+                combatHudRoot.SetActive(visible);
+            }
+
+            if (skipBattleButton != null)
+            {
+                skipBattleButton.gameObject.SetActive(visible);
+                skipBattleButton.interactable = visible;
+            }
+
+            if (!visible)
+            {
+                HideUnitHoverTooltip();
+            }
+
+            if (mainPageOnlyObjects != null)
+            {
+                foreach (GameObject mainPageObject in mainPageOnlyObjects)
+                {
+                    if (mainPageObject != null)
+                    {
+                        mainPageObject.SetActive(!visible);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 更新顶部三段式攻击队列与大回合数 R{n}。
+        /// </summary>
+        public void UpdateCombatTurnQueue(
+            int roundIndex,
+            TeamSide firstMover,
+            IReadOnlyList<CombatTurnQueueView.QueueUnitEntry> alivePlayers,
+            IReadOnlyList<CombatTurnQueueView.QueueUnitEntry> aliveEnemies,
+            TeamSide? activeTeam = null,
+            int activeSlot = 0)
+        {
+            if (turnQueueView == null)
+            {
+                return;
+            }
+
+            turnQueueView.UpdateRoundAndFirstMover(roundIndex, firstMover);
+            turnQueueView.UpdateQueues(alivePlayers, aliveEnemies, activeTeam, activeSlot);
+        }
+
+        /// <summary>
+        /// 清空战斗日志面板。
+        /// </summary>
+        public void ClearBattleLog()
+        {
+            if (battleLogPanel != null)
+            {
+                battleLogPanel.ClearLog();
+            }
+        }
+
+        /// <summary>
+        /// 追加一条可读性战斗事件到日志面板。
+        /// </summary>
+        public void AppendBattleLogEvent(BattleCombatEvent combatEvent)
+        {
+            if (battleLogPanel != null)
+            {
+                battleLogPanel.AppendEvent(combatEvent);
+            }
+        }
+
+        /// <summary>
+        /// 显示悬停角色属性与 Buff/Debuff 浮动窗。
+        /// </summary>
+        public void ShowUnitHoverTooltip(
+            string title,
+            string statsLine,
+            IReadOnlyList<string> buffLines,
+            Vector2 screenPosition)
+        {
+            if (hoverTooltipView != null && (combatHudRoot == null || combatHudRoot.activeInHierarchy))
+            {
+                hoverTooltipView.Show(title, statsLine, buffLines, screenPosition);
+            }
+        }
+
+        /// <summary>
+        /// 隐藏悬停角色浮动窗。
+        /// </summary>
+        public void HideUnitHoverTooltip()
+        {
+            if (hoverTooltipView != null)
+            {
+                hoverTooltipView.Hide();
+            }
+        }
+
+        /// <summary>
         /// 获取主界面指定阵营与逻辑槽位（1..9）对应的槽位视图。
         /// </summary>
         public UnitSlotView GetMainSlotView(TeamSide teamSide, int slotIndex)
@@ -171,18 +301,20 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 清除主界面全部 18 格的出手高亮态。
+        /// 清除主界面全部 18 格的出手与受击高亮态。
         /// </summary>
         public void ClearAllActingHighlights()
         {
             foreach (UnitSlotView slot in _playerSlotByIndex.Values)
             {
                 slot.SetActingHighlight(false);
+                slot.SetTargetHighlight(false);
             }
 
             foreach (UnitSlotView slot in _enemySlotByIndex.Values)
             {
                 slot.SetActingHighlight(false);
+                slot.SetTargetHighlight(false);
             }
         }
 
@@ -194,6 +326,11 @@ namespace StarGrid.UI
             if (playerSpeedText != null)
             {
                 playerSpeedText.text = $"我方速度：{playerSpeedSum}";
+            }
+
+            if (deploySpeedText != null)
+            {
+                deploySpeedText.text = $"我方速度：{playerSpeedSum}";
             }
 
             if (enemySpeedText != null)
@@ -229,12 +366,12 @@ namespace StarGrid.UI
             }
 
             string stageText = stageIndex > 0 ? $"第 {stageIndex} 关" : "备战中";
-            string roundText = $"回合 {Mathf.Max(0, roundIndex)}";
+            string roundText = $"R{Mathf.Max(0, roundIndex)}";
 
             if (bossPhase.HasValue)
             {
                 string phaseLabel = FormatBossPhase(bossPhase.Value);
-                headerStatusText.text = $"{stageText} | {roundText} | Boss 阶段 {phaseLabel}";
+                headerStatusText.text = $"{stageText} | {roundText} | Boss {phaseLabel}";
             }
             else
             {
@@ -258,43 +395,21 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 渲染左侧我方永久 Buff 竖条。
+        /// 渲染左侧我方永久 Buff 竖条（同步更新 deploypage 左侧 Buff 栏）。
         /// </summary>
         public void UpdatePlayerBuffBar(IReadOnlyList<BuffDefinition> activeBuffs)
         {
-            if (playerBuffListText == null)
+            string formatted = FormatPlayerBuffText(activeBuffs);
+
+            if (playerBuffListText != null)
             {
-                return;
+                playerBuffListText.text = formatted;
             }
 
-            if (activeBuffs == null || activeBuffs.Count == 0)
+            if (deployBuffListText != null)
             {
-                playerBuffListText.text = "暂无生效 Buff";
-                return;
+                deployBuffListText.text = formatted;
             }
-
-            var sb = new StringBuilder();
-            for (int i = 0; i < activeBuffs.Count; i++)
-            {
-                BuffDefinition buff = activeBuffs[i];
-                if (buff == null)
-                {
-                    continue;
-                }
-
-                if (sb.Length > 0)
-                {
-                    sb.AppendLine();
-                }
-
-                sb.Append("• ").Append(buff.DisplayName);
-                if (!string.IsNullOrWhiteSpace(buff.Description))
-                {
-                    sb.Append("\n  ").Append(buff.Description);
-                }
-            }
-
-            playerBuffListText.text = sb.Length > 0 ? sb.ToString() : "暂无生效 Buff";
         }
 
         /// <summary>
@@ -350,7 +465,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 打开或关闭布阵弹窗，并刷新右侧 Roster 列表与当前选中高亮。
+        /// 打开或关闭布阵弹窗。
         /// </summary>
         public void SetDeployModalVisible(bool visible)
         {
@@ -361,7 +476,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 刷新布阵弹窗中的可上阵角色列表与提示信息。
+        /// 刷新布阵弹窗中的可上阵角色列表、上阵人数 X/5 与提示信息。
         /// </summary>
         public void RenderDeployRoster(
             IReadOnlyList<UnitTemplate> roster,
@@ -384,6 +499,11 @@ namespace StarGrid.UI
             }
 
             int deployedCount = deployedUnitToSlot.Count;
+            if (deployCountText != null)
+            {
+                deployCountText.text = $"上阵人数：{deployedCount} / {maxDeployedUnits}";
+            }
+
             if (deploySummaryText != null)
             {
                 string selectedHint = string.IsNullOrEmpty(selectedUnitId)
@@ -427,7 +547,7 @@ namespace StarGrid.UI
                     {
                         string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
                         string stateTag = isDeployed ? $"[#{slotIdx}格]" : "[备战]";
-                        string prefix = isSelected ? "▶ " : string.Empty;
+                        string prefix = isSelected ? "> " : string.Empty;
                         rosterButtonLabels[i].text =
                             $"{prefix}{unit.UnitId} ({roleName}) {stateTag}\nHP {unit.MaxHp}  ATK {unit.Attack}  DEF {unit.Defense}  SPD {unit.Speed}";
                     }
@@ -441,7 +561,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 打开关卡规则说明弹窗。
+        /// 打开关卡规则说明弹窗（levelrulepage）。
         /// </summary>
         public void ShowStageRulesModal(string title, string body)
         {
@@ -473,25 +593,68 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示战后 3 选 1 永久 Buff 弹窗。
+        /// 显示战后 3 选 1 永久 Buff 弹窗（choosebuffpage，支持 BuffChoiceCardView 或旧版按钮标签）。
         /// </summary>
-        public void ShowBuffDraftModal(int clearedStageIndex, IReadOnlyList<BuffDefinition> choices)
+        public void ShowBuffDraftModal(
+            int clearedStageIndex,
+            IReadOnlyList<BuffDefinition> choices,
+            Func<string, int> stackCountProvider = null)
         {
             _buffChoiceIds.Clear();
 
             if (buffDraftTitleText != null)
             {
-                buffDraftTitleText.text = $"第 {clearedStageIndex} 关胜利 — 选择 1 项永久强化 Buff";
+                buffDraftTitleText.text = "选择Buff";
+            }
+
+            if (buffDraftCloseButton != null)
+            {
+                buffDraftCloseButton.gameObject.SetActive(allowSkipBuffChoice);
+            }
+
+            int choiceCount = choices != null ? choices.Count : 0;
+            bool useChoiceCards = Array.Exists(buffChoiceCards ?? Array.Empty<BuffChoiceCardView>(), card => card != null);
+            if (buffChoiceCardsRoot != null)
+            {
+                buffChoiceCardsRoot.SetActive(useChoiceCards);
+            }
+
+            if (useChoiceCards)
+            {
+                for (int i = 0; i < buffChoiceCards.Length; i++)
+                {
+                    BuffChoiceCardView card = buffChoiceCards[i];
+                    if (card == null)
+                    {
+                        continue;
+                    }
+
+                    if (i < choiceCount && choices[i] != null)
+                    {
+                        BuffDefinition buff = choices[i];
+                        int currentStacks = stackCountProvider != null ? stackCountProvider(buff.Id) : 0;
+                        card.Bind(buff, currentStacks);
+                    }
+                    else
+                    {
+                        card.Bind(null, 0);
+                    }
+                }
             }
 
             if (buffChoiceButtons != null)
             {
-                int choiceCount = choices != null ? choices.Count : 0;
                 for (int i = 0; i < buffChoiceButtons.Length; i++)
                 {
                     Button btn = buffChoiceButtons[i];
                     if (btn == null)
                     {
+                        continue;
+                    }
+
+                    if (useChoiceCards)
+                    {
+                        btn.gameObject.SetActive(false);
                         continue;
                     }
 
@@ -503,9 +666,15 @@ namespace StarGrid.UI
 
                         if (buffChoiceLabels != null && i < buffChoiceLabels.Length && buffChoiceLabels[i] != null)
                         {
-                            buffChoiceLabels[i].text = $"<size=32>{buff.DisplayName}</size>\n\n{buff.Description}";
+                            int currentStacks = stackCountProvider != null ? stackCountProvider(buff.Id) : 0;
+                            string stackInfo = buff.MaxStacks > 0
+                                ? $"{currentStacks}/{buff.MaxStacks}"
+                                : $"{currentStacks}/不限";
+                            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
+                            buffChoiceLabels[i].text =
+                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{buff.Description}";
                         }
-}
+                    }
                     else
                     {
                         _buffChoiceIds.Add(string.Empty);
@@ -532,18 +701,25 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示通关胜利或挑战失败结算弹窗。
+        /// 显示通关胜利或挑战失败结算弹窗（combatoverpage：支持自定义主操作按钮文案与返回主界面按钮）。
         /// </summary>
-        public void ShowResultModal(bool isWin, string summary)
+        public void ShowResultModal(bool isWin, string summary, string primaryButtonText = null)
         {
             if (resultTitleText != null)
             {
-                resultTitleText.text = isWin ? "通关胜利！" : "挑战失败";
+                resultTitleText.text = isWin ? "战斗结果：Win" : "战斗结果：Lose";
             }
 
             if (resultSummaryText != null)
             {
                 resultSummaryText.text = summary ?? string.Empty;
+            }
+
+            if (restartButtonLabel != null)
+            {
+                restartButtonLabel.text = !string.IsNullOrWhiteSpace(primaryButtonText)
+                    ? primaryButtonText
+                    : (isWin ? "下一关" : "重新开始");
             }
 
             if (panelResult != null)
@@ -598,12 +774,65 @@ namespace StarGrid.UI
             return total;
         }
 
+        private static string FormatPlayerBuffText(IReadOnlyList<BuffDefinition> activeBuffs)
+        {
+            if (activeBuffs == null || activeBuffs.Count == 0)
+            {
+                return "暂无生效 Buff";
+            }
+
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var ordered = new List<BuffDefinition>();
+
+            for (int i = 0; i < activeBuffs.Count; i++)
+            {
+                BuffDefinition buff = activeBuffs[i];
+                if (buff == null)
+                {
+                    continue;
+                }
+
+                if (!counts.TryGetValue(buff.BuffId, out int c))
+                {
+                    ordered.Add(buff);
+                }
+
+                counts[buff.BuffId] = c + 1;
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                BuffDefinition buff = ordered[i];
+                int stacks = counts[buff.BuffId];
+                if (sb.Length > 0)
+                {
+                    sb.AppendLine();
+                }
+
+                sb.Append("• ").Append(buff.DisplayName);
+                if (stacks > 1)
+                {
+                    sb.Append(" x").Append(stacks);
+                }
+
+                sb.Append(" [").Append(buff.ScopeText).Append(']');
+                if (!string.IsNullOrWhiteSpace(buff.Description))
+                {
+                    sb.Append("\n  ").Append(buff.Description);
+                }
+            }
+
+            return sb.Length > 0 ? sb.ToString() : "暂无生效 Buff";
+        }
+
         private void ResolveAndConfigureGridSlots(
             TeamSide side,
             Transform gridRoot,
             ref UnitSlotView[] slotArray,
             Dictionary<int, UnitSlotView> lookup,
-            bool bindClickForDeploy)
+            bool bindClickForDeploy,
+            bool bindHoverForTooltip)
         {
             lookup.Clear();
 
@@ -633,6 +862,12 @@ namespace StarGrid.UI
                 if (bindClickForDeploy)
                 {
                     slotView.Clicked += HandleDeploySlotClicked;
+                }
+
+                if (bindHoverForTooltip)
+                {
+                    slotView.Hovered += HandleSlotHovered;
+                    slotView.HoverExited += HandleSlotHoverExited;
                 }
             }
         }
@@ -696,9 +931,40 @@ namespace StarGrid.UI
                 deployConfirmButton.onClick.AddListener(HandleDeployConfirmClicked);
             }
 
+            if (deployExitButton != null)
+            {
+                deployExitButton.onClick.AddListener(HandleDeployExitClicked);
+            }
+
             if (restartButton != null)
             {
                 restartButton.onClick.AddListener(HandleRestartClicked);
+            }
+
+            if (resultReturnMainButton != null)
+            {
+                resultReturnMainButton.onClick.AddListener(HandleResultReturnMainClicked);
+            }
+
+            if (skipBattleButton != null)
+            {
+                skipBattleButton.onClick.AddListener(HandleSkipBattleClicked);
+            }
+
+            if (buffDraftCloseButton != null)
+            {
+                buffDraftCloseButton.onClick.AddListener(HandleBuffDraftCloseClicked);
+            }
+
+            if (buffChoiceCards != null)
+            {
+                for (int i = 0; i < buffChoiceCards.Length; i++)
+                {
+                    if (buffChoiceCards[i] != null)
+                    {
+                        buffChoiceCards[i].Selected += HandleBuffCardSelected;
+                    }
+                }
             }
 
             if (rosterButtons != null)
@@ -753,9 +1019,40 @@ namespace StarGrid.UI
                 deployConfirmButton.onClick.RemoveListener(HandleDeployConfirmClicked);
             }
 
+            if (deployExitButton != null)
+            {
+                deployExitButton.onClick.RemoveListener(HandleDeployExitClicked);
+            }
+
             if (restartButton != null)
             {
                 restartButton.onClick.RemoveListener(HandleRestartClicked);
+            }
+
+            if (resultReturnMainButton != null)
+            {
+                resultReturnMainButton.onClick.RemoveListener(HandleResultReturnMainClicked);
+            }
+
+            if (skipBattleButton != null)
+            {
+                skipBattleButton.onClick.RemoveListener(HandleSkipBattleClicked);
+            }
+
+            if (buffDraftCloseButton != null)
+            {
+                buffDraftCloseButton.onClick.RemoveListener(HandleBuffDraftCloseClicked);
+            }
+
+            if (buffChoiceCards != null)
+            {
+                for (int i = 0; i < buffChoiceCards.Length; i++)
+                {
+                    if (buffChoiceCards[i] != null)
+                    {
+                        buffChoiceCards[i].Selected -= HandleBuffCardSelected;
+                    }
+                }
             }
 
             if (rosterButtons != null)
@@ -793,6 +1090,8 @@ namespace StarGrid.UI
                 if (slot != null)
                 {
                     slot.Clicked -= HandleDeploySlotClicked;
+                    slot.Hovered -= HandleSlotHovered;
+                    slot.HoverExited -= HandleSlotHoverExited;
                     slot.UnbindUnit();
                 }
             }
@@ -803,7 +1102,37 @@ namespace StarGrid.UI
         private void HandleStageRulesClicked() => StageRulesRequested?.Invoke();
         private void HandleStageRulesCloseClicked() => StageRulesCloseRequested?.Invoke();
         private void HandleDeployConfirmClicked() => DeployConfirmRequested?.Invoke();
-        private void HandleRestartClicked() => RestartRequested?.Invoke();
+        private void HandleDeployExitClicked() => DeployExitRequested?.Invoke();
+        private void HandleSkipBattleClicked() => SkipBattleRequested?.Invoke();
+        private void HandleBuffDraftCloseClicked() => BuffDraftCloseRequested?.Invoke();
+        private void HandleResultReturnMainClicked() => ResultReturnMainRequested?.Invoke();
+
+        private void HandleRestartClicked()
+        {
+            ResultPrimaryActionRequested?.Invoke();
+            RestartRequested?.Invoke();
+        }
+
+        private void HandleBuffCardSelected(string buffId)
+        {
+            if (!string.IsNullOrEmpty(buffId))
+            {
+                BuffChoiceSelected?.Invoke(buffId);
+            }
+        }
+
+        private void HandleSlotHovered(UnitSlotView slotView, Vector2 screenPosition)
+        {
+            if (slotView != null)
+            {
+                SlotHovered?.Invoke(slotView, screenPosition);
+            }
+        }
+
+        private void HandleSlotHoverExited(UnitSlotView slotView)
+        {
+            SlotHoverExited?.Invoke(slotView);
+        }
 
         private void HandleDeploySlotClicked(UnitSlotView slotView)
         {

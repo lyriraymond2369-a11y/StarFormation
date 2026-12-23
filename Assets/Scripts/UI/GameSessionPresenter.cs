@@ -14,8 +14,9 @@ namespace StarGrid.UI
 {
     /// <summary>
     /// 整局 3 关试玩流程编排器（纯表现层薄壳控制器）：
-    /// 协调 StageManager、IGridFormation、SpriteDraftService、BuffSystem、BattlePipeline 与 MainBattleView，
-    /// 负责初始化开局、布阵编辑、战斗执行与 ActionLog 逐条回放、战后 3 选 1 永久 Buff 及重开。
+    /// 协调 StageManager、IGridFormation、SpriteDraftService、BuffSystem、BattleBuffRuntime、
+    /// BattlePipeline 与 MainBattleView，驱动 T08 可读性事件流回放、攻击队列、悬停浮窗、跳过回放、
+    /// 布阵保存/取消与结算双按钮流转。
     /// </summary>
     public sealed class GameSessionPresenter : MonoBehaviour
     {
@@ -37,26 +38,22 @@ namespace StarGrid.UI
         private IGridFormation _playerFormation;
         private SpriteDraftService _draftService;
         private BuffSystem _buffSystem;
+        private BattleBuffRuntime _battleBuffRuntime;
         private BossPhaseController _bossPhaseController;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
         private readonly List<ICharacterBase> _enemyUnits = new List<ICharacterBase>();
+        private readonly Dictionary<int, string> _deployBackupSnapshot = new Dictionary<int, string>();
 
         private ICharacterBase _currentBoss;
         private string _selectedRosterUnitId;
         private bool _isBattlePlaying;
+        private bool _skipRequested;
+        private bool _pendingNextStageAfterResultModal;
         private int _nextRecruitSerial = 1;
+        private int _displayedOverloadStacks;
+        private BossPhase? _displayedBossPhase;
         private Coroutine _playbackRoutine;
-
-        private sealed class OverloadTickEvent
-        {
-            public int RoundIndex;
-            public int OverloadStacks;
-            public int TargetSlot;
-            public int ActualDamage;
-            public int TargetRemainingHp;
-            public bool TargetDefeated;
-        }
 
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
@@ -106,10 +103,16 @@ namespace StarGrid.UI
                 mainBattleView.StageRulesRequested += HandleStageRulesRequested;
                 mainBattleView.StageRulesCloseRequested += HandleStageRulesCloseRequested;
                 mainBattleView.DeployConfirmRequested += HandleDeployConfirmRequested;
+                mainBattleView.DeployExitRequested += HandleDeployExitRequested;
                 mainBattleView.DeploySlotClicked += HandleDeploySlotClicked;
                 mainBattleView.RosterUnitClicked += HandleRosterUnitClicked;
                 mainBattleView.BuffChoiceSelected += HandleBuffChoiceSelected;
-                mainBattleView.RestartRequested += HandleRestartRequested;
+                mainBattleView.BuffDraftCloseRequested += HandleBuffDraftCloseRequested;
+                mainBattleView.ResultPrimaryActionRequested += HandleResultPrimaryActionRequested;
+                mainBattleView.ResultReturnMainRequested += HandleResultReturnMainRequested;
+                mainBattleView.SkipBattleRequested += HandleSkipBattleRequested;
+                mainBattleView.SlotHovered += HandleSlotHovered;
+                mainBattleView.SlotHoverExited += HandleSlotHoverExited;
             }
         }
 
@@ -134,10 +137,16 @@ namespace StarGrid.UI
                 mainBattleView.StageRulesRequested -= HandleStageRulesRequested;
                 mainBattleView.StageRulesCloseRequested -= HandleStageRulesCloseRequested;
                 mainBattleView.DeployConfirmRequested -= HandleDeployConfirmRequested;
+                mainBattleView.DeployExitRequested -= HandleDeployExitRequested;
                 mainBattleView.DeploySlotClicked -= HandleDeploySlotClicked;
                 mainBattleView.RosterUnitClicked -= HandleRosterUnitClicked;
                 mainBattleView.BuffChoiceSelected -= HandleBuffChoiceSelected;
-                mainBattleView.RestartRequested -= HandleRestartRequested;
+                mainBattleView.BuffDraftCloseRequested -= HandleBuffDraftCloseRequested;
+                mainBattleView.ResultPrimaryActionRequested -= HandleResultPrimaryActionRequested;
+                mainBattleView.ResultReturnMainRequested -= HandleResultReturnMainRequested;
+                mainBattleView.SkipBattleRequested -= HandleSkipBattleRequested;
+                mainBattleView.SlotHovered -= HandleSlotHovered;
+                mainBattleView.SlotHoverExited -= HandleSlotHoverExited;
             }
         }
 
@@ -158,8 +167,12 @@ namespace StarGrid.UI
             DetachStageManagerEvents();
 
             _isBattlePlaying = false;
+            _skipRequested = false;
+            _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
             _nextRecruitSerial = 1;
+            _displayedOverloadStacks = 0;
+            _displayedBossPhase = null;
 
             _config = new GameConfig(
                 rows: GameConfig.DefaultRows,
@@ -176,11 +189,15 @@ namespace StarGrid.UI
             _playerFormation = _playerFormationStorage;
 
             _draftService = new SpriteDraftService(CreateInitialPlayerRoster(), _random, _config);
-            _buffSystem = new BuffSystem(CreateDefaultBuffPool(), _random);
+            _buffSystem = new BuffSystem(BuffCatalog.CreateDefaultPool(), _random);
+            _battleBuffRuntime = new BattleBuffRuntime(_buffSystem);
 
             DeployInitialStarterFormation();
 
             mainBattleView.HideAllModals();
+            mainBattleView.SetCombatHudVisible(false);
+            mainBattleView.HideUnitHoverTooltip();
+            mainBattleView.ClearBattleLog();
             mainBattleView.SetBattleToast(string.Empty);
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
 
@@ -198,17 +215,21 @@ namespace StarGrid.UI
                     break;
 
                 case StageState.Win:
+                    _pendingNextStageAfterResultModal = false;
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
                     mainBattleView.ShowResultModal(
                         true,
-                        $"已击破【九重齿轮主脑】并完成全部 {_config.TotalStages} 关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}");
+                        $"已击破【九重齿轮主脑】并完成全部 {_config.TotalStages} 关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}",
+                        "重新开始");
                     break;
 
                 case StageState.GameOver:
+                    _pendingNextStageAfterResultModal = false;
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
                     mainBattleView.ShowResultModal(
                         false,
-                        $"在第 {_stageManager.CurrentStageIndex} 关战败。\n点击“重新开始”再次挑战。");
+                        $"在第 {_stageManager.CurrentStageIndex} 关战败。\n点击“重新开始”再次挑战，或返回主界面。",
+                        "重新开始");
                     break;
             }
         }
@@ -216,21 +237,27 @@ namespace StarGrid.UI
         private void PrepareStage(int stageIndex)
         {
             _isBattlePlaying = false;
+            _skipRequested = false;
+            _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
+            _displayedOverloadStacks = 0;
 
             _playerFormationStorage.UnlockFormation();
 
             RebuildPlayerUnitsFromFormation();
             BuildEnemyUnitsForStage(stageIndex);
+            _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
 
             mainBattleView.SetBattleReplayMode(false);
+            mainBattleView.SetCombatHudVisible(false);
+            mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearAllActingHighlights();
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
-            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _bossPhaseController?.CurrentPhase, 0));
-            mainBattleView.UpdateHeaderStatus(stageIndex, 0, _bossPhaseController?.CurrentPhase);
+            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, 0));
+            mainBattleView.UpdateHeaderStatus(stageIndex, 0, _displayedBossPhase);
             mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：可点击“布阵”调整站位，或直接开始战斗");
             RefreshPrimaryButtonsState();
         }
@@ -242,16 +269,27 @@ namespace StarGrid.UI
                 return;
             }
 
+            CaptureDeployBackupSnapshot();
             _selectedRosterUnitId = null;
+            mainBattleView.HideUnitHoverTooltip();
             mainBattleView.SetDeployModalVisible(true);
             RefreshDeployModalView();
         }
 
         private void HandleDeployConfirmRequested()
         {
+            _deployBackupSnapshot.Clear();
             _selectedRosterUnitId = null;
             mainBattleView.SetDeployModalVisible(false);
             RefreshPrimaryButtonsState();
+        }
+
+        private void HandleDeployExitRequested()
+        {
+            RestoreDeployBackupSnapshot();
+            _selectedRosterUnitId = null;
+            mainBattleView.SetDeployModalVisible(false);
+            SyncAfterFormationEdited();
         }
 
         private void HandleRosterUnitClicked(string unitId)
@@ -359,7 +397,10 @@ namespace StarGrid.UI
             }
 
             _isBattlePlaying = true;
+            _skipRequested = false;
             mainBattleView.HideAllModals();
+            mainBattleView.HideUnitHoverTooltip();
+            mainBattleView.ClearBattleLog();
             mainBattleView.SetPrimaryButtonsInteractable(false, false);
 
             _playerFormation.LockFormation();
@@ -370,25 +411,31 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
             mainBattleView.SetBattleReplayMode(true);
+            mainBattleView.SetCombatHudVisible(true);
 
-            var preBattlePlayerSpeed = MainBattleView.SumAliveSpeed(_playerUnits);
-            var preBattleEnemySpeed = MainBattleView.SumAliveSpeed(_enemyUnits);
-            var unitSpeedByKey = CaptureInitialUnitSpeeds();
+            int preBattlePlayerSpeed = MainBattleView.SumAliveSpeed(_playerUnits);
+            int preBattleEnemySpeed = MainBattleView.SumAliveSpeed(_enemyUnits);
+            Dictionary<(TeamSide, int), int> unitSpeedByKey = CaptureInitialUnitSpeeds();
+            List<CombatTurnQueueView.QueueUnitEntry> initialPlayerQueue = BuildQueueEntries(_playerUnits);
+            List<CombatTurnQueueView.QueueUnitEntry> initialEnemyQueue = BuildQueueEntries(_enemyUnits);
 
-            var phaseTransitionsByActionIndex = new Dictionary<int, BossPhaseTransition>();
-            var overloadEventsByRound = new Dictionary<int, List<OverloadTickEvent>>();
-
-            BattleResult result = SimulateCurrentStageBattle(
-                phaseTransitionsByActionIndex,
-                overloadEventsByRound);
+            BattleResult result = SimulateCurrentStageBattle();
 
             _playbackRoutine = StartCoroutine(PlayBattleRoutine(
                 result,
                 preBattlePlayerSpeed,
                 preBattleEnemySpeed,
                 unitSpeedByKey,
-                phaseTransitionsByActionIndex,
-                overloadEventsByRound));
+                initialPlayerQueue,
+                initialEnemyQueue));
+        }
+
+        private void HandleSkipBattleRequested()
+        {
+            if (_isBattlePlaying)
+            {
+                _skipRequested = true;
+            }
         }
 
         private void HandleBuffChoiceSelected(string buffId)
@@ -405,26 +452,123 @@ namespace StarGrid.UI
             _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
         }
 
-        private void HandleRestartRequested()
+        private void HandleBuffDraftCloseRequested()
+        {
+            mainBattleView.HideBuffDraftModal();
+            TryRecruitNewRosterUnit(_stageManager.CurrentStageIndex);
+            _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+        }
+
+        private void HandleResultPrimaryActionRequested()
+        {
+            if (_pendingNextStageAfterResultModal)
+            {
+                _pendingNextStageAfterResultModal = false;
+                mainBattleView.HideAllModals();
+                OpenPostStageBuffChoice(_stageManager.CurrentStageIndex);
+                return;
+            }
+
+            StartNewRun();
+        }
+
+        private void HandleResultReturnMainRequested()
         {
             StartNewRun();
         }
 
-        private BattleResult SimulateCurrentStageBattle(
-            Dictionary<int, BossPhaseTransition> phaseTransitionsByActionIndex,
-            Dictionary<int, List<OverloadTickEvent>> overloadEventsByRound)
+        private void HandleSlotHovered(UnitSlotView slotView, Vector2 screenPosition)
+        {
+            if (slotView == null || slotView.BoundUnit == null || mainBattleView == null)
+            {
+                return;
+            }
+
+            ICharacterBase unit = slotView.BoundUnit;
+            string rowName = FormatColumnName(unit.Col);
+            string title = $"{unit.InstanceId} ({UnitSlotView.FormatRoleShortName(unit.RoleType)}) · {rowName} #{unit.SlotIndex}";
+            string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
+
+            var buffLines = new List<string>();
+            if (unit.TeamSide == TeamSide.Player && _buffSystem != null)
+            {
+                IReadOnlyDictionary<int, string> snapshot = _playerFormation != null
+                    ? _playerFormation.GetDeployedSnapshot()
+                    : null;
+                IReadOnlyList<BuffStackSummary> summaries = _buffSystem.GetApplicableBuffSummariesForUnit(unit, snapshot, _config.Rows);
+                for (int i = 0; i < summaries.Count; i++)
+                {
+                    BuffStackSummary s = summaries[i];
+                    string stackTag = s.Definition.MaxStacks > 0
+                        ? $"({s.Stacks}/{s.Definition.MaxStacks})"
+                        : $"(x{s.Stacks})";
+                    buffLines.Add($"{s.Definition.DisplayName} {stackTag}：{s.Definition.Description}");
+                }
+
+                if (_battleBuffRuntime != null)
+                {
+                    int fervorStacks = _battleBuffRuntime.GetUnitFervorStacks(unit.InstanceId);
+                    if (fervorStacks > 0)
+                    {
+                        buffLines.Add($"本场战意叠层：x{fervorStacks}");
+                    }
+                }
+
+                if (_displayedOverloadStacks > 0)
+                {
+                    buffLines.Add($"[Debuff] Boss 过载 x{_displayedOverloadStacks}：每回合承受 {5 * _displayedOverloadStacks}% 最大生命跳伤");
+                }
+            }
+            else if (unit.TeamSide == TeamSide.Enemy && _currentBoss != null && ReferenceEquals(unit, _currentBoss))
+            {
+                IReadOnlyList<string> bossStatuses = BuildEnemyStatusList(_stageManager.CurrentStageIndex, _displayedBossPhase, _displayedOverloadStacks);
+                for (int i = 0; i < bossStatuses.Count; i++)
+                {
+                    buffLines.Add(bossStatuses[i]);
+                }
+            }
+
+            mainBattleView.ShowUnitHoverTooltip(title, statsLine, buffLines, screenPosition);
+        }
+
+        private void HandleSlotHoverExited(UnitSlotView slotView)
+        {
+            mainBattleView?.HideUnitHoverTooltip();
+        }
+
+        private BattleResult SimulateCurrentStageBattle()
         {
             BattlePipeline pipeline = null;
             IDamageCalculator damageCalculator = _bossPhaseController != null
                 ? (IDamageCalculator)new BossStageDamageCalculator(_currentBoss, _bossPhaseController, () => pipeline.CurrentRound)
                 : new DefaultDamageCalculator();
 
-            pipeline = new BattlePipeline(_config, new RowPriorityTargetSelector(_config), damageCalculator);
+            pipeline = new BattlePipeline(
+                _config,
+                new RowPriorityTargetSelector(_config),
+                damageCalculator,
+                _battleBuffRuntime);
 
-            int recordedActionCount = 0;
             Action<BossPhaseTransition> onPhaseChanged = transition =>
             {
-                phaseTransitionsByActionIndex[recordedActionCount] = transition;
+                pipeline.RecordExternalEvent(new BattleCombatEvent(
+                    roundIndex: pipeline.CurrentRound,
+                    turnIndex: 0,
+                    firstMover: pipeline.FirstMover,
+                    eventKind: CombatEventKind.BossPhaseChanged,
+                    attackerSide: TeamSide.Enemy,
+                    attackerId: BossUnitId,
+                    attackerSlot: _currentBoss != null ? _currentBoss.SlotIndex : 0,
+                    targetSide: TeamSide.Enemy,
+                    targetId: BossUnitId,
+                    targetSlot: _currentBoss != null ? _currentBoss.SlotIndex : 0,
+                    rawAmount: transition.HpPercent,
+                    finalAmount: (int)transition.To,
+                    remainingHp: _currentBoss != null ? _currentBoss.CurrentHp : 0,
+                    maxHp: _currentBoss != null ? _currentBoss.MaxHp : 0,
+                    triggerTags: new[] { transition.To == BossPhase.Phase2 ? "相位偏移" : "过载" },
+                    overloadStacks: _bossPhaseController != null ? _bossPhaseController.OverloadStacks : 0,
+                    detailText: BuildBossTransitionMessage(transition)));
             };
 
             if (_bossPhaseController != null)
@@ -434,7 +578,6 @@ namespace StarGrid.UI
 
             Action<BattleActionRecord> onActionExecuted = _ =>
             {
-                recordedActionCount++;
                 _bossPhaseController?.EvaluatePhase();
             };
 
@@ -458,7 +601,6 @@ namespace StarGrid.UI
                         && _bossPhaseController.CurrentPhase == BossPhase.Phase3)
                     {
                         int stacks = _bossPhaseController.AdvanceOverloadStack();
-                        var roundTicks = new List<OverloadTickEvent>();
 
                         for (int i = 0; i < _playerUnits.Count; i++)
                         {
@@ -470,20 +612,45 @@ namespace StarGrid.UI
 
                             int tickDamage = _bossPhaseController.ComputeOverloadTickDamage(playerUnit);
                             int actual = playerUnit.TakeDamage(tickDamage);
-                            roundTicks.Add(new OverloadTickEvent
-                            {
-                                RoundIndex = pipeline.CurrentRound,
-                                OverloadStacks = stacks,
-                                TargetSlot = playerUnit.SlotIndex,
-                                ActualDamage = actual,
-                                TargetRemainingHp = playerUnit.CurrentHp,
-                                TargetDefeated = !playerUnit.IsAlive
-                            });
-                        }
+                            pipeline.RecordExternalEvent(new BattleCombatEvent(
+                                roundIndex: pipeline.CurrentRound,
+                                turnIndex: 0,
+                                firstMover: pipeline.FirstMover,
+                                eventKind: CombatEventKind.OverloadTick,
+                                attackerSide: TeamSide.Enemy,
+                                attackerId: BossUnitId,
+                                attackerSlot: _currentBoss.SlotIndex,
+                                targetSide: TeamSide.Player,
+                                targetId: playerUnit.InstanceId,
+                                targetSlot: playerUnit.SlotIndex,
+                                rawAmount: tickDamage,
+                                finalAmount: actual,
+                                remainingHp: playerUnit.CurrentHp,
+                                maxHp: playerUnit.MaxHp,
+                                triggerTags: new[] { "过载" },
+                                overloadStacks: stacks,
+                                detailText: $"过载 x{stacks}"));
 
-                        if (roundTicks.Count > 0)
-                        {
-                            overloadEventsByRound[pipeline.CurrentRound] = roundTicks;
+                            if (!playerUnit.IsAlive)
+                            {
+                                pipeline.RecordExternalEvent(new BattleCombatEvent(
+                                    roundIndex: pipeline.CurrentRound,
+                                    turnIndex: 0,
+                                    firstMover: pipeline.FirstMover,
+                                    eventKind: CombatEventKind.UnitDefeated,
+                                    attackerSide: TeamSide.Enemy,
+                                    attackerId: BossUnitId,
+                                    attackerSlot: _currentBoss.SlotIndex,
+                                    targetSide: TeamSide.Player,
+                                    targetId: playerUnit.InstanceId,
+                                    targetSlot: playerUnit.SlotIndex,
+                                    rawAmount: tickDamage,
+                                    finalAmount: actual,
+                                    remainingHp: 0,
+                                    maxHp: playerUnit.MaxHp,
+                                    triggerTags: new[] { "过载" },
+                                    overloadStacks: stacks));
+                            }
                         }
                     }
                 }
@@ -500,193 +667,263 @@ namespace StarGrid.UI
             }
         }
 
-        private sealed class PlaybackState
-        {
-            public int PlayerSpeedSum;
-            public int EnemySpeedSum;
-            public BossPhase? DisplayedBossPhase;
-            public int DisplayedOverloadStacks;
-        }
-
         private IEnumerator PlayBattleRoutine(
             BattleResult result,
             int playerSpeedSum,
             int enemySpeedSum,
             Dictionary<(TeamSide, int), int> unitSpeedByKey,
-            Dictionary<int, BossPhaseTransition> phaseTransitionsByActionIndex,
-            Dictionary<int, List<OverloadTickEvent>> overloadEventsByRound)
+            List<CombatTurnQueueView.QueueUnitEntry> alivePlayerQueue,
+            List<CombatTurnQueueView.QueueUnitEntry> aliveEnemyQueue)
         {
             int stageIndex = _stageManager.CurrentStageIndex;
-            var state = new PlaybackState
-            {
-                PlayerSpeedSum = playerSpeedSum,
-                EnemySpeedSum = enemySpeedSum,
-                DisplayedBossPhase = _currentBoss != null ? (BossPhase?)BossPhase.Phase1 : null,
-                DisplayedOverloadStacks = 0
-            };
-            int lastRound = 0;
+            _displayedBossPhase = _currentBoss != null ? (BossPhase?)BossPhase.Phase1 : null;
+            _displayedOverloadStacks = 0;
 
-            mainBattleView.UpdateSpeedAndFirstMover(state.PlayerSpeedSum, state.EnemySpeedSum);
+            mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
+            mainBattleView.UpdateCombatTurnQueue(0, result.FirstMover, alivePlayerQueue, aliveEnemyQueue);
             mainBattleView.SetBattleToast(result.FirstMover == TeamSide.Player
                 ? "战斗开始！我方速度占优，获得先手！"
                 : "战斗开始！敌方速度占优，敌方先手！");
 
-            yield return new WaitForSeconds(actionIntervalDuration);
-
-            for (int i = 0; i < result.ActionLog.Count; i++)
+            if (!_skipRequested)
             {
-                BattleActionRecord record = result.ActionLog[i];
-
-                if (lastRound > 0 && record.RoundIndex != lastRound)
-                {
-                    yield return PlayOverloadTicksForRound(
-                        lastRound,
-                        overloadEventsByRound,
-                        unitSpeedByKey,
-                        state,
-                        stageIndex);
-                }
-
-                lastRound = record.RoundIndex;
-                mainBattleView.UpdateHeaderStatus(stageIndex, record.RoundIndex, state.DisplayedBossPhase);
-
-                TeamSide targetTeam = record.ActorTeam == TeamSide.Player ? TeamSide.Enemy : TeamSide.Player;
-                UnitSlotView actorSlot = mainBattleView.GetMainSlotView(record.ActorTeam, record.ActorSlot);
-                UnitSlotView targetSlot = mainBattleView.GetMainSlotView(targetTeam, record.TargetSlot);
-
-                mainBattleView.ClearAllActingHighlights();
-                if (actorSlot != null)
-                {
-                    actorSlot.SetActingHighlight(true);
-                }
-
-                yield return new WaitForSeconds(actionHighlightDuration);
-
-                if (targetSlot != null)
-                {
-                    string customLabel = record.ActualDamage == 0
-                        && state.DisplayedBossPhase == BossPhase.Phase2
-                        && targetTeam == TeamSide.Enemy
-                        && _currentBoss != null
-                        && record.TargetSlot == _currentBoss.SlotIndex
-                        && record.RoundIndex % 2 == 0
-                            ? "相位偏移"
-                            : null;
-
-                    targetSlot.PlayHitFeedback(
-                        record.ActualDamage,
-                        record.TargetRemainingHp,
-                        record.TargetDefeated,
-                        customLabel);
-                }
-
-                if (record.TargetDefeated && unitSpeedByKey.TryGetValue((targetTeam, record.TargetSlot), out int lostSpeed))
-                {
-                    unitSpeedByKey.Remove((targetTeam, record.TargetSlot));
-                    if (targetTeam == TeamSide.Player)
-                    {
-                        state.PlayerSpeedSum = Mathf.Max(0, state.PlayerSpeedSum - lostSpeed);
-                    }
-                    else
-                    {
-                        state.EnemySpeedSum = Mathf.Max(0, state.EnemySpeedSum - lostSpeed);
-                    }
-
-                    mainBattleView.UpdateSpeedAndFirstMover(state.PlayerSpeedSum, state.EnemySpeedSum);
-                }
-
-                int actionNumber = i + 1;
-                if (phaseTransitionsByActionIndex.TryGetValue(actionNumber, out BossPhaseTransition transition))
-                {
-                    state.DisplayedBossPhase = transition.To;
-                    mainBattleView.UpdateHeaderStatus(stageIndex, record.RoundIndex, state.DisplayedBossPhase);
-                    mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, state.DisplayedBossPhase, state.DisplayedOverloadStacks));
-                    mainBattleView.SetBattleToast(BuildBossTransitionMessage(transition));
-                    yield return new WaitForSeconds(phaseToastDuration);
-                }
-
-                if (actorSlot != null)
-                {
-                    actorSlot.SetActingHighlight(false);
-                }
-
                 yield return new WaitForSeconds(actionIntervalDuration);
             }
 
-            if (lastRound > 0)
+            IReadOnlyList<BattleCombatEvent> events = result.CombatEvents;
+            for (int i = 0; i < events.Count; i++)
             {
-                yield return PlayOverloadTicksForRound(
-                    lastRound,
-                    overloadEventsByRound,
-                    unitSpeedByKey,
-                    state,
-                    stageIndex);
+                BattleCombatEvent e = events[i];
+                mainBattleView.AppendBattleLogEvent(e);
+
+                if (_skipRequested)
+                {
+                    continue;
+                }
+
+                mainBattleView.UpdateHeaderStatus(stageIndex, e.RoundIndex, _displayedBossPhase);
+
+                switch (e.EventKind)
+                {
+                    case CombatEventKind.Heal:
+                    {
+                        UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+                        if (targetSlot != null)
+                        {
+                            string tag = e.TriggerTags.Count > 0 ? e.TriggerTags[0] : "续航";
+                            targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag);
+                        }
+
+                        yield return new WaitForSeconds(actionHighlightDuration * 0.8f);
+                        break;
+                    }
+
+                    case CombatEventKind.Attack:
+                    case CombatEventKind.ZeroDamage:
+                    {
+                        UnitSlotView actorSlot = mainBattleView.GetMainSlotView(e.AttackerSide, e.AttackerSlot);
+                        UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+
+                        mainBattleView.ClearAllActingHighlights();
+                        mainBattleView.UpdateCombatTurnQueue(
+                            e.RoundIndex,
+                            e.FirstMover,
+                            alivePlayerQueue,
+                            aliveEnemyQueue,
+                            e.AttackerSide,
+                            e.AttackerSlot);
+
+                        if (actorSlot != null)
+                        {
+                            actorSlot.SetActingHighlight(true);
+                        }
+
+                        if (targetSlot != null)
+                        {
+                            targetSlot.SetTargetHighlight(true);
+                        }
+
+                        yield return new WaitForSeconds(actionHighlightDuration);
+
+                        if (targetSlot != null)
+                        {
+                            bool isBossPhaseDodge = e.EventKind == CombatEventKind.ZeroDamage
+                                && _displayedBossPhase == BossPhase.Phase2
+                                && e.TargetSide == TeamSide.Enemy
+                                && _currentBoss != null
+                                && e.TargetSlot == _currentBoss.SlotIndex
+                                && e.RoundIndex % 2 == 0;
+
+                            string customLabel = isBossPhaseDodge ? "相位偏移" : null;
+                            if (customLabel == null && e.TriggerTags.Count > 0)
+                            {
+                                string tagPrefix = string.Join("/", e.TriggerTags);
+                                customLabel = e.FinalAmount > 0
+                                    ? $"-{e.FinalAmount} [{tagPrefix}]"
+                                    : $"0 格挡 [{tagPrefix}]";
+                            }
+
+                            FloatingFeedbackKind kind = e.EventKind == CombatEventKind.ZeroDamage
+                                ? FloatingFeedbackKind.ZeroDamage
+                                : FloatingFeedbackKind.NormalDamage;
+
+                            targetSlot.PlayHitFeedback(
+                                e.FinalAmount,
+                                e.RemainingHp,
+                                e.RemainingHp <= 0,
+                                customLabel,
+                                kind);
+                        }
+
+                        if (actorSlot != null)
+                        {
+                            actorSlot.SetActingHighlight(false);
+                        }
+
+                        if (targetSlot != null)
+                        {
+                            targetSlot.SetTargetHighlight(false);
+                        }
+
+                        yield return new WaitForSeconds(actionIntervalDuration);
+                        break;
+                    }
+
+                    case CombatEventKind.BuffTriggered:
+                    {
+                        UnitSlotView slot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+                        if (slot != null && !string.IsNullOrEmpty(e.DetailText))
+                        {
+                            slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
+                        }
+
+                        break;
+                    }
+
+                    case CombatEventKind.BossPhaseChanged:
+                    {
+                        _displayedBossPhase = (BossPhase)e.FinalAmount;
+                        mainBattleView.UpdateHeaderStatus(stageIndex, e.RoundIndex, _displayedBossPhase);
+                        mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, _displayedOverloadStacks));
+                        mainBattleView.SetBattleToast(e.DetailText);
+
+                        if (_currentBoss != null)
+                        {
+                            UnitSlotView bossSlot = mainBattleView.GetMainSlotView(TeamSide.Enemy, _currentBoss.SlotIndex);
+                            bossSlot?.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
+                        }
+
+                        yield return new WaitForSeconds(phaseToastDuration);
+                        break;
+                    }
+
+                    case CombatEventKind.OverloadTick:
+                    {
+                        if (_displayedOverloadStacks != e.OverloadStacks)
+                        {
+                            _displayedOverloadStacks = e.OverloadStacks;
+                            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, _displayedOverloadStacks));
+                            mainBattleView.SetBattleToast($"Boss【过载】第 {_displayedOverloadStacks} 层触发，对我方全体造成跳伤！");
+                        }
+
+                        UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+                        if (targetSlot != null)
+                        {
+                            targetSlot.PlayHitFeedback(
+                                e.FinalAmount,
+                                e.RemainingHp,
+                                e.RemainingHp <= 0,
+                                $"过载 x{e.OverloadStacks} -{e.FinalAmount}",
+                                FloatingFeedbackKind.BossPhaseOrOverload);
+                        }
+
+                        yield return new WaitForSeconds(actionHighlightDuration * 0.6f);
+                        break;
+                    }
+
+                    case CombatEventKind.UnitDefeated:
+                    {
+                        RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);
+                        if (unitSpeedByKey.TryGetValue((e.TargetSide, e.TargetSlot), out int lostSpeed))
+                        {
+                            unitSpeedByKey.Remove((e.TargetSide, e.TargetSlot));
+                            if (e.TargetSide == TeamSide.Player)
+                            {
+                                playerSpeedSum = Mathf.Max(0, playerSpeedSum - lostSpeed);
+                            }
+                            else
+                            {
+                                enemySpeedSum = Mathf.Max(0, enemySpeedSum - lostSpeed);
+                            }
+
+                            mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
+                        }
+
+                        mainBattleView.UpdateCombatTurnQueue(
+                            e.RoundIndex,
+                            e.FirstMover,
+                            alivePlayerQueue,
+                            aliveEnemyQueue);
+                        break;
+                    }
+                }
             }
 
+            // 同步所有单位最终状态（兼容跳过按钮）
+            SyncAllSlotsToFinalState();
             mainBattleView.ClearAllActingHighlights();
             mainBattleView.SetBattleReplayMode(false);
+            mainBattleView.SetCombatHudVisible(false);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
 
             _playbackRoutine = null;
             _isBattlePlaying = false;
+            _skipRequested = false;
 
             HandleBattlePlaybackFinished(result);
         }
 
-        private IEnumerator PlayOverloadTicksForRound(
-            int roundIndex,
-            Dictionary<int, List<OverloadTickEvent>> overloadEventsByRound,
-            Dictionary<(TeamSide, int), int> unitSpeedByKey,
-            PlaybackState state,
-            int stageIndex)
+        private void SyncAllSlotsToFinalState()
         {
-            if (!overloadEventsByRound.TryGetValue(roundIndex, out List<OverloadTickEvent> ticks) || ticks.Count == 0)
+            for (int i = 0; i < _playerUnits.Count; i++)
             {
-                yield break;
+                ICharacterBase u = _playerUnits[i];
+                UnitSlotView slot = mainBattleView.GetMainSlotView(TeamSide.Player, u.SlotIndex);
+                slot?.SyncFromBoundUnit();
             }
 
-            overloadEventsByRound.Remove(roundIndex);
-            state.DisplayedOverloadStacks = ticks[0].OverloadStacks;
-            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, state.DisplayedBossPhase, state.DisplayedOverloadStacks));
-            mainBattleView.SetBattleToast($"Boss【过载】第 {state.DisplayedOverloadStacks} 层触发，对我方全体造成跳伤！");
-
-            for (int i = 0; i < ticks.Count; i++)
+            for (int i = 0; i < _enemyUnits.Count; i++)
             {
-                OverloadTickEvent tick = ticks[i];
-                UnitSlotView slot = mainBattleView.GetMainSlotView(TeamSide.Player, tick.TargetSlot);
-                if (slot != null)
-                {
-                    slot.PlayHitFeedback(
-                        tick.ActualDamage,
-                        tick.TargetRemainingHp,
-                        tick.TargetDefeated,
-                        $"过载 -{tick.ActualDamage}");
-                }
-
-                if (tick.TargetDefeated && unitSpeedByKey.TryGetValue((TeamSide.Player, tick.TargetSlot), out int lostSpeed))
-                {
-                    unitSpeedByKey.Remove((TeamSide.Player, tick.TargetSlot));
-                    state.PlayerSpeedSum = Mathf.Max(0, state.PlayerSpeedSum - lostSpeed);
-                    mainBattleView.UpdateSpeedAndFirstMover(state.PlayerSpeedSum, state.EnemySpeedSum);
-                }
+                ICharacterBase u = _enemyUnits[i];
+                UnitSlotView slot = mainBattleView.GetMainSlotView(TeamSide.Enemy, u.SlotIndex);
+                slot?.SyncFromBoundUnit();
             }
-
-            yield return new WaitForSeconds(phaseToastDuration);
         }
 
         private void HandleBattlePlaybackFinished(BattleResult result)
         {
+            mainBattleView.SetBattleToast(string.Empty);
             int stageIndex = _stageManager.CurrentStageIndex;
 
             if (result.Outcome == BattleOutcome.PlayerWin && stageIndex < _config.TotalStages)
             {
-                IReadOnlyList<BuffDefinition> choices = _buffSystem.RollChoices(3);
-                mainBattleView.SetBattleToast($"第 {stageIndex} 关胜利！请选择 1 项永久强化 Buff");
-                mainBattleView.ShowBuffDraftModal(stageIndex, choices);
+                _pendingNextStageAfterResultModal = true;
+                mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                mainBattleView.ShowResultModal(
+                    true,
+                    $"已通过第 {stageIndex} 关。\n点击“下一关”选择 1 项永久 Buff。",
+                    "下一关");
                 return;
             }
 
             _stageManager.AdvanceAfterBattle(result.Outcome);
+        }
+
+        private void OpenPostStageBuffChoice(int clearedStageIndex)
+        {
+            IReadOnlyList<BuffDefinition> choices = _buffSystem.RollChoices(3);
+            mainBattleView.SetBattleToast($"第 {clearedStageIndex} 关胜利！请选择 1 项永久强化 Buff");
+            mainBattleView.ShowBuffDraftModal(clearedStageIndex, choices, _buffSystem.GetStackCount);
         }
 
         private void SyncAfterFormationEdited()
@@ -705,6 +942,7 @@ namespace StarGrid.UI
                 return;
             }
 
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
             mainBattleView.RenderDeployRoster(
                 _draftService.Roster,
                 _playerFormation.GetDeployedSnapshot(),
@@ -719,12 +957,44 @@ namespace StarGrid.UI
             mainBattleView.SetPrimaryButtonsInteractable(canDeploy, canStart);
         }
 
+        private void CaptureDeployBackupSnapshot()
+        {
+            _deployBackupSnapshot.Clear();
+            IReadOnlyDictionary<int, string> current = _playerFormation.GetDeployedSnapshot();
+            foreach (KeyValuePair<int, string> kvp in current)
+            {
+                _deployBackupSnapshot[kvp.Key] = kvp.Value;
+            }
+        }
+
+        private void RestoreDeployBackupSnapshot()
+        {
+            if (_playerFormation == null || _playerFormationStorage.IsLocked)
+            {
+                return;
+            }
+
+            IReadOnlyDictionary<int, string> current = _playerFormation.GetDeployedSnapshot();
+            var slotsToClear = new List<int>(current.Keys);
+            for (int i = 0; i < slotsToClear.Count; i++)
+            {
+                _playerFormation.TryRemove(slotsToClear[i]);
+            }
+
+            foreach (KeyValuePair<int, string> kvp in _deployBackupSnapshot)
+            {
+                _playerFormation.TryDeploy(kvp.Value, kvp.Key);
+            }
+
+            _deployBackupSnapshot.Clear();
+        }
+
         private void RebuildPlayerUnitsFromFormation()
         {
             CleanupUnitList(_playerUnits);
 
             IReadOnlyDictionary<int, string> snapshot = _playerFormation.GetDeployedSnapshot();
-            var rosterMap = BuildRosterLookup();
+            Dictionary<string, UnitTemplate> rosterMap = BuildRosterLookup();
 
             foreach (KeyValuePair<int, string> entry in snapshot)
             {
@@ -733,11 +1003,11 @@ namespace StarGrid.UI
                     continue;
                 }
 
-                StatBonus bonus = _buffSystem.ComputeUnitBonus(entry.Key, snapshot, _config.Cols);
-                int maxHp = Math.Max(1, (int)Math.Round(template.MaxHp * (1.0 + bonus.MaxHpPercent), MidpointRounding.AwayFromZero));
-                int attack = Math.Max(0, template.Attack + bonus.AttackFlat);
+                StatBonus bonus = _buffSystem.ComputeUnitBonus(entry.Key, snapshot, _config.Rows);
+                int maxHp = Math.Max(1, (int)Math.Round(template.MaxHp * (1.0 + bonus.MaxHpPercent), MidpointRounding.AwayFromZero) + bonus.MaxHpFlat);
+                int attack = Math.Max(0, (int)Math.Round(template.Attack * (1.0 + bonus.AttackPercent), MidpointRounding.AwayFromZero) + bonus.AttackFlat);
                 int defense = Math.Max(0, template.Defense + bonus.DefenseFlat);
-                int speed = Math.Max(0, (int)Math.Round(template.Speed * (1.0 + bonus.SpeedPercent), MidpointRounding.AwayFromZero));
+                int speed = Math.Max(0, (int)Math.Round(template.Speed * (1.0 + bonus.SpeedPercent), MidpointRounding.AwayFromZero) + bonus.SpeedFlat);
 
                 ICharacterBase unit = new CharacterBase(
                     roleType: template.RoleType,
@@ -776,9 +1046,9 @@ namespace StarGrid.UI
                     break;
 
                 default:
-                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 1, _random, "S3_核心护盾A", 165, 21, 14, 9));
-                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 3, _random, "S3_核心护盾B", 165, 21, 14, 9));
-                    _currentBoss = new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 5, _random, BossUnitId, 460, 34, 14, 15);
+                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 1, _random, "S3_核心护盾A", 165, 21, 12, 9));
+                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 3, _random, "S3_核心护盾B", 165, 21, 12, 9));
+                    _currentBoss = new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 5, _random, BossUnitId, 460, 34, 12, 15);
                     _enemyUnits.Add(_currentBoss);
                     _bossPhaseController = new BossPhaseController(_currentBoss);
                     break;
@@ -851,6 +1121,38 @@ namespace StarGrid.UI
             return map;
         }
 
+        private static List<CombatTurnQueueView.QueueUnitEntry> BuildQueueEntries(List<ICharacterBase> units)
+        {
+            var alive = new List<ICharacterBase>(units.Count);
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (units[i] != null && units[i].IsAlive)
+                {
+                    alive.Add(units[i]);
+                }
+            }
+
+            alive.Sort((a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
+            var entries = new List<CombatTurnQueueView.QueueUnitEntry>(alive.Count);
+            for (int i = 0; i < alive.Count; i++)
+            {
+                entries.Add(new CombatTurnQueueView.QueueUnitEntry(alive[i].SlotIndex, FormatUnitTitle(alive[i])));
+            }
+
+            return entries;
+        }
+
+        private static void RemoveFromQueue(List<CombatTurnQueueView.QueueUnitEntry> queue, int slotIndex)
+        {
+            for (int i = queue.Count - 1; i >= 0; i--)
+            {
+                if (queue[i].SlotIndex == slotIndex)
+                {
+                    queue.RemoveAt(i);
+                }
+            }
+        }
+
         private int FindDeployedSlot(string unitId)
         {
             IReadOnlyDictionary<int, string> snapshot = _playerFormation.GetDeployedSnapshot();
@@ -890,6 +1192,21 @@ namespace StarGrid.UI
             }
 
             units.Clear();
+        }
+
+        private static string FormatColumnName(int col)
+        {
+            switch (col)
+            {
+                case 0:
+                    return "前排";
+                case 1:
+                    return "中排";
+                case 2:
+                    return "后排";
+                default:
+                    return $"列{col}";
+            }
         }
 
         private static string FormatUnitTitle(ICharacterBase unit)
@@ -953,7 +1270,7 @@ namespace StarGrid.UI
 
                 case 2:
                     return "【第 2 关：重甲护卫阵】\n"
-                        + "• 敌方前排双坦克与后排高速输出协同，建议通过“布阵”调整前排承伤与邻接防御加成。\n"
+                        + "• 敌方前排双坦克与后排高速输出协同，建议通过“布阵”调整前排承伤与站位协同 Buff。\n"
                         + "• 胜利奖励：再获 1 项永久 Buff 与 1 名高速援军，迎战第 3 关 Boss。";
 
                 default:
@@ -974,18 +1291,6 @@ namespace StarGrid.UI
                 new UnitTemplate("星灵_破军", RoleType.DPS, 118, 34, 7, 13),
                 new UnitTemplate("星灵_疾风", RoleType.Speedster, 102, 24, 7, 21),
                 new UnitTemplate("星灵_重盾", RoleType.Tank, 185, 19, 16, 8)
-            };
-        }
-
-        private static IReadOnlyList<BuffDefinition> CreateDefaultBuffPool()
-        {
-            return new[]
-            {
-                new BuffDefinition("buff_spd_15", "星轨加速", BuffEffectType.GlobalSpeedPercent, 0.15, "全队速度 +15%"),
-                new BuffDefinition("buff_atk_6", "星辉锋刃", BuffEffectType.GlobalAttackFlat, 6, "全队攻击 +6"),
-                new BuffDefinition("buff_def_4", "星盾矩阵", BuffEffectType.GlobalDefenseFlat, 4, "全队防御 +4"),
-                new BuffDefinition("buff_hp_15", "星核共鸣", BuffEffectType.GlobalMaxHpPercent, 0.15, "全队最大生命 +15%"),
-                new BuffDefinition("buff_adj_def_3", "紧邻协防", BuffEffectType.AdjacentDefenseFlat, 3, "每名上下左右相邻友军提供 +3 防御")
             };
         }
     }
