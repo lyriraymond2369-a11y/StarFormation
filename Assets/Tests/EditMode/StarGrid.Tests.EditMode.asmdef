@@ -3,6 +3,7 @@
     "rootNamespace": "StarGrid.Tests.EditMode",
     "references": [
         "StarGrid.Core",
+        "StarGrid.UI",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
