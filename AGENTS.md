@@ -32,4 +32,9 @@
 - **T06.6** 极简补丁（`UnlockFormation` + `Roster` 关间追加）：**已完成**（`06cb0cf` / `7ef0494`，383/383 通过，2/2 变异捕获）
 - **T07** Canvas 极简几何发光 UI 薄壳（含 MP4 动态背景与 Axure 主界面布局）：**已完成**（`0622446` / `922870b` / `ca8f677`，433/433 通过）
 - **T07.5** 九宫格统一为列主序（`GridCoord` + `CharacterBase.Row/Col` 对齐 UI/Axure 前中后排）：**已完成**（`a9aa563` / `7c5460e`，436/436 通过）
-- **下一步 → 人工 Play 复测 / UI 细节收口**：确认敌方 `5` 优先打我方 `2`、无跳排问题；顺手把 docs 与 UI 放大/去黑底改动提交 Git，再定 T08（扩展 Buff 池/音效/美术等）
+- **T08** 扩充 Buff 池（实际 18 项，注释曾误写 17）与战斗可读性事件：**Core 与单测已完成**（`0aba436` / `1974ed1`，465/465 通过，5/5 变异捕获）；**UI 场景收尾待确认**（`MainBattle.unity` 需人工确认 `Deploy` 青色块已修复及 Console 0 Error 后再提交 `feat(ui)`）
+- **T08.5** 300 局数值平衡诊断报告（定位 80%→40% 根因：Stage 3 `DEF=14` 断崖 + 3 纯 SPD 陷阱 Buff）：**已完成**（`ba54c5b`，`docs/design/T08_Balance_Report.md`）
+- **T09** 关卡/Boss/Buff 只读配置数据化（Schema v1 + JSON 往返）：**已完成**（`fd77528`，22 项单测）
+- **T10** `GameSettings` 设置模型与 `Revive(int hp)` 复活语义契约：**已完成**（`16fce79`，50 项单测；累计 **537/537 全绿**）
+- **T08.6** 方案 3 数值微调 + `17→18` 过时注释修正：**已验收（待 WorkBuddy 提交 Git）**（537/537 全绿，0 Warning/Error；60 局 **70.0%** / 300 局无闪避 **75.0%** / 300 局含 P2 闪避 **63.0%**）
+- **下一步 → 1) WorkBuddy 提交 T08.6（`BuffCatalog.cs` / `DefaultConfigSnapshot.cs` / 2 个测试文件；`GameSessionPresenter.cs` 含未提交 UI 改动，随 `feat(ui)` 一并提交）；2) 人工确认 `Deploy` 青色块已修复并提交 `feat(ui)`（清理 `T08_*.png` / `PlayModeTestRunner.cs`）**
