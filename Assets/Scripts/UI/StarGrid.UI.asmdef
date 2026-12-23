@@ -1,0 +1,18 @@
+{
+    "name": "StarGrid.UI",
+    "rootNamespace": "StarGrid.UI",
+    "references": [
+        "StarGrid.Core",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
