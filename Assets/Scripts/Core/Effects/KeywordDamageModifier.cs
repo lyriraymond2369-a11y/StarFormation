@@ -1,0 +1,350 @@
+using System;
+using StarGrid.Core.Keywords;
+
+namespace StarGrid.Core.Effects
+{
+    /// <summary>
+    /// 4 项核心乘区词条类型枚举。
+    /// </summary>
+    public enum KeywordDamageModifierKind
+    {
+        /// <summary>kw_dmg_up：增加攻击方造成的伤害百分比。</summary>
+        DamageUp = 0,
+
+        /// <summary>kw_dmg_down：降低攻击方造成的伤害百分比。</summary>
+        DamageDown = 1,
+
+        /// <summary>kw_dmg_taken_up：增加受击方受到的伤害百分比。</summary>
+        DamageTakenUp = 2,
+
+        /// <summary>kw_dmg_taken_down：降低受击方受到的伤害百分比。</summary>
+        DamageTakenDown = 3
+    }
+
+    /// <summary>
+    /// 效果修饰器的生效目标作用域。
+    /// </summary>
+    public enum EffectTargetScope
+    {
+        /// <summary>仅对指定 InstanceId 的单个单位生效。</summary>
+        Unit = 0,
+
+        /// <summary>对指定阵营的全部单位生效。</summary>
+        Team = 1,
+
+        /// <summary>对全场所有单位生效。</summary>
+        Global = 2
+    }
+
+    /// <summary>
+    /// 不可变的核心乘区词条伤害修饰器：
+    /// 承载 kw_dmg_up / kw_dmg_down / kw_dmg_taken_up / kw_dmg_taken_down 的真实乘区结算与叠层累加。
+    /// </summary>
+    public sealed class KeywordDamageModifier : IEffectModifier
+    {
+        private readonly KeywordDamageModifierKind _kind;
+        private readonly string _effectId;
+        private readonly string _displayName;
+        private readonly EffectTargetScope _scope;
+        private readonly string _targetUnitId;
+        private readonly TeamSide _targetTeam;
+        private readonly double _percentPerStack;
+        private readonly int _stacks;
+        private readonly int _priority;
+
+        /// <summary>核心词条类型。</summary>
+        public KeywordDamageModifierKind Kind => _kind;
+
+        /// <inheritdoc />
+        public string EffectId => _effectId;
+
+        /// <inheritdoc />
+        public string DisplayName => _displayName;
+
+        /// <inheritdoc />
+        public int Priority => _priority;
+
+        /// <summary>目标作用域（单体 / 阵营 / 全局）。</summary>
+        public EffectTargetScope Scope => _scope;
+
+        /// <summary>单体作用域绑定的单位 InstanceId（非 Unit 作用域时为空串）。</summary>
+        public string TargetUnitId => _targetUnitId;
+
+        /// <summary>阵营作用域绑定的阵营。</summary>
+        public TeamSide TargetTeam => _targetTeam;
+
+        /// <summary>单层百分比幅度（非负小数，如 0.25 表示 25%）。</summary>
+        public double PercentPerStack => _percentPerStack;
+
+        /// <summary>当前叠加层数（>= 1）。</summary>
+        public int Stacks => _stacks;
+
+        /// <summary>总百分比贡献（PercentPerStack * Stacks）。</summary>
+        public double TotalPercent => _percentPerStack * _stacks;
+
+        public KeywordDamageModifier(
+            KeywordDamageModifierKind kind,
+            string targetUnitId,
+            double percentPerStack,
+            int stacks = 1,
+            int priority = 0,
+            KeywordCatalog catalog = null)
+            : this(
+                kind,
+                EffectTargetScope.Unit,
+                targetUnitId,
+                TeamSide.Player,
+                percentPerStack,
+                stacks,
+                priority,
+                catalog)
+        {
+        }
+
+        public KeywordDamageModifier(
+            KeywordDamageModifierKind kind,
+            EffectTargetScope scope,
+            string targetUnitId,
+            TeamSide targetTeam,
+            double percentPerStack,
+            int stacks = 1,
+            int priority = 0,
+            KeywordCatalog catalog = null)
+        {
+            if (!Enum.IsDefined(typeof(KeywordDamageModifierKind), kind))
+            {
+                throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
+            }
+
+            if (!Enum.IsDefined(typeof(EffectTargetScope), scope))
+            {
+                throw new ArgumentOutOfRangeException(nameof(scope), scope, "Invalid EffectTargetScope.");
+            }
+
+            if (scope == EffectTargetScope.Unit && string.IsNullOrWhiteSpace(targetUnitId))
+            {
+                throw new ArgumentException(
+                    "TargetUnitId cannot be null or whitespace when Scope is Unit.",
+                    nameof(targetUnitId));
+            }
+
+            if (double.IsNaN(percentPerStack) || double.IsInfinity(percentPerStack) || percentPerStack < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(percentPerStack),
+                    percentPerStack,
+                    "PercentPerStack must be a non-negative finite number.");
+            }
+
+            if (stacks <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(stacks), stacks, "Stacks must be at least 1.");
+            }
+
+            _kind = kind;
+            _effectId = ToKeywordId(kind);
+            _displayName = ResolveDisplayName(_effectId, kind, catalog ?? KeywordCatalog.Default);
+            _scope = scope;
+            _targetUnitId = scope == EffectTargetScope.Unit ? targetUnitId.Trim() : string.Empty;
+            _targetTeam = targetTeam;
+            _percentPerStack = percentPerStack;
+            _stacks = stacks;
+            _priority = priority;
+        }
+
+        /// <summary>返回叠层增加后的新不可变修饰器实例。</summary>
+        public KeywordDamageModifier WithAddedStacks(int additionalStacks)
+        {
+            if (additionalStacks <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(additionalStacks),
+                    additionalStacks,
+                    "AdditionalStacks must be positive.");
+            }
+
+            return new KeywordDamageModifier(
+                _kind,
+                _scope,
+                _targetUnitId,
+                _targetTeam,
+                _percentPerStack,
+                checked(_stacks + additionalStacks),
+                _priority);
+        }
+
+        /// <inheritdoc />
+        public bool AppliesTo(DamageModifierContext context)
+        {
+            if (context == null)
+            {
+                return false;
+            }
+
+            ICharacterBase relevantUnit = IsOutgoingKind(_kind) ? context.Attacker : context.Defender;
+            if (relevantUnit == null)
+            {
+                return false;
+            }
+
+            switch (_scope)
+            {
+                case EffectTargetScope.Unit:
+                    return StringComparer.Ordinal.Equals(relevantUnit.InstanceId, _targetUnitId);
+                case EffectTargetScope.Team:
+                    return relevantUnit.TeamSide == _targetTeam;
+                case EffectTargetScope.Global:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <inheritdoc />
+        public void Apply(DamageModifierContext context)
+        {
+            if (context == null || !AppliesTo(context))
+            {
+                return;
+            }
+
+            double contribution = TotalPercent;
+            switch (_kind)
+            {
+                case KeywordDamageModifierKind.DamageUp:
+                    context.AddDamageUpPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.DamageDown:
+                    context.AddDamageDownPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.DamageTakenUp:
+                    context.AddDamageTakenUpPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.DamageTakenDown:
+                    context.AddDamageTakenDownPercent(contribution, _displayName);
+                    break;
+            }
+        }
+
+        /// <summary>创建单体「伤害提升」(kw_dmg_up) 修饰器。</summary>
+        public static KeywordDamageModifier DamageUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DamageUp, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「伤害降低」(kw_dmg_down) 修饰器。</summary>
+        public static KeywordDamageModifier DamageDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DamageDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「受伤提升」(kw_dmg_taken_up) 修饰器。</summary>
+        public static KeywordDamageModifier DamageTakenUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DamageTakenUp, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「受伤降低」(kw_dmg_taken_down) 修饰器。</summary>
+        public static KeywordDamageModifier DamageTakenDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DamageTakenDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>按词条 ID（kw_dmg_up / kw_dmg_down / kw_dmg_taken_up / kw_dmg_taken_down）创建单体修饰器。</summary>
+        public static KeywordDamageModifier FromKeywordId(
+            string keywordId,
+            string unitInstanceId,
+            double percentPerStack,
+            int stacks = 1,
+            int priority = 0,
+            KeywordCatalog catalog = null)
+        {
+            if (string.IsNullOrWhiteSpace(keywordId))
+            {
+                throw new ArgumentException("KeywordId cannot be null or whitespace.", nameof(keywordId));
+            }
+
+            if (!TryParseKind(keywordId.Trim(), out KeywordDamageModifierKind kind))
+            {
+                throw new ArgumentException($"Unsupported damage modifier keywordId '{keywordId}'.", nameof(keywordId));
+            }
+
+            return new KeywordDamageModifier(kind, unitInstanceId, percentPerStack, stacks, priority, catalog);
+        }
+
+        /// <summary>尝试将词条 ID 映射为核心乘区词条类型。</summary>
+        public static bool TryParseKind(string keywordId, out KeywordDamageModifierKind kind)
+        {
+            if (string.IsNullOrWhiteSpace(keywordId))
+            {
+                kind = default;
+                return false;
+            }
+
+            switch (keywordId.Trim())
+            {
+                case KeywordEffectIds.DamageUp:
+                    kind = KeywordDamageModifierKind.DamageUp;
+                    return true;
+                case KeywordEffectIds.DamageDown:
+                    kind = KeywordDamageModifierKind.DamageDown;
+                    return true;
+                case KeywordEffectIds.DamageTakenUp:
+                    kind = KeywordDamageModifierKind.DamageTakenUp;
+                    return true;
+                case KeywordEffectIds.DamageTakenDown:
+                    kind = KeywordDamageModifierKind.DamageTakenDown;
+                    return true;
+                default:
+                    kind = default;
+                    return false;
+            }
+        }
+
+        /// <summary>获取核心乘区词条对应的标准 KeywordId。</summary>
+        public static string ToKeywordId(KeywordDamageModifierKind kind)
+        {
+            switch (kind)
+            {
+                case KeywordDamageModifierKind.DamageUp:
+                    return KeywordEffectIds.DamageUp;
+                case KeywordDamageModifierKind.DamageDown:
+                    return KeywordEffectIds.DamageDown;
+                case KeywordDamageModifierKind.DamageTakenUp:
+                    return KeywordEffectIds.DamageTakenUp;
+                case KeywordDamageModifierKind.DamageTakenDown:
+                    return KeywordEffectIds.DamageTakenDown;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
+            }
+        }
+
+        private static bool IsOutgoingKind(KeywordDamageModifierKind kind)
+        {
+            return kind == KeywordDamageModifierKind.DamageUp
+                || kind == KeywordDamageModifierKind.DamageDown;
+        }
+
+        private static string ResolveDisplayName(string keywordId, KeywordDamageModifierKind kind, KeywordCatalog catalog)
+        {
+            if (catalog != null && catalog.TryGetById(keywordId, out KeywordDefinition def))
+            {
+                return def.DisplayName;
+            }
+
+            switch (kind)
+            {
+                case KeywordDamageModifierKind.DamageUp:
+                    return "伤害提升";
+                case KeywordDamageModifierKind.DamageDown:
+                    return "伤害降低";
+                case KeywordDamageModifierKind.DamageTakenUp:
+                    return "受伤提升";
+                case KeywordDamageModifierKind.DamageTakenDown:
+                    return "受伤降低";
+                default:
+                    return keywordId;
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using StarGrid.Core.Config;
+using StarGrid.Core.Effects;
 
 namespace StarGrid.Core.Combat
 {
@@ -16,6 +17,7 @@ namespace StarGrid.Core.Combat
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
         private readonly IBattleBuffHook _buffHook;
+        private readonly IEffectResolver _effectResolver;
         private readonly int _totalSlots;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
@@ -70,7 +72,7 @@ namespace StarGrid.Core.Combat
             IGameConfig config = null,
             ITargetSelector targetSelector = null,
             IDamageCalculator damageCalculator = null)
-            : this(config, targetSelector, damageCalculator, null)
+            : this(config, targetSelector, damageCalculator, null, null)
         {
         }
 
@@ -82,6 +84,19 @@ namespace StarGrid.Core.Combat
             ITargetSelector targetSelector,
             IDamageCalculator damageCalculator,
             IBattleBuffHook buffHook)
+            : this(config, targetSelector, damageCalculator, buffHook, null)
+        {
+        }
+
+        /// <summary>
+        /// 构造战斗管线实例，支持额外注入局内 Buff 触发钩子与模块化伤害效果解析器（T13 扩展构造）。
+        /// </summary>
+        public BattlePipeline(
+            IGameConfig config,
+            ITargetSelector targetSelector,
+            IDamageCalculator damageCalculator,
+            IBattleBuffHook buffHook,
+            IEffectResolver effectResolver)
         {
             _config = config ?? GameConfig.Default;
 
@@ -105,6 +120,7 @@ namespace StarGrid.Core.Combat
             _targetSelector = targetSelector ?? new RowPriorityTargetSelector(_config);
             _damageCalculator = damageCalculator ?? new DefaultDamageCalculator();
             _buffHook = buffHook;
+            _effectResolver = effectResolver;
             _readOnlyActionLog = new ReadOnlyCollection<BattleActionRecord>(_actionLog);
             _readOnlyCombatEvents = new ReadOnlyCollection<BattleCombatEvent>(_combatEvents);
         }
@@ -370,6 +386,30 @@ namespace StarGrid.Core.Combat
                 rawDamage = _buffHook.ModifyDamage(actor, target, baseRawDamage, _currentRound, _firstMover, triggerTags);
             }
 
+            if (_effectResolver != null)
+            {
+                DamageResolutionResult resolution = _effectResolver.ResolveDamage(
+                    actor,
+                    target,
+                    rawDamage,
+                    _currentRound,
+                    _firstMover);
+                rawDamage = resolution.FinalDamage;
+
+                if (resolution.AppliedTags.Count > 0)
+                {
+                    if (triggerTags == null)
+                    {
+                        triggerTags = new List<string>(resolution.AppliedTags.Count);
+                    }
+
+                    for (int i = 0; i < resolution.AppliedTags.Count; i++)
+                    {
+                        AddUniqueTag(triggerTags, resolution.AppliedTags[i]);
+                    }
+                }
+            }
+
             int actualDamage = target.TakeDamage(rawDamage);
             int targetRemainingHp = target.CurrentHp;
             int targetMaxHp = target.MaxHp;
@@ -537,6 +577,24 @@ namespace StarGrid.Core.Combat
         private static bool IsUnitAlive(ICharacterBase unit)
         {
             return unit != null && unit.IsAlive && unit.CurrentHp > 0;
+        }
+
+        private static void AddUniqueTag(List<string> tags, string tag)
+        {
+            if (tags == null || string.IsNullOrWhiteSpace(tag))
+            {
+                return;
+            }
+
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(tags[i], tag))
+                {
+                    return;
+                }
+            }
+
+            tags.Add(tag);
         }
     }
 }

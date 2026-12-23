@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using StarGrid.Core.Keywords;
+
+namespace StarGrid.Core.Effects
+{
+    /// <summary>
+    /// 核心词条效果唯一 ID 常量（与 KeywordCatalog.Default 保持单一事实源一致）。
+    /// </summary>
+    public static class KeywordEffectIds
+    {
+        /// <summary>伤害提升：增加攻击方造成的伤害百分比，支持叠层累加。</summary>
+        public const string DamageUp = "kw_dmg_up";
+
+        /// <summary>伤害降低：降低攻击方造成的伤害百分比，支持叠层累加。</summary>
+        public const string DamageDown = "kw_dmg_down";
+
+        /// <summary>受伤提升：增加受击方受到的伤害百分比，支持叠层累加。</summary>
+        public const string DamageTakenUp = "kw_dmg_taken_up";
+
+        /// <summary>受伤降低：降低受击方受到的伤害百分比，支持叠层累加。</summary>
+        public const string DamageTakenDown = "kw_dmg_taken_down";
+    }
+
+    /// <summary>
+    /// 伤害修饰乘区通道分类。
+    /// </summary>
+    public enum DamageModifierChannel
+    {
+        /// <summary>攻击方造成伤害乘区（伤害提升 / 伤害降低）。</summary>
+        OutgoingDamage = 0,
+
+        /// <summary>受击方受到伤害乘区（受伤提升 / 受伤降低）。</summary>
+        IncomingDamage = 1
+    }
+
+    /// <summary>
+    /// 只读效果定义元数据（不可变值对象，可与 KeywordCatalog 关联）。
+    /// </summary>
+    public sealed class EffectDefinition
+    {
+        private readonly string _effectId;
+        private readonly string _keywordId;
+        private readonly string _displayName;
+        private readonly DamageModifierChannel _channel;
+        private readonly bool _isStackable;
+        private readonly int _maxStacks;
+        private readonly string _description;
+
+        /// <summary>效果全局唯一标识。</summary>
+        public string EffectId => _effectId;
+
+        /// <summary>关联词条 ID（与 KeywordCatalog 对齐，非词条效果可为空串）。</summary>
+        public string KeywordId => _keywordId;
+
+        /// <summary>可读显示名（用于战报 TriggerTags 与 UI 展示）。</summary>
+        public string DisplayName => _displayName;
+
+        /// <summary>所属伤害修饰乘区通道。</summary>
+        public DamageModifierChannel Channel => _channel;
+
+        /// <summary>是否支持叠层累加。</summary>
+        public bool IsStackable => _isStackable;
+
+        /// <summary>最大叠层上限（0 表示无上限）。</summary>
+        public int MaxStacks => _maxStacks;
+
+        /// <summary>效果规则说明。</summary>
+        public string Description => _description;
+
+        public EffectDefinition(
+            string effectId,
+            string displayName,
+            DamageModifierChannel channel,
+            string keywordId = "",
+            bool isStackable = true,
+            int maxStacks = 0,
+            string description = "")
+        {
+            if (effectId == null)
+            {
+                throw new ArgumentNullException(nameof(effectId));
+            }
+
+            if (string.IsNullOrWhiteSpace(effectId))
+            {
+                throw new ArgumentException("EffectId cannot be empty or whitespace.", nameof(effectId));
+            }
+
+            if (displayName == null)
+            {
+                throw new ArgumentNullException(nameof(displayName));
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("DisplayName cannot be empty or whitespace.", nameof(displayName));
+            }
+
+            if (!Enum.IsDefined(typeof(DamageModifierChannel), channel))
+            {
+                throw new ArgumentOutOfRangeException(nameof(channel), channel, "Invalid DamageModifierChannel.");
+            }
+
+            if (maxStacks < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxStacks), maxStacks, "MaxStacks cannot be negative.");
+            }
+
+            _effectId = effectId.Trim();
+            _keywordId = string.IsNullOrWhiteSpace(keywordId) ? string.Empty : keywordId.Trim();
+            _displayName = displayName.Trim();
+            _channel = channel;
+            _isStackable = isStackable;
+            _maxStacks = maxStacks;
+            _description = description == null ? string.Empty : description.Trim();
+        }
+
+        /// <summary>
+        /// 基于 KeywordCatalog 创建 4 个核心乘区词条的只读效果定义表。
+        /// </summary>
+        public static IReadOnlyDictionary<string, EffectDefinition> CreateCoreDamageDefinitions(KeywordCatalog catalog = null)
+        {
+            KeywordCatalog source = catalog ?? KeywordCatalog.Default;
+
+            var dict = new Dictionary<string, EffectDefinition>(4, StringComparer.Ordinal)
+            {
+                {
+                    KeywordEffectIds.DamageUp,
+                    BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage)
+                },
+                {
+                    KeywordEffectIds.DamageDown,
+                    BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage)
+                },
+                {
+                    KeywordEffectIds.DamageTakenUp,
+                    BuildFromKeyword(source, KeywordEffectIds.DamageTakenUp, "受伤提升", DamageModifierChannel.IncomingDamage)
+                },
+                {
+                    KeywordEffectIds.DamageTakenDown,
+                    BuildFromKeyword(source, KeywordEffectIds.DamageTakenDown, "受伤降低", DamageModifierChannel.IncomingDamage)
+                }
+            };
+
+            return dict;
+        }
+
+        private static EffectDefinition BuildFromKeyword(
+            KeywordCatalog catalog,
+            string keywordId,
+            string fallbackDisplayName,
+            DamageModifierChannel channel)
+        {
+            if (catalog != null && catalog.TryGetById(keywordId, out KeywordDefinition kw))
+            {
+                return new EffectDefinition(
+                    effectId: kw.Id,
+                    displayName: kw.DisplayName,
+                    channel: channel,
+                    keywordId: kw.Id,
+                    isStackable: kw.IsStackable,
+                    maxStacks: 0,
+                    description: kw.ShortDescription);
+            }
+
+            return new EffectDefinition(
+                effectId: keywordId,
+                displayName: fallbackDisplayName,
+                channel: channel,
+                keywordId: keywordId,
+                isStackable: true,
+                maxStacks: 0,
+                description: string.Empty);
+        }
+    }
+}
