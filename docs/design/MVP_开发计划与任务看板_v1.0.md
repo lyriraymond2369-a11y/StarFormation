@@ -16,11 +16,22 @@
 **单任务标准流转闭环**：  
 Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心代码 → WorkBuddy 补齐 EditMode 单测、执行规范审查/变异抽查并提交 Git → Gemini 核对验收清单并更新本看板状态。
 
-## 02 当前代码基线快照（2026-12-23）
+## 02 当前代码基线快照（2026-12-23，截至提交 `f0f570f`）
 - **已完成（`Assets/Scripts/CharacterBase/`，8 个文件）**：`IAttribute.cs`、`ICharacterBase.cs`、`RoleType.cs`、`TeamSide.cs`、`IRandomSource.cs`、`SeededRandomSource.cs`、`RoleAttributeTemplate.cs`、`CharacterBase.cs`。
-- **已完成（程序集与单测，提交 `b058f4f`）**：`Assets/Scripts/StarGrid.Core.asmdef`（`noEngineReferences: true`）、`Assets/Tests/EditMode/StarGrid.Tests.EditMode.asmdef`、`CharacterBaseTests.cs`（71/71 绿灯）。
-- **仅定义接口（`Assets/Scripts/Core/Config/Config.cs`）**：已定义 `IGameConfig`、`GridCoord`、`IGridFormation`，尚无实现类。
-- **待处理提醒**：`ProjectSettings.asset` 存在未归属的 `APP_UI_EDITOR_ONLY` 宏修改（暂未提交）。
+- **已完成（`Assets/Scripts/Core/`，13 个文件，T02–T06.6 全量实现）**：
+  - `Config/`：`Config.cs`、`GameConfig.cs`
+  - `Grid/`：`GridFormation.cs`
+  - `Combat/`：`ITargetSelector.cs`、`RowPriorityTargetSelector.cs`、`IDamageCalculator.cs`、`BattleModels.cs`、`BattlePipeline.cs`
+  - `Stage/`：`StageModels.cs`、`BossPhaseController.cs`、`StageManager.cs`
+  - `Draft/`：`SpriteDraftService.cs`
+  - `Buff/`：`BuffSystem.cs`
+- **已完成（程序集与单测）**：`StarGrid.Core.asmdef`（`noEngineReferences: true`）、`StarGrid.Tests.EditMode.asmdef`；`Assets/Tests/EditMode/` 共 7 个测试文件（`CharacterBaseTests.cs`、`GameConfigAndGridFormationTests.cs`、`RowPriorityTargetSelectorTests.cs`、`BattlePipelineTests.cs`、`StageFlowAndBossTests.cs`、`DraftAndBuffTests.cs`、`FullLoopSimulationTests.cs`），共 **383/383 绿灯**。
+- **美术资源就绪（`Assets/Art/`）**：
+  - `Background/`：`Formation_Background.jpg`、`Player_Grid.jpg`、`Enemy_Grid.jpg`（均为 `2048×2048`，当前 `textureType: 0` Default）
+  - `Fonts/`：`AlibabaPuHuiTi-3-35-Thin.otf` 及 SDF 资产
+  - `Videos/`：`Concentric_circles_pulsing_on_grid_62ac3009.mp4`
+  - `UI/Boards/`、`UI/Slots/`、`Icons/`：目录已建，暂无资源文件
+- **历史提醒结项**：`ProjectSettings.asset` 中的 `Standalone: APP_UI_EDITOR_ONLY` 已在提交 `63100d8`（`chore(settings): update standalone scripting define symbols`）中入库，当前工作区干净（`git status` 无未提交改动）。
 
 ## 03 MVP 任务看板
 
@@ -35,7 +46,7 @@ Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心�
 | T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | [T06_Draft_And_BuffSystem.md](../tasks/T06_Draft_And_BuffSystem.md) | 已完成（`7c682dd` / `abaaec3` / `940a15d`，371/371 绿灯，5/5 变异捕获，60 局冒烟 78.3% 胜率） | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff；整局闭环文字回放 |
 | T06.5 | 核心小修单（允许 0 伤害 + P3 过载拆耦） | Neon（实现）+ WorkBuddy（单测与 Git） | T06 | [T06_5_CorePolish.md](../tasks/T06_5_CorePolish.md) | 已完成（`93840ce` / `9f28a78` / `8396d48`，376/376 绿灯，3/3 变异捕获，60 局冒烟 80.0% 胜率） | 允许 0 伤 + `MaxRounds` 兜底；P3 过载每回合仅叠 1 层且按各自 `MaxHp` 独立算伤 |
 | T06.6 | 极简补丁（`UnlockFormation` + `Roster` 追加） | Neon（实现）+ WorkBuddy（单测与 Git） | T06.5 | [T06_6_Roster_And_Redeploy.md](../tasks/T06_6_Roster_And_Redeploy.md) | 已完成（`06cb0cf` / `7ef0494`，383/383 绿灯，2/2 变异捕获） | 支持关间解锁重摆/换人及角色池追加新角色（防重不覆盖） |
-| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06.6 | `docs/tasks/T07_UI_Presentation_Shell.md` | **待开始（下一步）** | 16:10 深色极简几何发光风（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
+| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06.6 | [T07_UI_Presentation_Shell.md](../tasks/T07_UI_Presentation_Shell.md) | **进行中（任务包已定稿）** | 按 Axure 线框落地 16:10 主界面（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
 
 ## 04 每个 `.md` 任务包的标准模板
 1. **任务目标与关联版本**
