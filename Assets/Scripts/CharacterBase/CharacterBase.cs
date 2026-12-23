@@ -1,4 +1,5 @@
 using System;
+using StarGrid.Core.Character;
 
 namespace StarGrid.Core
 {
@@ -18,6 +19,7 @@ namespace StarGrid.Core
         private readonly string _instanceId;
         private readonly RoleType _roleType;
         private readonly TeamSide _teamSide;
+        private readonly CharacterProfile _profile;
 
         private int _slotIndex;
         private bool _isSlotLocked;
@@ -37,6 +39,9 @@ namespace StarGrid.Core
 
         /// <summary>所属阵营。</summary>
         public TeamSide TeamSide => _teamSide;
+
+        /// <summary>只读角色身份与技能档案（非空，未显式传入时按默认目录确定性解析）。</summary>
+        public CharacterProfile Profile => _profile;
 
         /// <summary>九宫格槽位编号（1–9，列主序：前排 1/2/3、中排 4/5/6、后排 7/8/9）。</summary>
         public int SlotIndex => _slotIndex;
@@ -89,7 +94,8 @@ namespace StarGrid.Core
             int? maxHpOverride = null,
             int? attackOverride = null,
             int? defenseOverride = null,
-            int? speedOverride = null)
+            int? speedOverride = null,
+            CharacterProfile profile = null)
         {
             if (!Enum.IsDefined(typeof(RoleType), roleType))
             {
@@ -108,6 +114,7 @@ namespace StarGrid.Core
                 : instanceId;
             _roleType = roleType;
             _teamSide = teamSide;
+            _profile = profile ?? CharacterProfileCatalog.Default.Resolve(_instanceId, _roleType, _teamSide);
             _slotIndex = slotIndex;
             _isSlotLocked = false;
 
