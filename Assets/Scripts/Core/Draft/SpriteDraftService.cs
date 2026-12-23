@@ -77,6 +77,7 @@ namespace StarGrid.Core.Draft
         private readonly HashSet<string> _selectedIds;
         private readonly IRandomSource _random;
 
+        public IReadOnlyList<UnitTemplate> Roster => Array.AsReadOnly(_pool.ToArray());
         public IReadOnlyList<UnitTemplate> SelectedUnits => Array.AsReadOnly(_selectedUnits.ToArray());
         public int MaxSelectionCount { get; }
 
@@ -124,6 +125,26 @@ namespace StarGrid.Core.Draft
             _random = random ?? new DefaultRandomSource();
             _selectedUnits = new List<UnitTemplate>(Math.Min(maxSelectionCount, _pool.Count));
             _selectedIds = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// 向持有角色池追加新角色模板；重复 UnitId 返回 false 且不覆盖原快照。
+        /// </summary>
+        public bool TryAddToPool(UnitTemplate template)
+        {
+            if (template == null)
+            {
+                throw new ArgumentNullException(nameof(template));
+            }
+
+            if (_poolById.ContainsKey(template.UnitId))
+            {
+                return false;
+            }
+
+            _pool.Add(template);
+            _poolById.Add(template.UnitId, template);
+            return true;
         }
 
         /// <summary>

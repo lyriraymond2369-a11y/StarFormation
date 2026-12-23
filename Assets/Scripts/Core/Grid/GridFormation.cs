@@ -153,6 +153,14 @@ namespace StarGrid.Core.Grid
             _isLocked = true;
         }
 
+        /// <summary>
+        /// 幂等解锁阵型，用于关间重新布阵或替换上阵单位。
+        /// </summary>
+        public void UnlockFormation()
+        {
+            _isLocked = false;
+        }
+
         /// <inheritdoc />
         public bool TryGetUnitAt(int slotIndex, out string unitInstanceId)
         {
