@@ -69,7 +69,46 @@ namespace StarGrid.Core.Stage
         }
 
         /// <summary>
-        /// 在 Phase3 时叠加 1 层【过载】并计算本次对 <paramref name="target"/> 的跳伤数值（不修改目标 HP）。
+        /// 在 Phase3 时叠加 1 层【过载】并返回当前层数；非 Phase3 时不叠层并直接返回原值。
+        /// </summary>
+        public int AdvanceOverloadStack()
+        {
+            if (_currentPhase == BossPhase.Phase3)
+            {
+                _overloadStacks++;
+            }
+
+            return _overloadStacks;
+        }
+
+        /// <summary>
+        /// 按当前【过载】层数纯查询计算对 <paramref name="target"/> 的跳伤数值（绝不修改层数与目标 HP）。
+        /// </summary>
+        /// <param name="target">承受过载伤害的目标单位。</param>
+        /// <exception cref="ArgumentNullException">当 <paramref name="target"/> 为 null 时抛出。</exception>
+        public int ComputeOverloadTickDamage(ICharacterBase target)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (_currentPhase != BossPhase.Phase3 || target.MaxHp <= 0 || _overloadStacks <= 0)
+            {
+                return 0;
+            }
+
+            double rawDamage = target.MaxHp * OverloadDamageRatioPerStack * _overloadStacks;
+            if (rawDamage >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return Math.Max(0, (int)rawDamage);
+        }
+
+        /// <summary>
+        /// 兼容封装：在 Phase3 时叠加 1 层【过载】并计算本次对 <paramref name="target"/> 的跳伤数值（不修改目标 HP）。
         /// 非 Phase3 时直接返回 0 且不叠层。
         /// </summary>
         /// <param name="target">承受过载伤害的目标单位。</param>
@@ -86,20 +125,8 @@ namespace StarGrid.Core.Stage
                 throw new ArgumentNullException(nameof(target));
             }
 
-            _overloadStacks++;
-
-            if (target.MaxHp <= 0)
-            {
-                return 0;
-            }
-
-            double rawDamage = target.MaxHp * OverloadDamageRatioPerStack * _overloadStacks;
-            if (rawDamage >= int.MaxValue)
-            {
-                return int.MaxValue;
-            }
-
-            return Math.Max(0, (int)rawDamage);
+            AdvanceOverloadStack();
+            return ComputeOverloadTickDamage(target);
         }
 
         private double ComputeHpRatio()

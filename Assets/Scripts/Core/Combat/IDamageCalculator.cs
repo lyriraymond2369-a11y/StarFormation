@@ -14,8 +14,8 @@ namespace StarGrid.Core.Combat
     }
 
     /// <summary>
-    /// 默认线性减伤伤害计算器：原始伤害 = Max(1, attacker.Attack - defender.Defense)，
-    /// 保底 1 点伤害以防止攻防持平导致无限战斗死锁。
+    /// 默认线性减伤伤害计算器：原始伤害 = Max(0, attacker.Attack - defender.Defense)。
+    /// 默认允许 0 伤害，依赖数值端“攻击略大于防御”以及 IGameConfig.MaxRounds 安全兜底防止无限战斗死锁。
     /// </summary>
     public sealed class DefaultDamageCalculator : IDamageCalculator
     {
@@ -32,7 +32,7 @@ namespace StarGrid.Core.Combat
                 throw new ArgumentNullException(nameof(defender));
             }
 
-            return Math.Max(1, attacker.Attack - defender.Defense);
+            return Math.Max(0, attacker.Attack - defender.Defense);
         }
     }
 }
