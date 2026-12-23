@@ -63,7 +63,7 @@ namespace StarGrid.Core.Combat
                 return null;
             }
 
-            var attackerCoord = new GridCoord(attacker.SlotIndex, _cols);
+            var attackerCoord = new GridCoord(attacker.SlotIndex, _rows);
             int attackerRow = attackerCoord.Row;
 
             ICharacterBase bestTarget = null;
@@ -78,7 +78,7 @@ namespace StarGrid.Core.Combat
                     continue;
                 }
 
-                var candidateCoord = new GridCoord(candidate.SlotIndex, _cols);
+                var candidateCoord = new GridCoord(candidate.SlotIndex, _rows);
                 int rowRank = GetRowPriorityRank(attackerRow, candidateCoord.Row);
 
                 if (rowRank < bestRowRank || (rowRank == bestRowRank && candidate.SlotIndex < bestSlotIndex))

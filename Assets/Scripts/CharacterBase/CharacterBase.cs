@@ -10,6 +10,7 @@ namespace StarGrid.Core
     {
         public const int MinSlotIndex = 1;
         public const int MaxSlotIndex = 9;
+        public const int GridRows = 3;
         public const int GridColumns = 3;
 
         private static readonly IRandomSource DefaultRandomSource = new ThreadSafeDefaultRandomSource();
@@ -37,14 +38,14 @@ namespace StarGrid.Core
         /// <summary>所属阵营。</summary>
         public TeamSide TeamSide => _teamSide;
 
-        /// <summary>九宫格槽位编号（1–9，从左到右、从上到下）。</summary>
+        /// <summary>九宫格槽位编号（1–9，列主序：前排 1/2/3、中排 4/5/6、后排 7/8/9）。</summary>
         public int SlotIndex => _slotIndex;
 
-        /// <summary>九宫格行索引（0–2）。</summary>
-        public int Row => (_slotIndex - 1) / GridColumns;
+        /// <summary>九宫格行索引（0–2：0=上排 1/4/7，1=中排 2/5/8，2=下排 3/6/9）。</summary>
+        public int Row => (_slotIndex - 1) % GridRows;
 
-        /// <summary>九宫格列索引（0–2）。</summary>
-        public int Col => (_slotIndex - 1) % GridColumns;
+        /// <summary>九宫格列索引（0–2：0=前排 1/2/3，1=中排 4/5/6，2=后排 7/8/9）。</summary>
+        public int Col => (_slotIndex - 1) / GridRows;
 
         /// <summary>站位是否已锁定（战斗期锁定后不可修改 SlotIndex）。</summary>
         public bool IsSlotLocked => _isSlotLocked;

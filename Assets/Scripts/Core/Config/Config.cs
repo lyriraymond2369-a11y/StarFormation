@@ -15,15 +15,15 @@ namespace StarGrid.Core.Grid
 {
     public readonly struct GridCoord
     {
-        public int SlotIndex { get; }    // 1..9（从左到右、从上到下）
-        public int Row { get; }          // 0..Rows-1，对应 posY
-        public int Col { get; }          // 0..Cols-1，对应 posX
+        public int SlotIndex { get; }    // 1..9（列主序：前排 1/2/3、中排 4/5/6、后排 7/8/9；视觉横排 1-4-7 / 2-5-8 / 3-6-9）
+        public int Row { get; }          // 0..Rows-1（0=上排 1/4/7，1=中排 2/5/8，2=下排 3/6/9）
+        public int Col { get; }          // 0..Cols-1（0=前排 1/2/3，1=中排 4/5/6，2=后排 7/8/9）
 
-        public GridCoord(int slotIndex, int cols)
+        public GridCoord(int slotIndex, int rows = 3)
         {
             SlotIndex = slotIndex;
-            Row = (slotIndex - 1) / cols;
-            Col = (slotIndex - 1) % cols;
+            Row = (slotIndex - 1) % rows;
+            Col = (slotIndex - 1) / rows;
         }
     }
 
