@@ -24,4 +24,5 @@
 - **T00** `CharacterBase` 与双接口契约：**已完成**
 - **T01** `.asmdef` + `CharacterBase` EditMode 单测：**已完成**（`b058f4f`，71/71 通过）
 - **T02** `GameConfig` 与 `GridFormation` 实现与验收：**已完成**（`83e5e8a` / `aab4164`，125/125 通过，4/4 变异捕获）
-- **下一步 → T03**：横排顺位索敌器 `ITargetSelector`（待启动）
+- **T03** 横排顺位索敌器 `ITargetSelector`：**已完成**（`390d573` / `0c5fe11` / `bd89a90`，166/166 通过，5/5 变异捕获）
+- **下一步 → T04**：战斗调度器与伤害结算管线（待启动）
