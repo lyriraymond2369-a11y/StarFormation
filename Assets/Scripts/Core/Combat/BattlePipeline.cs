@@ -8,19 +8,22 @@ namespace StarGrid.Core.Combat
     /// <summary>
     /// 纯 C# 自动战斗调度器与伤害结算管线：
     /// 负责战前校验与站位锁定、存活速度总和先手判定、槽位升序压缩顺位交替出手、
-    /// 双轨回合计数（大回合 + 阵营小回合）以及即时全灭与回合上限终局判定。
+    /// 双轨回合计数（大回合 + 阵营小回合）、可读性战斗事件流以及即时全灭与回合上限终局判定。
     /// </summary>
     public sealed class BattlePipeline
     {
         private readonly IGameConfig _config;
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
+        private readonly IBattleBuffHook _buffHook;
         private readonly int _totalSlots;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
         private readonly List<ICharacterBase> _enemyUnits = new List<ICharacterBase>();
         private readonly List<BattleActionRecord> _actionLog = new List<BattleActionRecord>();
         private readonly ReadOnlyCollection<BattleActionRecord> _readOnlyActionLog;
+        private readonly List<BattleCombatEvent> _combatEvents = new List<BattleCombatEvent>();
+        private readonly ReadOnlyCollection<BattleCombatEvent> _readOnlyCombatEvents;
 
         private bool _isInitialized;
         private bool _battleEndedRaised;
@@ -48,19 +51,37 @@ namespace StarGrid.Core.Combat
         /// <summary>本场战斗的只读出手日志视图。</summary>
         public IReadOnlyList<BattleActionRecord> ActionLog => _readOnlyActionLog;
 
+        /// <summary>本场战斗的只读可读性事件流视图（含普攻、0 伤、治疗、Buff 触发、Boss 阶段与过载、阵亡）。</summary>
+        public IReadOnlyList<BattleCombatEvent> CombatEvents => _readOnlyCombatEvents;
+
         /// <summary>每次单位完成攻击结算并记录战报后触发。</summary>
         public event Action<BattleActionRecord> ActionExecuted;
+
+        /// <summary>每产生一条可读性战斗事件时触发。</summary>
+        public event Action<BattleCombatEvent> CombatEventRecorded;
 
         /// <summary>战斗进入非 Ongoing 终局状态时触发（每场战斗最多触发一次）。</summary>
         public event Action<BattleOutcome> BattleEnded;
 
         /// <summary>
-        /// 构造战斗管线实例，支持依赖注入自定义配置、索敌器与伤害计算器。
+        /// 构造战斗管线实例，支持依赖注入自定义配置、索敌器与伤害计算器（T04 向后兼容构造）。
         /// </summary>
         public BattlePipeline(
             IGameConfig config = null,
             ITargetSelector targetSelector = null,
             IDamageCalculator damageCalculator = null)
+            : this(config, targetSelector, damageCalculator, null)
+        {
+        }
+
+        /// <summary>
+        /// 构造战斗管线实例，支持额外注入局内 Buff 触发钩子（T08 扩展构造）。
+        /// </summary>
+        public BattlePipeline(
+            IGameConfig config,
+            ITargetSelector targetSelector,
+            IDamageCalculator damageCalculator,
+            IBattleBuffHook buffHook)
         {
             _config = config ?? GameConfig.Default;
 
@@ -83,7 +104,9 @@ namespace StarGrid.Core.Combat
             _totalSlots = (int)totalSlots;
             _targetSelector = targetSelector ?? new RowPriorityTargetSelector(_config);
             _damageCalculator = damageCalculator ?? new DefaultDamageCalculator();
+            _buffHook = buffHook;
             _readOnlyActionLog = new ReadOnlyCollection<BattleActionRecord>(_actionLog);
+            _readOnlyCombatEvents = new ReadOnlyCollection<BattleCombatEvent>(_combatEvents);
         }
 
         /// <summary>
@@ -121,6 +144,8 @@ namespace StarGrid.Core.Combat
             _enemyUnits.Clear();
             _enemyUnits.AddRange(validatedEnemies);
             _actionLog.Clear();
+            _combatEvents.Clear();
+            _buffHook?.ResetForBattle();
 
             _currentRound = 0;
             _playerTurnCount = 0;
@@ -149,6 +174,19 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
+        /// 向统一可读性事件流追加外部事件（如 Stage 3 Boss 阶段切换与 P3 过载跳伤），保持时间顺序一致。
+        /// </summary>
+        public void RecordExternalEvent(BattleCombatEvent combatEvent)
+        {
+            if (combatEvent == null)
+            {
+                throw new ArgumentNullException(nameof(combatEvent));
+            }
+
+            EmitCombatEvent(combatEvent);
+        }
+
+        /// <summary>
         /// 执行 1 个大回合；若战斗已结束则返回 false。
         /// </summary>
         public bool StepRound()
@@ -161,6 +199,8 @@ namespace StarGrid.Core.Combat
             }
 
             _currentRound++;
+
+            _buffHook?.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
 
             List<ICharacterBase> playerQueue = BuildSortedAliveQueue(_playerUnits);
             List<ICharacterBase> enemyQueue = BuildSortedAliveQueue(_enemyUnits);
@@ -223,7 +263,8 @@ namespace StarGrid.Core.Combat
                 _currentRound,
                 _playerTurnCount,
                 _enemyTurnCount,
-                _actionLog);
+                _actionLog,
+                _combatEvents);
         }
 
         private void EnsureInitialized()
@@ -319,30 +360,99 @@ namespace StarGrid.Core.Combat
 
             turnSequenceInRound++;
 
-            int rawDamage = _damageCalculator.CalculateDamage(actor, target);
+            int baseRawDamage = _damageCalculator.CalculateDamage(actor, target);
+            List<string> triggerTags = null;
+            int rawDamage = baseRawDamage;
+
+            if (_buffHook != null)
+            {
+                triggerTags = new List<string>();
+                rawDamage = _buffHook.ModifyDamage(actor, target, baseRawDamage, _currentRound, _firstMover, triggerTags);
+            }
+
             int actualDamage = target.TakeDamage(rawDamage);
             int targetRemainingHp = target.CurrentHp;
+            int targetMaxHp = target.MaxHp;
             bool targetDefeated = !target.IsAlive;
+            CombatEventKind eventKind = actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack;
 
             var record = new BattleActionRecord(
                 _currentRound,
                 turnSequenceInRound,
+                _firstMover,
                 actor.TeamSide,
                 actor.InstanceId,
                 actor.SlotIndex,
+                target.TeamSide,
                 target.InstanceId,
                 target.SlotIndex,
+                eventKind,
                 rawDamage,
                 actualDamage,
                 targetRemainingHp,
-                targetDefeated);
+                targetMaxHp,
+                targetDefeated,
+                triggerTags);
 
             _actionLog.Add(record);
+
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: eventKind,
+                attackerSide: actor.TeamSide,
+                attackerId: actor.InstanceId,
+                attackerSlot: actor.SlotIndex,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: rawDamage,
+                finalAmount: actualDamage,
+                remainingHp: targetRemainingHp,
+                maxHp: targetMaxHp,
+                triggerTags: triggerTags));
+
+            _buffHook?.OnAttackResolved(
+                actor,
+                target,
+                _currentRound,
+                turnSequenceInRound,
+                _firstMover,
+                actualDamage,
+                EmitCombatEvent);
+
+            if (targetDefeated)
+            {
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: turnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.UnitDefeated,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: target.TeamSide,
+                    targetId: target.InstanceId,
+                    targetSlot: target.SlotIndex,
+                    rawAmount: rawDamage,
+                    finalAmount: actualDamage,
+                    remainingHp: 0,
+                    maxHp: targetMaxHp,
+                    triggerTags: triggerTags));
+            }
+
             ActionExecuted?.Invoke(record);
 
             actor.OnTurnEnd();
 
             EvaluateWipeoutOutcome();
+        }
+
+        private void EmitCombatEvent(BattleCombatEvent combatEvent)
+        {
+            _combatEvents.Add(combatEvent);
+            CombatEventRecorded?.Invoke(combatEvent);
         }
 
         private void EvaluateWipeoutOutcome()

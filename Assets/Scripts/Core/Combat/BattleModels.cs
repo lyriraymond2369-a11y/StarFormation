@@ -16,22 +16,128 @@ namespace StarGrid.Core.Combat
     }
 
     /// <summary>
+    /// 战斗可读性事件分类枚举（T08 统一事件契约）。
+    /// </summary>
+    public enum CombatEventKind
+    {
+        Attack = 0,
+        ZeroDamage = 1,
+        Heal = 2,
+        BuffTriggered = 3,
+        BossPhaseChanged = 4,
+        OverloadTick = 5,
+        UnitDefeated = 6
+    }
+
+    /// <summary>
+    /// 战斗可读性事件只读载荷：
+    /// 统一承载普攻、0 伤、治疗、Buff 触发、Boss 阶段切换、P3 过载跳伤与单位阵亡事件。
+    /// </summary>
+    public sealed class BattleCombatEvent
+    {
+        public int RoundIndex { get; }
+        public int TurnIndex { get; }
+        public TeamSide FirstMover { get; }
+        public CombatEventKind EventKind { get; }
+        public TeamSide AttackerSide { get; }
+        public string AttackerId { get; }
+        public int AttackerSlot { get; }
+        public TeamSide TargetSide { get; }
+        public string TargetId { get; }
+        public int TargetSlot { get; }
+        public int RawAmount { get; }
+        public int FinalAmount { get; }
+        public int RemainingHp { get; }
+        public int MaxHp { get; }
+        public IReadOnlyList<string> TriggerTags { get; }
+        public int OverloadStacks { get; }
+        public string DetailText { get; }
+
+        public BattleCombatEvent(
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            CombatEventKind eventKind,
+            TeamSide attackerSide,
+            string attackerId,
+            int attackerSlot,
+            TeamSide targetSide,
+            string targetId,
+            int targetSlot,
+            int rawAmount,
+            int finalAmount,
+            int remainingHp,
+            int maxHp,
+            IReadOnlyList<string> triggerTags = null,
+            int overloadStacks = 0,
+            string detailText = "")
+        {
+            RoundIndex = roundIndex;
+            TurnIndex = turnIndex;
+            FirstMover = firstMover;
+            EventKind = eventKind;
+            AttackerSide = attackerSide;
+            AttackerId = attackerId ?? string.Empty;
+            AttackerSlot = attackerSlot;
+            TargetSide = targetSide;
+            TargetId = targetId ?? string.Empty;
+            TargetSlot = targetSlot;
+            RawAmount = rawAmount;
+            FinalAmount = finalAmount;
+            RemainingHp = remainingHp;
+            MaxHp = maxHp;
+            TriggerTags = CopyTags(triggerTags);
+            OverloadStacks = overloadStacks;
+            DetailText = detailText ?? string.Empty;
+        }
+
+        private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var list = new List<string>(source.Count);
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(source[i]))
+                {
+                    list.Add(source[i]);
+                }
+            }
+
+            return list.Count == 0 ? (IReadOnlyList<string>)Array.Empty<string>() : new ReadOnlyCollection<string>(list);
+        }
+    }
+
+    /// <summary>
     /// 单次出手的只读战报记录，用于回放、测试断言与 UI 表现层订阅。
     /// </summary>
     public sealed class BattleActionRecord
     {
         public int RoundIndex { get; }
         public int TurnSequenceInRound { get; }
+        public int TurnIndex => TurnSequenceInRound;
+        public TeamSide FirstMover { get; }
         public TeamSide ActorTeam { get; }
+        public TeamSide AttackerSide => ActorTeam;
         public string ActorId { get; }
         public int ActorSlot { get; }
+        public TeamSide TargetSide { get; }
         public string TargetId { get; }
         public int TargetSlot { get; }
+        public CombatEventKind EventKind { get; }
         public int RawDamage { get; }
         public int ActualDamage { get; }
         public int TargetRemainingHp { get; }
+        public int TargetMaxHp { get; }
         public bool TargetDefeated { get; }
+        public IReadOnlyList<string> TriggerTags { get; }
 
+        /// <summary>
+        /// T04 向后兼容 11 参构造函数。
+        /// </summary>
         public BattleActionRecord(
             int roundIndex,
             int turnSequenceInRound,
@@ -44,18 +150,82 @@ namespace StarGrid.Core.Combat
             int actualDamage,
             int targetRemainingHp,
             bool targetDefeated)
+            : this(
+                roundIndex,
+                turnSequenceInRound,
+                TeamSide.Player,
+                actorTeam,
+                actorId,
+                actorSlot,
+                actorTeam == TeamSide.Player ? TeamSide.Enemy : TeamSide.Player,
+                targetId,
+                targetSlot,
+                actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack,
+                rawDamage,
+                actualDamage,
+                targetRemainingHp,
+                targetRemainingHp + Math.Max(0, actualDamage),
+                targetDefeated,
+                null)
+        {
+        }
+
+        /// <summary>
+        /// T08 完整可读性字段构造函数。
+        /// </summary>
+        public BattleActionRecord(
+            int roundIndex,
+            int turnSequenceInRound,
+            TeamSide firstMover,
+            TeamSide actorTeam,
+            string actorId,
+            int actorSlot,
+            TeamSide targetSide,
+            string targetId,
+            int targetSlot,
+            CombatEventKind eventKind,
+            int rawDamage,
+            int actualDamage,
+            int targetRemainingHp,
+            int targetMaxHp,
+            bool targetDefeated,
+            IReadOnlyList<string> triggerTags)
         {
             RoundIndex = roundIndex;
             TurnSequenceInRound = turnSequenceInRound;
+            FirstMover = firstMover;
             ActorTeam = actorTeam;
             ActorId = actorId ?? throw new ArgumentNullException(nameof(actorId));
             ActorSlot = actorSlot;
+            TargetSide = targetSide;
             TargetId = targetId ?? throw new ArgumentNullException(nameof(targetId));
             TargetSlot = targetSlot;
+            EventKind = eventKind;
             RawDamage = rawDamage;
             ActualDamage = actualDamage;
             TargetRemainingHp = targetRemainingHp;
+            TargetMaxHp = targetMaxHp;
             TargetDefeated = targetDefeated;
+
+            if (triggerTags == null || triggerTags.Count == 0)
+            {
+                TriggerTags = Array.Empty<string>();
+            }
+            else
+            {
+                var copy = new List<string>(triggerTags.Count);
+                for (int i = 0; i < triggerTags.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(triggerTags[i]))
+                    {
+                        copy.Add(triggerTags[i]);
+                    }
+                }
+
+                TriggerTags = copy.Count == 0
+                    ? (IReadOnlyList<string>)Array.Empty<string>()
+                    : new ReadOnlyCollection<string>(copy);
+            }
         }
     }
 
@@ -70,6 +240,7 @@ namespace StarGrid.Core.Combat
         public int PlayerTurns { get; }
         public int EnemyTurns { get; }
         public IReadOnlyList<BattleActionRecord> ActionLog { get; }
+        public IReadOnlyList<BattleCombatEvent> CombatEvents { get; }
 
         public BattleResult(
             BattleOutcome outcome,
@@ -78,6 +249,18 @@ namespace StarGrid.Core.Combat
             int playerTurns,
             int enemyTurns,
             IReadOnlyList<BattleActionRecord> actionLog)
+            : this(outcome, firstMover, totalRounds, playerTurns, enemyTurns, actionLog, null)
+        {
+        }
+
+        public BattleResult(
+            BattleOutcome outcome,
+            TeamSide firstMover,
+            int totalRounds,
+            int playerTurns,
+            int enemyTurns,
+            IReadOnlyList<BattleActionRecord> actionLog,
+            IReadOnlyList<BattleCombatEvent> combatEvents)
         {
             Outcome = outcome;
             FirstMover = firstMover;
@@ -89,6 +272,11 @@ namespace StarGrid.Core.Combat
                 ? new List<BattleActionRecord>(actionLog)
                 : new List<BattleActionRecord>();
             ActionLog = new ReadOnlyCollection<BattleActionRecord>(snapshot);
+
+            var eventSnapshot = combatEvents != null
+                ? new List<BattleCombatEvent>(combatEvents)
+                : new List<BattleCombatEvent>();
+            CombatEvents = new ReadOnlyCollection<BattleCombatEvent>(eventSnapshot);
         }
     }
 }
