@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using StarGrid.Core;
+using StarGrid.Core.Config;
+
+namespace StarGrid.Core.Draft
+{
+    /// <summary>
+    /// 只读精灵模板快照。进入本局选择池后属性即固定，不再重新浮动。
+    /// </summary>
+    public sealed class UnitTemplate
+    {
+        public string UnitId { get; }
+        public RoleType RoleType { get; }
+        public int MaxHp { get; }
+        public int Attack { get; }
+        public int Defense { get; }
+        public int Speed { get; }
+
+        public UnitTemplate(
+            string unitId,
+            RoleType roleType,
+            int maxHp,
+            int attack,
+            int defense,
+            int speed)
+        {
+            if (unitId == null)
+            {
+                throw new ArgumentNullException(nameof(unitId));
+            }
+
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                throw new ArgumentException("UnitId cannot be empty or whitespace.", nameof(unitId));
+            }
+
+            if (maxHp < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxHp), "MaxHp cannot be negative.");
+            }
+
+            if (attack < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(attack), "Attack cannot be negative.");
+            }
+
+            if (defense < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(defense), "Defense cannot be negative.");
+            }
+
+            if (speed < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(speed), "Speed cannot be negative.");
+            }
+
+            UnitId = unitId;
+            RoleType = roleType;
+            MaxHp = maxHp;
+            Attack = attack;
+            Defense = defense;
+            Speed = speed;
+        }
+    }
+
+    /// <summary>
+    /// 纯随机选精灵服务：负责无放回不重复候选抽取，以及限额、防重的精灵选择管理。
+    /// </summary>
+    public sealed class SpriteDraftService
+    {
+        public const int DefaultMaxSelectionCount = 5;
+
+        private readonly List<UnitTemplate> _pool;
+        private readonly Dictionary<string, UnitTemplate> _poolById;
+        private readonly List<UnitTemplate> _selectedUnits;
+        private readonly HashSet<string> _selectedIds;
+        private readonly IRandomSource _random;
+
+        public IReadOnlyList<UnitTemplate> SelectedUnits => Array.AsReadOnly(_selectedUnits.ToArray());
+        public int MaxSelectionCount { get; }
+
+        public SpriteDraftService(
+            IReadOnlyList<UnitTemplate> pool,
+            IRandomSource random = null,
+            IGameConfig config = null)
+        {
+            if (pool == null)
+            {
+                throw new ArgumentNullException(nameof(pool));
+            }
+
+            int maxSelectionCount = config?.MaxDeployedUnits ?? DefaultMaxSelectionCount;
+            if (maxSelectionCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(config),
+                    "MaxDeployedUnits cannot be negative.");
+            }
+
+            _pool = new List<UnitTemplate>(pool.Count);
+            _poolById = new Dictionary<string, UnitTemplate>(pool.Count, StringComparer.Ordinal);
+
+            for (int i = 0; i < pool.Count; i++)
+            {
+                UnitTemplate template = pool[i];
+                if (template == null)
+                {
+                    throw new ArgumentException("Pool cannot contain null UnitTemplate.", nameof(pool));
+                }
+
+                if (_poolById.ContainsKey(template.UnitId))
+                {
+                    throw new ArgumentException(
+                        $"Duplicate UnitId '{template.UnitId}' detected in draft pool.",
+                        nameof(pool));
+                }
+
+                _pool.Add(template);
+                _poolById.Add(template.UnitId, template);
+            }
+
+            MaxSelectionCount = maxSelectionCount;
+            _random = random ?? new DefaultRandomSource();
+            _selectedUnits = new List<UnitTemplate>(Math.Min(maxSelectionCount, _pool.Count));
+            _selectedIds = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// 从尚未选中的池中无放回随机抽取 min(count, 可用数) 个不重复 UnitId 候选。
+        /// </summary>
+        public IReadOnlyList<UnitTemplate> RollUniqueCandidates(int count)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), "Candidate count cannot be negative.");
+            }
+
+            if (count == 0 || _pool.Count == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var available = new List<UnitTemplate>(_pool.Count - _selectedIds.Count);
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                UnitTemplate candidate = _pool[i];
+                if (!_selectedIds.Contains(candidate.UnitId))
+                {
+                    available.Add(candidate);
+                }
+            }
+
+            int targetCount = Math.Min(count, available.Count);
+            if (targetCount == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var result = new UnitTemplate[targetCount];
+            for (int i = 0; i < targetCount; i++)
+            {
+                int swapIndex = _random.NextInclusive(i, available.Count - 1);
+                UnitTemplate chosen = available[swapIndex];
+                available[swapIndex] = available[i];
+                available[i] = chosen;
+                result[i] = chosen;
+            }
+
+            return Array.AsReadOnly(result);
+        }
+
+        /// <summary>
+        /// 未满 MaxSelectionCount、在池内且未被选过时加入已选列表并返回 true；否则返回 false。
+        /// </summary>
+        public bool TryPick(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return false;
+            }
+
+            if (_selectedUnits.Count >= MaxSelectionCount)
+            {
+                return false;
+            }
+
+            if (!_poolById.TryGetValue(unitId, out UnitTemplate template))
+            {
+                return false;
+            }
+
+            if (!_selectedIds.Add(unitId))
+            {
+                return false;
+            }
+
+            _selectedUnits.Add(template);
+            return true;
+        }
+
+        /// <summary>
+        /// 从已选列表中移除指定 unitId；若不存在返回 false。
+        /// </summary>
+        public bool TryRemove(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return false;
+            }
+
+            if (!_selectedIds.Remove(unitId))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _selectedUnits.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_selectedUnits[i].UnitId, unitId))
+                {
+                    _selectedUnits.RemoveAt(i);
+                    break;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 清空当前所有已选精灵。
+        /// </summary>
+        public void Clear()
+        {
+            _selectedIds.Clear();
+            _selectedUnits.Clear();
+        }
+
+        private sealed class DefaultRandomSource : IRandomSource
+        {
+            private readonly Random _random = new Random();
+
+            public int NextInclusive(int min, int max)
+            {
+                if (min > max)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(min), "min cannot be greater than max.");
+                }
+
+                if (min == max)
+                {
+                    return min;
+                }
+
+                return _random.Next(min, max + 1);
+            }
+        }
+    }
+}
