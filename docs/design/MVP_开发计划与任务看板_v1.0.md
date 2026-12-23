@@ -32,8 +32,8 @@ Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心�
 | T03 | 横排顺位索敌器 `ITargetSelector` | Neon（实现）+ WorkBuddy（单测与 Git） | T02 | [T03_TargetSelector.md](../tasks/T03_TargetSelector.md) | 已完成（`390d573` / `0c5fe11` / `bd89a90`，166/166 绿灯，5/5 变异捕获） | 同排优先，无存活先上后下（1→2→3，2→1→3，3→2→1），剔除阵亡与空位 |
 | T04 | 战斗调度器与伤害结算管线 | Neon（实现）+ WorkBuddy（单测与 Git） | T02, T03 | [T04_BattlePipeline.md](../tasks/T04_BattlePipeline.md) | 已完成（`475f2aa` / `bf3223e` / `b3dbac7`，213/213 绿灯，5/5 变异捕获） | 存活 SPD 总和定先手（相同我方先）；压缩顺位交替出手；双轨回合计数；全灭判胜负 |
 | T05 | 3 关关卡流转与 Boss 三阶段机制 | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | [T05_StageFlow_And_Boss.md](../tasks/T05_StageFlow_And_Boss.md) | 已完成（`6d221ce` / `db94d35` / `4cae8b6`，281/281 绿灯，5/5 变异捕获） | Stage1→2→3→Win/GameOver；Boss 血量阈值切换 P1/P2/P3 |
-| T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | [T06_Draft_And_BuffSystem.md](../tasks/T06_Draft_And_BuffSystem.md) | **待开始（下一步）** | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff；整局闭环文字回放 |
-| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06 | `docs/tasks/T07_UI_Presentation_Shell.md` | 待开始 | 16:10 深色极简几何发光风（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
+| T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | [T06_Draft_And_BuffSystem.md](../tasks/T06_Draft_And_BuffSystem.md) | 已完成（`7c682dd` / `abaaec3` / `940a15d`，371/371 绿灯，5/5 变异捕获，60 局冒烟 78.3% 胜率） | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff；整局闭环文字回放 |
+| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06 | `docs/tasks/T07_UI_Presentation_Shell.md` | **待开始（下一步）** | 16:10 深色极简几何发光风（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
 
 ## 04 每个 `.md` 任务包的标准模板
 1. **任务目标与关联版本**
