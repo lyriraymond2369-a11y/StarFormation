@@ -153,6 +153,7 @@ namespace StarGrid.Tests.EditMode
 
             public event Action<ICharacterBase, int, int> HpChanged;
             public event Action<ICharacterBase> Died;
+            public event Action<ICharacterBase, int> Revived;
             public event Action<ICharacterBase> TurnStarted;
             public event Action<ICharacterBase> TurnEnded;
             public event Action<ICharacterBase, int, int> SlotChanged;
@@ -223,6 +224,21 @@ namespace StarGrid.Tests.EditMode
                 }
 
                 return healed;
+            }
+
+            public int Revive(int hp)
+            {
+                if (IsAlive)
+                {
+                    return 0;
+                }
+
+                int previousHp = CurrentHp;
+                CurrentHp = Math.Max(1, Math.Min(MaxHp, hp));
+                _deathRaised = false;
+                HpChanged?.Invoke(this, previousHp, CurrentHp);
+                Revived?.Invoke(this, CurrentHp);
+                return CurrentHp;
             }
 
             public void ClampHp()

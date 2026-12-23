@@ -40,6 +40,7 @@ namespace StarGrid.Tests.EditMode
 
             public event Action<ICharacterBase, int, int> HpChanged { add { } remove { } }
             public event Action<ICharacterBase> Died { add { } remove { } }
+            public event Action<ICharacterBase, int> Revived { add { } remove { } }
             public event Action<ICharacterBase> TurnStarted { add { } remove { } }
             public event Action<ICharacterBase> TurnEnded { add { } remove { } }
             public event Action<ICharacterBase, int, int> SlotChanged { add { } remove { } }
@@ -56,6 +57,17 @@ namespace StarGrid.Tests.EditMode
                 int previousHp = CurrentHp;
                 CurrentHp = Math.Min(MaxHp, CurrentHp + amount);
                 return CurrentHp - previousHp;
+            }
+
+            public int Revive(int hp)
+            {
+                if (IsAlive)
+                {
+                    return 0;
+                }
+
+                CurrentHp = Math.Max(1, Math.Min(MaxHp, hp));
+                return CurrentHp;
             }
 
             public void ClampHp()

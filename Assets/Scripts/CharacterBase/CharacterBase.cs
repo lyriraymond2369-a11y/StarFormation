@@ -60,8 +60,11 @@ namespace StarGrid.Core
         /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
         public event Action<ICharacterBase, int, int> HpChanged;
 
-        /// <summary>HP 首次从大于 0 降为 0 时触发，每个实体最多触发一次。</summary>
+        /// <summary>HP 从大于 0 降为 0 时触发（单次阵亡仅触发一次；复活后再次阵亡会重新触发）。</summary>
         public event Action<ICharacterBase> Died;
+
+        /// <summary>已阵亡单位经由 Revive 恢复为存活态时触发：(self, restoredHp)。</summary>
+        public event Action<ICharacterBase, int> Revived;
 
         /// <summary>单位回合开始时触发（阵亡单位不触发）。</summary>
         public event Action<ICharacterBase> TurnStarted;
@@ -184,6 +187,40 @@ namespace StarGrid.Core
         }
 
         /// <summary>
+        /// 复活已阵亡单位并恢复为存活态，HP 钳制在 [1, MaxHp]；
+        /// 存活单位调用时不产生任何副作用并返回 0。
+        /// </summary>
+        public int Revive(int hp)
+        {
+            if (IsAlive)
+            {
+                return 0;
+            }
+
+            int clampedHp;
+            if (hp <= 1)
+            {
+                clampedHp = 1;
+            }
+            else if (hp >= _maxHp)
+            {
+                clampedHp = _maxHp;
+            }
+            else
+            {
+                clampedHp = hp;
+            }
+
+            int previousHp = _currentHp;
+            _currentHp = clampedHp;
+            _deathRaised = false;
+
+            HpChanged?.Invoke(this, previousHp, _currentHp);
+            Revived?.Invoke(this, _currentHp);
+            return _currentHp;
+        }
+
+        /// <summary>
         /// 将 CurrentHp 钳制到 [0, MaxHp]，并在必要时同步派发变更与阵亡事件。
         /// </summary>
         public void ClampHp()
@@ -263,6 +300,7 @@ namespace StarGrid.Core
         {
             HpChanged = null;
             Died = null;
+            Revived = null;
             TurnStarted = null;
             TurnEnded = null;
             SlotChanged = null;

@@ -32,8 +32,11 @@ namespace StarGrid.Core
         /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
         event Action<ICharacterBase, int, int> HpChanged;
 
-        /// <summary>HP 首次从大于 0 降为 0 时触发，每个实体最多触发一次。</summary>
+        /// <summary>HP 从大于 0 降为 0 时触发（单次阵亡仅触发一次；复活后再次阵亡会重新触发）。</summary>
         event Action<ICharacterBase> Died;
+
+        /// <summary>已阵亡单位经由 Revive 恢复为存活态时触发：(self, restoredHp)。</summary>
+        event Action<ICharacterBase, int> Revived;
 
         /// <summary>单位回合开始时触发（阵亡单位不触发）。</summary>
         event Action<ICharacterBase> TurnStarted;
