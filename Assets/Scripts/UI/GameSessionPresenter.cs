@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Config;
 using StarGrid.Core.Draft;
@@ -657,8 +658,9 @@ namespace StarGrid.UI
             }
 
             ICharacterBase unit = slotView.BoundUnit;
+            CharacterProfile profile = CharacterProfileCatalog.ResolveForUnit(unit);
             string rowName = FormatColumnName(unit.Col);
-            string title = $"{unit.InstanceId} ({UnitSlotView.FormatRoleShortName(unit.RoleType)}) · {rowName} #{unit.SlotIndex}";
+            string title = $"{profile.DisplayName} · {profile.Title} ({rowName} #{unit.SlotIndex})";
             string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
 
             var buffLines = new List<string>();
@@ -700,7 +702,7 @@ namespace StarGrid.UI
                 }
             }
 
-            mainBattleView.ShowUnitHoverTooltip(title, statsLine, buffLines, screenPosition);
+            mainBattleView.ShowUnitHoverTooltip(title, statsLine, profile, buffLines, screenPosition);
         }
 
         private void HandleSlotHoverExited(UnitSlotView slotView)
@@ -1394,12 +1396,8 @@ namespace StarGrid.UI
                 return string.Empty;
             }
 
-            if (StringComparer.Ordinal.Equals(unit.InstanceId, BossUnitId))
-            {
-                return "主脑BOSS";
-            }
-
-            return UnitSlotView.FormatRoleShortName(unit.RoleType);
+            CharacterProfile profile = CharacterProfileCatalog.ResolveForUnit(unit);
+            return profile.DisplayName;
         }
 
         private static IReadOnlyList<string> BuildEnemyStatusList(int stageIndex, BossPhase? bossPhase, int overloadStacks)

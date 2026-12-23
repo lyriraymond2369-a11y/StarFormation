@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 using StarGrid.Core.Stage;
@@ -281,6 +282,22 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// T12 升级：显示悬停角色档案、高亮 [词条] 技能描述、Buff/Debuff 及侧边词条说明卡。
+        /// </summary>
+        public void ShowUnitHoverTooltip(
+            string title,
+            string statsLine,
+            CharacterProfile profile,
+            IReadOnlyList<string> buffLines,
+            Vector2 screenPosition)
+        {
+            if (hoverTooltipView != null && (combatHudRoot == null || combatHudRoot.activeInHierarchy))
+            {
+                hoverTooltipView.Show(title, statsLine, profile, buffLines, screenPosition);
+            }
+        }
+
+        /// <summary>
         /// 隐藏悬停角色浮动窗。
         /// </summary>
         public void HideUnitHoverTooltip()
@@ -549,11 +566,12 @@ namespace StarGrid.UI
 
                     if (rosterButtonLabels != null && i < rosterButtonLabels.Length && rosterButtonLabels[i] != null)
                     {
+                        CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
                         string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
                         string stateTag = isDeployed ? $"[#{slotIdx}格]" : "[备战]";
                         string prefix = isSelected ? "> " : string.Empty;
                         rosterButtonLabels[i].text =
-                            $"{prefix}{unit.UnitId} ({roleName}) {stateTag}\nHP {unit.MaxHp}  ATK {unit.Attack}  DEF {unit.Defense}  SPD {unit.Speed}";
+                            $"{prefix}{profile.DisplayName} ({roleName}) {stateTag}\nHP {unit.MaxHp}  ATK {unit.Attack}  DEF {unit.Defense}  SPD {unit.Speed}";
                     }
                 }
                 else

@@ -1,16 +1,23 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
+using StarGrid.Core.Character;
+using StarGrid.Core.Keywords;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StarGrid.UI
 {
     /// <summary>
     /// 战斗界面鼠标悬停角色单格浮动窗（Hover Tooltip）：
-    /// 展示角色基础属性、站位信息及当前生效的 Buff/Debuff 名称、层数与说明。
+    /// 展示角色名/称号、基础属性、技能名与高亮 [词条] 描述、当前生效 Buff/Debuff，
+    /// 并在主浮窗旁并列展示最多 3 张关联词条精确说明卡（1920×1200 防越界夹紧）。
     /// </summary>
     public sealed class UnitHoverTooltipView : MonoBehaviour
     {
+        public const int MaxVisibleKeywordCards = 3;
+
         [Header("UI References")]
         [SerializeField] private GameObject tooltipRoot;
         [SerializeField] private RectTransform tooltipRect;
@@ -18,11 +25,20 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text statsText;
         [SerializeField] private TMP_Text buffListText;
 
+        [Header("T12 Skill & Keyword References")]
+        [SerializeField] private TMP_Text skillNameText;
+        [SerializeField] private TMP_Text skillDescriptionText;
+        [SerializeField] private RectTransform keywordCardContainerRect;
+        [SerializeField] private KeywordTooltipCardView[] keywordCardViews;
+
         [Header("Positioning")]
         [SerializeField] private Vector2 screenOffset = new Vector2(24f, -24f);
         [SerializeField] private float edgePadding = 16f;
+        [SerializeField] private float keywordCardGap = 12f;
 
         private Canvas _parentCanvas;
+        private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
+        private bool _hasVisibleKeywordCards;
 
         private void Awake()
         {
@@ -41,7 +57,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示角色属性与生效 Buff/Debuff 浮窗并定位到指针附近。
+        /// 兼容旧签名的显示入口：展示标题、属性与 Buff/Debuff 列表。
         /// </summary>
         public void Show(
             string title,
@@ -49,14 +65,80 @@ namespace StarGrid.UI
             IReadOnlyList<string> buffLines,
             Vector2 screenPosition)
         {
+            Show(title, statsLine, null, buffLines, screenPosition, null);
+        }
+
+        /// <summary>
+        /// T12 升级显示入口：展示角色名/称号、基础属性、技能名与高亮 [词条] 描述、
+        /// 生效 Buff/Debuff 列表，并在侧边展示最多 3 张关联词条精确说明卡。
+        /// </summary>
+        public void Show(
+            string title,
+            string statsLine,
+            CharacterProfile profile,
+            IReadOnlyList<string> buffLines,
+            Vector2 screenPosition,
+            KeywordTextParser keywordParser = null)
+        {
+            KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
+
             if (titleText != null)
             {
-                titleText.text = title ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(title))
+                {
+                    titleText.text = title;
+                }
+                else if (profile != null)
+                {
+                    titleText.text = $"{profile.DisplayName} · {profile.Title}";
+                }
+                else
+                {
+                    titleText.text = string.Empty;
+                }
+            }
+
+            KeywordParseResult skillParseResult = profile != null
+                ? parser.Parse(profile.SkillDescription)
+                : null;
+            string highlightedSkillDesc = skillParseResult != null
+                ? KeywordTooltipCardView.FormatRichText(skillParseResult)
+                : string.Empty;
+
+            bool hasDedicatedSkillFields = skillNameText != null || skillDescriptionText != null;
+
+            if (skillNameText != null)
+            {
+                bool hasSkill = profile != null && !string.IsNullOrWhiteSpace(profile.SkillName);
+                skillNameText.gameObject.SetActive(hasSkill);
+                skillNameText.text = hasSkill ? $"技能：{profile.SkillName}" : string.Empty;
+            }
+
+            if (skillDescriptionText != null)
+            {
+                bool hasDesc = !string.IsNullOrWhiteSpace(highlightedSkillDesc);
+                skillDescriptionText.gameObject.SetActive(hasDesc);
+                skillDescriptionText.text = highlightedSkillDesc;
             }
 
             if (statsText != null)
             {
-                statsText.text = statsLine ?? string.Empty;
+                if (!hasDedicatedSkillFields && profile != null)
+                {
+                    var statsSb = new StringBuilder();
+                    if (!string.IsNullOrWhiteSpace(statsLine))
+                    {
+                        statsSb.AppendLine(statsLine);
+                    }
+
+                    statsSb.Append("技能：").Append(profile.SkillName).AppendLine();
+                    statsSb.Append(highlightedSkillDesc);
+                    statsText.text = statsSb.ToString();
+                }
+                else
+                {
+                    statsText.text = statsLine ?? string.Empty;
+                }
             }
 
             if (buffListText != null)
@@ -80,12 +162,16 @@ namespace StarGrid.UI
                             sb.AppendLine();
                         }
 
-                        sb.Append("• ").Append(buffLines[i]);
+                        KeywordParseResult buffParsed = parser.Parse(buffLines[i], 0);
+                        sb.Append("• ").Append(KeywordTooltipCardView.FormatRichText(buffParsed));
                     }
 
                     buffListText.text = sb.Length > 0 ? sb.ToString() : "当前无生效 Buff / Debuff";
                 }
             }
+
+            IReadOnlyList<KeywordDefinition> sideKeywords = CollectSideKeywords(skillParseResult, buffLines, parser);
+            BindKeywordSideCards(sideKeywords, parser);
 
             if (tooltipRoot != null)
             {
@@ -96,7 +182,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 隐藏悬停浮窗。
+        /// 隐藏悬停主浮窗及侧边关联词条详情卡。
         /// </summary>
         public void Hide()
         {
@@ -104,6 +190,8 @@ namespace StarGrid.UI
             {
                 tooltipRoot.SetActive(false);
             }
+
+            HideKeywordSideCards();
         }
 
         public void UpdatePosition(Vector2 screenPosition)
@@ -134,11 +222,13 @@ namespace StarGrid.UI
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, targetPos, cam, out Vector2 localPoint))
             {
                 Vector2 halfCanvas = canvasRect.rect.size * 0.5f;
-                Vector2 size = tooltipRect.rect.size;
-                float minX = -halfCanvas.x + edgePadding;
-                float maxX = halfCanvas.x - size.x - edgePadding;
-                float minY = -halfCanvas.y + size.y + edgePadding;
-                float maxY = halfCanvas.y - edgePadding;
+                Vector2 mainSize = tooltipRect.rect.size;
+                Vector2 mainPivot = tooltipRect.pivot;
+
+                float minX = -halfCanvas.x + edgePadding + mainSize.x * mainPivot.x;
+                float maxX = halfCanvas.x - edgePadding - mainSize.x * (1f - mainPivot.x);
+                float minY = -halfCanvas.y + edgePadding + mainSize.y * mainPivot.y;
+                float maxY = halfCanvas.y - edgePadding - mainSize.y * (1f - mainPivot.y);
 
                 if (maxX >= minX)
                 {
@@ -151,7 +241,163 @@ namespace StarGrid.UI
                 }
 
                 tooltipRect.anchoredPosition = localPoint;
+                PositionKeywordCardContainer(canvasRect, halfCanvas, localPoint, mainSize, mainPivot);
             }
+        }
+
+        private IReadOnlyList<KeywordDefinition> CollectSideKeywords(
+            KeywordParseResult skillParseResult,
+            IReadOnlyList<string> buffLines,
+            KeywordTextParser parser)
+        {
+            var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            if (skillParseResult != null)
+            {
+                IReadOnlyList<KeywordDefinition> expanded = skillParseResult.ExpandedKeywords;
+                for (int i = 0; i < expanded.Count && collected.Count < MaxVisibleKeywordCards; i++)
+                {
+                    if (seen.Add(expanded[i].Id))
+                    {
+                        collected.Add(expanded[i]);
+                    }
+                }
+            }
+
+            if (buffLines != null && collected.Count < MaxVisibleKeywordCards)
+            {
+                for (int i = 0; i < buffLines.Count && collected.Count < MaxVisibleKeywordCards; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(buffLines[i]))
+                    {
+                        continue;
+                    }
+
+                    KeywordParseResult parsedLine = parser.Parse(buffLines[i]);
+                    IReadOnlyList<KeywordDefinition> lineKeywords = parsedLine.ExpandedKeywords;
+                    for (int k = 0; k < lineKeywords.Count && collected.Count < MaxVisibleKeywordCards; k++)
+                    {
+                        if (seen.Add(lineKeywords[k].Id))
+                        {
+                            collected.Add(lineKeywords[k]);
+                        }
+                    }
+                }
+            }
+
+            return collected;
+        }
+
+        private void BindKeywordSideCards(IReadOnlyList<KeywordDefinition> keywords, KeywordTextParser parser)
+        {
+            _hasVisibleKeywordCards = false;
+
+            if (keywordCardViews == null || keywordCardViews.Length == 0 || keywords == null || keywords.Count == 0)
+            {
+                HideKeywordSideCards();
+                return;
+            }
+
+            int limit = Mathf.Min(MaxVisibleKeywordCards, Mathf.Min(keywordCardViews.Length, keywords.Count));
+            int boundCount = 0;
+
+            for (int i = 0; i < keywordCardViews.Length; i++)
+            {
+                KeywordTooltipCardView card = keywordCardViews[i];
+                if (card == null)
+                {
+                    continue;
+                }
+
+                if (i < limit && keywords[i] != null)
+                {
+                    card.Bind(keywords[i], parser);
+                    boundCount++;
+                }
+                else
+                {
+                    card.Hide();
+                }
+            }
+
+            _hasVisibleKeywordCards = boundCount > 0;
+            if (keywordCardContainerRect != null)
+            {
+                keywordCardContainerRect.gameObject.SetActive(_hasVisibleKeywordCards);
+                if (_hasVisibleKeywordCards)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(keywordCardContainerRect);
+                }
+            }
+        }
+
+        private void HideKeywordSideCards()
+        {
+            _hasVisibleKeywordCards = false;
+
+            if (keywordCardViews != null)
+            {
+                for (int i = 0; i < keywordCardViews.Length; i++)
+                {
+                    keywordCardViews[i]?.Hide();
+                }
+            }
+
+            if (keywordCardContainerRect != null)
+            {
+                keywordCardContainerRect.gameObject.SetActive(false);
+            }
+        }
+
+        private void PositionKeywordCardContainer(
+            RectTransform canvasRect,
+            Vector2 halfCanvas,
+            Vector2 mainAnchoredPos,
+            Vector2 mainSize,
+            Vector2 mainPivot)
+        {
+            if (!_hasVisibleKeywordCards || keywordCardContainerRect == null)
+            {
+                return;
+            }
+
+            if (keywordCardContainerRect.parent != tooltipRect.parent)
+            {
+                return;
+            }
+
+            Vector2 sideSize = keywordCardContainerRect.rect.size;
+            Vector2 sidePivot = keywordCardContainerRect.pivot;
+
+            float mainLeft = mainAnchoredPos.x - mainSize.x * mainPivot.x;
+            float mainRight = mainLeft + mainSize.x;
+            float mainTop = mainAnchoredPos.y + mainSize.y * (1f - mainPivot.y);
+
+            float rightCandidateLeft = mainRight + keywordCardGap;
+            bool fitsRight = (rightCandidateLeft + sideSize.x) <= (halfCanvas.x - edgePadding);
+
+            float leftCandidateLeft = mainLeft - keywordCardGap - sideSize.x;
+            float chosenLeft = fitsRight ? rightCandidateLeft : leftCandidateLeft;
+
+            float minLeft = -halfCanvas.x + edgePadding;
+            float maxLeft = halfCanvas.x - edgePadding - sideSize.x;
+            if (maxLeft >= minLeft)
+            {
+                chosenLeft = Mathf.Clamp(chosenLeft, minLeft, maxLeft);
+            }
+
+            float chosenTop = mainTop;
+            float minTop = -halfCanvas.y + edgePadding + sideSize.y;
+            float maxTop = halfCanvas.y - edgePadding;
+            if (maxTop >= minTop)
+            {
+                chosenTop = Mathf.Clamp(chosenTop, minTop, maxTop);
+            }
+
+            float anchoredX = chosenLeft + sideSize.x * sidePivot.x;
+            float anchoredY = chosenTop - sideSize.y * (1f - sidePivot.y);
+            keywordCardContainerRect.anchoredPosition = new Vector2(anchoredX, anchoredY);
         }
     }
 }
