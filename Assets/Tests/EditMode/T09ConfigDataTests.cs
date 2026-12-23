@@ -145,9 +145,9 @@ namespace StarGrid.Tests.EditMode
             // Stage 3: 前排 1/3，中排 5 (Boss)
             Assert.IsTrue(snapshot.TryGetStage(3, out StageWaveConfigDto s3));
             Assert.AreEqual(3, s3.Enemies.Count);
-            AssertEnemy(s3.Enemies[0], "S3_核心护盾A", RoleType.Tank, 1, expectedCol: 0, expectedRow: 0, 165, 21, 14, 9, false);
-            AssertEnemy(s3.Enemies[1], "S3_核心护盾B", RoleType.Tank, 3, expectedCol: 0, expectedRow: 2, 165, 21, 14, 9, false);
-            AssertEnemy(s3.Enemies[2], "BOSS_九重齿轮主脑", RoleType.Balanced, 5, expectedCol: 1, expectedRow: 1, 460, 34, 14, 15, true);
+            AssertEnemy(s3.Enemies[0], "S3_核心护盾A", RoleType.Tank, 1, expectedCol: 0, expectedRow: 0, 165, 21, 12, 9, false);
+            AssertEnemy(s3.Enemies[1], "S3_核心护盾B", RoleType.Tank, 3, expectedCol: 0, expectedRow: 2, 165, 21, 12, 9, false);
+            AssertEnemy(s3.Enemies[2], "BOSS_九重齿轮主脑", RoleType.Balanced, 5, expectedCol: 1, expectedRow: 1, 460, 34, 12, 15, true);
 
             Assert.IsFalse(snapshot.TryGetStage(0, out _));
             Assert.IsFalse(snapshot.TryGetStage(4, out _));

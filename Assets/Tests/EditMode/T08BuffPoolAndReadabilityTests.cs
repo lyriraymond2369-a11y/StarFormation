@@ -14,7 +14,7 @@ using StarGrid.Core.Stage;
 namespace StarGrid.Tests.EditMode
 {
     /// <summary>
-    /// T08 验收测试：扩充 Buff 池（17 个永久 Buff）与战斗可读性事件。
+    /// T08 验收测试：扩充 Buff 池（18 个永久 Buff）与战斗可读性事件。
     /// 覆盖任务包黄金真值表 G1–G7：3 选 1 去重与固定种子确定性、MaxStacks 剔除与候选不足、
     /// 列主序站位协同动态重算、0 伤标记与不负血、阵亡跳过顺位与回合续航、Boss P3 过载独立事件与层数、
     /// 以及 3 组固定种子 × 20 局整局闭环冒烟。
@@ -602,14 +602,14 @@ namespace StarGrid.Tests.EditMode
             formation.LockFormation();
             IReadOnlyDictionary<int, string> before = formation.GetDeployedSnapshot();
 
-            // 重摆前：槽位 1 前排享受前排壁垒 +6 DEF；槽位 5 中排享受中排策应 +6 ATK 与中排调度 +4 SPD。
+            // 重摆前：槽位 1 前排享受前排壁垒 +8 DEF；槽位 5 中排享受中排策应 +8 ATK 与中排调度 +4 SPD。
             StatBonus alphaAtFrontBefore = system.ComputeUnitBonus(1, before);
-            Assert.AreEqual(6, alphaAtFrontBefore.DefenseFlat, "槽位 1 为前排，应享受前排壁垒。");
+            Assert.AreEqual(8, alphaAtFrontBefore.DefenseFlat, "槽位 1 为前排，应享受前排壁垒。");
             Assert.AreEqual(0, alphaAtFrontBefore.AttackFlat);
             Assert.AreEqual(0, alphaAtFrontBefore.SpeedFlat);
 
             StatBonus betaAtMidBefore = system.ComputeUnitBonus(5, before);
-            Assert.AreEqual(6, betaAtMidBefore.AttackFlat, "槽位 5 为中排，应享受中排策应。");
+            Assert.AreEqual(8, betaAtMidBefore.AttackFlat, "槽位 5 为中排，应享受中排策应。");
             Assert.AreEqual(4, betaAtMidBefore.SpeedFlat, "槽位 5 为中排，应享受中排调度。");
             Assert.AreEqual(0, betaAtMidBefore.DefenseFlat, "槽位 5 不在前排，不应享受前排壁垒。");
 
@@ -623,15 +623,15 @@ namespace StarGrid.Tests.EditMode
 
             StatBonus alphaAtBackAfter = system.ComputeUnitBonus(7, after);
             Assert.AreEqual(0, alphaAtBackAfter.DefenseFlat, "alpha 移到后排后不得残留前排壁垒加成。");
-            Assert.AreEqual(9, alphaAtBackAfter.AttackFlat, "alpha 移到后排应获得后排齐射 +9 ATK。");
+            Assert.AreEqual(13, alphaAtBackAfter.AttackFlat, "alpha 移到后排应获得后排齐射 +13 ATK。");
             Assert.AreEqual(0, alphaAtBackAfter.SpeedFlat);
 
             StatBonus gammaAtFrontAfter = system.ComputeUnitBonus(1, after);
-            Assert.AreEqual(6, gammaAtFrontAfter.DefenseFlat, "新移入 1 号位的 gamma 应获得前排壁垒。");
+            Assert.AreEqual(8, gammaAtFrontAfter.DefenseFlat, "新移入 1 号位的 gamma 应获得前排壁垒。");
             Assert.AreEqual(0, gammaAtFrontAfter.AttackFlat);
 
             StatBonus betaAtMidAfter = system.ComputeUnitBonus(5, after);
-            Assert.AreEqual(6, betaAtMidAfter.AttackFlat);
+            Assert.AreEqual(8, betaAtMidAfter.AttackFlat);
             Assert.AreEqual(4, betaAtMidAfter.SpeedFlat);
             Assert.AreEqual(0, betaAtMidAfter.DefenseFlat);
 
@@ -685,18 +685,18 @@ namespace StarGrid.Tests.EditMode
             // 槽位 1：前排，相邻友军 2（槽位 2、4）。
             StatBonus front = system.ComputeUnitBonus(1, snapshot);
             Assert.AreEqual(6, front.AttackFlat, "仅全局 ATK+6，无中/后排加成。");
-            Assert.AreEqual(4 + 6 + 6, front.DefenseFlat, "全局 DEF+4 + 相邻 2×3 + 前排壁垒 +6。");
+            Assert.AreEqual(4 + 6 + 8, front.DefenseFlat, "全局 DEF+4 + 相邻 2×3 + 前排壁垒 +8。");
             Assert.AreEqual(0.15, front.SpeedPercent, 1e-9);
-            Assert.AreEqual(0.15, front.MaxHpPercent, 1e-9);
-            Assert.AreEqual(0.12, front.AttackPercent, 1e-9);
-            Assert.AreEqual(25, front.MaxHpFlat);
+            Assert.AreEqual(0.18, front.MaxHpPercent, 1e-9);
+            Assert.AreEqual(0.16, front.AttackPercent, 1e-9);
+            Assert.AreEqual(32, front.MaxHpFlat);
             Assert.AreEqual(4, front.SpeedFlat);
             Assert.AreEqual(0, front.DamageReductionFlat);
             Assert.AreEqual(4, front.ArmorPierceFlat);
 
             // 槽位 4：中排，相邻友军 2（槽位 1、5）。
             StatBonus mid = system.ComputeUnitBonus(4, snapshot);
-            Assert.AreEqual(6 + 6, mid.AttackFlat, "全局 ATK+6 + 中排策应 +6。");
+            Assert.AreEqual(6 + 8, mid.AttackFlat, "全局 ATK+6 + 中排策应 +8。");
             Assert.AreEqual(4 + 6, mid.DefenseFlat, "全局 DEF+4 + 相邻 2×3，无前排壁垒。");
             Assert.AreEqual(4 + 4, mid.SpeedFlat, "全局 SPD+4 + 中排调度 +4。");
 
@@ -706,7 +706,7 @@ namespace StarGrid.Tests.EditMode
                 new KeyValuePair<int, string>(5, "d"),
                 new KeyValuePair<int, string>(7, "f"));
             StatBonus back = system.ComputeUnitBonus(7, backSnapshot);
-            Assert.AreEqual(6 + 9, back.AttackFlat, "全局 ATK+6 + 后排齐射 +9。");
+            Assert.AreEqual(6 + 13, back.AttackFlat, "全局 ATK+6 + 后排齐射 +13。");
             Assert.AreEqual(4 + 3, back.DefenseFlat, "全局 DEF+4 + 相邻 1×3。");
             Assert.AreEqual(4, back.SpeedFlat);
 
@@ -719,10 +719,10 @@ namespace StarGrid.Tests.EditMode
 
             // 非方阵 rows：列主序 Col=(slot-1)/rows。rows=2 时槽位 3 属中排（Col=1），槽位 5 属后排（Col=2）。
             StatBonus nonSquareMid = system.ComputeUnitBonus(3, null, 2);
-            Assert.AreEqual(6 + 6, nonSquareMid.AttackFlat, "rows=2 时槽位 3 应按 Col=1 判为中排。");
+            Assert.AreEqual(6 + 8, nonSquareMid.AttackFlat, "rows=2 时槽位 3 应按 Col=1 判为中排。");
             Assert.AreEqual(0, nonSquareMid.DamageReductionFlat);
             StatBonus nonSquareBack = system.ComputeUnitBonus(5, null, 2);
-            Assert.AreEqual(6 + 9, nonSquareBack.AttackFlat, "rows=2 时槽位 5 应按 Col=2 判为后排。");
+            Assert.AreEqual(6 + 13, nonSquareBack.AttackFlat, "rows=2 时槽位 5 应按 Col=2 判为后排。");
 
             CharacterBase unitAt4 = CreateUnit("unit-4", TeamSide.Player, 4, 100, 10, 5, 10);
             StatBonus viaUnit = system.ComputeUnitBonus(unitAt4, snapshot);
@@ -992,7 +992,7 @@ namespace StarGrid.Tests.EditMode
             var events = new List<BattleCombatEvent>();
             runtime.OnRoundStart(3, TeamSide.Enemy, players, enemies, e => events.Add(e));
 
-            Assert.AreEqual(76, wounded.CurrentHp, "2 层回合续航应回复 16 点。");
+            Assert.AreEqual(80, wounded.CurrentHp, "2 层回合续航应回复 20 点。");
             Assert.AreEqual(100, fullHp.CurrentHp);
             Assert.AreEqual(0, dead.CurrentHp, "阵亡单位严禁回血。");
             Assert.AreEqual(0, dead.HealCalls, "阵亡单位不应被调用 Heal。");
@@ -1010,9 +1010,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(TeamSide.Player, first.TargetSide);
             Assert.AreEqual("alive-wounded", first.TargetId);
             Assert.AreEqual(1, first.TargetSlot);
-            Assert.AreEqual(16, first.RawAmount);
-            Assert.AreEqual(16, first.FinalAmount);
-            Assert.AreEqual(76, first.RemainingHp);
+            Assert.AreEqual(20, first.RawAmount);
+            Assert.AreEqual(20, first.FinalAmount);
+            Assert.AreEqual(80, first.RemainingHp);
             Assert.AreEqual(100, first.MaxHp);
             Assert.AreEqual(1, first.TriggerTags.Count);
             Assert.AreEqual("回合续航", first.TriggerTags[0]);
@@ -1022,7 +1022,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(CombatEventKind.Heal, nearFullEvent.EventKind);
             Assert.AreEqual("alive-near-full", nearFullEvent.TargetId);
             Assert.AreEqual(9, nearFullEvent.TargetSlot);
-            Assert.AreEqual(16, nearFullEvent.RawAmount);
+            Assert.AreEqual(20, nearFullEvent.RawAmount);
             Assert.AreEqual(5, nearFullEvent.FinalAmount, "实际治疗应被 MaxHp 截断为 5。");
             Assert.AreEqual(100, nearFullEvent.RemainingHp);
 
@@ -1034,7 +1034,7 @@ namespace StarGrid.Tests.EditMode
             new BattleBuffRuntime(noRegen).OnRoundStart(1, TeamSide.Player, new ICharacterBase[] { wounded, dead }, enemies, e => silentEvents.Add(e));
             Assert.AreEqual(0, silentEvents.Count);
             Assert.AreEqual(0, dead.CurrentHp);
-            Assert.AreEqual(76, wounded.CurrentHp);
+            Assert.AreEqual(80, wounded.CurrentHp);
 
             // 空列表不抛异常
             Assert.DoesNotThrow(() => runtime.OnRoundStart(1, TeamSide.Player, null, null, null));
@@ -1072,7 +1072,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, pipeline.EnemyTurnCount);
             Assert.AreEqual(0, dead.CurrentHp, "阵亡单位不得被回合续航复活/回血。");
             Assert.IsFalse(dead.IsAlive);
-            Assert.AreEqual(78, aliveA.CurrentHp, "70 + 8 回合续航 = 78。");
+            Assert.AreEqual(80, aliveA.CurrentHp, "70 + 10 回合续航 = 80。");
             Assert.AreEqual(100, aliveB.CurrentHp);
             Assert.AreEqual(960, enemy.CurrentHp, "仅 2 名存活我方造成伤害；阵亡单位 999 攻若行动会打掉 999。");
 
@@ -1121,10 +1121,10 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(40, lowHpAttacker.CurrentHp);
             CharacterBase defenseEnemy = CreateUnit("enemy-def", TeamSide.Enemy, 1, 200, 10, 10, 5);
 
-            // 第 1 回合先手我方 + 低血 + 破甲：10 → 破甲后 14 → 先手突袭 +8 → 坚韧反击 +7 = 29
+            // 第 1 回合先手我方 + 低血 + 破甲：10 → 破甲后 14 → 先手突袭 +15 → 坚韧反击 +11 = 40
             var round1Tags = new List<string>();
             int round1Damage = runtime.ModifyDamage(lowHpAttacker, defenseEnemy, 10, roundIndex: 1, firstMover: TeamSide.Player, round1Tags);
-            Assert.AreEqual(29, round1Damage, "破甲 4 后 14，+ 先手突袭 8，+ 坚韧反击 7。");
+            Assert.AreEqual(40, round1Damage, "破甲 4 后 14，+ 先手突袭 15，+ 坚韧反击 11。");
             CollectionAssert.Contains(round1Tags, "破甲锋芒");
             CollectionAssert.Contains(round1Tags, "先手突袭");
             CollectionAssert.Contains(round1Tags, "坚韧反击");
@@ -1133,17 +1133,17 @@ namespace StarGrid.Tests.EditMode
             // 第 2 回合：先手突袭不再生效
             var round2Tags = new List<string>();
             int round2Damage = runtime.ModifyDamage(lowHpAttacker, defenseEnemy, 10, roundIndex: 2, firstMover: TeamSide.Player, round2Tags);
-            Assert.AreEqual(21, round2Damage, "非首回合：破甲后 14 + 坚韧反击 7 = 21。");
+            Assert.AreEqual(25, round2Damage, "非首回合：破甲后 14 + 坚韧反击 11 = 25。");
             CollectionAssert.DoesNotContain(round2Tags, "先手突袭");
             CollectionAssert.Contains(round2Tags, "坚韧反击");
 
             // 敌方为先手方时，第 1 回合我方先手突袭也不生效
             var enemyFirstTags = new List<string>();
             int enemyFirstDamage = runtime.ModifyDamage(lowHpAttacker, defenseEnemy, 10, roundIndex: 1, firstMover: TeamSide.Enemy, enemyFirstTags);
-            Assert.AreEqual(21, enemyFirstDamage);
+            Assert.AreEqual(25, enemyFirstDamage);
             CollectionAssert.DoesNotContain(enemyFirstTags, "先手突袭");
 
-            // 低血护体：防守方我方当前 HP 50（≤50%）时减伤 5；>50% 不减伤
+            // 低血护体：防守方我方当前 HP 50（≤50%）时减伤 8；>50% 不减伤
             CharacterBase lowHpDefender = CreateUnit("low-def", TeamSide.Player, 4, 100, 10, 4, 10);
             Assert.AreEqual(50, lowHpDefender.TakeDamage(50));
             CharacterBase highHpDefender = CreateUnit("high-def", TeamSide.Player, 5, 100, 10, 4, 10);
@@ -1151,7 +1151,7 @@ namespace StarGrid.Tests.EditMode
 
             var guardTags = new List<string>();
             int guarded = runtime.ModifyDamage(enemyAttacker, lowHpDefender, 16, roundIndex: 1, firstMover: TeamSide.Player, guardTags);
-            Assert.AreEqual(11, guarded, "低血护体减免 5 点：16 - 5 = 11。");
+            Assert.AreEqual(8, guarded, "低血护体减免 8 点：16 - 8 = 8。");
             CollectionAssert.Contains(guardTags, "低血护体");
             CollectionAssert.DoesNotContain(guardTags, "破甲锋芒");
             CollectionAssert.DoesNotContain(guardTags, "先手突袭");
@@ -1161,26 +1161,26 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(16, notGuarded, "血量高于 50% 不触发低血护体。");
             CollectionAssert.IsEmpty(noGuardTags);
 
-            // 低血护体把伤害压到 0：3 - 5 = 0
+            // 低血护体把伤害压到 0：3 - 8 = 0
             var zeroGuardTags = new List<string>();
             int zeroGuarded = runtime.ModifyDamage(enemyAttacker, lowHpDefender, 3, roundIndex: 2, firstMover: TeamSide.Player, zeroGuardTags);
             Assert.AreEqual(0, zeroGuarded);
             CollectionAssert.Contains(zeroGuardTags, "低血护体");
 
-            // 战意叠层：仅 >0 伤害叠层，上限 5
+            // 战意叠层：仅 >0 伤害叠层，上限 4
             CharacterBase fervorUnit = CreateUnit("fervor-unit", TeamSide.Player, 2, 100, 20, 0, 10);
             var fervorEvents = new List<BattleCombatEvent>();
             runtime.OnAttackResolved(fervorUnit, defenseEnemy, roundIndex: 1, turnIndex: 2, firstMover: TeamSide.Player, actualDamage: 0, emitEvent: e => fervorEvents.Add(e));
             Assert.AreEqual(0, runtime.GetUnitFervorStacks("fervor-unit"), "0 伤不得叠战意。");
             Assert.AreEqual(0, fervorEvents.Count);
 
-            for (int i = 1; i <= 5; i++)
+            for (int i = 1; i <= 4; i++)
             {
                 runtime.OnAttackResolved(fervorUnit, defenseEnemy, roundIndex: 1, turnIndex: i, firstMover: TeamSide.Player, actualDamage: 5, emitEvent: e => fervorEvents.Add(e));
                 Assert.AreEqual(i, runtime.GetUnitFervorStacks("fervor-unit"));
             }
 
-            Assert.AreEqual(5, fervorEvents.Count, "叠满 5 层后不再产生新层事件。");
+            Assert.AreEqual(4, fervorEvents.Count, "叠满 4 层后不再产生新层事件。");
             BattleCombatEvent fervorEvent = fervorEvents[0];
             Assert.AreEqual(CombatEventKind.BuffTriggered, fervorEvent.EventKind);
             Assert.AreEqual(1, fervorEvent.RoundIndex);
@@ -1190,17 +1190,17 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, fervorEvent.RawAmount);
             Assert.AreEqual(1, fervorEvent.FinalAmount);
             Assert.AreEqual("战意叠层", fervorEvent.TriggerTags[0]);
-            Assert.AreEqual(5, fervorEvents[4].FinalAmount, "第 5 层应记录为 5/5。");
-            StringAssert.Contains("5/5", fervorEvents[4].DetailText);
+            Assert.AreEqual(4, fervorEvents[3].FinalAmount, "第 4 层应记录为 4/4。");
+            StringAssert.Contains("4/4", fervorEvents[3].DetailText);
 
             runtime.OnAttackResolved(fervorUnit, defenseEnemy, roundIndex: 2, turnIndex: 1, firstMover: TeamSide.Player, actualDamage: 5, emitEvent: e => fervorEvents.Add(e));
-            Assert.AreEqual(5, runtime.GetUnitFervorStacks("fervor-unit"), "层数不得超过单场 5 层上限。");
-            Assert.AreEqual(5, fervorEvents.Count);
+            Assert.AreEqual(4, runtime.GetUnitFervorStacks("fervor-unit"), "层数不得超过单场 4 层上限。");
+            Assert.AreEqual(4, fervorEvents.Count);
 
-            // 已叠 5 层：普攻基础 10 → 破甲后 14 + 战意 2×5 = 24
+            // 已叠 4 层：普攻基础 10 → 破甲后 14 + 战意 2×4 = 22
             var fervorTags = new List<string>();
             int fervorDamage = runtime.ModifyDamage(fervorUnit, defenseEnemy, 10, roundIndex: 2, firstMover: TeamSide.Enemy, fervorTags);
-            Assert.AreEqual(24, fervorDamage, "基础 10 经破甲 14，再加战意 5 层 × 2 = 24。");
+            Assert.AreEqual(22, fervorDamage, "基础 10 经破甲 14，再加战意 4 层 × 2 = 22。");
             CollectionAssert.Contains(fervorTags, "战意叠层");
 
             // 阵亡攻击者不叠层
@@ -1208,7 +1208,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(100, deadAttacker.TakeDamage(100));
             runtime.OnAttackResolved(deadAttacker, defenseEnemy, roundIndex: 2, turnIndex: 2, firstMover: TeamSide.Player, actualDamage: 5, emitEvent: e => fervorEvents.Add(e));
             Assert.AreEqual(0, runtime.GetUnitFervorStacks("dead-atk"));
-            Assert.AreEqual(5, fervorEvents.Count);
+            Assert.AreEqual(4, fervorEvents.Count);
 
             // 敌方攻击者不叠层
             runtime.OnAttackResolved(enemyAttacker, lowHpDefender, roundIndex: 2, turnIndex: 3, firstMover: TeamSide.Player, actualDamage: 5, emitEvent: e => fervorEvents.Add(e));
@@ -1218,7 +1218,7 @@ namespace StarGrid.Tests.EditMode
             CharacterBase secondUnit = CreateUnit("fervor-unit-2", TeamSide.Player, 4, 100, 20, 0, 10);
             runtime.OnAttackResolved(secondUnit, defenseEnemy, roundIndex: 2, turnIndex: 4, firstMover: TeamSide.Player, actualDamage: 5, emitEvent: e => fervorEvents.Add(e));
             Assert.AreEqual(1, runtime.GetUnitFervorStacks("fervor-unit-2"));
-            Assert.AreEqual(5, runtime.GetUnitFervorStacks("fervor-unit"));
+            Assert.AreEqual(4, runtime.GetUnitFervorStacks("fervor-unit"));
 
             // 新战斗重置局内叠层
             runtime.ResetForBattle();
@@ -1602,9 +1602,9 @@ namespace StarGrid.Tests.EditMode
             }
             else
             {
-                enemies.Add(CreateUnit("enemy-s3-1", TeamSide.Enemy, 1, 165, 21, 14, 9));
-                enemies.Add(CreateUnit("enemy-s3-2", TeamSide.Enemy, 3, 165, 21, 14, 9));
-                boss = CreateUnit("boss-overmind", TeamSide.Enemy, 5, 460, 34, 14, 15);
+                enemies.Add(CreateUnit("enemy-s3-1", TeamSide.Enemy, 1, 165, 21, 12, 9));
+                enemies.Add(CreateUnit("enemy-s3-2", TeamSide.Enemy, 3, 165, 21, 12, 9));
+                boss = CreateUnit("boss-overmind", TeamSide.Enemy, 5, 460, 34, 12, 15);
                 enemies.Add(boss);
             }
 

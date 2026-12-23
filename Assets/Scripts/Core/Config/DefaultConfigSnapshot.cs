@@ -75,9 +75,9 @@ namespace StarGrid.Core.Config
                 description: "前排双护盾掩护中排三阶段 Boss【九重齿轮主脑】。",
                 enemies: new[]
                 {
-                    new EnemySpawnConfigDto("S3_核心护盾A", RoleType.Tank, slotIndex: 1, maxHp: 165, attack: 21, defense: 14, speed: 9),
-                    new EnemySpawnConfigDto("S3_核心护盾B", RoleType.Tank, slotIndex: 3, maxHp: 165, attack: 21, defense: 14, speed: 9),
-                    new EnemySpawnConfigDto(DefaultBossUnitId, RoleType.Balanced, slotIndex: 5, maxHp: 460, attack: 34, defense: 14, speed: 15, isBoss: true)
+                    new EnemySpawnConfigDto("S3_核心护盾A", RoleType.Tank, slotIndex: 1, maxHp: 165, attack: 21, defense: 12, speed: 9),
+                    new EnemySpawnConfigDto("S3_核心护盾B", RoleType.Tank, slotIndex: 3, maxHp: 165, attack: 21, defense: 12, speed: 9),
+                    new EnemySpawnConfigDto(DefaultBossUnitId, RoleType.Balanced, slotIndex: 5, maxHp: 460, attack: 34, defense: 12, speed: 15, isBoss: true)
                 });
 
             return new[] { stage1, stage2, stage3 };
