@@ -550,6 +550,155 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
+        // T06.6：Roster 只读快照与 TryAddToPool 角色池增长
+        // ==================================================================
+
+        [Test]
+        public void T066_Roster_ExposesAllInitialUnits_AsReadOnlySnapshot()
+        {
+            List<UnitTemplate> pool = CreateUnitPool(8);
+            SpriteDraftService service = CreateDraftService(pool, seed: 11);
+
+            IReadOnlyList<UnitTemplate> roster = service.Roster;
+            Assert.AreEqual(8, roster.Count);
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.AreSame(pool[i], roster[i], "Roster 应按入池顺序暴露原模板快照。");
+                Assert.AreEqual("unit-" + (i + 1), roster[i].UnitId);
+            }
+
+            // 对只读快照的写操作必须被拒绝。
+            IList<UnitTemplate> asList = roster as IList<UnitTemplate>;
+            Assert.IsNotNull(asList);
+            Assert.IsTrue(asList.IsReadOnly, "Roster 必须为只读快照。");
+            Assert.Throws<NotSupportedException>(() => asList.Add(CreateTemplate("hacker")));
+            Assert.Throws<NotSupportedException>(() => asList[0] = CreateTemplate("hacker"));
+            Assert.Throws<NotSupportedException>(() => asList.RemoveAt(0));
+            Assert.Throws<NotSupportedException>(() => asList.Clear());
+
+            // 外部修改构造入参列表不影响 Roster。
+            pool.Clear();
+            Assert.AreEqual(8, service.Roster.Count);
+        }
+
+        [Test]
+        public void T066_TryAddToPool_AppendsNewUnit_AndRosterGrowsWithoutChangingOriginalEntries()
+        {
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 12);
+            IReadOnlyList<UnitTemplate> before = service.Roster;
+            Assert.AreEqual(8, before.Count);
+
+            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.DPS, 150, 45, 8, 16);
+            Assert.IsTrue(service.TryAddToPool(newUnit));
+
+            Assert.AreEqual(9, service.Roster.Count, "追加成功后 Roster 应变为 9 只。");
+            Assert.AreEqual(8, before.Count, "追加前导出的旧只读快照不得随池增长变化。");
+
+            for (int i = 0; i < 8; i++)
+            {
+                UnitTemplate original = before[i];
+                UnitTemplate current = service.Roster[i];
+                Assert.AreEqual(original.UnitId, current.UnitId);
+                Assert.AreEqual(original.RoleType, current.RoleType);
+                Assert.AreEqual(original.MaxHp, current.MaxHp);
+                Assert.AreEqual(original.Attack, current.Attack);
+                Assert.AreEqual(original.Defense, current.Defense);
+                Assert.AreEqual(original.Speed, current.Speed);
+            }
+
+            UnitTemplate appended = service.Roster[8];
+            Assert.AreEqual("unit-9", appended.UnitId);
+            Assert.AreEqual(RoleType.DPS, appended.RoleType);
+            Assert.AreEqual(150, appended.MaxHp);
+            Assert.AreEqual(45, appended.Attack);
+            Assert.AreEqual(8, appended.Defense);
+            Assert.AreEqual(16, appended.Speed);
+            Assert.AreEqual(0, service.SelectedUnits.Count, "追加角色池不应自动改变已选列表。");
+        }
+
+        [Test]
+        public void T066_TryAddToPool_NullTemplate_ThrowsArgumentNullException()
+        {
+            SpriteDraftService service = CreateDraftService();
+
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(
+                () => service.TryAddToPool(null));
+            Assert.AreEqual("template", ex.ParamName);
+            Assert.AreEqual(8, service.Roster.Count);
+        }
+
+        [Test]
+        public void T066_TryAddToPool_DuplicateUnitId_ReturnsFalse_AndDoesNotOverwriteOriginalSnapshot()
+        {
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 13);
+            UnitTemplate originalUnit3 = service.Roster[2];
+            Assert.AreEqual("unit-3", originalUnit3.UnitId);
+            int originalMaxHp = originalUnit3.MaxHp;
+            int originalAttack = originalUnit3.Attack;
+            int originalDefense = originalUnit3.Defense;
+            int originalSpeed = originalUnit3.Speed;
+            RoleType originalRole = originalUnit3.RoleType;
+
+            UnitTemplate duplicate = CreateTemplate("unit-3", RoleType.Tank, 999, 999, 999, 999);
+            Assert.IsFalse(service.TryAddToPool(duplicate), "重复 UnitId 应被拒绝。");
+            Assert.AreEqual(8, service.Roster.Count, "重复追加不得改变角色池数量。");
+
+            UnitTemplate afterUnit3 = service.Roster[2];
+            Assert.AreSame(originalUnit3, afterUnit3, "重复追加不得替换原快照对象。");
+            Assert.AreEqual(originalRole, afterUnit3.RoleType);
+            Assert.AreEqual(originalMaxHp, afterUnit3.MaxHp);
+            Assert.AreEqual(originalAttack, afterUnit3.Attack);
+            Assert.AreEqual(originalDefense, afterUnit3.Defense);
+            Assert.AreEqual(originalSpeed, afterUnit3.Speed);
+
+            // TryPick 读到的也必须是原快照数值，而非被拒绝的新模板。
+            Assert.IsTrue(service.TryPick("unit-3"));
+            UnitTemplate picked = service.SelectedUnits[0];
+            Assert.AreSame(originalUnit3, picked);
+            Assert.AreEqual(originalMaxHp, picked.MaxHp);
+            Assert.AreEqual(originalAttack, picked.Attack);
+
+            // 对刚追加的新角色重复 UnitId 同样拒绝，且保留首次追加的数值。
+            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.DPS, 150, 45, 8, 16);
+            Assert.IsTrue(service.TryAddToPool(newUnit));
+            UnitTemplate conflictingNew = CreateTemplate("unit-9", RoleType.Tank, 1, 1, 1, 1);
+            Assert.IsFalse(service.TryAddToPool(conflictingNew));
+            Assert.AreEqual(9, service.Roster.Count);
+            Assert.AreSame(newUnit, service.Roster[8]);
+            Assert.AreEqual(150, service.Roster[8].MaxHp);
+        }
+
+        [Test]
+        public void T066_AddedRosterUnit_CanBeRolledAndPickedImmediately()
+        {
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 14);
+            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.Speedster, 90, 30, 5, 22);
+            Assert.IsTrue(service.TryAddToPool(newUnit));
+
+            // 新追加角色应可立即进入随机候选范围。
+            IReadOnlyList<UnitTemplate> candidates = service.RollUniqueCandidates(9);
+            Assert.AreEqual(9, candidates.Count);
+            Assert.AreEqual(1, candidates.Count(t => t.UnitId == "unit-9" && ReferenceEquals(t, newUnit)));
+
+            // 新追加角色应可立即被 TryPick 选入上阵，且不能重复选中。
+            Assert.IsTrue(service.TryPick("unit-9"), "追加后的新角色应可立即被 TryPick 选中。");
+            Assert.AreEqual(1, service.SelectedUnits.Count);
+            Assert.AreSame(newUnit, service.SelectedUnits[0]);
+            Assert.AreEqual(90, service.SelectedUnits[0].MaxHp);
+            Assert.AreEqual(22, service.SelectedUnits[0].Speed);
+            Assert.IsFalse(service.TryPick("unit-9"), "同一新角色不得重复选中。");
+
+            // 新增角色仍受上阵 5 人上限约束。
+            for (int i = 1; i <= 4; i++)
+            {
+                Assert.IsTrue(service.TryPick("unit-" + i));
+            }
+
+            Assert.AreEqual(5, service.SelectedUnits.Count);
+            Assert.IsFalse(service.TryPick("unit-5"), "上阵满 5 人后即使池中还有未选角色也不得突破上限。");
+        }
+
+        // ==================================================================
         // BuffDefinition / StatBonus / 枚举契约
         // ==================================================================
 

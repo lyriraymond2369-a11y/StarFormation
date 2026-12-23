@@ -390,6 +390,87 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, formation.GetDeployedSnapshot().Count);
         }
 
+        // ==================================================================
+        // T06.6：UnlockFormation 关间解锁重摆 / 换人 / 再锁定
+        // ==================================================================
+
+        [Test]
+        public void T066_LockThenUnlock_AllowsRemoveRedeployAndSwap_ThenRelockFreezesAgain()
+        {
+            GridFormation formation = CreateDefaultFormation();
+            Assert.IsTrue(formation.TryDeploy("u1", 1));
+            Assert.IsTrue(formation.TryDeploy("u2", 2));
+            Assert.IsTrue(formation.TryDeploy("u3", 3));
+
+            formation.LockFormation();
+            Assert.IsTrue(formation.IsLocked);
+            Assert.IsFalse(formation.CanDeploy("u4", 4));
+            Assert.IsFalse(formation.TryDeploy("u4", 4));
+            Assert.IsFalse(formation.TryRemove(2));
+
+            // 解锁后可正常移除旧单位、换入新单位、并把原单位调到其它空槽。
+            formation.UnlockFormation();
+            Assert.IsFalse(formation.IsLocked, "UnlockFormation 后 IsLocked 应为 false。");
+            Assert.IsTrue(formation.TryRemove(2), "解锁后应可移除旧单位。");
+            Assert.IsTrue(formation.TryDeploy("u9", 2), "解锁后应可在原槽位换入新单位。");
+            Assert.IsTrue(formation.TryRemove(1), "解锁后应可移除另一旧单位。");
+            Assert.IsTrue(formation.TryDeploy("u1", 5), "解锁后应可将原单位调整到其它空槽。");
+
+            IReadOnlyDictionary<int, string> snapshot = formation.GetDeployedSnapshot();
+            Assert.AreEqual(3, snapshot.Count);
+            Assert.AreEqual("u1", snapshot[5]);
+            Assert.AreEqual("u9", snapshot[2]);
+            Assert.AreEqual("u3", snapshot[3]);
+            Assert.IsFalse(snapshot.ContainsKey(1), "旧槽位 1 应已清空。");
+
+            // 再次锁定后重新禁改，且快照冻结。
+            formation.LockFormation();
+            Assert.IsTrue(formation.IsLocked);
+            Assert.IsFalse(formation.CanDeploy("u10", 4));
+            Assert.IsFalse(formation.TryDeploy("u10", 4));
+            Assert.IsFalse(formation.TryRemove(2));
+            Assert.IsFalse(formation.TryRemove(5));
+
+            IReadOnlyDictionary<int, string> frozen = formation.GetDeployedSnapshot();
+            Assert.AreEqual(3, frozen.Count);
+            Assert.AreEqual("u1", frozen[5]);
+            Assert.AreEqual("u9", frozen[2]);
+            Assert.AreEqual("u3", frozen[3]);
+        }
+
+        [Test]
+        public void T066_UnlockFormation_IsIdempotent_AndKeepsDeploymentConstraints()
+        {
+            GridFormation formation = CreateDefaultFormation();
+
+            // 未锁定状态下解锁应为幂等空操作。
+            Assert.IsFalse(formation.IsLocked);
+            Assert.DoesNotThrow(() => formation.UnlockFormation());
+            Assert.IsFalse(formation.IsLocked);
+
+            for (int i = 1; i <= 5; i++)
+            {
+                Assert.IsTrue(formation.TryDeploy("u" + i, i));
+            }
+
+            formation.LockFormation();
+            formation.UnlockFormation();
+            formation.UnlockFormation();
+            Assert.IsFalse(formation.IsLocked, "重复解锁应保持未锁定。");
+
+            // 解锁后仍受 MaxDeployedUnits=5、防重与空槽规则约束。
+            Assert.IsFalse(formation.TryDeploy("u6", 6), "已满 5 人时解锁不得突破出战人数上限。");
+            Assert.IsFalse(formation.TryDeploy("u1", 6), "已部署的 unitId 不得重复部署。");
+            Assert.IsFalse(formation.TryDeploy("u6", 1), "已占用槽位不得覆盖部署。");
+            Assert.AreEqual(5, formation.GetDeployedSnapshot().Count);
+
+            Assert.IsTrue(formation.TryRemove(3));
+            Assert.IsTrue(formation.TryDeploy("u6", 3), "移除腾出名额后应可换入新单位。");
+            Assert.IsFalse(formation.TryDeploy("u7", 6), "换人后仍应满员受限。");
+            Assert.AreEqual(5, formation.GetDeployedSnapshot().Count);
+            Assert.AreEqual("u6", formation.GetDeployedSnapshot()[3]);
+        }
+
         [Test]
         public void F10_GetDeployedSnapshot_IsIsolatedFromLaterMutations()
         {
