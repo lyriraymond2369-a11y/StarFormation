@@ -49,6 +49,8 @@ namespace StarGrid.UI
         [SerializeField] private Button deployButton;
         [SerializeField] private Button startBattleButton;
         [SerializeField] private Button stageRulesButton;
+        [SerializeField] private Button returnToStartButton;
+        [SerializeField] private Button settingsButton;
 
         [Header("Modal: Panel_Deploy (deploypage)")]
         [SerializeField] private GameObject panelDeploy;
@@ -98,6 +100,8 @@ namespace StarGrid.UI
         public event Action DeployRequested;
         public event Action StartBattleRequested;
         public event Action StageRulesRequested;
+        public event Action ReturnToStartRequested;
+        public event Action SettingsRequested;
         public event Action StageRulesCloseRequested;
         public event Action DeployConfirmRequested;
         public event Action DeployExitRequested;
@@ -921,6 +925,16 @@ namespace StarGrid.UI
                 stageRulesButton.onClick.AddListener(HandleStageRulesClicked);
             }
 
+            if (returnToStartButton != null)
+            {
+                returnToStartButton.onClick.AddListener(HandleReturnToStartClicked);
+            }
+
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.AddListener(HandleSettingsClicked);
+            }
+
             if (stageRulesCloseButton != null)
             {
                 stageRulesCloseButton.onClick.AddListener(HandleStageRulesCloseClicked);
@@ -1007,6 +1021,16 @@ namespace StarGrid.UI
             if (stageRulesButton != null)
             {
                 stageRulesButton.onClick.RemoveListener(HandleStageRulesClicked);
+            }
+
+            if (returnToStartButton != null)
+            {
+                returnToStartButton.onClick.RemoveListener(HandleReturnToStartClicked);
+            }
+
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.RemoveListener(HandleSettingsClicked);
             }
 
             if (stageRulesCloseButton != null)
@@ -1100,6 +1124,8 @@ namespace StarGrid.UI
         private void HandleDeployButtonClicked() => DeployRequested?.Invoke();
         private void HandleStartBattleClicked() => StartBattleRequested?.Invoke();
         private void HandleStageRulesClicked() => StageRulesRequested?.Invoke();
+        private void HandleReturnToStartClicked() => ReturnToStartRequested?.Invoke();
+        private void HandleSettingsClicked() => SettingsRequested?.Invoke();
         private void HandleStageRulesCloseClicked() => StageRulesCloseRequested?.Invoke();
         private void HandleDeployConfirmClicked() => DeployConfirmRequested?.Invoke();
         private void HandleDeployExitClicked() => DeployExitRequested?.Invoke();

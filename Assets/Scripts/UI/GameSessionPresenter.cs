@@ -25,6 +25,11 @@ namespace StarGrid.UI
         [Header("View Reference")]
         [SerializeField] private MainBattleView mainBattleView;
 
+        [Header("T11 StartPage & Settings References")]
+        [SerializeField] private StartPageView startPageView;
+        [SerializeField] private SettingsPanelView settingsPanelView;
+        [SerializeField] private GameObject mainPageRoot;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.22f;
@@ -54,6 +59,16 @@ namespace StarGrid.UI
         private int _displayedOverloadStacks;
         private BossPhase? _displayedBossPhase;
         private Coroutine _playbackRoutine;
+        private GameSettingsStorage _settingsStorage;
+        private GameSettings _currentSettings = GameSettings.Default;
+
+        /// <summary>当前生效的玩家设置（只读契约）。</summary>
+        public IGameSettings CurrentSettings => _currentSettings;
+
+        /// <summary>当前战斗演出倍速（1 / 2 / 4），仅影响表现层等待时长。</summary>
+        public int BattleSpeedMultiplier => _currentSettings != null
+            ? _currentSettings.BattleSpeedMultiplier
+            : GameSettingsValidator.DefaultBattleSpeedMultiplier;
 
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
@@ -92,6 +107,10 @@ namespace StarGrid.UI
             {
                 mainBattleView = GetComponent<MainBattleView>();
             }
+
+            _settingsStorage = new GameSettingsStorage();
+            _currentSettings = _settingsStorage.Load();
+            GameSettingsStorage.ApplyToUnity(_currentSettings);
         }
 
         private void OnEnable()
@@ -101,6 +120,8 @@ namespace StarGrid.UI
                 mainBattleView.DeployRequested += HandleDeployRequested;
                 mainBattleView.StartBattleRequested += HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested += HandleStageRulesRequested;
+                mainBattleView.ReturnToStartRequested += HandleReturnToStartRequested;
+                mainBattleView.SettingsRequested += HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested += HandleStageRulesCloseRequested;
                 mainBattleView.DeployConfirmRequested += HandleDeployConfirmRequested;
                 mainBattleView.DeployExitRequested += HandleDeployExitRequested;
@@ -114,6 +135,19 @@ namespace StarGrid.UI
                 mainBattleView.SlotHovered += HandleSlotHovered;
                 mainBattleView.SlotHoverExited += HandleSlotHoverExited;
             }
+
+            if (startPageView != null)
+            {
+                startPageView.StartGameRequested += HandleStartGameRequested;
+                startPageView.SettingsRequested += HandleSettingsRequested;
+                startPageView.QuitGameRequested += HandleQuitGameRequested;
+            }
+
+            if (settingsPanelView != null)
+            {
+                settingsPanelView.SaveRequested += HandleSettingsSaveRequested;
+                settingsPanelView.CloseRequested += HandleSettingsCloseRequested;
+            }
         }
 
         private void Start()
@@ -125,7 +159,23 @@ namespace StarGrid.UI
             }
 
             mainBattleView.InitializeIfNeeded();
-            StartNewRun();
+            startPageView?.InitializeIfNeeded();
+            settingsPanelView?.InitializeIfNeeded();
+            settingsPanelView?.SetVisible(false);
+
+            if (startPageView != null)
+            {
+                EnterStartPage();
+            }
+            else
+            {
+                if (mainPageRoot != null)
+                {
+                    mainPageRoot.SetActive(true);
+                }
+
+                StartNewRun();
+            }
         }
 
         private void OnDisable()
@@ -135,6 +185,8 @@ namespace StarGrid.UI
                 mainBattleView.DeployRequested -= HandleDeployRequested;
                 mainBattleView.StartBattleRequested -= HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested -= HandleStageRulesRequested;
+                mainBattleView.ReturnToStartRequested -= HandleReturnToStartRequested;
+                mainBattleView.SettingsRequested -= HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested -= HandleStageRulesCloseRequested;
                 mainBattleView.DeployConfirmRequested -= HandleDeployConfirmRequested;
                 mainBattleView.DeployExitRequested -= HandleDeployExitRequested;
@@ -148,6 +200,19 @@ namespace StarGrid.UI
                 mainBattleView.SlotHovered -= HandleSlotHovered;
                 mainBattleView.SlotHoverExited -= HandleSlotHoverExited;
             }
+
+            if (startPageView != null)
+            {
+                startPageView.StartGameRequested -= HandleStartGameRequested;
+                startPageView.SettingsRequested -= HandleSettingsRequested;
+                startPageView.QuitGameRequested -= HandleQuitGameRequested;
+            }
+
+            if (settingsPanelView != null)
+            {
+                settingsPanelView.SaveRequested -= HandleSettingsSaveRequested;
+                settingsPanelView.CloseRequested -= HandleSettingsCloseRequested;
+            }
         }
 
         private void OnDestroy()
@@ -156,6 +221,69 @@ namespace StarGrid.UI
             DetachStageManagerEvents();
             CleanupUnitList(_playerUnits);
             CleanupUnitList(_enemyUnits);
+        }
+
+        /// <summary>
+        /// 进入标题主界面（startpage），停止进行中的战斗回放并隐藏战前/战斗弹窗。
+        /// </summary>
+        public void EnterStartPage()
+        {
+            StopPlaybackIfRunning();
+
+            _isBattlePlaying = false;
+            _skipRequested = false;
+            _pendingNextStageAfterResultModal = false;
+            _selectedRosterUnitId = null;
+
+            mainBattleView?.HideAllModals();
+            mainBattleView?.SetCombatHudVisible(false);
+            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.ClearAllActingHighlights();
+            settingsPanelView?.Close();
+
+            if (mainPageRoot != null)
+            {
+                mainPageRoot.SetActive(false);
+            }
+
+            startPageView?.SetVisible(true);
+        }
+
+        /// <summary>
+        /// 打开设置页（settingpage）并同步当前生效设置。
+        /// </summary>
+        public void OpenSettings(SettingsTab initialTab = SettingsTab.Audio)
+        {
+            if (settingsPanelView == null)
+            {
+                return;
+            }
+
+            settingsPanelView.Open(_currentSettings, initialTab);
+        }
+
+        /// <summary>
+        /// 关闭设置页（settingpage）。
+        /// </summary>
+        public void CloseSettings()
+        {
+            settingsPanelView?.Close();
+        }
+
+        /// <summary>
+        /// 校验、应用并持久化玩家设置。
+        /// </summary>
+        public bool ApplyAndSaveSettings(IGameSettings settings)
+        {
+            _currentSettings = GameSettingsValidator.Sanitize(settings);
+            GameSettingsStorage.ApplyToUnity(_currentSettings);
+
+            if (_settingsStorage == null)
+            {
+                _settingsStorage = new GameSettingsStorage();
+            }
+
+            return _settingsStorage.Save(_currentSettings);
         }
 
         /// <summary>
@@ -474,7 +602,51 @@ namespace StarGrid.UI
 
         private void HandleResultReturnMainRequested()
         {
+            HandleReturnToStartRequested();
+        }
+
+        private void HandleStartGameRequested()
+        {
+            settingsPanelView?.Close();
+            startPageView?.SetVisible(false);
+            if (mainPageRoot != null)
+            {
+                mainPageRoot.SetActive(true);
+            }
+
             StartNewRun();
+        }
+
+        private void HandleReturnToStartRequested()
+        {
+            if (startPageView != null)
+            {
+                EnterStartPage();
+                return;
+            }
+
+            StartNewRun();
+        }
+
+        private void HandleSettingsRequested()
+        {
+            OpenSettings();
+        }
+
+        private void HandleSettingsSaveRequested(GameSettings newSettings)
+        {
+            bool saved = ApplyAndSaveSettings(newSettings);
+            settingsPanelView?.ShowStatusMessage(saved ? "已保存并应用" : "已应用（本地保存失败）");
+        }
+
+        private void HandleSettingsCloseRequested()
+        {
+            CloseSettings();
+        }
+
+        private void HandleQuitGameRequested()
+        {
+            StartPageView.QuitApplication();
         }
 
         private void HandleSlotHovered(UnitSlotView slotView, Vector2 screenPosition)
@@ -687,7 +859,7 @@ namespace StarGrid.UI
 
             if (!_skipRequested)
             {
-                yield return new WaitForSeconds(actionIntervalDuration);
+                yield return new WaitForSeconds(GetScaledPlaybackDuration(actionIntervalDuration));
             }
 
             IReadOnlyList<BattleCombatEvent> events = result.CombatEvents;
@@ -714,7 +886,7 @@ namespace StarGrid.UI
                             targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag);
                         }
 
-                        yield return new WaitForSeconds(actionHighlightDuration * 0.8f);
+                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.8f));
                         break;
                     }
 
@@ -743,7 +915,7 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(true);
                         }
 
-                        yield return new WaitForSeconds(actionHighlightDuration);
+                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration));
 
                         if (targetSlot != null)
                         {
@@ -785,7 +957,7 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(false);
                         }
 
-                        yield return new WaitForSeconds(actionIntervalDuration);
+                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionIntervalDuration));
                         break;
                     }
 
@@ -813,7 +985,7 @@ namespace StarGrid.UI
                             bossSlot?.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
                         }
 
-                        yield return new WaitForSeconds(phaseToastDuration);
+                        yield return new WaitForSeconds(GetScaledPlaybackDuration(phaseToastDuration));
                         break;
                     }
 
@@ -837,7 +1009,7 @@ namespace StarGrid.UI
                                 FloatingFeedbackKind.BossPhaseOrOverload);
                         }
 
-                        yield return new WaitForSeconds(actionHighlightDuration * 0.6f);
+                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.6f));
                         break;
                     }
 
@@ -1165,6 +1337,12 @@ namespace StarGrid.UI
             }
 
             return 0;
+        }
+
+        private float GetScaledPlaybackDuration(float baseDuration)
+        {
+            int multiplier = Mathf.Max(1, BattleSpeedMultiplier);
+            return Mathf.Max(0.01f, baseDuration / multiplier);
         }
 
         private void StopPlaybackIfRunning()
