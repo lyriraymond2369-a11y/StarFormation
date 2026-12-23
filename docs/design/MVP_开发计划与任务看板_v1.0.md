@@ -48,11 +48,12 @@ Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心�
 | T06.6 | 极简补丁（`UnlockFormation` + `Roster` 追加） | Neon（实现）+ WorkBuddy（单测与 Git） | T06.5 | [T06_6_Roster_And_Redeploy.md](../tasks/T06_6_Roster_And_Redeploy.md) | 已完成（`06cb0cf` / `7ef0494`，383/383 绿灯，2/2 变异捕获） | 支持关间解锁重摆/换人及角色池追加新角色（防重不覆盖） |
 | T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06.6 | [T07_UI_Presentation_Shell.md](../tasks/T07_UI_Presentation_Shell.md) | 已完成（`0622446` / `922870b` / `ca8f677`，433/433 绿灯） | 按 Axure 线框落地 16:10 主界面（`#0F172A` / `#1E293B` + MP4 动态背景），仅通过 `ICharacterBase` 订阅事件驱动表现 |
 | T07.5 | 九宫格列主序统一修复（`GridCoord` + `CharacterBase.Row/Col`） | Neon + WorkBuddy | T07 | [T07_5_ColumnMajor_GridCoord_Fix.md](../tasks/T07_5_ColumnMajor_GridCoord_Fix.md) | 已完成（`a9aa563` / `7c5460e`，436/436 绿灯） | 统一列主序（前排 1/2/3、中排 4/5/6、后排 7/8/9），敌方 5 打 `[2,5,8]` 必先命中 2 |
-| T08 | 扩充 Buff 池（18 项）与战斗可读性事件 + UI 表现 | Neon + Unity AI Assistant + WorkBuddy | T07.5 | [T08_BuffPool_And_CombatReadability.md](../tasks/T08_BuffPool_And_CombatReadability.md) | Core/单测已完成（`0aba436` / `1974ed1`，465/465，5/5 变异捕获）；UI 待提交 | Buff 池 18 项 + 可读性事件就绪；待确认 `MainBattle.unity` `Deploy` 青色块已修复且 Console 0 Error 后提交 `feat(ui)` |
+| T08 | 扩充 Buff 池（18 项）与战斗可读性事件 + UI 表现 | Neon + Unity AI Assistant + WorkBuddy | T07.5 | [T08_BuffPool_And_CombatReadability.md](../tasks/T08_BuffPool_And_CombatReadability.md) | 已完成（`0aba436` / `1974ed1` / `04d407f`，465/465，5/5 变异捕获） | Buff 池 18 项 + 可读性事件 + `MainBattle.unity` 六页 UI 已全部入库 |
 | T08.5 | 300 局数值平衡诊断报告 | Antigravity + WorkBuddy | T08 | [T08_Balance_Report.md](./T08_Balance_Report.md) | 已完成（`ba54c5b`） | 定位 80%→40% 根因（Stage 3 `DEF=14` 断崖 + 3 纯 SPD 陷阱 Buff），给出方案 3（目标 63%–75%） |
 | T09 | 关卡/Boss/Buff 只读配置数据化（Schema v1 + JSON） | Antigravity + WorkBuddy | T08 | — | 已完成（`fd77528`，+22 单测） | 只读 `ConfigDataDto` / `DefaultConfigSnapshot` / `ConfigDataSerializer`，`BossPhaseController` 兼容重载 |
-| T10 | `GameSettings` 设置模型与 `Revive(int hp)` 语义契约 | Antigravity + WorkBuddy | T08 | — | 已完成（`16fce79`，+50 单测，累计 537/537 绿灯） | 16:10 设置白名单与钳制/序列化；阵亡复活钳制 `[1, MaxHp]`、存活零副作用、不篡改 `FirstMover` |
-| T08.6 | 方案 3 数值微调 + `17→18` 过时注释修正 | Antigravity + WorkBuddy | T08.5, T09 | [T08_Balance_Report.md](./T08_Balance_Report.md) | 已验收（待提交 Git，537/537 绿灯） | Stage 3 `DEF 14→12` + Buff 微调；60 局 `70.0%`、300 局 `75.0%`（无闪避）/ `63.0%`（含 P2 闪避） |
+| T10 | `GameSettings` 设置模型与 `Revive(int hp)` 语义契约 | Antigravity + WorkBuddy | T08 | — | 已完成（`16fce79`，+50 单测） | 16:10 设置白名单与钳制/序列化；阵亡复活钳制 `[1, MaxHp]`、存活零副作用、不篡改 `FirstMover` |
+| T08.6 | 方案 3 数值微调 + `17→18` 过时注释修正 | Antigravity + WorkBuddy | T08.5, T09 | [T08_Balance_Report.md](./T08_Balance_Report.md) | 已完成（`1dc9602`，累计 537/537 绿灯） | Stage 3 `DEF 14→12` + Buff 微调；60 局 `70.0%`、300 局 `75.0%`（无闪避）/ `63.0%`（含 P2 闪避） |
+| T11 | 标题主界面与设置页闭环（`startpage` + `settingpage`） | Antigravity/Neon + Unity AI Assistant + WorkBuddy | T08, T10 | [T11_StartPage_And_Settings_UI.md](../tasks/T11_StartPage_And_Settings_UI.md) | 已完成（`0665488`，537/537 绿灯） | 补齐最后 2 张 Axure 页面并接入 T10 `GameSettings`（音量/16:10 分辨率/全屏/倍速），8/8 页面全部落地 |
 
 ## 04 每个 `.md` 任务包的标准模板
 1. **任务目标与关联版本**
