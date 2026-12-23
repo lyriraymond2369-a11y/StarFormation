@@ -46,7 +46,8 @@ Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心�
 | T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | [T06_Draft_And_BuffSystem.md](../tasks/T06_Draft_And_BuffSystem.md) | 已完成（`7c682dd` / `abaaec3` / `940a15d`，371/371 绿灯，5/5 变异捕获，60 局冒烟 78.3% 胜率） | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff；整局闭环文字回放 |
 | T06.5 | 核心小修单（允许 0 伤害 + P3 过载拆耦） | Neon（实现）+ WorkBuddy（单测与 Git） | T06 | [T06_5_CorePolish.md](../tasks/T06_5_CorePolish.md) | 已完成（`93840ce` / `9f28a78` / `8396d48`，376/376 绿灯，3/3 变异捕获，60 局冒烟 80.0% 胜率） | 允许 0 伤 + `MaxRounds` 兜底；P3 过载每回合仅叠 1 层且按各自 `MaxHp` 独立算伤 |
 | T06.6 | 极简补丁（`UnlockFormation` + `Roster` 追加） | Neon（实现）+ WorkBuddy（单测与 Git） | T06.5 | [T06_6_Roster_And_Redeploy.md](../tasks/T06_6_Roster_And_Redeploy.md) | 已完成（`06cb0cf` / `7ef0494`，383/383 绿灯，2/2 变异捕获） | 支持关间解锁重摆/换人及角色池追加新角色（防重不覆盖） |
-| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06.6 | [T07_UI_Presentation_Shell.md](../tasks/T07_UI_Presentation_Shell.md) | **进行中（任务包已定稿）** | 按 Axure 线框落地 16:10 主界面（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
+| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06.6 | [T07_UI_Presentation_Shell.md](../tasks/T07_UI_Presentation_Shell.md) | 已完成（`0622446` / `922870b` / `ca8f677`，433/433 绿灯） | 按 Axure 线框落地 16:10 主界面（`#0F172A` / `#1E293B` + MP4 动态背景），仅通过 `ICharacterBase` 订阅事件驱动表现 |
+| T07.5 | 九宫格列主序统一修复（`GridCoord` + `CharacterBase.Row/Col`） | Neon + WorkBuddy | T07 | [T07_5_ColumnMajor_GridCoord_Fix.md](../tasks/T07_5_ColumnMajor_GridCoord_Fix.md) | 已完成（`a9aa563` / `7c5460e`，436/436 绿灯） | 统一列主序（前排 1/2/3、中排 4/5/6、后排 7/8/9），敌方 5 打 `[2,5,8]` 必先命中 2 |
 
 ## 04 每个 `.md` 任务包的标准模板
 1. **任务目标与关联版本**
