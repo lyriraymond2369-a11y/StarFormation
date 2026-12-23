@@ -1,0 +1,44 @@
+# StarFormation MVP 开发计划与任务看板 (v1.0)
+
+> **快捷导航**：[返回索引](../CONTEXT_INDEX.md) | [AGENTS.md](../../AGENTS.md) | [策划执行单 v1.4](./GDD_策划执行单_v1.4.md) | [CharacterBase 任务包 v1.2](./CharacterBase_设计任务包_v1.2.md) | [Google Doc 云端原件](https://docs.google.com/document/d/1tmUIF53UgtNK8oXDrfYFWslp4_Ak9_n0yMl9hNJ4lk8/edit?usp=drivesdk&ouid=114714893492191795830)
+
+**项目路径**：`E:\UnityProjects\StarFormation` | **引擎**：Unity `6000.3.18f1` | **协作模式**：一对话一任务（任务包 `.md` 驱动）
+
+## 01 三方协作分工与单任务流转规范
+
+| 角色 | 核心定位 | 负责内容 | 明确边界 / 不建议交给它 |
+| :--- | :--- | :--- | :--- |
+| Gemini（地基与调度） | 架构地基与中枢 | 维护策划与任务看板；编写 `.md` 任务包（含接口契约、真值表、验收清单）；验收成果并更新看板状态 | 大段重复性单元测试、本地 Git 执行、高频样板实现 |
+| Neon（核心主程） | 纯 C# 核心逻辑 | 实现高内聚核心运行时模块（配置与布阵、横排索敌、先手/交替出手管线、伤害结算器、三阶段 Boss 状态机） | 维护策划文档、全仓重复审计、写大量边界单测 |
+| WorkBuddy（质检与 Git） | 工程放大器与 Git | 编写全覆盖 EditMode 单元测试；防过拟合变异测试验证；规范审查；补齐 `.asmdef` 与数据；**统一负责本地 Git 操作** | 拍板架构裁剪或擅自修改玩法规则 |
+| Unity AI Assistant | 编辑器内助手 | 仅用于 T07 等 Canvas/Prefab 层级搭建、Inspector 连线与实时 Console 报错排查 | 不动 `StarGrid.Core` 纯 C# 核心逻辑 |
+
+**单任务标准流转闭环**：  
+Gemini 撰写任务包（`docs/tasks/Txx_模块名.md`） → Neon 实现核心代码 → WorkBuddy 补齐 EditMode 单测、执行规范审查/变异抽查并提交 Git → Gemini 核对验收清单并更新本看板状态。
+
+## 02 当前代码基线快照（2026-12-23）
+- **已完成（`Assets/Scripts/CharacterBase/`，8 个文件）**：`IAttribute.cs`、`ICharacterBase.cs`、`RoleType.cs`、`TeamSide.cs`、`IRandomSource.cs`、`SeededRandomSource.cs`、`RoleAttributeTemplate.cs`、`CharacterBase.cs`。
+- **已完成（程序集与单测，提交 `b058f4f`）**：`Assets/Scripts/StarGrid.Core.asmdef`（`noEngineReferences: true`）、`Assets/Tests/EditMode/StarGrid.Tests.EditMode.asmdef`、`CharacterBaseTests.cs`（71/71 绿灯）。
+- **仅定义接口（`Assets/Scripts/Core/Config/Config.cs`）**：已定义 `IGameConfig`、`GridCoord`、`IGridFormation`，尚无实现类。
+- **待处理提醒**：`ProjectSettings.asset` 存在未归属的 `APP_UI_EDITOR_ONLY` 宏修改（暂未提交）。
+
+## 03 MVP 任务看板
+
+| 编号 | 模块 / 任务名称 | 负责方 | 前置依赖 | 关联任务包 (.md) | 当前状态 | 核心验收标准 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T00 | CharacterBase 与双接口契约 | 已完成 | 无 | [CharacterBase_设计任务包_v1.2.md](./CharacterBase_设计任务包_v1.2.md) | 已完成 | 纯 C# 零 UnityEngine 依赖，private 封装，override 优先 |
+| T01 | `.asmdef` 与 CharacterBase EditMode 单测 | WorkBuddy | T00 | — | 已完成（`b058f4f`，71/71 绿灯） | 两个 `.asmdef` 就绪，71 项测试全绿并提交 Git |
+| T02 | GameConfig 与 GridFormation 实现 | Neon（实现）+ WorkBuddy（单测与 Git） | T01 | `docs/tasks/T02_Config_And_GridFormation.md` | **待开始（下一步）** | 实现 `IGameConfig` 与 `IGridFormation`（1–9 格自由布阵、锁定禁改、复用 `GridCoord`） |
+| T03 | 横排顺位索敌器 `ITargetSelector` | Neon（实现）+ WorkBuddy（单测与 Git） | T02 | `docs/tasks/T03_TargetSelector.md` | 待开始 | 同排优先，无存活先上后下（1→2→3，2→1→3，3→2→1），剔除阵亡与空位 |
+| T04 | 战斗调度器与伤害结算管线 | Neon（实现）+ WorkBuddy（单测与 Git） | T02, T03 | `docs/tasks/T04_BattlePipeline.md` | 待开始 | 存活 SPD 总和定先手（相同我方先）；压缩顺位交替出手；双轨回合计数；全灭判胜负 |
+| T05 | 3 关关卡流转与 Boss 三阶段机制 | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | `docs/tasks/T05_StageFlow_And_Boss.md` | 待开始 | Stage1→2→3→Win/GameOver；Boss 血量阈值切换 P1/P2/P3 |
+| T06 | 纯随机选精灵与 3 选 1 永久 Buff | Neon（实现）+ WorkBuddy（单测与 Git） | T04 | `docs/tasks/T06_Draft_And_BuffSystem.md` | 待开始 | 全局库纯随机不重复 ID；战后 3 选 1 永久叠加 Buff |
+| T07 | Canvas 极简几何发光 UI 薄壳 | Unity AI Assistant + WorkBuddy + Neon | T04–T06 | `docs/tasks/T07_UI_Presentation_Shell.md` | 待开始 | 16:10 深色极简几何发光风（`#0F172A` / `#1E293B`），仅通过 `ICharacterBase` 订阅事件驱动表现 |
+
+## 04 每个 `.md` 任务包的标准模板
+1. **任务目标与关联版本**
+2. **本任务关联策划规则摘录**（冷启动自包含）
+3. **负责方与前置依赖**
+4. **硬性规范与接口契约 / 文件范围**
+5. **明确排除项（Out of Scope）**
+6. **黄金验收真值表 + 不变量测试点 + 变异抽查点 + Git 提交规范**

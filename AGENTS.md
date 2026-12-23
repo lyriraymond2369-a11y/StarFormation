@@ -1,0 +1,26 @@
+# AGENTS.md — StarFormation 项目冷启动入口
+
+> 新对话冷启动说明：开工前先读本文件 + 当前任务对应的 `docs/tasks/Txx_*.md`。**无需**通读整份策划案或历史文档。
+
+## 快捷导航（本地 + 云端超链接）
+- **统一索引页**：[docs/CONTEXT_INDEX.md](./docs/CONTEXT_INDEX.md)
+- **策划执行单（当前生效 v1.4）**：[本地版](./docs/design/GDD_策划执行单_v1.4.md) | [Google Doc](https://docs.google.com/document/d/1DERJ3S4u5PSMFtls3nJ8lQFYA4t8eZsOF7sjN_Osqas/edit?usp=drivesdk&ouid=114714893492191795830)
+- **CharacterBase 设计任务包（MVP 定案 v1.2）**：[本地版](./docs/design/CharacterBase_设计任务包_v1.2.md) | [Google Doc](https://docs.google.com/document/d/1AqyQdpKPAxvFaZ6DJqW9iGbbdmuJZN0M2AlhLtIyPGQ/edit?usp=drivesdk&ouid=114714893492191795830)
+- **MVP 开发计划与任务看板（v1.0）**：[本地版](./docs/design/MVP_开发计划与任务看板_v1.0.md) | [Google Doc](https://docs.google.com/document/d/1tmUIF53UgtNK8oXDrfYFWslp4_Ak9_n0yMl9hNJ4lk8/edit?usp=drivesdk&ouid=114714893492191795830)
+
+## 项目硬性铁律
+- **引擎与平台**：Unity `6000.3.18f1`，纯 PC 端游（16:10，1440×900 / 1920×1200）。
+- **核心层纯净度**：`StarGrid.Core`（`Assets/Scripts/StarGrid.Core.asmdef`）必须保持 **`noEngineReferences: true`**，严禁引用 `UnityEngine`。
+- **封装与接口化**：可变状态字段一律 `private`，外部统一面向接口（`ICharacterBase`、`IAttribute`、`IGameConfig`、`IGridFormation`、`ITargetSelector`）交互。
+- **单一事实源**：开发期任务包与规则索引以本地 `docs/`（随 Git 管理）为准；大里程碑收口后同步更新 Google Docs 看板。
+
+## 当前三方分工
+- **Gemini（地基与调度）**：架构规范、任务包撰写、验收核对、云端看板维护。
+- **Neon（核心主程）**：纯 C# 核心逻辑实现（T02–T06）。
+- **WorkBuddy（质检与 Git）**：EditMode 单元测试、防过拟合变异验证、规范审查、**本地 Git 操作**。
+- **Unity AI Assistant（编辑器内）**：仅用于 T07 等场景/Canvas/Prefab 连线与 Console 排查，不碰 `StarGrid.Core`。
+
+## 当前进度基线
+- **T00** `CharacterBase` 与双接口契约：**已完成**
+- **T01** `.asmdef` + `CharacterBase` EditMode 单测：**已完成**（`b058f4f`，71/71 通过）
+- **下一步 → T02**：`GameConfig` 与 `GridFormation` 实现（待启动）
