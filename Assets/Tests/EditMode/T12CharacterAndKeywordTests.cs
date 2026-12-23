@@ -10,10 +10,10 @@ using StarGrid.Core.Keywords;
 namespace StarGrid.Tests.EditMode
 {
     /// <summary>
-    /// T12 角色实例化与词条精确化 EditMode 单元测试：
-    /// 1) CharacterProfileCatalog：17 组档案非空、DisplayName 唯一、未知 UnitId 按 RoleType/TeamSide 兜底；
+    /// T12 / T12.5 角色实例化与词条精确化 EditMode 单元测试：
+    /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
-    /// 3) KeywordCatalog：15 词条 Id/DisplayName 唯一、五大分类全覆盖、RelatedKeywordIds 无悬空引用；
+    /// 3) KeywordCatalog：4 项核心基础数值词条 Id/DisplayName 唯一、全部可叠层、RelatedKeywordIds 无悬空引用；
     /// 4) KeywordTextParser：首次出现去重、未知 [词条] 原样保留、二级关联递归展开与环路/深度防护。
     /// </summary>
     [TestFixture]
@@ -40,22 +40,36 @@ namespace StarGrid.Tests.EditMode
             "BOSS_九重齿轮主脑"
         };
 
+        private static readonly string[] ExpectedKeywordIds =
+        {
+            "kw_dmg_up",
+            "kw_dmg_down",
+            "kw_dmg_taken_up",
+            "kw_dmg_taken_down"
+        };
+
         private static readonly string[] ExpectedKeywordDisplayNames =
         {
             "伤害提升",
-            "固伤提升",
+            "伤害降低",
+            "受伤提升",
+            "受伤降低"
+        };
+
+        private static readonly string[] ForbiddenLegacyTerms =
+        {
+            "暴击",
+            "暴伤",
+            "格挡",
+            "破击",
+            "固伤",
             "无视防御",
-            "暴伤提升",
+            "灵盾",
+            "复生",
             "连击",
             "群攻",
-            "受伤降低",
-            "灵盾",
-            "格挡",
-            "死亡复生",
             "崩甲",
             "强化消除",
-            "暴击之力",
-            "破击之力",
             "星阵共鸣"
         };
 
@@ -114,8 +128,10 @@ namespace StarGrid.Tests.EditMode
             return profile != null
                 && !string.IsNullOrWhiteSpace(profile.DisplayName)
                 && !string.IsNullOrWhiteSpace(profile.Title)
-                && !string.IsNullOrWhiteSpace(profile.SkillName)
-                && !string.IsNullOrWhiteSpace(profile.SkillDescription);
+                && !string.IsNullOrWhiteSpace(profile.BasicAttackName)
+                && !string.IsNullOrWhiteSpace(profile.BasicAttackDescription)
+                && !string.IsNullOrWhiteSpace(profile.UltimateName)
+                && !string.IsNullOrWhiteSpace(profile.UltimateDescription);
         }
 
         private static void AssertProfileValuesEqual(CharacterProfile expected, CharacterProfile actual)
@@ -124,8 +140,10 @@ namespace StarGrid.Tests.EditMode
             Assert.IsNotNull(actual);
             Assert.AreEqual(expected.DisplayName, actual.DisplayName);
             Assert.AreEqual(expected.Title, actual.Title);
-            Assert.AreEqual(expected.SkillName, actual.SkillName);
-            Assert.AreEqual(expected.SkillDescription, actual.SkillDescription);
+            Assert.AreEqual(expected.BasicAttackName, actual.BasicAttackName);
+            Assert.AreEqual(expected.BasicAttackDescription, actual.BasicAttackDescription);
+            Assert.AreEqual(expected.UltimateName, actual.UltimateName);
+            Assert.AreEqual(expected.UltimateDescription, actual.UltimateDescription);
         }
 
         private static IEnumerable<string> ExtractBracketNames(string text)
@@ -168,6 +186,7 @@ namespace StarGrid.Tests.EditMode
         public void CharacterProfileCatalog_Default_Has17NonEmptyProfilesWithUniqueDisplayNames()
         {
             CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
+            KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
 
             Assert.AreEqual(17, catalog.ProfilesByUnitId.Count);
             Assert.AreEqual(17, ExpectedProfileUnitIds.Length);
@@ -175,7 +194,8 @@ namespace StarGrid.Tests.EditMode
             CollectionAssert.AreEquivalent(ExpectedProfileUnitIds, catalog.ProfilesByUnitId.Keys.ToArray());
 
             var seenDisplayNames = new HashSet<string>(StringComparer.Ordinal);
-            var seenSkillNames = new HashSet<string>(StringComparer.Ordinal);
+            var seenBasicNames = new HashSet<string>(StringComparer.Ordinal);
+            var seenUltimateNames = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (string unitId in ExpectedProfileUnitIds)
             {
@@ -183,14 +203,35 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(AllProfileFieldsNonEmpty(profile), "档案字段为空：" + unitId);
                 Assert.AreEqual(profile.DisplayName, profile.DisplayName.Trim(), "DisplayName 未去除首尾空白：" + unitId);
                 Assert.AreEqual(profile.Title, profile.Title.Trim(), "Title 未去除首尾空白：" + unitId);
-                Assert.AreEqual(profile.SkillName, profile.SkillName.Trim(), "SkillName 未去除首尾空白：" + unitId);
-                Assert.AreEqual(profile.SkillDescription, profile.SkillDescription.Trim(), "SkillDescription 未去除首尾空白：" + unitId);
+                Assert.AreEqual(profile.BasicAttackName, profile.BasicAttackName.Trim(), "BasicAttackName 未去除首尾空白：" + unitId);
+                Assert.AreEqual(profile.BasicAttackDescription, profile.BasicAttackDescription.Trim(), "BasicAttackDescription 未去除首尾空白：" + unitId);
+                Assert.AreEqual(profile.UltimateName, profile.UltimateName.Trim(), "UltimateName 未去除首尾空白：" + unitId);
+                Assert.AreEqual(profile.UltimateDescription, profile.UltimateDescription.Trim(), "UltimateDescription 未去除首尾空白：" + unitId);
                 Assert.IsTrue(seenDisplayNames.Add(profile.DisplayName), "DisplayName 重复：" + profile.DisplayName);
-                seenSkillNames.Add(profile.SkillName);
+                seenBasicNames.Add(profile.BasicAttackName);
+                seenUltimateNames.Add(profile.UltimateName);
+
+                StringAssert.Contains("大招·待实装", profile.UltimateDescription, "大招描述应注明待实装：" + unitId);
+
+                string combinedDesc = profile.BasicAttackDescription + "\n" + profile.UltimateDescription;
+                foreach (string forbidden in ForbiddenLegacyTerms)
+                {
+                    Assert.IsFalse(
+                        combinedDesc.Contains(forbidden),
+                        $"角色 {unitId} 描述不应包含未实装字眼 [{forbidden}]：{combinedDesc}");
+                }
+
+                foreach (string bracketName in ExtractBracketNames(combinedDesc))
+                {
+                    Assert.IsTrue(
+                        keywordCatalog.TryGetByDisplayName(bracketName, out _),
+                        $"角色 {unitId} 引用了非保留词条 [{bracketName}]");
+                }
             }
 
             Assert.AreEqual(17, seenDisplayNames.Count);
-            Assert.IsTrue(seenSkillNames.Count >= 10, "技能名区分度过低，仅 " + seenSkillNames.Count + " 个不同名称。");
+            Assert.IsTrue(seenBasicNames.Count >= 10, "普攻名区分度过低，仅 " + seenBasicNames.Count + " 个不同名称。");
+            Assert.IsTrue(seenUltimateNames.Count >= 10, "大招名区分度过低，仅 " + seenUltimateNames.Count + " 个不同名称。");
 
             // 我方默认 Roster（初始 5 + 关间援军 2）与目录登记保持一致
             Assert.AreEqual(7, catalog.PlayerRosterUnitIds.Count);
@@ -206,9 +247,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("铁壁·岳", catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName);
             Assert.AreEqual("九重齿轮主脑", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].DisplayName);
             StringAssert.Contains("Boss", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].Title);
-            StringAssert.Contains("[群攻]", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].SkillDescription);
+            StringAssert.Contains("[伤害提升]", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].BasicAttackDescription);
+            StringAssert.Contains("[受伤提升]", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].UltimateDescription);
 
-            // 技能描述中出现的 [词条名] 均为已知规范文本（允许包含未收录词条时不报错，这里仅校验已登记词条命中合理）
             Assert.IsTrue(catalog.TryGetProfile("  星灵_铁壁  ", out CharacterProfile trimmedHit));
             Assert.AreEqual("铁壁·岳", trimmedHit.DisplayName);
             Assert.IsFalse(catalog.TryGetProfile(null, out _));
@@ -238,13 +279,18 @@ namespace StarGrid.Tests.EditMode
                 { RoleType.Balanced, "星枢" }
             };
 
-            var roleSkillNames = new HashSet<string>(StringComparer.Ordinal);
+            var roleBasicNames = new HashSet<string>(StringComparer.Ordinal);
+            var roleUltimateNames = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (RoleType role in Enum.GetValues(typeof(RoleType)).Cast<RoleType>())
             {
+                CharacterProfile roleSample = catalog.Resolve("未知单位_Alpha", role, TeamSide.Player);
                 Assert.IsTrue(
-                    roleSkillNames.Add(catalog.Resolve("未知单位_Alpha", role, TeamSide.Player).SkillName),
-                    "不同 RoleType 的兜底技能名应可区分：" + role);
+                    roleBasicNames.Add(roleSample.BasicAttackName),
+                    "不同 RoleType 的兜底普攻名应可区分：" + role);
+                Assert.IsTrue(
+                    roleUltimateNames.Add(roleSample.UltimateName),
+                    "不同 RoleType 的兜底大招名应可区分：" + role);
 
                 foreach (TeamSide side in Enum.GetValues(typeof(TeamSide)).Cast<TeamSide>())
                 {
@@ -274,7 +320,8 @@ namespace StarGrid.Tests.EditMode
                 }
             }
 
-            Assert.AreEqual(4, roleSkillNames.Count);
+            Assert.AreEqual(4, roleBasicNames.Count);
+            Assert.AreEqual(4, roleUltimateNames.Count);
         }
 
         [Test]
@@ -288,7 +335,13 @@ namespace StarGrid.Tests.EditMode
             Assert.AreSame(catalog.ProfilesByUnitId["星灵_铁壁"], catalogBacked.Profile);
             Assert.AreSame(catalogBacked.Profile, CharacterProfileCatalog.ResolveForUnit(catalogBacked));
 
-            CharacterProfile explicitProfile = new CharacterProfile("自定义测试角色", "测试称号", "测试技能", "对目标造成伤害并附加[崩甲]。");
+            CharacterProfile explicitProfile = new CharacterProfile(
+                "自定义测试角色",
+                "测试称号",
+                "测试普攻",
+                "攻击目标并获得[伤害提升]。",
+                "测试大招",
+                "对目标施加[受伤提升]（大招·待实装）。");
             CharacterBase explicitUnit = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_铁壁", profile: explicitProfile);
             Assert.AreSame(explicitProfile, CharacterProfileCatalog.ResolveForUnit(explicitUnit));
 
@@ -317,9 +370,10 @@ namespace StarGrid.Tests.EditMode
             Assert.AreSame(first.Profile, second.Profile, "同一已登记 UnitId 应确定性解析为同一档案实例。");
             Assert.AreEqual("铁壁·岳", first.Profile.DisplayName);
             Assert.AreEqual("前排护卫", first.Profile.Title);
-            Assert.AreEqual("玄岩壁垒", first.Profile.SkillName);
-            StringAssert.Contains("[格挡]", first.Profile.SkillDescription);
-            StringAssert.Contains("[灵盾]", first.Profile.SkillDescription);
+            Assert.AreEqual("玄岩重击", first.Profile.BasicAttackName);
+            Assert.AreEqual("玄岩壁垒", first.Profile.UltimateName);
+            StringAssert.Contains("[受伤降低]", first.Profile.BasicAttackDescription);
+            StringAssert.Contains("[受伤降低]", first.Profile.UltimateDescription);
 
             // 覆盖我方初始 Roster / 关间援军 / Stage 1–3 敌方与 Boss 的已知 UnitId
             foreach (string unitId in ExpectedProfileUnitIds)
@@ -342,7 +396,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("主力输出", unknownA.Profile.Title);
             AssertProfileValuesEqual(unknownA.Profile, unknownB.Profile);
             Assert.AreEqual("前排护卫", unknownDifferentRole.Profile.Title, "兜底档案应随 RoleType 变化。");
-            Assert.AreNotEqual(unknownA.Profile.SkillDescription, unknownDifferentRole.Profile.SkillDescription);
+            Assert.AreNotEqual(unknownA.Profile.BasicAttackDescription, unknownDifferentRole.Profile.BasicAttackDescription);
         }
 
         [Test]
@@ -352,15 +406,18 @@ namespace StarGrid.Tests.EditMode
             CharacterProfile explicitProfile = new CharacterProfile(
                 "自定义角色·星",
                 "自定义称号",
-                "自定义技能",
-                "造成伤害并附加[崩甲]，同时触发[无视防御]。");
+                "自定义普攻",
+                "造成伤害并触发[伤害提升]。",
+                "自定义大招",
+                "对目标施加[伤害降低]与[受伤提升]（大招·待实装）。");
 
             CharacterBase unitWithKnownId = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_铁壁", profile: explicitProfile);
 
             Assert.AreSame(explicitProfile, unitWithKnownId.Profile, "显式传入 profile 必须原样保留。");
             Assert.AreEqual("自定义角色·星", unitWithKnownId.Profile.DisplayName);
             Assert.AreEqual("自定义称号", unitWithKnownId.Profile.Title);
-            Assert.AreEqual("自定义技能", unitWithKnownId.Profile.SkillName);
+            Assert.AreEqual("自定义普攻", unitWithKnownId.Profile.BasicAttackName);
+            Assert.AreEqual("自定义大招", unitWithKnownId.Profile.UltimateName);
             Assert.AreNotEqual(catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName, unitWithKnownId.Profile.DisplayName);
 
             CharacterBase unitWithUnknownId = CreateUnit(RoleType.Speedster, TeamSide.Player, "S9_未知机兵", profile: explicitProfile);
@@ -375,20 +432,32 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T12_ValueObjects_ValidateAndTrimInputs()
         {
-            Assert.Throws<ArgumentNullException>(() => new CharacterProfile(null, "称号", "技能", "描述"));
-            Assert.Throws<ArgumentException>(() => new CharacterProfile("   ", "称号", "技能", "描述"));
-            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", null, "技能", "描述"));
-            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "  ", "技能", "描述"));
-            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", null, "描述"));
-            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "  ", "描述"));
-            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", "技能", null));
-            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "技能", "  "));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile(null, "称号", "普攻", "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("   ", "称号", "普攻", "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", null, "普攻", "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "  ", "普攻", "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", null, "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "  ", "普攻描述", "大招", "大招描述"));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", "普攻", null, "大招", "大招描述"));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "普攻", "  ", "大招", "大招描述"));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", "普攻", "普攻描述", null, "大招描述"));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "普攻", "普攻描述", "  ", "大招描述"));
+            Assert.Throws<ArgumentNullException>(() => new CharacterProfile("名称", "称号", "普攻", "普攻描述", "大招", null));
+            Assert.Throws<ArgumentException>(() => new CharacterProfile("名称", "称号", "普攻", "普攻描述", "大招", "  "));
 
-            CharacterProfile trimmed = new CharacterProfile("  星辉·凛  ", "  中排策应 ", " 星轨协奏 ", " 技能描述 ");
+            CharacterProfile trimmed = new CharacterProfile(
+                "  星辉·凛  ",
+                "  中排策应 ",
+                " 星轨光矢 ",
+                " 普攻描述 ",
+                " 星轨协奏 ",
+                " 大招描述 ");
             Assert.AreEqual("星辉·凛", trimmed.DisplayName);
             Assert.AreEqual("中排策应", trimmed.Title);
-            Assert.AreEqual("星轨协奏", trimmed.SkillName);
-            Assert.AreEqual("技能描述", trimmed.SkillDescription);
+            Assert.AreEqual("星轨光矢", trimmed.BasicAttackName);
+            Assert.AreEqual("普攻描述", trimmed.BasicAttackDescription);
+            Assert.AreEqual("星轨协奏", trimmed.UltimateName);
+            Assert.AreEqual("大招描述", trimmed.UltimateDescription);
 
             Assert.Throws<ArgumentNullException>(() => new KeywordDefinition(null, "名", KeywordCategory.Attack, "描述"));
             Assert.Throws<ArgumentException>(() => new KeywordDefinition("  ", "名", KeywordCategory.Attack, "描述"));
@@ -416,13 +485,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_Default_Has15UniqueIdsAndDisplayNames_CoveringFiveCategories()
+        public void KeywordCatalog_Default_Has4CoreStackableKeywordsWithUniqueIdsAndNames()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(15, catalog.Count);
-            Assert.AreEqual(15, catalog.All.Count);
-            Assert.AreEqual(15, KeywordCatalog.Default.Count);
+            Assert.AreEqual(4, catalog.Count);
+            Assert.AreEqual(4, catalog.All.Count);
+            Assert.AreEqual(4, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -433,11 +502,19 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.Id));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.DisplayName));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.ShortDescription));
+                Assert.IsTrue(def.IsStackable, "核心数值词条必须可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
                 Assert.AreEqual(def.Id, def.Id.Trim());
                 Assert.AreEqual(def.DisplayName, def.DisplayName.Trim());
+
+                foreach (string forbidden in ForbiddenLegacyTerms)
+                {
+                    Assert.IsFalse(def.Id.Contains(forbidden), $"词条 Id 残留已裁剪关键词：{def.Id} -> {forbidden}");
+                    Assert.IsFalse(def.DisplayName.Contains(forbidden), $"词条名残留已裁剪关键词：{def.DisplayName} -> {forbidden}");
+                    Assert.IsFalse(def.ShortDescription.Contains(forbidden), $"词条说明残留已裁剪关键词：{def.Id} -> {forbidden}");
+                }
 
                 Assert.IsTrue(catalog.TryGetById(def.Id, out KeywordDefinition byId));
                 Assert.AreSame(def, byId);
@@ -445,39 +522,18 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreSame(def, byName);
             }
 
-            Assert.AreEqual(15, ids.Count);
-            Assert.AreEqual(15, displayNames.Count);
+            CollectionAssert.AreEquivalent(ExpectedKeywordIds, catalog.All.Select(d => d.Id).ToArray());
             CollectionAssert.AreEquivalent(ExpectedKeywordDisplayNames, catalog.All.Select(d => d.DisplayName).ToArray());
 
-            // 五大分类全覆盖，且每个词条恰好归入一个分类
-            var allCategories = Enum.GetValues(typeof(KeywordCategory)).Cast<KeywordCategory>().ToArray();
-            Assert.AreEqual(5, allCategories.Length);
-
-            int bucketedTotal = 0;
-            foreach (KeywordCategory category in allCategories)
-            {
-                IReadOnlyList<KeywordDefinition> bucket = catalog.GetByCategory(category);
-                Assert.Greater(bucket.Count, 0, "分类未覆盖：" + category);
-                foreach (KeywordDefinition def in bucket)
-                {
-                    Assert.AreEqual(category, def.Category);
-                }
-
-                bucketedTotal += bucket.Count;
-            }
-
-            Assert.AreEqual(catalog.Count, bucketedTotal);
-
-            // 分类与关键代表词条对应关系
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Attack).Select(d => d.DisplayName).ToArray(), "伤害提升");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Attack).Select(d => d.DisplayName).ToArray(), "群攻");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Defense).Select(d => d.DisplayName).ToArray(), "灵盾");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Defense).Select(d => d.DisplayName).ToArray(), "死亡复生");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Control).Select(d => d.DisplayName).ToArray(), "崩甲");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Control).Select(d => d.DisplayName).ToArray(), "强化消除");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Support).Select(d => d.DisplayName).ToArray(), "暴击之力");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Support).Select(d => d.DisplayName).ToArray(), "破击之力");
-            CollectionAssert.Contains(catalog.GetByCategory(KeywordCategory.Special).Select(d => d.DisplayName).ToArray(), "星阵共鸣");
+            // 校验 4 项核心词条的直观数值符号示例
+            Assert.IsTrue(catalog.TryGetById("kw_dmg_up", out KeywordDefinition dmgUp));
+            StringAssert.Contains("伤害提升-80", dmgUp.ShortDescription);
+            Assert.IsTrue(catalog.TryGetById("kw_dmg_down", out KeywordDefinition dmgDown));
+            StringAssert.Contains("伤害降低-30", dmgDown.ShortDescription);
+            Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_up", out KeywordDefinition takenUp));
+            StringAssert.Contains("受伤提升-80", takenUp.ShortDescription);
+            Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_down", out KeywordDefinition takenDown));
+            StringAssert.Contains("受伤降低-30", takenDown.ShortDescription);
 
             Assert.AreEqual("攻击", KeywordCatalog.FormatCategoryName(KeywordCategory.Attack));
             Assert.AreEqual("防御", KeywordCatalog.FormatCategoryName(KeywordCategory.Defense));
@@ -499,7 +555,6 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_RelatedKeywordIds_HaveNoDanglingReferences()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            int totalRelations = 0;
 
             foreach (KeywordDefinition def in catalog.All)
             {
@@ -515,7 +570,6 @@ namespace StarGrid.Tests.EditMode
                     Assert.IsNotNull(target);
                     Assert.AreEqual(relatedId, target.Id);
                     Assert.AreNotEqual(def.Id, relatedId, "词条不应直接自引用：" + def.Id);
-                    totalRelations++;
                 }
 
                 // ShortDescription 中内嵌的 [词条名] 也必须能在目录中查到，避免文本层悬空引用
@@ -527,8 +581,6 @@ namespace StarGrid.Tests.EditMode
                     Assert.IsNotNull(embedded);
                 }
             }
-
-            Assert.Greater(totalRelations, 0, "默认目录应至少包含若干显式二级关联，以验证检查有效。");
         }
 
         [Test]
@@ -554,46 +606,46 @@ namespace StarGrid.Tests.EditMode
         public void KeywordTextParser_DedupsByFirstOccurrence_AndPreservesOriginalAndTokens()
         {
             KeywordTextParser parser = DefaultParser();
-            const string text = "造成伤害并附加[崩甲]与[无视防御]，重复[崩甲]";
+            const string text = "造成伤害并附加[受伤提升]与[伤害提升]，重复[受伤提升]";
 
             KeywordParseResult result = parser.Parse(text);
 
             Assert.AreEqual(text, result.OriginalText);
             Assert.AreEqual(text, string.Concat(result.Tokens.Select(t => t.Text)), "Token 拼接必须完整还原原文。");
 
-            // 首次出现顺序：[崩甲, 无视防御]（而非目录注册顺序或集合哈希顺序）
-            CollectionAssert.AreEqual(new[] { "崩甲", "无视防御" }, DisplayNames(result.Keywords));
+            // 首次出现顺序：[受伤提升, 伤害提升]
+            CollectionAssert.AreEqual(new[] { "受伤提升", "伤害提升" }, DisplayNames(result.Keywords));
             Assert.AreEqual(2, result.Keywords.Count);
-            Assert.AreEqual("kw_armor_break", result.Keywords[0].Id);
-            Assert.AreEqual("kw_ignore_def", result.Keywords[1].Id);
+            Assert.AreEqual("kw_dmg_taken_up", result.Keywords[0].Id);
+            Assert.AreEqual("kw_dmg_up", result.Keywords[1].Id);
 
             KeywordTextToken[] keywordTokens = result.Tokens.Where(t => t.IsKeyword).ToArray();
             Assert.AreEqual(3, keywordTokens.Length);
-            CollectionAssert.AreEqual(new[] { "[崩甲]", "[无视防御]", "[崩甲]" }, keywordTokens.Select(t => t.Text).ToArray());
-            Assert.AreEqual("kw_armor_break", keywordTokens[0].Keyword.Id);
-            Assert.AreEqual("kw_ignore_def", keywordTokens[1].Keyword.Id);
-            Assert.AreEqual("kw_armor_break", keywordTokens[2].Keyword.Id);
+            CollectionAssert.AreEqual(new[] { "[受伤提升]", "[伤害提升]", "[受伤提升]" }, keywordTokens.Select(t => t.Text).ToArray());
+            Assert.AreEqual("kw_dmg_taken_up", keywordTokens[0].Keyword.Id);
+            Assert.AreEqual("kw_dmg_up", keywordTokens[1].Keyword.Id);
+            Assert.AreEqual("kw_dmg_taken_up", keywordTokens[2].Keyword.Id);
             Assert.IsTrue(result.Tokens.Any(t => !t.IsKeyword && t.Keyword == null && t.Text.Contains("造成伤害")));
 
-            KeywordParseResult repeated = parser.Parse("[灵盾][灵盾]");
-            CollectionAssert.AreEqual(new[] { "灵盾" }, DisplayNames(repeated.Keywords));
+            KeywordParseResult repeated = parser.Parse("[受伤降低][受伤降低]");
+            CollectionAssert.AreEqual(new[] { "受伤降低" }, DisplayNames(repeated.Keywords));
             Assert.AreEqual(2, repeated.Tokens.Count(t => t.IsKeyword), "重复令牌仍应各自保留为高亮 Token。");
 
-            KeywordParseResult reverseOrder = parser.Parse("[无视防御]先手，随后[崩甲]，再[无视防御]");
-            CollectionAssert.AreEqual(new[] { "无视防御", "崩甲" }, DisplayNames(reverseOrder.Keywords));
+            KeywordParseResult reverseOrder = parser.Parse("[伤害降低]先手，随后[受伤降低]，再[伤害降低]");
+            CollectionAssert.AreEqual(new[] { "伤害降低", "受伤降低" }, DisplayNames(reverseOrder.Keywords));
         }
 
         [Test]
         public void KeywordTextParser_UnknownKeyword_IsPreservedAsPlainTextWithoutThrowing()
         {
             KeywordTextParser parser = DefaultParser();
-            const string text = "触发[未知词条XYZ]与[灵盾]";
+            const string text = "触发[未知词条XYZ]与[受伤降低]";
 
             KeywordParseResult result = parser.Parse(text);
 
             Assert.AreEqual(text, result.OriginalText);
             Assert.AreEqual(text, string.Concat(result.Tokens.Select(t => t.Text)));
-            CollectionAssert.AreEqual(new[] { "灵盾" }, DisplayNames(result.Keywords));
+            CollectionAssert.AreEqual(new[] { "受伤降低" }, DisplayNames(result.Keywords));
 
             KeywordTextToken unknownToken = result.Tokens.FirstOrDefault(t => t.Text.Contains("[未知词条XYZ]"));
             Assert.IsNotNull(unknownToken, "未知词条文本必须原样保留在 Token 序列中。");
@@ -601,8 +653,8 @@ namespace StarGrid.Tests.EditMode
             Assert.IsNull(unknownToken.Keyword);
 
             KeywordTextToken knownToken = result.Tokens.Single(t => t.IsKeyword);
-            Assert.AreEqual("[灵盾]", knownToken.Text);
-            Assert.AreEqual("灵盾", knownToken.Keyword.DisplayName);
+            Assert.AreEqual("[受伤降低]", knownToken.Text);
+            Assert.AreEqual("受伤降低", knownToken.Keyword.DisplayName);
 
             KeywordParseResult onlyUnknown = parser.Parse("[未知词条XYZ]与[另一未知]");
             Assert.AreEqual(0, onlyUnknown.Keywords.Count);
@@ -628,7 +680,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(0, emptyResult.Tokens.Count);
             Assert.AreEqual(0, emptyResult.Keywords.Count);
 
-            const string unclosed = "未闭合[灵盾与[崩甲";
+            const string unclosed = "未闭合[受伤降低与[伤害提升";
             KeywordParseResult unclosedResult = parser.Parse(unclosed);
             Assert.AreEqual(unclosed, unclosedResult.OriginalText);
             Assert.AreEqual(unclosed, string.Concat(unclosedResult.Tokens.Select(t => t.Text)));
@@ -651,19 +703,6 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void KeywordTextParser_ExpandsRelatedKeywordsRecursively_WithinMaxDepthTwo()
         {
-            KeywordTextParser parser = DefaultParser();
-
-            // 默认目录显式关联 + 说明文本内嵌 [词条名]
-            KeywordParseResult armorBreak = parser.Parse("[崩甲]");
-            CollectionAssert.AreEqual(new[] { "崩甲" }, DisplayNames(armorBreak.Keywords));
-            CollectionAssert.AreEqual(new[] { "崩甲", "无视防御" }, DisplayNames(armorBreak.ExpandedKeywords));
-
-            KeywordParseResult critDamage = parser.Parse("[暴伤提升]");
-            CollectionAssert.AreEqual(new[] { "暴伤提升", "暴击之力" }, DisplayNames(critDamage.ExpandedKeywords));
-
-            KeywordParseResult pierce = parser.Parse("[破击之力]");
-            CollectionAssert.AreEqual(new[] { "破击之力", "格挡" }, DisplayNames(pierce.ExpandedKeywords));
-
             // 自定义四层链 A -> B -> C -> D：默认深度 2 只展开到 C，不越界到 D
             KeywordCatalog chainCatalog = new KeywordCatalog(new[]
             {

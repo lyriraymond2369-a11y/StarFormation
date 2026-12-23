@@ -9,8 +9,10 @@ namespace StarGrid.Core.Character
     {
         private readonly string _displayName;
         private readonly string _title;
-        private readonly string _skillName;
-        private readonly string _skillDescription;
+        private readonly string _basicAttackName;
+        private readonly string _basicAttackDescription;
+        private readonly string _ultimateName;
+        private readonly string _ultimateDescription;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -18,17 +20,25 @@ namespace StarGrid.Core.Character
         /// <summary>角色定位/称号（如：前排护卫、中排策应）。</summary>
         public string Title => _title;
 
-        /// <summary>角色主技能名称。</summary>
-        public string SkillName => _skillName;
+        /// <summary>角色普攻名称。</summary>
+        public string BasicAttackName => _basicAttackName;
 
-        /// <summary>角色精确技能描述（允许嵌入 [词条名] 令牌）。</summary>
-        public string SkillDescription => _skillDescription;
+        /// <summary>角色普攻精确描述（允许嵌入 [词条名] 令牌）。</summary>
+        public string BasicAttackDescription => _basicAttackDescription;
+
+        /// <summary>角色大招名称。</summary>
+        public string UltimateName => _ultimateName;
+
+        /// <summary>角色大招精确描述（允许嵌入 [词条名] 令牌；未实装结算时标注“大招·待实装”）。</summary>
+        public string UltimateDescription => _ultimateDescription;
 
         public CharacterProfile(
             string displayName,
             string title,
-            string skillName,
-            string skillDescription)
+            string basicAttackName,
+            string basicAttackDescription,
+            string ultimateName,
+            string ultimateDescription)
         {
             if (displayName == null)
             {
@@ -50,30 +60,52 @@ namespace StarGrid.Core.Character
                 throw new ArgumentException("Title cannot be empty or whitespace.", nameof(title));
             }
 
-            if (skillName == null)
+            if (basicAttackName == null)
             {
-                throw new ArgumentNullException(nameof(skillName));
+                throw new ArgumentNullException(nameof(basicAttackName));
             }
 
-            if (string.IsNullOrWhiteSpace(skillName))
+            if (string.IsNullOrWhiteSpace(basicAttackName))
             {
-                throw new ArgumentException("SkillName cannot be empty or whitespace.", nameof(skillName));
+                throw new ArgumentException("BasicAttackName cannot be empty or whitespace.", nameof(basicAttackName));
             }
 
-            if (skillDescription == null)
+            if (basicAttackDescription == null)
             {
-                throw new ArgumentNullException(nameof(skillDescription));
+                throw new ArgumentNullException(nameof(basicAttackDescription));
             }
 
-            if (string.IsNullOrWhiteSpace(skillDescription))
+            if (string.IsNullOrWhiteSpace(basicAttackDescription))
             {
-                throw new ArgumentException("SkillDescription cannot be empty or whitespace.", nameof(skillDescription));
+                throw new ArgumentException("BasicAttackDescription cannot be empty or whitespace.", nameof(basicAttackDescription));
+            }
+
+            if (ultimateName == null)
+            {
+                throw new ArgumentNullException(nameof(ultimateName));
+            }
+
+            if (string.IsNullOrWhiteSpace(ultimateName))
+            {
+                throw new ArgumentException("UltimateName cannot be empty or whitespace.", nameof(ultimateName));
+            }
+
+            if (ultimateDescription == null)
+            {
+                throw new ArgumentNullException(nameof(ultimateDescription));
+            }
+
+            if (string.IsNullOrWhiteSpace(ultimateDescription))
+            {
+                throw new ArgumentException("UltimateDescription cannot be empty or whitespace.", nameof(ultimateDescription));
             }
 
             _displayName = displayName.Trim();
             _title = title.Trim();
-            _skillName = skillName.Trim();
-            _skillDescription = skillDescription.Trim();
+            _basicAttackName = basicAttackName.Trim();
+            _basicAttackDescription = basicAttackDescription.Trim();
+            _ultimateName = ultimateName.Trim();
+            _ultimateDescription = ultimateDescription.Trim();
         }
     }
 }

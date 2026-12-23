@@ -36,7 +36,10 @@ namespace StarGrid.UI
                 cardRoot = gameObject;
             }
 
-            Hide();
+            if (_boundKeyword == null)
+            {
+                Hide();
+            }
         }
 
         /// <summary>

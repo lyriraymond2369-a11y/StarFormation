@@ -18,7 +18,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>词条全局唯一标识（如 kw_dmg_up）。</summary>
         public string Id => _id;
 
-        /// <summary>词条中文精确名称（如 伤害提升、崩甲、无视防御）。</summary>
+        /// <summary>词条中文精确名称（如 伤害提升、伤害降低、受伤提升、受伤降低）。</summary>
         public string DisplayName => _displayName;
 
         /// <summary>词条所属五大分类。</summary>

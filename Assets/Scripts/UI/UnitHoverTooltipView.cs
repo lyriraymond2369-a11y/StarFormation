@@ -28,6 +28,8 @@ namespace StarGrid.UI
         [Header("T12 Skill & Keyword References")]
         [SerializeField] private TMP_Text skillNameText;
         [SerializeField] private TMP_Text skillDescriptionText;
+        [SerializeField] private TMP_Text ultimateNameText;
+        [SerializeField] private TMP_Text ultimateDescriptionText;
         [SerializeField] private RectTransform keywordCardContainerRect;
         [SerializeField] private KeywordTooltipCardView[] keywordCardViews;
 
@@ -98,27 +100,80 @@ namespace StarGrid.UI
                 }
             }
 
-            KeywordParseResult skillParseResult = profile != null
-                ? parser.Parse(profile.SkillDescription)
+            KeywordParseResult basicParseResult = profile != null
+                ? parser.Parse(profile.BasicAttackDescription)
                 : null;
-            string highlightedSkillDesc = skillParseResult != null
-                ? KeywordTooltipCardView.FormatRichText(skillParseResult)
+            KeywordParseResult ultimateParseResult = profile != null
+                ? parser.Parse(profile.UltimateDescription)
+                : null;
+
+            string highlightedBasicDesc = basicParseResult != null
+                ? KeywordTooltipCardView.FormatRichText(basicParseResult)
                 : string.Empty;
+            string highlightedUltimateDesc = FormatUltimateDescription(profile, ultimateParseResult);
 
-            bool hasDedicatedSkillFields = skillNameText != null || skillDescriptionText != null;
+            bool hasDedicatedUltimateFields = ultimateNameText != null || ultimateDescriptionText != null;
+            bool hasDedicatedSkillFields = skillNameText != null || skillDescriptionText != null || hasDedicatedUltimateFields;
 
-            if (skillNameText != null)
+            if (hasDedicatedUltimateFields)
             {
-                bool hasSkill = profile != null && !string.IsNullOrWhiteSpace(profile.SkillName);
-                skillNameText.gameObject.SetActive(hasSkill);
-                skillNameText.text = hasSkill ? $"技能：{profile.SkillName}" : string.Empty;
+                if (skillNameText != null)
+                {
+                    bool hasBasic = profile != null && !string.IsNullOrWhiteSpace(profile.BasicAttackName);
+                    skillNameText.gameObject.SetActive(hasBasic);
+                    skillNameText.text = hasBasic ? $"> 普攻：{profile.BasicAttackName}" : string.Empty;
+                }
+
+                if (skillDescriptionText != null)
+                {
+                    bool hasBasicDesc = !string.IsNullOrWhiteSpace(highlightedBasicDesc);
+                    skillDescriptionText.gameObject.SetActive(hasBasicDesc);
+                    skillDescriptionText.text = highlightedBasicDesc;
+                }
+
+                if (ultimateNameText != null)
+                {
+                    bool hasUltimate = profile != null && !string.IsNullOrWhiteSpace(profile.UltimateName);
+                    ultimateNameText.gameObject.SetActive(hasUltimate);
+                    ultimateNameText.text = hasUltimate ? $"> 大招：{profile.UltimateName}（大招·待实装）" : string.Empty;
+                }
+
+                if (ultimateDescriptionText != null)
+                {
+                    bool hasUltimateDesc = !string.IsNullOrWhiteSpace(highlightedUltimateDesc);
+                    ultimateDescriptionText.gameObject.SetActive(hasUltimateDesc);
+                    ultimateDescriptionText.text = highlightedUltimateDesc;
+                }
             }
-
-            if (skillDescriptionText != null)
+            else
             {
-                bool hasDesc = !string.IsNullOrWhiteSpace(highlightedSkillDesc);
-                skillDescriptionText.gameObject.SetActive(hasDesc);
-                skillDescriptionText.text = highlightedSkillDesc;
+                if (skillNameText != null)
+                {
+                    bool hasProfile = profile != null;
+                    skillNameText.gameObject.SetActive(hasProfile);
+                    skillNameText.text = hasProfile
+                        ? $"> 普攻：{profile.BasicAttackName} | > 大招：{profile.UltimateName}"
+                        : string.Empty;
+                }
+
+                if (skillDescriptionText != null)
+                {
+                    bool hasProfile = profile != null;
+                    skillDescriptionText.gameObject.SetActive(hasProfile);
+                    if (hasProfile)
+                    {
+                        var mergedSkillSb = new StringBuilder();
+                        mergedSkillSb.Append("> 普攻 [").Append(profile.BasicAttackName).Append("]：")
+                            .AppendLine(highlightedBasicDesc);
+                        mergedSkillSb.Append("> 大招 [").Append(profile.UltimateName).Append("]：")
+                            .Append(highlightedUltimateDesc);
+                        skillDescriptionText.text = mergedSkillSb.ToString();
+                    }
+                    else
+                    {
+                        skillDescriptionText.text = string.Empty;
+                    }
+                }
             }
 
             if (statsText != null)
@@ -131,8 +186,10 @@ namespace StarGrid.UI
                         statsSb.AppendLine(statsLine);
                     }
 
-                    statsSb.Append("技能：").Append(profile.SkillName).AppendLine();
-                    statsSb.Append(highlightedSkillDesc);
+                    statsSb.Append("> 普攻 [").Append(profile.BasicAttackName).Append("]：")
+                        .AppendLine(highlightedBasicDesc);
+                    statsSb.Append("> 大招 [").Append(profile.UltimateName).Append("]：")
+                        .Append(highlightedUltimateDesc);
                     statsText.text = statsSb.ToString();
                 }
                 else
@@ -163,14 +220,18 @@ namespace StarGrid.UI
                         }
 
                         KeywordParseResult buffParsed = parser.Parse(buffLines[i], 0);
-                        sb.Append("• ").Append(KeywordTooltipCardView.FormatRichText(buffParsed));
+                        sb.Append("> ").Append(KeywordTooltipCardView.FormatRichText(buffParsed));
                     }
 
                     buffListText.text = sb.Length > 0 ? sb.ToString() : "当前无生效 Buff / Debuff";
                 }
             }
 
-            IReadOnlyList<KeywordDefinition> sideKeywords = CollectSideKeywords(skillParseResult, buffLines, parser);
+            IReadOnlyList<KeywordDefinition> sideKeywords = CollectSideKeywords(
+                basicParseResult,
+                ultimateParseResult,
+                buffLines,
+                parser);
             BindKeywordSideCards(sideKeywords, parser);
 
             if (tooltipRoot != null)
@@ -245,25 +306,38 @@ namespace StarGrid.UI
             }
         }
 
+        private static string FormatUltimateDescription(
+            CharacterProfile profile,
+            KeywordParseResult ultimateParseResult)
+        {
+            if (profile == null || ultimateParseResult == null)
+            {
+                return string.Empty;
+            }
+
+            string formatted = KeywordTooltipCardView.FormatRichText(ultimateParseResult);
+            if (!string.IsNullOrEmpty(profile.UltimateDescription)
+                && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0)
+            {
+                return formatted;
+            }
+
+            return string.IsNullOrEmpty(formatted)
+                ? "（大招·待实装）"
+                : $"{formatted}（大招·待实装）";
+        }
+
         private IReadOnlyList<KeywordDefinition> CollectSideKeywords(
-            KeywordParseResult skillParseResult,
+            KeywordParseResult basicParseResult,
+            KeywordParseResult ultimateParseResult,
             IReadOnlyList<string> buffLines,
             KeywordTextParser parser)
         {
             var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
-            if (skillParseResult != null)
-            {
-                IReadOnlyList<KeywordDefinition> expanded = skillParseResult.ExpandedKeywords;
-                for (int i = 0; i < expanded.Count && collected.Count < MaxVisibleKeywordCards; i++)
-                {
-                    if (seen.Add(expanded[i].Id))
-                    {
-                        collected.Add(expanded[i]);
-                    }
-                }
-            }
+            AppendKeywords(basicParseResult, seen, collected);
+            AppendKeywords(ultimateParseResult, seen, collected);
 
             if (buffLines != null && collected.Count < MaxVisibleKeywordCards)
             {
@@ -275,18 +349,31 @@ namespace StarGrid.UI
                     }
 
                     KeywordParseResult parsedLine = parser.Parse(buffLines[i]);
-                    IReadOnlyList<KeywordDefinition> lineKeywords = parsedLine.ExpandedKeywords;
-                    for (int k = 0; k < lineKeywords.Count && collected.Count < MaxVisibleKeywordCards; k++)
-                    {
-                        if (seen.Add(lineKeywords[k].Id))
-                        {
-                            collected.Add(lineKeywords[k]);
-                        }
-                    }
+                    AppendKeywords(parsedLine, seen, collected);
                 }
             }
 
             return collected;
+        }
+
+        private static void AppendKeywords(
+            KeywordParseResult parseResult,
+            HashSet<string> seen,
+            List<KeywordDefinition> collected)
+        {
+            if (parseResult == null || collected.Count >= MaxVisibleKeywordCards)
+            {
+                return;
+            }
+
+            IReadOnlyList<KeywordDefinition> expanded = parseResult.ExpandedKeywords;
+            for (int i = 0; i < expanded.Count && collected.Count < MaxVisibleKeywordCards; i++)
+            {
+                if (seen.Add(expanded[i].Id))
+                {
+                    collected.Add(expanded[i]);
+                }
+            }
         }
 
         private void BindKeywordSideCards(IReadOnlyList<KeywordDefinition> keywords, KeywordTextParser parser)

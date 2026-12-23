@@ -122,108 +122,142 @@ namespace StarGrid.Core.Character
                 ["星灵_铁壁"] = new CharacterProfile(
                     displayName: "铁壁·岳",
                     title: "前排护卫",
-                    skillName: "玄岩壁垒",
-                    skillDescription: "立足前排（1/2/3）稳固防线，强化[格挡]与[受伤降低]，并为自身构筑[灵盾]。"),
+                    basicAttackName: "玄岩重击",
+                    basicAttackDescription: "立足前排（1/2/3）攻击同排敌方前锋，稳固防线并寻求[受伤降低]以分担正面火力。",
+                    ultimateName: "玄岩壁垒",
+                    ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加[受伤降低]并压制目标攻势（大招·待实装）。"),
 
                 ["星灵_均衡"] = new CharacterProfile(
                     displayName: "星辉·凛",
                     title: "中排策应",
-                    skillName: "星轨协奏",
-                    skillDescription: "依托[星阵共鸣]统筹攻防节奏，攻击命中时触发[伤害提升]并稳固前中排阵势。"),
+                    basicAttackName: "星轨光矢",
+                    basicAttackDescription: "在中排（4/5/6）稳定打击敌方同排目标，配合[伤害提升]持续推进战局。",
+                    ultimateName: "星轨协奏",
+                    ultimateDescription: "调和全队攻防节奏，为友军提供[伤害提升]与[受伤降低]（大招·待实装）。"),
 
                 ["星灵_破军"] = new CharacterProfile(
                     displayName: "破军·炎",
                     title: "后排重炮",
-                    skillName: "裂穹贯星",
-                    skillDescription: "蓄力贯穿目标防线，附带[无视防御]与[崩甲]，对高防重甲造成沉重打击。"),
+                    basicAttackName: "炎炮直击",
+                    basicAttackDescription: "从后排（7/8/9）轰击同排敌方目标，依托高攻击与[伤害提升]撕开前排防线。",
+                    ultimateName: "裂穹贯星",
+                    ultimateDescription: "蓄力发射高能星炮，对目标附加[受伤提升]并倾泻重炮火力（大招·待实装）。"),
 
                 ["星灵_疾风"] = new CharacterProfile(
                     displayName: "疾风·羽",
                     title: "高速游侠",
-                    skillName: "流光瞬影",
-                    skillDescription: "凭借高速抢占先手，发动疾风[连击]并附加[固伤提升]，迅速撕开敌阵缺口。"),
+                    basicAttackName: "疾风穿刺",
+                    basicAttackDescription: "凭借高速度抢占先手，快速打击同排前锋并借[伤害提升]压低敌方血线。",
+                    ultimateName: "流光瞬影",
+                    ultimateDescription: "高速掠阵干扰敌方出手，对目标施加[伤害降低]与[受伤提升]（大招·待实装）。"),
 
                 ["星灵_重盾"] = new CharacterProfile(
                     displayName: "重盾·磐",
                     title: "铁卫堡垒",
-                    skillName: "星穹守护",
-                    skillDescription: "以重盾承接前排火力，触发[受伤降低]并在危急时刻凭[死亡复生]重整阵线。"),
+                    basicAttackName: "铁壁冲撞",
+                    basicAttackDescription: "以高防御驻守前排（1/2/3）迎击敌方主力，凭借[受伤降低]稳固阵线。",
+                    ultimateName: "星穹守护",
+                    ultimateDescription: "构筑重型防线，大幅强化自身[受伤降低]并削弱正面敌军[伤害降低]（大招·待实装）。"),
 
                 // ---- 我方关间援军（2 名） ----
                 ["星灵_援军1"] = new CharacterProfile(
                     displayName: "赤霄·曜",
                     title: "破阵射手",
-                    skillName: "曜炎齐射",
-                    skillDescription: "于中后排锁定敌方横排，借[暴击之力]与[暴伤提升]打出高额穿透爆发。"),
+                    basicAttackName: "赤霄贯射",
+                    basicAttackDescription: "于中后排锁定敌方同排目标，凭借高攻击与[伤害提升]打出稳定压制。",
+                    ultimateName: "曜炎齐射",
+                    ultimateDescription: "倾泻炽炎箭雨，触发[伤害提升]并对目标施加[受伤提升]（大招·待实装）。"),
 
                 ["星灵_援军2"] = new CharacterProfile(
                     displayName: "灵枢·澜",
                     title: "灵枢奇袭",
-                    skillName: "星芒破袭",
-                    skillDescription: "高速切入打乱敌方节奏，释放[破击之力]瓦解[格挡]并尝试触发[强化消除]。"),
+                    basicAttackName: "灵枢快斩",
+                    basicAttackDescription: "高速切入打击同排敌方单位，配合[伤害提升]加快团队推进节奏。",
+                    ultimateName: "星芒破袭",
+                    ultimateDescription: "精准扰乱敌方战阵，对目标施加[受伤提升]与[伤害降低]（大招·待实装）。"),
 
                 // ---- Stage 1 敌方（3 名） ----
                 ["S1_铁盾哨兵"] = new CharacterProfile(
                     displayName: "铁盾哨兵·甲",
                     title: "前哨重卫",
-                    skillName: "哨塔盾墙",
-                    skillDescription: "驻守前排（1/2/3）掩护后方火力，常态具备[格挡]与[受伤降低]特性。"),
+                    basicAttackName: "哨盾撞击",
+                    basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与[受伤降低]承受正面冲击。",
+                    ultimateName: "哨塔盾墙",
+                    ultimateDescription: "架起前哨重盾，为自身施加[受伤降低]以拖延推进（大招·待实装）。"),
 
                 ["S1_齿轮步兵"] = new CharacterProfile(
                     displayName: "齿轮步兵·贰",
                     title: "巡逻构装",
-                    skillName: "齿轮突刺",
-                    skillDescription: "按标准战阵推进，攻击时触发小幅[伤害提升]并持续压迫我方前排。"),
+                    basicAttackName: "齿轮突刺",
+                    basicAttackDescription: "按标准战阵向前推进，攻击同排目标并借[伤害提升]持续施压。",
+                    ultimateName: "发条强袭",
+                    ultimateDescription: "加速驱动齿轮，获得[伤害提升]并猛击我方前排（大招·待实装）。"),
 
                 ["S1_星火射手"] = new CharacterProfile(
                     displayName: "星火射手·烬",
                     title: "中排狙击",
-                    skillName: "星火点射",
-                    skillDescription: "依托中排（4/5/6）掩护倾泻火力，射击附带[固伤提升]与[暴击之力]。"),
+                    basicAttackName: "星火点射",
+                    basicAttackDescription: "依托中排（4/5/6）掩护持续射击，配合[伤害提升]威胁我方前排。",
+                    ultimateName: "余烬齐射",
+                    ultimateDescription: "集中火力狙击目标，附加[受伤提升]放大后续伤害（大招·待实装）。"),
 
                 // ---- Stage 2 敌方（4 名） ----
                 ["S2_重甲卫士A"] = new CharacterProfile(
                     displayName: "重甲卫士·左翼",
                     title: "重甲前卫",
-                    skillName: "重钢镇守",
-                    skillDescription: "镇守前排上路（1号位），以高额防御搭配[灵盾]与[受伤降低]拖慢我方推进。"),
+                    basicAttackName: "重钢挥击",
+                    basicAttackDescription: "镇守前排上路（1号位），以高额防御与[受伤降低]拖慢我方推进。",
+                    ultimateName: "重钢镇守",
+                    ultimateDescription: "强化左翼装甲，进入[受伤降低]状态稳固防线（大招·待实装）。"),
 
                 ["S2_重甲卫士B"] = new CharacterProfile(
                     displayName: "重甲卫士·右翼",
                     title: "重甲前卫",
-                    skillName: "重钢反震",
-                    skillDescription: "镇守前排下路（3号位），凭借[格挡]抵御正面冲击并掩护中后排炮手。"),
+                    basicAttackName: "重钢压制",
+                    basicAttackDescription: "镇守前排下路（3号位），稳固阵线并掩护中后排输出单位。",
+                    ultimateName: "重钢反震",
+                    ultimateDescription: "震慑正面来敌，对目标施加[伤害降低]以减缓我方攻势（大招·待实装）。"),
 
                 ["S2_裂隙炮手"] = new CharacterProfile(
                     displayName: "裂隙炮手·轰",
                     title: "中排重火",
-                    skillName: "裂隙炮击",
-                    skillDescription: "从中排（5号位）发射高能炮弹，附带[崩甲]与[无视防御]威胁我方重盾。"),
+                    basicAttackName: "裂隙炮击",
+                    basicAttackDescription: "从中排（5号位）发射高能炮弹，依靠高攻击与[伤害提升]压制我方前排。",
+                    ultimateName: "裂隙轰鸣",
+                    ultimateDescription: "轰出高能震荡炮，令目标陷入[受伤提升]状态（大招·待实装）。"),
 
                 ["S2_脉冲斥候"] = new CharacterProfile(
                     displayName: "脉冲斥候·闪",
                     title: "后排高速",
-                    skillName: "脉冲连袭",
-                    skillDescription: "潜伏后排（8号位）大幅拉高敌方总速度，擅长通过[连击]与[破击之力]抢占先机。"),
+                    basicAttackName: "脉冲点袭",
+                    basicAttackDescription: "潜伏后排（8号位）大幅拉高敌方总速度，优先出手压低我方血量。",
+                    ultimateName: "脉冲干扰",
+                    ultimateDescription: "释放高频脉冲，对目标施加[伤害降低]打乱我方节奏（大招·待实装）。"),
 
                 // ---- Stage 3 敌方与 Boss（3 名） ----
                 ["S3_核心护盾A"] = new CharacterProfile(
                     displayName: "核心护盾·乾",
                     title: "主脑近卫",
-                    skillName: "核心护幕",
-                    skillDescription: "拱卫主脑左翼前排（1号位），构筑[灵盾]并触发[受伤降低]吸收正面攻势。"),
+                    basicAttackName: "近卫撞击",
+                    basicAttackDescription: "拱卫主脑左翼前排（1号位），依托高防御与[受伤降低]吸收正面攻势。",
+                    ultimateName: "核心护幕",
+                    ultimateDescription: "展开左翼屏障，强化自身[受伤降低]掩护主脑核心（大招·待实装）。"),
 
                 ["S3_核心护盾B"] = new CharacterProfile(
                     displayName: "核心护盾·坤",
                     title: "主脑近卫",
-                    skillName: "矩阵援护",
-                    skillDescription: "拱卫主脑右翼前排（3号位），依托[星阵共鸣]与[格挡]延长主脑核心存活时间。"),
+                    basicAttackName: "矩阵截击",
+                    basicAttackDescription: "拱卫主脑右翼前排（3号位），稳守防线以延长主脑核心存活时间。",
+                    ultimateName: "矩阵援护",
+                    ultimateDescription: "协同干扰我方前排，施加[伤害降低]并强化自身[受伤降低]（大招·待实装）。"),
 
                 ["BOSS_九重齿轮主脑"] = new CharacterProfile(
                     displayName: "九重齿轮主脑",
                     title: "终局主宰 · 三阶段 Boss",
-                    skillName: "九重星枢过载",
-                    skillDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合以[群攻]叠加过载跳伤并激发[伤害提升]与[强化消除]。")
+                    basicAttackName: "主脑射线",
+                    basicAttackDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发[伤害提升]。",
+                    ultimateName: "九重星枢过载",
+                    ultimateDescription: "引爆核心过载力场，赋予自身[伤害提升]并对敌方施加[受伤提升]（大招·待实装）。")
             };
 
             var playerRosterIds = new[]
@@ -253,29 +287,37 @@ namespace StarGrid.Core.Character
                     return new CharacterProfile(
                         displayName: fallbackName,
                         title: "前排护卫",
-                        skillName: "星盾固守",
-                        skillDescription: "坚守前排（1/2/3）承受火力，依托[格挡]与[受伤降低]守护后方队友。");
+                        basicAttackName: "星盾重击",
+                        basicAttackDescription: "坚守前排（1/2/3）承受火力，依托[受伤降低]守护后方队友。",
+                        ultimateName: "星盾固守",
+                        ultimateDescription: "稳固前排防线，为自身施加[受伤降低]（大招·待实装）。");
 
                 case RoleType.DPS:
                     return new CharacterProfile(
                         displayName: fallbackName,
                         title: "主力输出",
-                        skillName: "星焰强袭",
-                        skillDescription: "集中火力打击同排前锋，借助[伤害提升]与[无视防御]突破防线。");
+                        basicAttackName: "星焰直击",
+                        basicAttackDescription: "集中火力打击同排前锋，借助[伤害提升]突破防线。",
+                        ultimateName: "星焰强袭",
+                        ultimateDescription: "全力轰击目标，附加[受伤提升]扩大战果（大招·待实装）。");
 
                 case RoleType.Speedster:
                     return new CharacterProfile(
                         displayName: fallbackName,
                         title: "高速奇袭",
-                        skillName: "瞬影连击",
-                        skillDescription: "依托高速度争夺先手，通过[连击]与[固伤提升]持续压制对手。");
+                        basicAttackName: "瞬影快袭",
+                        basicAttackDescription: "依托高速度争夺先手，持续压制同排对手。",
+                        ultimateName: "瞬影扰阵",
+                        ultimateDescription: "高速切入打乱敌势，对目标施加[伤害降低]（大招·待实装）。");
 
                 default:
                     return new CharacterProfile(
                         displayName: fallbackName,
                         title: "均衡策应",
-                        skillName: "星阵协同",
-                        skillDescription: "灵活适配前中后排站位，借[星阵共鸣]兼顾输出与防御。");
+                        basicAttackName: "星阵突击",
+                        basicAttackDescription: "灵活适配前中后排站位，兼顾稳定输出与阵线防御。",
+                        ultimateName: "星阵协同",
+                        ultimateDescription: "统筹攻防节奏，获得[伤害提升]与[受伤降低]（大招·待实装）。");
             }
         }
 

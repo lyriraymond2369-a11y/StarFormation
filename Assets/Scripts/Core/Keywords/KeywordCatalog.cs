@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// 只读词条精确目录：首批沉淀 15 个核心基础词条，完整覆盖五大分类（Attack/Defense/Control/Support/Special）。
+    /// 只读词条精确目录：聚焦 4 项核心基础数值词条（伤害提升 / 伤害降低 / 受伤提升 / 受伤降低）。
     /// </summary>
     public sealed class KeywordCatalog
     {
@@ -126,123 +126,38 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（15 个核心基础词条，覆盖五大分类）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心基础数值词条）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
             {
-                // ---- 1. 攻击类（Attack, 6） ----
                 new KeywordDefinition(
                     id: "kw_dmg_up",
                     displayName: "伤害提升",
                     category: KeywordCategory.Attack,
-                    shortDescription: "提升行动造成的最终伤害比例；多层效果可叠加计算。",
+                    shortDescription: "造成的伤害提高对应百分比（如 伤害提升-80 代表造成的伤害提升 80%）。",
                     isStackable: true),
 
                 new KeywordDefinition(
-                    id: "kw_flat_dmg_up",
-                    displayName: "固伤提升",
-                    category: KeywordCategory.Attack,
-                    shortDescription: "攻击命中时额外附加固定数值伤害，不受常规防御比例衰减。",
+                    id: "kw_dmg_down",
+                    displayName: "伤害降低",
+                    category: KeywordCategory.Control,
+                    shortDescription: "造成的伤害降低对应百分比（如 伤害降低-30 代表造成的伤害降低 30%）。",
                     isStackable: true),
 
                 new KeywordDefinition(
-                    id: "kw_ignore_def",
-                    displayName: "无视防御",
-                    category: KeywordCategory.Attack,
-                    shortDescription: "本次攻击结算时忽略目标部分或全部防御力（有效防御最低为 0）。",
-                    isStackable: false),
+                    id: "kw_dmg_taken_up",
+                    displayName: "受伤提升",
+                    category: KeywordCategory.Control,
+                    shortDescription: "受到的伤害提高对应百分比（如 受伤提升-80 代表受到的伤害提升 80%）。",
+                    isStackable: true),
 
                 new KeywordDefinition(
-                    id: "kw_crit_dmg_up",
-                    displayName: "暴伤提升",
-                    category: KeywordCategory.Attack,
-                    shortDescription: "触发暴击时进一步提高额外伤害倍率；可与[暴击之力]协同生效。",
-                    isStackable: true,
-                    relatedKeywordIds: new[] { "kw_crit_power" }),
-
-                new KeywordDefinition(
-                    id: "kw_multi_hit",
-                    displayName: "连击",
-                    category: KeywordCategory.Attack,
-                    shortDescription: "单次行动中连续发动多次攻击，每次命中独立进行伤害结算。",
-                    isStackable: false),
-
-                new KeywordDefinition(
-                    id: "kw_aoe_attack",
-                    displayName: "群攻",
-                    category: KeywordCategory.Attack,
-                    shortDescription: "攻击同时波及同排或指定范围内的多名敌方目标，按九宫格前排(1/2/3)、中排(4/5/6)、后排(7/8/9)规则判定。",
-                    isStackable: false),
-
-                // ---- 2. 防御类（Defense, 4） ----
-                new KeywordDefinition(
-                    id: "kw_dmg_reduce",
+                    id: "kw_dmg_taken_down",
                     displayName: "受伤降低",
                     category: KeywordCategory.Defense,
-                    shortDescription: "按比例或固定值减免即将承受的攻击伤害，最低减免至 0。",
-                    isStackable: true),
-
-                new KeywordDefinition(
-                    id: "kw_spirit_shield",
-                    displayName: "灵盾",
-                    category: KeywordCategory.Defense,
-                    shortDescription: "获得可吸收伤害的临时护盾值，受击时优先消耗护盾而非生命值。",
-                    isStackable: true),
-
-                new KeywordDefinition(
-                    id: "kw_block",
-                    displayName: "格挡",
-                    category: KeywordCategory.Defense,
-                    shortDescription: "触发格挡时大幅降低本次直击伤害，高防御前排单位可借此稳固阵线。",
-                    isStackable: false),
-
-                new KeywordDefinition(
-                    id: "kw_revive",
-                    displayName: "死亡复生",
-                    category: KeywordCategory.Defense,
-                    shortDescription: "生命值首次降至 0 时触发复生并恢复一定生命值，继续留在当前槽位作战。",
-                    isStackable: false),
-
-                // ---- 3. 限制类（Control, 2） ----
-                new KeywordDefinition(
-                    id: "kw_armor_break",
-                    displayName: "崩甲",
-                    category: KeywordCategory.Control,
-                    shortDescription: "降低目标防御力，使其后续承受更高直击伤害；可与[无视防御]叠加压制重甲目标。",
-                    isStackable: true,
-                    relatedKeywordIds: new[] { "kw_ignore_def" }),
-
-                new KeywordDefinition(
-                    id: "kw_dispel",
-                    displayName: "强化消除",
-                    category: KeywordCategory.Control,
-                    shortDescription: "清除目标身上已生效的增益状态或临时护盾效果。",
-                    isStackable: false),
-
-                // ---- 4. 辅助类（Support, 2） ----
-                new KeywordDefinition(
-                    id: "kw_crit_power",
-                    displayName: "暴击之力",
-                    category: KeywordCategory.Support,
-                    shortDescription: "提升自身或友军的暴击触发几率，放大输出位爆发上限。",
-                    isStackable: true),
-
-                new KeywordDefinition(
-                    id: "kw_pierce_power",
-                    displayName: "破击之力",
-                    category: KeywordCategory.Support,
-                    shortDescription: "提升穿透敌方[格挡]与高额防御的能力，适合对抗前排重盾阵容。",
-                    isStackable: true,
-                    relatedKeywordIds: new[] { "kw_block" }),
-
-                // ---- 5. 特殊类（Special, 1） ----
-                new KeywordDefinition(
-                    id: "kw_star_resonance",
-                    displayName: "星阵共鸣",
-                    category: KeywordCategory.Special,
-                    shortDescription: "依据九宫格前排(1/2/3)、中排(4/5/6)、后排(7/8/9)与相邻站位触发的阵型联动特性。",
-                    isStackable: false)
+                    shortDescription: "受到的伤害降低对应百分比（如 受伤降低-30 代表受到的伤害降低 30%）。",
+                    isStackable: true)
             };
 
             return new KeywordCatalog(definitions);
