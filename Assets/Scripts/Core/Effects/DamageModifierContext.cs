@@ -27,6 +27,13 @@ namespace StarGrid.Core.Effects
         private double _incomingBonusPercent;
         private double _incomingReductionPercent;
         private double _critDamageBonusPercent;
+        private double _critDamageReductionPercent;
+        private double _critRateBonusPercent;
+        private double _critRateReductionPercent;
+        private double _blockRateBonusPercent;
+        private double _blockRateReductionPercent;
+        private double _pierceRateBonusPercent;
+        private double _pierceRateReductionPercent;
         private bool _hasAnyModifierApplied;
 
         /// <summary>攻击方单位。</summary>
@@ -58,6 +65,27 @@ namespace StarGrid.Core.Effects
 
         /// <summary>攻击方累计「暴伤提升」百分比总和（直接叠加在 200% 基础暴击倍率上，如 0.50 表示 +50%）。</summary>
         public double CritDamageBonusPercent => _critDamageBonusPercent;
+
+        /// <summary>攻击方累计「暴伤降低」百分比总和（直接扣除 200% 基础暴击倍率，如 0.50 表示 -50%）。</summary>
+        public double CritDamageReductionPercent => _critDamageReductionPercent;
+
+        /// <summary>攻击方累计暴击率加成总和（含常驻「暴击提升」与单次「暴击蓄力」）。</summary>
+        public double CritRateBonusPercent => _critRateBonusPercent;
+
+        /// <summary>攻击方累计暴击率减益总和（含常驻「暴击降低」与单次「暴击乏力」）。</summary>
+        public double CritRateReductionPercent => _critRateReductionPercent;
+
+        /// <summary>受击方累计「格挡强化」百分比总和。</summary>
+        public double BlockRateBonusPercent => _blockRateBonusPercent;
+
+        /// <summary>受击方累计「格挡削弱」百分比总和。</summary>
+        public double BlockRateReductionPercent => _blockRateReductionPercent;
+
+        /// <summary>攻击方累计破击率加成总和（含常驻「破击提升」与单次「破击蓄力」）。</summary>
+        public double PierceRateBonusPercent => _pierceRateBonusPercent;
+
+        /// <summary>攻击方累计破击率减益总和（含常驻「破击降低」与单次「破击乏力」）。</summary>
+        public double PierceRateReductionPercent => _pierceRateReductionPercent;
 
         /// <summary>是否至少有一个修饰器参与了本次上下文结算。</summary>
         public bool HasAnyModifierApplied => _hasAnyModifierApplied;
@@ -143,6 +171,69 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>累加攻击方「暴伤降低」百分比（非负有限小数，直接从暴击倍率扣除，如 0.50 表示 -50%）。</summary>
+        public void AddCritDamageDownPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _critDamageReductionPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加攻击方暴击率提升百分比（用于「暴击提升」与单次「暴击蓄力」）。</summary>
+        public void AddCritRateUpPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _critRateBonusPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加攻击方暴击率降低百分比（用于「暴击降低」与单次「暴击乏力」）。</summary>
+        public void AddCritRateDownPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _critRateReductionPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加受击方「格挡强化」百分比。</summary>
+        public void AddBlockRateUpPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _blockRateBonusPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加受击方「格挡削弱」百分比。</summary>
+        public void AddBlockRateDownPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _blockRateReductionPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加攻击方破击率提升百分比（用于「破击提升」与单次「破击蓄力」）。</summary>
+        public void AddPierceRateUpPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _pierceRateBonusPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加攻击方破击率降低百分比（用于「破击降低」与单次「破击乏力」）。</summary>
+        public void AddPierceRateDownPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _pierceRateReductionPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>追加去重后的触发标签。</summary>
         public void AddTag(string tag)
         {
@@ -190,6 +281,13 @@ namespace StarGrid.Core.Effects
         private readonly double _incomingBonusPercent;
         private readonly double _incomingReductionPercent;
         private readonly double _critDamageBonusPercent;
+        private readonly double _critDamageReductionPercent;
+        private readonly double _critRateBonusPercent;
+        private readonly double _critRateReductionPercent;
+        private readonly double _blockRateBonusPercent;
+        private readonly double _blockRateReductionPercent;
+        private readonly double _pierceRateBonusPercent;
+        private readonly double _pierceRateReductionPercent;
         private readonly bool _isCrit;
         private readonly bool _isBlocked;
         private readonly bool _isPierced;
@@ -208,6 +306,13 @@ namespace StarGrid.Core.Effects
         public double IncomingBonusPercent => _incomingBonusPercent;
         public double IncomingReductionPercent => _incomingReductionPercent;
         public double CritDamageBonusPercent => _critDamageBonusPercent;
+        public double CritDamageReductionPercent => _critDamageReductionPercent;
+        public double CritRateBonusPercent => _critRateBonusPercent;
+        public double CritRateReductionPercent => _critRateReductionPercent;
+        public double BlockRateBonusPercent => _blockRateBonusPercent;
+        public double BlockRateReductionPercent => _blockRateReductionPercent;
+        public double PierceRateBonusPercent => _pierceRateBonusPercent;
+        public double PierceRateReductionPercent => _pierceRateReductionPercent;
         public bool IsCrit => _isCrit;
         public bool IsBlocked => _isBlocked;
         public bool IsPierced => _isPierced;
@@ -233,7 +338,14 @@ namespace StarGrid.Core.Effects
             bool isBlocked = false,
             bool isPierced = false,
             double critMultiplier = 1.0,
-            double blockOrPierceMultiplier = 1.0)
+            double blockOrPierceMultiplier = 1.0,
+            double critDamageReductionPercent = 0.0,
+            double critRateBonusPercent = 0.0,
+            double critRateReductionPercent = 0.0,
+            double blockRateBonusPercent = 0.0,
+            double blockRateReductionPercent = 0.0,
+            double pierceRateBonusPercent = 0.0,
+            double pierceRateReductionPercent = 0.0)
         {
             _baseDamage = Math.Max(0, baseDamage);
             _finalDamage = Math.Max(0, finalDamage);
@@ -245,6 +357,13 @@ namespace StarGrid.Core.Effects
             _incomingBonusPercent = incomingBonusPercent;
             _incomingReductionPercent = incomingReductionPercent;
             _critDamageBonusPercent = Math.Max(0.0, critDamageBonusPercent);
+            _critDamageReductionPercent = Math.Max(0.0, critDamageReductionPercent);
+            _critRateBonusPercent = Math.Max(0.0, critRateBonusPercent);
+            _critRateReductionPercent = Math.Max(0.0, critRateReductionPercent);
+            _blockRateBonusPercent = Math.Max(0.0, blockRateBonusPercent);
+            _blockRateReductionPercent = Math.Max(0.0, blockRateReductionPercent);
+            _pierceRateBonusPercent = Math.Max(0.0, pierceRateBonusPercent);
+            _pierceRateReductionPercent = Math.Max(0.0, pierceRateReductionPercent);
             _isCrit = isCrit;
             _isBlocked = isBlocked;
             _isPierced = isPierced;

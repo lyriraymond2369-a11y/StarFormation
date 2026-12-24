@@ -1842,7 +1842,9 @@ namespace StarGrid.Tests.EditMode
                     config,
                     new RowPriorityTargetSelector(config),
                     new DefaultDamageCalculator(),
-                    runtime);
+                    runtime,
+                    null,
+                    new SeededRandomSource(unchecked(seed * 31 + stageNumber)));
 
                 if (controller != null)
                 {

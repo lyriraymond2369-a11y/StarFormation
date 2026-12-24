@@ -47,8 +47,8 @@ namespace StarGrid.Core
         /// <summary>当前累计大招点数（运行时状态，默认 0）。</summary>
         int CurrentUltimatePoints => 0;
 
-        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 4，其余职业默认 3）。</summary>
-        int MaxUltimatePoints => RoleType == RoleType.DPS ? 4 : 3;
+        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 6，其余职业默认 4）。</summary>
+        int MaxUltimatePoints => RoleType == RoleType.DPS ? 6 : 4;
 
         /// <summary>大招是否已积满就绪。</summary>
         bool IsUltimateReady => MaxUltimatePoints > 0 && CurrentUltimatePoints >= MaxUltimatePoints;

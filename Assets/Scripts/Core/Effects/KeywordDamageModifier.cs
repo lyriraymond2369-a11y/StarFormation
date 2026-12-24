@@ -4,7 +4,7 @@ using StarGrid.Core.Keywords;
 namespace StarGrid.Core.Effects
 {
     /// <summary>
-    /// 4 项核心乘区词条类型枚举。
+    /// 战斗效果修饰器类型枚举（4 项伤害乘区 + 8 项常驻暴击/格挡/破击/暴伤效果 + 4 项单次蓄力/乏力效果）。
     /// </summary>
     public enum KeywordDamageModifierKind
     {
@@ -21,7 +21,40 @@ namespace StarGrid.Core.Effects
         DamageTakenDown = 3,
 
         /// <summary>kw_crit_dmg_up：直接叠加在 200% 基础暴击倍率上的暴击伤害加成。</summary>
-        CritDamageUp = 4
+        CritDamageUp = 4,
+
+        /// <summary>kw_crit_dmg_down：直接从 200% 基础暴击倍率扣除的暴击伤害减益。</summary>
+        CritDamageDown = 5,
+
+        /// <summary>kw_block_up：常驻提高受击方格挡率。</summary>
+        BlockRateUp = 6,
+
+        /// <summary>kw_block_down：常驻降低受击方格挡率。</summary>
+        BlockRateDown = 7,
+
+        /// <summary>kw_crit_rate_up：常驻提高攻击方暴击率。</summary>
+        CritRateUp = 8,
+
+        /// <summary>kw_crit_rate_down：常驻降低攻击方暴击率。</summary>
+        CritRateDown = 9,
+
+        /// <summary>kw_pierce_rate_up：常驻提高攻击方破击率。</summary>
+        PierceRateUp = 10,
+
+        /// <summary>kw_pierce_rate_down：常驻降低攻击方破击率。</summary>
+        PierceRateDown = 11,
+
+        /// <summary>kw_crit_charge（单次）：下次出手前临时提高暴击率，本次出手结束后自动移除。</summary>
+        CritCharge = 12,
+
+        /// <summary>kw_crit_fatigue（单次）：下次出手前临时降低暴击率，本次出手结束后自动移除。</summary>
+        CritFatigue = 13,
+
+        /// <summary>kw_pierce_charge（单次）：下次出手前临时提高破击率，本次出手结束后自动移除。</summary>
+        PierceCharge = 14,
+
+        /// <summary>kw_pierce_fatigue（单次）：下次出手前临时降低破击率，本次出手结束后自动移除。</summary>
+        PierceFatigue = 15
     }
 
     /// <summary>
@@ -66,6 +99,9 @@ namespace StarGrid.Core.Effects
 
         /// <inheritdoc />
         public int Priority => _priority;
+
+        /// <inheritdoc />
+        public bool IsOneShot => IsOneShotKind(_kind);
 
         /// <summary>目标作用域（单体 / 阵营 / 全局）。</summary>
         public EffectTargetScope Scope => _scope;
@@ -229,6 +265,31 @@ namespace StarGrid.Core.Effects
                 case KeywordDamageModifierKind.CritDamageUp:
                     context.AddCritDamageBonusPercent(contribution, _displayName);
                     break;
+                case KeywordDamageModifierKind.CritDamageDown:
+                    context.AddCritDamageDownPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.BlockRateUp:
+                    context.AddBlockRateUpPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.BlockRateDown:
+                    context.AddBlockRateDownPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.CritRateUp:
+                case KeywordDamageModifierKind.CritCharge:
+                    context.AddCritRateUpPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.CritRateDown:
+                case KeywordDamageModifierKind.CritFatigue:
+                    context.AddCritRateDownPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.PierceRateUp:
+                case KeywordDamageModifierKind.PierceCharge:
+                    context.AddPierceRateUpPercent(contribution, _displayName);
+                    break;
+                case KeywordDamageModifierKind.PierceRateDown:
+                case KeywordDamageModifierKind.PierceFatigue:
+                    context.AddPierceRateDownPercent(contribution, _displayName);
+                    break;
             }
         }
 
@@ -262,7 +323,82 @@ namespace StarGrid.Core.Effects
             return new KeywordDamageModifier(KeywordDamageModifierKind.CritDamageUp, unitInstanceId, percentPerStack, stacks, priority);
         }
 
-        /// <summary>按词条 ID（kw_dmg_up / kw_dmg_down / kw_dmg_taken_up / kw_dmg_taken_down）创建单体修饰器。</summary>
+        /// <summary>创建单体「暴伤降低」(kw_crit_dmg_down) 修饰器。</summary>
+        public static KeywordDamageModifier CritDamageDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritDamageDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「格挡强化」(kw_block_up) 修饰器。</summary>
+        public static KeywordDamageModifier BlockRateUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.BlockRateUp, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「格挡削弱」(kw_block_down) 修饰器。</summary>
+        public static KeywordDamageModifier BlockRateDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.BlockRateDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「暴击提升」(kw_crit_rate_up) 修饰器。</summary>
+        public static KeywordDamageModifier CritRateUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritRateUp, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「暴击降低」(kw_crit_rate_down) 修饰器。</summary>
+        public static KeywordDamageModifier CritRateDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritRateDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「破击提升」(kw_pierce_rate_up) 修饰器。</summary>
+        public static KeywordDamageModifier PierceRateUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PierceRateUp, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「破击降低」(kw_pierce_rate_down) 修饰器。</summary>
+        public static KeywordDamageModifier PierceRateDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PierceRateDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体单次「暴击蓄力」(kw_crit_charge) 修饰器。</summary>
+        public static KeywordDamageModifier CritCharge(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritCharge, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体单次「暴击乏力」(kw_crit_fatigue) 修饰器。</summary>
+        public static KeywordDamageModifier CritFatigue(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritFatigue, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体单次「破击蓄力」(kw_pierce_charge) 修饰器。</summary>
+        public static KeywordDamageModifier PierceCharge(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PierceCharge, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体单次「破击乏力」(kw_pierce_fatigue) 修饰器。</summary>
+        public static KeywordDamageModifier PierceFatigue(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PierceFatigue, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>判断指定效果类型是否为单次出手效果（出手结束后自动移除）。</summary>
+        public static bool IsOneShotKind(KeywordDamageModifierKind kind)
+        {
+            return kind == KeywordDamageModifierKind.CritCharge
+                || kind == KeywordDamageModifierKind.CritFatigue
+                || kind == KeywordDamageModifierKind.PierceCharge
+                || kind == KeywordDamageModifierKind.PierceFatigue;
+        }
+
+        /// <summary>按词条 ID 创建单体修饰器（支持全部 16 项战斗效果词条 ID）。</summary>
         public static KeywordDamageModifier FromKeywordId(
             string keywordId,
             string unitInstanceId,
@@ -284,7 +420,7 @@ namespace StarGrid.Core.Effects
             return new KeywordDamageModifier(kind, unitInstanceId, percentPerStack, stacks, priority, catalog);
         }
 
-        /// <summary>尝试将词条 ID 映射为核心乘区词条类型。</summary>
+        /// <summary>尝试将词条 ID 映射为战斗效果修饰器类型。</summary>
         public static bool TryParseKind(string keywordId, out KeywordDamageModifierKind kind)
         {
             if (string.IsNullOrWhiteSpace(keywordId))
@@ -310,13 +446,46 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.CritDamageUp:
                     kind = KeywordDamageModifierKind.CritDamageUp;
                     return true;
+                case KeywordEffectIds.CritDamageDown:
+                    kind = KeywordDamageModifierKind.CritDamageDown;
+                    return true;
+                case KeywordEffectIds.BlockRateUp:
+                    kind = KeywordDamageModifierKind.BlockRateUp;
+                    return true;
+                case KeywordEffectIds.BlockRateDown:
+                    kind = KeywordDamageModifierKind.BlockRateDown;
+                    return true;
+                case KeywordEffectIds.CritRateUp:
+                    kind = KeywordDamageModifierKind.CritRateUp;
+                    return true;
+                case KeywordEffectIds.CritRateDown:
+                    kind = KeywordDamageModifierKind.CritRateDown;
+                    return true;
+                case KeywordEffectIds.PierceRateUp:
+                    kind = KeywordDamageModifierKind.PierceRateUp;
+                    return true;
+                case KeywordEffectIds.PierceRateDown:
+                    kind = KeywordDamageModifierKind.PierceRateDown;
+                    return true;
+                case KeywordEffectIds.CritCharge:
+                    kind = KeywordDamageModifierKind.CritCharge;
+                    return true;
+                case KeywordEffectIds.CritFatigue:
+                    kind = KeywordDamageModifierKind.CritFatigue;
+                    return true;
+                case KeywordEffectIds.PierceCharge:
+                    kind = KeywordDamageModifierKind.PierceCharge;
+                    return true;
+                case KeywordEffectIds.PierceFatigue:
+                    kind = KeywordDamageModifierKind.PierceFatigue;
+                    return true;
                 default:
                     kind = default;
                     return false;
             }
         }
 
-        /// <summary>获取核心乘区词条对应的标准 KeywordId。</summary>
+        /// <summary>获取战斗效果类型对应的标准 KeywordId。</summary>
         public static string ToKeywordId(KeywordDamageModifierKind kind)
         {
             switch (kind)
@@ -331,6 +500,28 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.DamageTakenDown;
                 case KeywordDamageModifierKind.CritDamageUp:
                     return KeywordEffectIds.CritDamageUp;
+                case KeywordDamageModifierKind.CritDamageDown:
+                    return KeywordEffectIds.CritDamageDown;
+                case KeywordDamageModifierKind.BlockRateUp:
+                    return KeywordEffectIds.BlockRateUp;
+                case KeywordDamageModifierKind.BlockRateDown:
+                    return KeywordEffectIds.BlockRateDown;
+                case KeywordDamageModifierKind.CritRateUp:
+                    return KeywordEffectIds.CritRateUp;
+                case KeywordDamageModifierKind.CritRateDown:
+                    return KeywordEffectIds.CritRateDown;
+                case KeywordDamageModifierKind.PierceRateUp:
+                    return KeywordEffectIds.PierceRateUp;
+                case KeywordDamageModifierKind.PierceRateDown:
+                    return KeywordEffectIds.PierceRateDown;
+                case KeywordDamageModifierKind.CritCharge:
+                    return KeywordEffectIds.CritCharge;
+                case KeywordDamageModifierKind.CritFatigue:
+                    return KeywordEffectIds.CritFatigue;
+                case KeywordDamageModifierKind.PierceCharge:
+                    return KeywordEffectIds.PierceCharge;
+                case KeywordDamageModifierKind.PierceFatigue:
+                    return KeywordEffectIds.PierceFatigue;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
@@ -338,9 +529,10 @@ namespace StarGrid.Core.Effects
 
         private static bool IsOutgoingKind(KeywordDamageModifierKind kind)
         {
-            return kind == KeywordDamageModifierKind.DamageUp
-                || kind == KeywordDamageModifierKind.DamageDown
-                || kind == KeywordDamageModifierKind.CritDamageUp;
+            return kind != KeywordDamageModifierKind.DamageTakenUp
+                && kind != KeywordDamageModifierKind.DamageTakenDown
+                && kind != KeywordDamageModifierKind.BlockRateUp
+                && kind != KeywordDamageModifierKind.BlockRateDown;
         }
 
         private static string ResolveDisplayName(string keywordId, KeywordDamageModifierKind kind, KeywordCatalog catalog)
@@ -362,6 +554,28 @@ namespace StarGrid.Core.Effects
                     return "受伤降低";
                 case KeywordDamageModifierKind.CritDamageUp:
                     return "暴伤提升";
+                case KeywordDamageModifierKind.CritDamageDown:
+                    return "暴伤降低";
+                case KeywordDamageModifierKind.BlockRateUp:
+                    return "格挡强化";
+                case KeywordDamageModifierKind.BlockRateDown:
+                    return "格挡削弱";
+                case KeywordDamageModifierKind.CritRateUp:
+                    return "暴击提升";
+                case KeywordDamageModifierKind.CritRateDown:
+                    return "暴击降低";
+                case KeywordDamageModifierKind.PierceRateUp:
+                    return "破击提升";
+                case KeywordDamageModifierKind.PierceRateDown:
+                    return "破击降低";
+                case KeywordDamageModifierKind.CritCharge:
+                    return "暴击蓄力";
+                case KeywordDamageModifierKind.CritFatigue:
+                    return "暴击乏力";
+                case KeywordDamageModifierKind.PierceCharge:
+                    return "破击蓄力";
+                case KeywordDamageModifierKind.PierceFatigue:
+                    return "破击乏力";
                 default:
                     return keywordId;
             }

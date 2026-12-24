@@ -13,8 +13,8 @@ namespace StarGrid.Core
         public const int MaxSlotIndex = 9;
         public const int GridRows = 3;
         public const int GridColumns = 3;
-        public const int DefaultDpsMaxUltimatePoints = 4;
-        public const int DefaultOtherMaxUltimatePoints = 3;
+        public const int DefaultDpsMaxUltimatePoints = 6;
+        public const int DefaultOtherMaxUltimatePoints = 4;
 
         private static readonly IRandomSource DefaultRandomSource = new ThreadSafeDefaultRandomSource();
 
@@ -71,16 +71,16 @@ namespace StarGrid.Core
         public int Speed => _speed;
         public bool IsAlive => _currentHp > 0;
 
-        /// <summary>暴击率（小数形式，默认 0）。</summary>
+        /// <summary>暴击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double CritRate => _critRate;
 
-        /// <summary>防暴率（小数形式，默认 0）。</summary>
+        /// <summary>防暴率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double CritResist => _critResist;
 
-        /// <summary>格挡率（小数形式，默认 0）。</summary>
+        /// <summary>格挡率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double BlockRate => _blockRate;
 
-        /// <summary>破击率（小数形式，默认 0）。</summary>
+        /// <summary>破击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double PierceRate => _pierceRate;
 
         /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
@@ -89,17 +89,29 @@ namespace StarGrid.Core
         /// <summary>当前累计大招点数（运行时状态，初始 0）。</summary>
         public int CurrentUltimatePoints => _currentUltimatePoints;
 
-        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 4，其余职业默认 3）。</summary>
+        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 6，其余职业默认 4）。</summary>
         public int MaxUltimatePoints => _maxUltimatePoints;
 
         /// <summary>大招是否已积满就绪。</summary>
         public bool IsUltimateReady => _maxUltimatePoints > 0 && _currentUltimatePoints >= _maxUltimatePoints;
 
-        /// <summary>按职业获取默认大招点数上限（主攻 DPS=4，其余=3）。</summary>
+        /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，其余=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
         {
             return roleType == RoleType.DPS ? DefaultDpsMaxUltimatePoints : DefaultOtherMaxUltimatePoints;
         }
+
+        /// <summary>按职业获取固定默认暴击率。</summary>
+        public static double GetDefaultCritRate(RoleType roleType) => RoleAttributeTemplates.Get(roleType).BaseCritRate;
+
+        /// <summary>按职业获取固定默认防暴率。</summary>
+        public static double GetDefaultCritResist(RoleType roleType) => RoleAttributeTemplates.Get(roleType).BaseCritResist;
+
+        /// <summary>按职业获取固定默认格挡率。</summary>
+        public static double GetDefaultBlockRate(RoleType roleType) => RoleAttributeTemplates.Get(roleType).BaseBlockRate;
+
+        /// <summary>按职业获取固定默认破击率。</summary>
+        public static double GetDefaultPierceRate(RoleType roleType) => RoleAttributeTemplates.Get(roleType).BasePierceRate;
 
         /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
         public event Action<ICharacterBase, int, int> HpChanged;
@@ -138,10 +150,10 @@ namespace StarGrid.Core
             int? defenseOverride = null,
             int? speedOverride = null,
             CharacterProfile profile = null,
-            double critRate = 0.0,
-            double critResist = 0.0,
-            double blockRate = 0.0,
-            double pierceRate = 0.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
             double critDamageBonus = 0.0,
             int? maxUltimatePointsOverride = null)
         {
@@ -156,10 +168,17 @@ namespace StarGrid.Core
             }
 
             ValidateSlotIndex(slotIndex);
-            ValidateNonNegativeFiniteRate(critRate, nameof(critRate));
-            ValidateNonNegativeFiniteRate(critResist, nameof(critResist));
-            ValidateNonNegativeFiniteRate(blockRate, nameof(blockRate));
-            ValidateNonNegativeFiniteRate(pierceRate, nameof(pierceRate));
+
+            RoleAttributeTemplate template = RoleAttributeTemplates.Get(roleType);
+            double resolvedCritRate = critRate ?? template.BaseCritRate;
+            double resolvedCritResist = critResist ?? template.BaseCritResist;
+            double resolvedBlockRate = blockRate ?? template.BaseBlockRate;
+            double resolvedPierceRate = pierceRate ?? template.BasePierceRate;
+
+            ValidateNonNegativeFiniteRate(resolvedCritRate, nameof(critRate));
+            ValidateNonNegativeFiniteRate(resolvedCritResist, nameof(critResist));
+            ValidateNonNegativeFiniteRate(resolvedBlockRate, nameof(blockRate));
+            ValidateNonNegativeFiniteRate(resolvedPierceRate, nameof(pierceRate));
             ValidateNonNegativeFiniteRate(critDamageBonus, nameof(critDamageBonus));
 
             if (maxUltimatePointsOverride.HasValue && maxUltimatePointsOverride.Value <= 0)
@@ -180,15 +199,14 @@ namespace StarGrid.Core
             _isSlotLocked = false;
 
             IRandomSource effectiveRandom = randomSource ?? DefaultRandomSource;
-            RoleAttributeTemplate template = RoleAttributeTemplates.Get(roleType);
             _maxHp = ResolveStat(template.BaseMaxHp, template.MaxHpVariance, maxHpOverride, 1, nameof(maxHpOverride), effectiveRandom);
             _attack = ResolveStat(template.BaseAttack, template.AttackVariance, attackOverride, 0, nameof(attackOverride), effectiveRandom);
             _defense = ResolveStat(template.BaseDefense, template.DefenseVariance, defenseOverride, 0, nameof(defenseOverride), effectiveRandom);
             _speed = ResolveStat(template.BaseSpeed, template.SpeedVariance, speedOverride, 0, nameof(speedOverride), effectiveRandom);
-            _critRate = critRate;
-            _critResist = critResist;
-            _blockRate = blockRate;
-            _pierceRate = pierceRate;
+            _critRate = resolvedCritRate;
+            _critResist = resolvedCritResist;
+            _blockRate = resolvedBlockRate;
+            _pierceRate = resolvedPierceRate;
             _critDamageBonus = critDamageBonus;
             _maxUltimatePoints = maxUltimatePointsOverride ?? GetDefaultMaxUltimatePoints(roleType);
             _currentUltimatePoints = 0;

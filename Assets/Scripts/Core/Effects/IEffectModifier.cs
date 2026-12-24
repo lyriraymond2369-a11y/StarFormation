@@ -15,6 +15,9 @@ namespace StarGrid.Core.Effects
         /// <summary>结算优先级（升序执行，默认 0）。</summary>
         int Priority { get; }
 
+        /// <summary>是否为单次出手效果（出手前注入判定，本次出手结束后自动移除；默认 false 保持向后兼容）。</summary>
+        bool IsOneShot => false;
+
         /// <summary>判断当前修饰器是否适用于本次伤害上下文。</summary>
         bool AppliesTo(DamageModifierContext context);
 
@@ -37,5 +40,10 @@ namespace StarGrid.Core.Effects
             int baseDamage,
             int roundIndex = 0,
             TeamSide firstMover = TeamSide.Player);
+
+        /// <summary>
+        /// 清理指定出手方本次攻击触发的单次效果修饰器（默认空实现以保持自定义解析器桩向后兼容）。
+        /// </summary>
+        int ConsumeOneShotModifiers(ICharacterBase actor) => 0;
     }
 }

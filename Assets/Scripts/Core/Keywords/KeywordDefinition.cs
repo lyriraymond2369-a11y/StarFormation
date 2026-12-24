@@ -24,7 +24,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>词条所属五大分类。</summary>
         public KeywordCategory Category => _category;
 
-        /// <summary>词条精确规则说明（1–2 句，可内嵌 [词条名] 二级引用）。</summary>
+        /// <summary>词条精确规则说明（1–2 句，可内嵌 【效果名】 二级引用）。</summary>
         public string ShortDescription => _shortDescription;
 
         /// <summary>是否支持叠层。</summary>

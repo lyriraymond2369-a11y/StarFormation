@@ -18,8 +18,8 @@ namespace StarGrid.Core.Effects
         /// <summary>格挡减伤倍率（× 0.5）。</summary>
         public const double BlockDamageMultiplier = 0.5;
 
-        /// <summary>破击增伤倍率（× 1.2）。</summary>
-        public const double PierceDamageMultiplier = 1.2;
+        /// <summary>破击增伤倍率（× 1.1）。</summary>
+        public const double PierceDamageMultiplier = 1.1;
 
         /// <summary>确定性概率判定刻度（万分位，0.01% 精度）。</summary>
         public const int ProbabilityResolution = 10000;
@@ -156,6 +156,84 @@ namespace StarGrid.Core.Effects
             int roundIndex = 0,
             TeamSide firstMover = TeamSide.Player)
         {
+            return ResolveDamageInternal(attacker, defender, baseDamage, roundIndex, firstMover, out _);
+        }
+
+        /// <summary>
+        /// 供 BattlePipeline 调用的解析入口：返回本次命中的单次效果修饰器列表，便于在本次出手结束后精确自动移除。
+        /// </summary>
+        internal DamageResolutionResult ResolveDamageForBattleAction(
+            ICharacterBase attacker,
+            ICharacterBase defender,
+            int baseDamage,
+            int roundIndex,
+            TeamSide firstMover,
+            out List<IEffectModifier> triggeredOneShots)
+        {
+            return ResolveDamageInternal(attacker, defender, baseDamage, roundIndex, firstMover, out triggeredOneShots);
+        }
+
+        /// <summary>按引用移除指定修饰器实例集合，返回实际移除数量。</summary>
+        internal int RemoveModifierInstances(IReadOnlyList<IEffectModifier> modifiers)
+        {
+            if (modifiers == null || modifiers.Count == 0 || _entries.Count == 0)
+            {
+                return 0;
+            }
+
+            int removed = 0;
+            for (int i = 0; i < modifiers.Count; i++)
+            {
+                if (RemoveModifier(modifiers[i]))
+                {
+                    removed++;
+                }
+            }
+
+            return removed;
+        }
+
+        /// <inheritdoc />
+        public int ConsumeOneShotModifiers(ICharacterBase actor)
+        {
+            if (actor == null || _entries.Count == 0)
+            {
+                return 0;
+            }
+
+            int removed = 0;
+            for (int i = _entries.Count - 1; i >= 0; i--)
+            {
+                IEffectModifier modifier = _entries[i].Modifier;
+                if (!modifier.IsOneShot)
+                {
+                    continue;
+                }
+
+                if (modifier is KeywordDamageModifier kwMod)
+                {
+                    bool matchesActor = kwMod.Scope == EffectTargetScope.Global
+                        || (kwMod.Scope == EffectTargetScope.Team && kwMod.TargetTeam == actor.TeamSide)
+                        || (kwMod.Scope == EffectTargetScope.Unit && StringComparer.Ordinal.Equals(kwMod.TargetUnitId, actor.InstanceId));
+                    if (matchesActor)
+                    {
+                        _entries.RemoveAt(i);
+                        removed++;
+                    }
+                }
+            }
+
+            return removed;
+        }
+
+        private DamageResolutionResult ResolveDamageInternal(
+            ICharacterBase attacker,
+            ICharacterBase defender,
+            int baseDamage,
+            int roundIndex,
+            TeamSide firstMover,
+            out List<IEffectModifier> triggeredOneShots)
+        {
             if (attacker == null)
             {
                 throw new ArgumentNullException(nameof(attacker));
@@ -166,6 +244,7 @@ namespace StarGrid.Core.Effects
                 throw new ArgumentNullException(nameof(defender));
             }
 
+            triggeredOneShots = null;
             int safeBase = Math.Max(0, baseDamage);
 
             // 无任何修饰器时直接零开销透传，确保 100% 向后兼容
@@ -186,6 +265,15 @@ namespace StarGrid.Core.Effects
                 if (modifier.AppliesTo(context))
                 {
                     modifier.Apply(context);
+                    if (modifier.IsOneShot)
+                    {
+                        if (triggeredOneShots == null)
+                        {
+                            triggeredOneShots = new List<IEffectModifier>();
+                        }
+
+                        triggeredOneShots.Add(modifier);
+                    }
                 }
             }
 
@@ -212,11 +300,19 @@ namespace StarGrid.Core.Effects
                 incomingReductionPercent: context.IncomingReductionPercent,
                 hasModifiersApplied: true,
                 appliedTags: context.AppliedTags,
-                critDamageBonusPercent: context.CritDamageBonusPercent);
+                critDamageBonusPercent: context.CritDamageBonusPercent,
+                critDamageReductionPercent: context.CritDamageReductionPercent,
+                critRateBonusPercent: context.CritRateBonusPercent,
+                critRateReductionPercent: context.CritRateReductionPercent,
+                blockRateBonusPercent: context.BlockRateBonusPercent,
+                blockRateReductionPercent: context.BlockRateReductionPercent,
+                pierceRateBonusPercent: context.PierceRateBonusPercent,
+                pierceRateReductionPercent: context.PierceRateReductionPercent);
         }
 
         /// <summary>
-        /// 完整战斗伤害结算：先叠加 T13 4 项乘区与暴伤提升词条，再使用可注入随机源独立执行暴击与格挡/破击判定。
+        /// 完整战斗伤害结算：先叠加伤害乘区与暴击/格挡/破击/暴伤修饰词条，再使用可注入随机源独立执行暴击与格挡/破击判定，
+        /// 并在本次结算完成后自动移除本次触发的单次效果（暴击蓄力 / 暴击乏力 / 破击蓄力 / 破击乏力）。
         /// </summary>
         public DamageResolutionResult ResolveCombatDamage(
             ICharacterBase attacker,
@@ -227,13 +323,32 @@ namespace StarGrid.Core.Effects
             TeamSide firstMover = TeamSide.Player,
             double skillMultiplier = 1.0)
         {
-            DamageResolutionResult modifierResult = ResolveDamage(attacker, defender, baseDamage, roundIndex, firstMover);
-            return ApplyCombatRolls(modifierResult, attacker, defender, randomSource, skillMultiplier);
+            DamageResolutionResult modifierResult = ResolveDamageInternal(
+                attacker,
+                defender,
+                baseDamage,
+                roundIndex,
+                firstMover,
+                out List<IEffectModifier> triggeredOneShots);
+
+            DamageResolutionResult finalResult = ApplyCombatRolls(
+                modifierResult,
+                attacker,
+                defender,
+                randomSource,
+                skillMultiplier);
+
+            if (triggeredOneShots != null && triggeredOneShots.Count > 0)
+            {
+                RemoveModifierInstances(triggeredOneShots);
+            }
+
+            return finalResult;
         }
 
         /// <summary>
         /// 在既有乘区解析结果之上独立执行暴击与格挡/破击判定并计算最终伤害。
-        /// 当所有概率均为 0 且 skillMultiplier == 1.0 时不消耗随机源，结果与原乘区结算 100% 一致。
+        /// 当所有有效概率均为 0 且 skillMultiplier == 1.0 时不消耗随机源，结果与原乘区结算 100% 一致。
         /// </summary>
         public static DamageResolutionResult ApplyCombatRolls(
             DamageResolutionResult modifierResult,
@@ -265,10 +380,19 @@ namespace StarGrid.Core.Effects
                     "SkillMultiplier must be a non-negative finite number.");
             }
 
-            double critChance = Math.Max(0.0, attacker.CritRate - defender.CritResist);
+            double effectiveCritRate = Math.Max(
+                0.0,
+                attacker.CritRate + modifierResult.CritRateBonusPercent - modifierResult.CritRateReductionPercent);
+            double critChance = Math.Max(0.0, effectiveCritRate - defender.CritResist);
             bool isCrit = RollProbability(critChance, randomSource);
 
-            double netBlock = defender.BlockRate - attacker.PierceRate;
+            double effectiveBlockRate = Math.Max(
+                0.0,
+                defender.BlockRate + modifierResult.BlockRateBonusPercent - modifierResult.BlockRateReductionPercent);
+            double effectivePierceRate = Math.Max(
+                0.0,
+                attacker.PierceRate + modifierResult.PierceRateBonusPercent - modifierResult.PierceRateReductionPercent);
+            double netBlock = effectiveBlockRate - effectivePierceRate;
             bool isBlocked = false;
             bool isPierced = false;
             if (netBlock > 0.0)
@@ -287,7 +411,12 @@ namespace StarGrid.Core.Effects
             }
 
             double critMult = isCrit
-                ? Math.Max(DamageModifierContext.MinMultiplier, BaseCritMultiplier + attacker.CritDamageBonus + modifierResult.CritDamageBonusPercent)
+                ? Math.Max(
+                    DamageModifierContext.MinMultiplier,
+                    BaseCritMultiplier
+                        + attacker.CritDamageBonus
+                        + modifierResult.CritDamageBonusPercent
+                        - modifierResult.CritDamageReductionPercent)
                 : 1.0;
 
             double blockOrPierceMult = isBlocked
@@ -337,7 +466,14 @@ namespace StarGrid.Core.Effects
                 isBlocked: isBlocked,
                 isPierced: isPierced,
                 critMultiplier: critMult,
-                blockOrPierceMultiplier: blockOrPierceMult);
+                blockOrPierceMultiplier: blockOrPierceMult,
+                critDamageReductionPercent: modifierResult.CritDamageReductionPercent,
+                critRateBonusPercent: modifierResult.CritRateBonusPercent,
+                critRateReductionPercent: modifierResult.CritRateReductionPercent,
+                blockRateBonusPercent: modifierResult.BlockRateBonusPercent,
+                blockRateReductionPercent: modifierResult.BlockRateReductionPercent,
+                pierceRateBonusPercent: modifierResult.PierceRateBonusPercent,
+                pierceRateReductionPercent: modifierResult.PierceRateReductionPercent);
         }
 
         /// <summary>

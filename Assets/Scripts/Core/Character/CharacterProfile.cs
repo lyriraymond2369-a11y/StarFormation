@@ -25,19 +25,19 @@ namespace StarGrid.Core.Character
         /// <summary>角色普攻名称。</summary>
         public string BasicAttackName => _basicAttackName;
 
-        /// <summary>角色普攻精确描述（允许嵌入 [词条名] 令牌）。</summary>
+        /// <summary>角色普攻精确描述（允许嵌入 【效果名】 令牌）。</summary>
         public string BasicAttackDescription => _basicAttackDescription;
 
         /// <summary>角色大招名称。</summary>
         public string UltimateName => _ultimateName;
 
-        /// <summary>角色大招精确描述（允许嵌入 [词条名] 令牌；未实装结算时标注“大招·待实装”）。</summary>
+        /// <summary>角色大招精确描述（允许嵌入 【效果名】 令牌；未实装结算时标注“大招·待实装”）。</summary>
         public string UltimateDescription => _ultimateDescription;
 
-        /// <summary>角色被动技能名称（只读占位字段，未配置时为空字符串）。</summary>
+        /// <summary>角色被动技能名称（对应职业被动或角色专属被动，未配置时为空字符串）。</summary>
         public string PassiveName => _passiveName;
 
-        /// <summary>角色被动技能描述（只读占位字段，未配置时默认“待实装”）。</summary>
+        /// <summary>角色被动技能描述（允许嵌入 【效果名】 令牌，未配置时默认“待实装”）。</summary>
         public string PassiveDescription => _passiveDescription;
 
         public CharacterProfile(

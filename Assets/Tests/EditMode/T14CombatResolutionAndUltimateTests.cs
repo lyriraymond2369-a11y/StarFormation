@@ -113,26 +113,62 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void CharacterBase_DefaultCombatRatesAreZero_AndMaxUltimatePointsFollowRole()
+        public void CharacterBase_DefaultCombatRatesFollowRoleTemplates_AndMaxUltimatePointsFollowRole()
         {
-            var dps = CreateUnit("dps", RoleType.DPS, TeamSide.Player, 1);
-            var tank = CreateUnit("tank", RoleType.Tank, TeamSide.Player, 2);
-            var balanced = CreateUnit("bal", RoleType.Balanced, TeamSide.Player, 3);
-            var speedster = CreateUnit("spd", RoleType.Speedster, TeamSide.Player, 4);
+            CharacterBase CreateRoleDefaultUnit(string id, RoleType role, int slot)
+            {
+                return new CharacterBase(
+                    roleType: role,
+                    teamSide: TeamSide.Player,
+                    slotIndex: slot,
+                    randomSource: null,
+                    instanceId: id,
+                    maxHpOverride: 500,
+                    attackOverride: 100,
+                    defenseOverride: 0,
+                    speedOverride: 10);
+            }
 
-            Assert.AreEqual(0.0, dps.CritRate, 1e-9);
-            Assert.AreEqual(0.0, dps.CritResist, 1e-9);
-            Assert.AreEqual(0.0, dps.BlockRate, 1e-9);
-            Assert.AreEqual(0.0, dps.PierceRate, 1e-9);
+            var dps = CreateRoleDefaultUnit("dps", RoleType.DPS, 1);
+            var tank = CreateRoleDefaultUnit("tank", RoleType.Tank, 2);
+            var balanced = CreateRoleDefaultUnit("bal", RoleType.Balanced, 3);
+            var speedster = CreateRoleDefaultUnit("spd", RoleType.Speedster, 4);
+
+            // T14.5 角色被动：默认四维概率按职业模板初始化
+            Assert.AreEqual(0.20, dps.CritRate, 1e-9);
+            Assert.AreEqual(0.05, dps.CritResist, 1e-9);
+            Assert.AreEqual(0.05, dps.BlockRate, 1e-9);
+            Assert.AreEqual(0.20, dps.PierceRate, 1e-9);
             Assert.AreEqual(0.0, dps.CritDamageBonus, 1e-9);
 
+            Assert.AreEqual(0.05, tank.CritRate, 1e-9);
+            Assert.AreEqual(0.20, tank.CritResist, 1e-9);
+            Assert.AreEqual(0.25, tank.BlockRate, 1e-9);
+            Assert.AreEqual(0.05, tank.PierceRate, 1e-9);
+
+            Assert.AreEqual(0.12, balanced.CritRate, 1e-9);
+            Assert.AreEqual(0.12, balanced.CritResist, 1e-9);
+            Assert.AreEqual(0.12, balanced.BlockRate, 1e-9);
+            Assert.AreEqual(0.12, balanced.PierceRate, 1e-9);
+
+            Assert.AreEqual(0.15, speedster.CritRate, 1e-9);
+            Assert.AreEqual(0.10, speedster.CritResist, 1e-9);
+            Assert.AreEqual(0.08, speedster.BlockRate, 1e-9);
+            Assert.AreEqual(0.25, speedster.PierceRate, 1e-9);
+
             Assert.AreEqual(0, dps.CurrentUltimatePoints);
-            Assert.AreEqual(4, dps.MaxUltimatePoints);
+            Assert.AreEqual(6, dps.MaxUltimatePoints);
             Assert.IsFalse(dps.IsUltimateReady);
 
-            Assert.AreEqual(3, tank.MaxUltimatePoints);
-            Assert.AreEqual(3, balanced.MaxUltimatePoints);
-            Assert.AreEqual(3, speedster.MaxUltimatePoints);
+            Assert.AreEqual(4, tank.MaxUltimatePoints);
+            Assert.AreEqual(4, balanced.MaxUltimatePoints);
+            Assert.AreEqual(4, speedster.MaxUltimatePoints);
+            Assert.AreEqual(0.20, CharacterBase.GetDefaultCritRate(RoleType.DPS), 1e-9);
+            Assert.AreEqual(0.05, CharacterBase.GetDefaultCritResist(RoleType.DPS), 1e-9);
+            Assert.AreEqual(0.05, CharacterBase.GetDefaultBlockRate(RoleType.DPS), 1e-9);
+            Assert.AreEqual(0.20, CharacterBase.GetDefaultPierceRate(RoleType.DPS), 1e-9);
+            Assert.AreEqual(6, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.DPS));
+            Assert.AreEqual(4, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.Tank));
         }
 
         [Test]
@@ -202,7 +238,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(50, blocked.FinalDamage);
             CollectionAssert.Contains(blocked.AppliedTags, "格挡");
 
-            // netBlock = 0.1 - 0.5 = -0.4 => Pierce chance 40% (x1.2)
+            // netBlock = 0.1 - 0.5 = -0.4 => Pierce chance 40% (x1.1)
             var attacker2 = CreateUnit("p2", RoleType.DPS, TeamSide.Player, 1, pierceRate: 0.5);
             var defender2 = CreateUnit("e2", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 0.1);
 
@@ -210,8 +246,8 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(pierced.IsCrit);
             Assert.IsFalse(pierced.IsBlocked);
             Assert.IsTrue(pierced.IsPierced);
-            Assert.AreEqual(1.2, pierced.BlockOrPierceMultiplier, 1e-9);
-            Assert.AreEqual(120, pierced.FinalDamage);
+            Assert.AreEqual(1.1, pierced.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(110, pierced.FinalDamage);
             CollectionAssert.Contains(pierced.AppliedTags, "破击");
         }
 
@@ -226,8 +262,8 @@ namespace StarGrid.Tests.EditMode
             resolver.AddKeywordEffect(KeywordEffectIds.DamageTakenUp, "e1", 0.20);   // Incoming 1.2
             // T13 net = 1.5 * 1.2 = 1.8
             // Crit = 2.0 + 0.5 = 2.5
-            // Pierce = 1.2
-            // Total = 100 * 1.8 * 2.5 * 1.2 = 540
+            // Pierce = 1.1
+            // Total = 100 * 1.8 * 2.5 * 1.1 = 495
             var rng = new SequenceRandomSource();
             DamageResolutionResult result = resolver.ResolveCombatDamage(attacker, defender, 100, rng);
 
@@ -235,7 +271,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(result.IsCrit);
             Assert.IsFalse(result.IsBlocked);
             Assert.IsTrue(result.IsPierced);
-            Assert.AreEqual(540, result.FinalDamage);
+            Assert.AreEqual(495, result.FinalDamage);
         }
 
         [Test]
@@ -320,15 +356,15 @@ namespace StarGrid.Tests.EditMode
             singleRoundPipeline.StepRound();
 
             Assert.IsTrue(singleRoundPipeline.ActionLog[0].IsPierced);
-            Assert.AreEqual(60, singleRoundPipeline.ActionLog[0].ActualDamage); // 50 * 1.2
+            Assert.AreEqual(55, singleRoundPipeline.ActionLog[0].ActualDamage); // 50 * 1.1
             Assert.AreEqual(2, piercer.CurrentUltimatePoints);
-            Assert.IsFalse(piercer.IsUltimateReady); // DPS requires 4
+            Assert.IsFalse(piercer.IsUltimateReady); // DPS requires 6
         }
 
         [Test]
         public void BattlePipeline_UltimateHook_TriggersWhenReady_ConsumesPoints_AndAppliesMultiplier()
         {
-            // Tank needs 3 points to be ready; DPS enemy needs 4 points
+            // Tank needs 4 points to be ready; DPS enemy needs 6 points
             var tank = CreateUnit("p_tank", RoleType.Tank, TeamSide.Player, 1, hp: 1000, atk: 50, def: 0, spd: 20);
             var enemy = CreateUnit("e_dps", RoleType.DPS, TeamSide.Enemy, 1, hp: 1000, atk: 10, def: 0, spd: 10);
             var hook = new RecordingUltimateHook(multiplier: 2.0);
@@ -345,36 +381,50 @@ namespace StarGrid.Tests.EditMode
 
             pipeline.Initialize(new[] { tank }, new[] { enemy });
 
-            // Rounds 1-3: normal attacks, tank accumulates 1 -> 2 -> 3 (Ready!), enemy DPS accumulates 1 -> 2 -> 3 (not ready yet)
-            pipeline.StepRound();
-            Assert.AreEqual(1, tank.CurrentUltimatePoints);
-            Assert.IsFalse(tank.IsUltimateReady);
+            // Rounds 1-4: normal attacks, tank accumulates 1 -> 2 -> 3 -> 4 (Ready!), enemy DPS accumulates 1 -> 4 (not ready yet)
+            for (int round = 1; round <= 3; round++)
+            {
+                pipeline.StepRound();
+                Assert.AreEqual(round, tank.CurrentUltimatePoints);
+                Assert.IsFalse(tank.IsUltimateReady);
+            }
 
             pipeline.StepRound();
-            Assert.AreEqual(2, tank.CurrentUltimatePoints);
-            Assert.IsFalse(tank.IsUltimateReady);
-
-            pipeline.StepRound();
-            Assert.AreEqual(3, tank.CurrentUltimatePoints);
+            Assert.AreEqual(4, tank.CurrentUltimatePoints);
             Assert.IsTrue(tank.IsUltimateReady);
-            Assert.AreEqual(3, enemy.CurrentUltimatePoints);
+            Assert.AreEqual(4, enemy.CurrentUltimatePoints);
             Assert.IsFalse(enemy.IsUltimateReady);
             Assert.AreEqual(0, hook.ResolvedCount);
 
-            // Round 4: tank triggers ultimate (50 * 2.0 = 100), points consumed back to 0; enemy DPS attacks normally and hits 4/4 (Ready)
+            // Round 5: tank triggers ultimate (50 * 2.0 = 100), points consumed back to 0; enemy DPS attacks normally and hits 5/6
             pipeline.StepRound();
-            BattleActionRecord tankUltRecord = pipeline.ActionLog[6]; // 2 actions per round -> index 6 is round 4 player turn
-            BattleActionRecord enemyNormalRecord = pipeline.ActionLog[7];
+            BattleActionRecord tankUltRecord = pipeline.ActionLog[8]; // 2 actions per round -> index 8 is round 5 player turn
+            BattleActionRecord enemyNormalRecord = pipeline.ActionLog[9];
             Assert.IsTrue(tankUltRecord.IsUltimate);
             Assert.AreEqual(100, tankUltRecord.ActualDamage);
             CollectionAssert.Contains(tankUltRecord.TriggerTags, "大招");
             Assert.AreEqual(0, tank.CurrentUltimatePoints);
             Assert.IsFalse(tank.IsUltimateReady);
             Assert.IsFalse(enemyNormalRecord.IsUltimate);
-            Assert.AreEqual(4, enemy.CurrentUltimatePoints);
+            Assert.AreEqual(5, enemy.CurrentUltimatePoints);
+            Assert.IsFalse(enemy.IsUltimateReady);
+
+            // Round 6: tank normal (1 point), enemy DPS hits 6/6 (Ready, not yet acted)
+            pipeline.StepRound();
+            Assert.AreEqual(1, tank.CurrentUltimatePoints);
+            Assert.AreEqual(6, enemy.CurrentUltimatePoints);
             Assert.IsTrue(enemy.IsUltimateReady);
-            Assert.AreEqual(1, hook.ResolvedCount);
-            Assert.AreEqual(100, hook.LastDamage);
+
+            // Round 7: tank normal (2 points), enemy DPS triggers ultimate (10 * 2.0 = 20) and consumes all 6 points
+            pipeline.StepRound();
+            BattleActionRecord enemyUltRecord = pipeline.ActionLog[13]; // round 7 enemy turn
+            Assert.IsTrue(enemyUltRecord.IsUltimate);
+            Assert.AreEqual(20, enemyUltRecord.ActualDamage);
+            Assert.AreEqual(0, enemy.CurrentUltimatePoints);
+            Assert.IsFalse(enemy.IsUltimateReady);
+            Assert.AreEqual(2, tank.CurrentUltimatePoints);
+            Assert.AreEqual(2, hook.ResolvedCount);
+            Assert.AreEqual(20, hook.LastDamage);
         }
     }
 }

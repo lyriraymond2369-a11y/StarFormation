@@ -8,7 +8,7 @@ namespace StarGrid.UI
 {
     /// <summary>
     /// 悬停主浮窗旁的二级词条精确说明卡（最多并列展示 3 张）：
-    /// 展示词条中文名、五大分类标签、可叠层标记与高亮内嵌 [词条] 的精确规则说明。
+    /// 展示词条中文名、五大分类标签、可叠层标记与高亮内嵌 【效果名】 的精确规则说明。
     /// </summary>
     public sealed class KeywordTooltipCardView : MonoBehaviour
     {
@@ -60,7 +60,7 @@ namespace StarGrid.UI
             if (keywordNameText != null)
             {
                 string stackSuffix = definition.IsStackable ? " (可叠层)" : string.Empty;
-                keywordNameText.text = $"<color={colorHex}><b>[{definition.DisplayName}]</b></color>{stackSuffix}";
+                keywordNameText.text = $"<color={colorHex}><b>【{definition.DisplayName}】</b></color>{stackSuffix}";
             }
 
             if (categoryBadgeText != null)
@@ -100,7 +100,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（仅使用基础 ASCII 括号与 color/b 标签）。
+        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（高亮 【效果名】 令牌）。
         /// </summary>
         public static string FormatRichText(KeywordParseResult parseResult)
         {

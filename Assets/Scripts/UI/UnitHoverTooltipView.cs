@@ -11,7 +11,7 @@ namespace StarGrid.UI
 {
     /// <summary>
     /// 战斗界面鼠标悬停角色单格浮动窗（Hover Tooltip）：
-    /// 展示角色名/称号、基础属性、技能名与高亮 [词条] 描述、当前生效 Buff/Debuff，
+    /// 展示角色名/称号、基础属性、技能/职业被动与高亮 【效果名】 描述、当前生效 Buff/Debuff，
     /// 并在主浮窗旁并列展示最多 3 张关联词条精确说明卡（1920×1200 防越界夹紧）。
     /// </summary>
     public sealed class UnitHoverTooltipView : MonoBehaviour
@@ -28,6 +28,8 @@ namespace StarGrid.UI
         [Header("T12 Skill & Keyword References")]
         [SerializeField] private TMP_Text skillNameText;
         [SerializeField] private TMP_Text skillDescriptionText;
+        [SerializeField] private TMP_Text passiveNameText;
+        [SerializeField] private TMP_Text passiveDescriptionText;
         [SerializeField] private TMP_Text ultimateNameText;
         [SerializeField] private TMP_Text ultimateDescriptionText;
         [SerializeField] private RectTransform keywordCardContainerRect;
@@ -71,7 +73,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// T12 升级显示入口：展示角色名/称号、基础属性、技能名与高亮 [词条] 描述、
+        /// T12/T14.5 升级显示入口：展示角色名/称号、基础属性、技能/职业被动与高亮 【效果名】 描述、
         /// 生效 Buff/Debuff 列表，并在侧边展示最多 3 张关联词条精确说明卡。
         /// </summary>
         public void Show(
@@ -103,6 +105,13 @@ namespace StarGrid.UI
             KeywordParseResult basicParseResult = profile != null
                 ? parser.Parse(profile.BasicAttackDescription)
                 : null;
+            bool hasPassive = profile != null
+                && (!string.IsNullOrWhiteSpace(profile.PassiveName)
+                    || (!string.IsNullOrWhiteSpace(profile.PassiveDescription)
+                        && !StringComparer.Ordinal.Equals(profile.PassiveDescription, "待实装")));
+            KeywordParseResult passiveParseResult = hasPassive
+                ? parser.Parse(profile.PassiveDescription)
+                : null;
             KeywordParseResult ultimateParseResult = profile != null
                 ? parser.Parse(profile.UltimateDescription)
                 : null;
@@ -110,10 +119,35 @@ namespace StarGrid.UI
             string highlightedBasicDesc = basicParseResult != null
                 ? KeywordTooltipCardView.FormatRichText(basicParseResult)
                 : string.Empty;
+            string highlightedPassiveDesc = passiveParseResult != null
+                ? KeywordTooltipCardView.FormatRichText(passiveParseResult)
+                : string.Empty;
             string highlightedUltimateDesc = FormatUltimateDescription(profile, ultimateParseResult);
 
+            bool hasDedicatedPassiveFields = passiveNameText != null || passiveDescriptionText != null;
             bool hasDedicatedUltimateFields = ultimateNameText != null || ultimateDescriptionText != null;
-            bool hasDedicatedSkillFields = skillNameText != null || skillDescriptionText != null || hasDedicatedUltimateFields;
+            bool hasDedicatedSkillFields = skillNameText != null
+                || skillDescriptionText != null
+                || hasDedicatedPassiveFields
+                || hasDedicatedUltimateFields;
+
+            if (hasDedicatedPassiveFields)
+            {
+                if (passiveNameText != null)
+                {
+                    passiveNameText.gameObject.SetActive(hasPassive);
+                    passiveNameText.text = hasPassive
+                        ? $"> 被动：{(string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName)}"
+                        : string.Empty;
+                }
+
+                if (passiveDescriptionText != null)
+                {
+                    bool hasPassiveDesc = !string.IsNullOrWhiteSpace(highlightedPassiveDesc);
+                    passiveDescriptionText.gameObject.SetActive(hasPassiveDesc);
+                    passiveDescriptionText.text = highlightedPassiveDesc;
+                }
+            }
 
             if (hasDedicatedUltimateFields)
             {
@@ -126,9 +160,18 @@ namespace StarGrid.UI
 
                 if (skillDescriptionText != null)
                 {
-                    bool hasBasicDesc = !string.IsNullOrWhiteSpace(highlightedBasicDesc);
+                    string combinedBasicAndPassive = highlightedBasicDesc;
+                    if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
+                    {
+                        string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                        combinedBasicAndPassive = string.IsNullOrWhiteSpace(combinedBasicAndPassive)
+                            ? $"> 被动（{passiveLabel}）：{highlightedPassiveDesc}"
+                            : $"{combinedBasicAndPassive}\n> 被动（{passiveLabel}）：{highlightedPassiveDesc}";
+                    }
+
+                    bool hasBasicDesc = !string.IsNullOrWhiteSpace(combinedBasicAndPassive);
                     skillDescriptionText.gameObject.SetActive(hasBasicDesc);
-                    skillDescriptionText.text = highlightedBasicDesc;
+                    skillDescriptionText.text = combinedBasicAndPassive;
                 }
 
                 if (ultimateNameText != null)
@@ -163,9 +206,16 @@ namespace StarGrid.UI
                     if (hasProfile)
                     {
                         var mergedSkillSb = new StringBuilder();
-                        mergedSkillSb.Append("> 普攻 [").Append(profile.BasicAttackName).Append("]：")
+                        mergedSkillSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
                             .AppendLine(highlightedBasicDesc);
-                        mergedSkillSb.Append("> 大招 [").Append(profile.UltimateName).Append("]：")
+                        if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
+                        {
+                            string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                            mergedSkillSb.Append("> 被动（").Append(passiveLabel).Append("）：")
+                                .AppendLine(highlightedPassiveDesc);
+                        }
+
+                        mergedSkillSb.Append("> 大招（").Append(profile.UltimateName).Append("）：")
                             .Append(highlightedUltimateDesc);
                         skillDescriptionText.text = mergedSkillSb.ToString();
                     }
@@ -186,9 +236,16 @@ namespace StarGrid.UI
                         statsSb.AppendLine(statsLine);
                     }
 
-                    statsSb.Append("> 普攻 [").Append(profile.BasicAttackName).Append("]：")
+                    statsSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
                         .AppendLine(highlightedBasicDesc);
-                    statsSb.Append("> 大招 [").Append(profile.UltimateName).Append("]：")
+                    if (hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
+                    {
+                        string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                        statsSb.Append("> 被动（").Append(passiveLabel).Append("）：")
+                            .AppendLine(highlightedPassiveDesc);
+                    }
+
+                    statsSb.Append("> 大招（").Append(profile.UltimateName).Append("）：")
                         .Append(highlightedUltimateDesc);
                     statsText.text = statsSb.ToString();
                 }
@@ -229,6 +286,7 @@ namespace StarGrid.UI
 
             IReadOnlyList<KeywordDefinition> sideKeywords = CollectSideKeywords(
                 basicParseResult,
+                passiveParseResult,
                 ultimateParseResult,
                 buffLines,
                 parser);
@@ -244,7 +302,7 @@ namespace StarGrid.UI
 
         /// <summary>
         /// T12.6 单技能槽悬停显示入口：用于角色信息页的普攻/被动/大招槽悬停展示，
-        /// 仅展示该技能标题、高亮 [词条] 描述与关联侧边词条说明卡。
+        /// 仅展示该技能标题、高亮 【效果名】 描述与关联侧边词条说明卡。
         /// </summary>
         public void ShowSkillSlot(
             string skillTitle,
@@ -271,6 +329,18 @@ namespace StarGrid.UI
             {
                 skillNameText.gameObject.SetActive(false);
                 skillNameText.text = string.Empty;
+            }
+
+            if (passiveNameText != null)
+            {
+                passiveNameText.gameObject.SetActive(false);
+                passiveNameText.text = string.Empty;
+            }
+
+            if (passiveDescriptionText != null)
+            {
+                passiveDescriptionText.gameObject.SetActive(false);
+                passiveDescriptionText.text = string.Empty;
             }
 
             if (ultimateNameText != null)
@@ -406,6 +476,7 @@ namespace StarGrid.UI
 
         private IReadOnlyList<KeywordDefinition> CollectSideKeywords(
             KeywordParseResult basicParseResult,
+            KeywordParseResult passiveParseResult,
             KeywordParseResult ultimateParseResult,
             IReadOnlyList<string> buffLines,
             KeywordTextParser parser)
@@ -413,9 +484,7 @@ namespace StarGrid.UI
             var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
-            AppendKeywords(basicParseResult, seen, collected);
-            AppendKeywords(ultimateParseResult, seen, collected);
-
+            // 优先展示单位当前生效的 Buff/Debuff 效果词条（如 【暴击蓄力-100】），再依次补充被动/普攻/大招词条
             if (buffLines != null && collected.Count < MaxVisibleKeywordCards)
             {
                 for (int i = 0; i < buffLines.Count && collected.Count < MaxVisibleKeywordCards; i++)
@@ -429,6 +498,10 @@ namespace StarGrid.UI
                     AppendKeywords(parsedLine, seen, collected);
                 }
             }
+
+            AppendKeywords(passiveParseResult, seen, collected);
+            AppendKeywords(basicParseResult, seen, collected);
+            AppendKeywords(ultimateParseResult, seen, collected);
 
             return collected;
         }

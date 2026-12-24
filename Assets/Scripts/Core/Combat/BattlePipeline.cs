@@ -441,9 +441,27 @@ namespace StarGrid.Core.Combat
                 rawDamage = _buffHook.ModifyDamage(actor, target, baseRawDamage, _currentRound, _firstMover, triggerTags);
             }
 
-            DamageResolutionResult baseResolution = _effectResolver != null
-                ? _effectResolver.ResolveDamage(actor, target, rawDamage, _currentRound, _firstMover)
-                : DamageResolutionResult.Passthrough(rawDamage);
+            EffectResolver concreteEffectResolver = _effectResolver as EffectResolver;
+            List<IEffectModifier> triggeredOneShots = null;
+            DamageResolutionResult baseResolution;
+            if (concreteEffectResolver != null)
+            {
+                baseResolution = concreteEffectResolver.ResolveDamageForBattleAction(
+                    actor,
+                    target,
+                    rawDamage,
+                    _currentRound,
+                    _firstMover,
+                    out triggeredOneShots);
+            }
+            else if (_effectResolver != null)
+            {
+                baseResolution = _effectResolver.ResolveDamage(actor, target, rawDamage, _currentRound, _firstMover);
+            }
+            else
+            {
+                baseResolution = DamageResolutionResult.Passthrough(rawDamage);
+            }
 
             DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
                 baseResolution,
@@ -468,6 +486,21 @@ namespace StarGrid.Core.Combat
             }
 
             int actualDamage = target.TakeDamage(rawDamage);
+
+            // 单次效果（暴击蓄力 / 暴击乏力 / 破击蓄力 / 破击乏力）在本次出手判定完成后自动移除，
+            // 避免影响后续出手，也不误伤 OnAttackResolved / OnUltimateResolved 新附加的单次效果。
+            if (concreteEffectResolver != null)
+            {
+                if (triggeredOneShots != null && triggeredOneShots.Count > 0)
+                {
+                    concreteEffectResolver.RemoveModifierInstances(triggeredOneShots);
+                }
+            }
+            else if (_effectResolver != null)
+            {
+                _effectResolver.ConsumeOneShotModifiers(actor);
+            }
+
             int targetRemainingHp = target.CurrentHp;
             int targetMaxHp = target.MaxHp;
             bool targetDefeated = !target.IsAlive;

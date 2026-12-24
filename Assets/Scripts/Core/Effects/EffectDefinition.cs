@@ -23,6 +23,51 @@ namespace StarGrid.Core.Effects
 
         /// <summary>暴伤提升：直接叠加在 200% 基础暴击倍率上的暴击伤害加成，支持叠层累加。</summary>
         public const string CritDamageUp = "kw_crit_dmg_up";
+
+        /// <summary>暴伤降低：直接扣除 200% 基础暴击倍率的暴击伤害减益，支持叠层累加。</summary>
+        public const string CritDamageDown = "kw_crit_dmg_down";
+
+        /// <summary>格挡强化：常驻提高受击方格挡率，支持叠层累加。</summary>
+        public const string BlockRateUp = "kw_block_up";
+
+        /// <summary>格挡削弱：常驻降低受击方格挡率，支持叠层累加。</summary>
+        public const string BlockRateDown = "kw_block_down";
+
+        /// <summary>暴击提升：常驻提高攻击方暴击率，支持叠层累加。</summary>
+        public const string CritRateUp = "kw_crit_rate_up";
+
+        /// <summary>暴击降低：常驻降低攻击方暴击率，支持叠层累加。</summary>
+        public const string CritRateDown = "kw_crit_rate_down";
+
+        /// <summary>破击提升：常驻提高攻击方破击率，支持叠层累加。</summary>
+        public const string PierceRateUp = "kw_pierce_rate_up";
+
+        /// <summary>破击降低：常驻降低攻击方破击率，支持叠层累加。</summary>
+        public const string PierceRateDown = "kw_pierce_rate_down";
+
+        /// <summary>暴击蓄力（单次）：下次出手前临时提高暴击率，本次出手结束后自动移除。</summary>
+        public const string CritCharge = "kw_crit_charge";
+
+        /// <summary>暴击乏力（单次）：下次出手前临时降低暴击率，本次出手结束后自动移除。</summary>
+        public const string CritFatigue = "kw_crit_fatigue";
+
+        /// <summary>破击蓄力（单次）：下次出手前临时提高破击率，本次出手结束后自动移除。</summary>
+        public const string PierceCharge = "kw_pierce_charge";
+
+        /// <summary>破击乏力（单次）：下次出手前临时降低破击率，本次出手结束后自动移除。</summary>
+        public const string PierceFatigue = "kw_pierce_fatigue";
+
+        /// <summary>主攻职业被动词条 ID。</summary>
+        public const string PassiveDps = "kw_passive_dps";
+
+        /// <summary>坦克职业被动词条 ID。</summary>
+        public const string PassiveTank = "kw_passive_tank";
+
+        /// <summary>均衡职业被动词条 ID。</summary>
+        public const string PassiveBalanced = "kw_passive_balanced";
+
+        /// <summary>速攻职业被动词条 ID。</summary>
+        public const string PassiveSpeedster = "kw_passive_speedster";
     }
 
     /// <summary>
@@ -49,6 +94,7 @@ namespace StarGrid.Core.Effects
         private readonly bool _isStackable;
         private readonly int _maxStacks;
         private readonly string _description;
+        private readonly bool _isOneShot;
 
         /// <summary>效果全局唯一标识。</summary>
         public string EffectId => _effectId;
@@ -71,6 +117,9 @@ namespace StarGrid.Core.Effects
         /// <summary>效果规则说明。</summary>
         public string Description => _description;
 
+        /// <summary>是否为单次出手效果（出手前注入判定，本次出手结束后自动移除）。</summary>
+        public bool IsOneShot => _isOneShot;
+
         public EffectDefinition(
             string effectId,
             string displayName,
@@ -78,7 +127,8 @@ namespace StarGrid.Core.Effects
             string keywordId = "",
             bool isStackable = true,
             int maxStacks = 0,
-            string description = "")
+            string description = "",
+            bool isOneShot = false)
         {
             if (effectId == null)
             {
@@ -117,6 +167,7 @@ namespace StarGrid.Core.Effects
             _isStackable = isStackable;
             _maxStacks = maxStacks;
             _description = description == null ? string.Empty : description.Trim();
+            _isOneShot = isOneShot;
         }
 
         /// <summary>
@@ -149,11 +200,42 @@ namespace StarGrid.Core.Effects
             return dict;
         }
 
+        /// <summary>
+        /// 基于 KeywordCatalog 创建全部 16 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果）的只读效果定义表。
+        /// </summary>
+        public static IReadOnlyDictionary<string, EffectDefinition> CreateAllEffectDefinitions(KeywordCatalog catalog = null)
+        {
+            KeywordCatalog source = catalog ?? KeywordCatalog.Default;
+
+            var dict = new Dictionary<string, EffectDefinition>(16, StringComparer.Ordinal)
+            {
+                { KeywordEffectIds.DamageUp, BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.DamageDown, BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.DamageTakenUp, BuildFromKeyword(source, KeywordEffectIds.DamageTakenUp, "受伤提升", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.DamageTakenDown, BuildFromKeyword(source, KeywordEffectIds.DamageTakenDown, "受伤降低", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.CritDamageUp, BuildFromKeyword(source, KeywordEffectIds.CritDamageUp, "暴伤提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.CritDamageDown, BuildFromKeyword(source, KeywordEffectIds.CritDamageDown, "暴伤降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.BlockRateUp, BuildFromKeyword(source, KeywordEffectIds.BlockRateUp, "格挡强化", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.BlockRateDown, BuildFromKeyword(source, KeywordEffectIds.BlockRateDown, "格挡削弱", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.CritRateUp, BuildFromKeyword(source, KeywordEffectIds.CritRateUp, "暴击提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.CritRateDown, BuildFromKeyword(source, KeywordEffectIds.CritRateDown, "暴击降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.PierceRateUp, BuildFromKeyword(source, KeywordEffectIds.PierceRateUp, "破击提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.PierceRateDown, BuildFromKeyword(source, KeywordEffectIds.PierceRateDown, "破击降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.CritCharge, BuildFromKeyword(source, KeywordEffectIds.CritCharge, "暴击蓄力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
+                { KeywordEffectIds.CritFatigue, BuildFromKeyword(source, KeywordEffectIds.CritFatigue, "暴击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
+                { KeywordEffectIds.PierceCharge, BuildFromKeyword(source, KeywordEffectIds.PierceCharge, "破击蓄力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
+                { KeywordEffectIds.PierceFatigue, BuildFromKeyword(source, KeywordEffectIds.PierceFatigue, "破击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) }
+            };
+
+            return dict;
+        }
+
         private static EffectDefinition BuildFromKeyword(
             KeywordCatalog catalog,
             string keywordId,
             string fallbackDisplayName,
-            DamageModifierChannel channel)
+            DamageModifierChannel channel,
+            bool isOneShot = false)
         {
             if (catalog != null && catalog.TryGetById(keywordId, out KeywordDefinition kw))
             {
@@ -164,7 +246,8 @@ namespace StarGrid.Core.Effects
                     keywordId: kw.Id,
                     isStackable: kw.IsStackable,
                     maxStacks: 0,
-                    description: kw.ShortDescription);
+                    description: kw.ShortDescription,
+                    isOneShot: isOneShot);
             }
 
             return new EffectDefinition(
@@ -174,7 +257,8 @@ namespace StarGrid.Core.Effects
                 keywordId: keywordId,
                 isStackable: true,
                 maxStacks: 0,
-                description: string.Empty);
+                description: string.Empty,
+                isOneShot: isOneShot);
         }
     }
 }

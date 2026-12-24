@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// 文本词条解析后的单个片段（普通文本或已命中的 [词条] 令牌）。
+    /// 文本词条解析后的单个片段（普通文本或已命中的 【效果名】 令牌）。
     /// </summary>
     public sealed class KeywordTextToken
     {
@@ -64,13 +64,15 @@ namespace StarGrid.Core.Keywords
 
     /// <summary>
     /// 纯 C# 词条文本解析器：
-    /// 1) 识别文本中形如 [词条名] 的令牌并按首次出现顺序去重；
-    /// 2) 未知 [不存在词条] 不抛异常，原样保留为普通文本；
+    /// 1) 识别文本中形如 【效果名】 或 【效果名-数值】 的令牌并按首次出现顺序去重；
+    /// 2) 未知 【不存在效果】 不抛异常，原样保留为普通文本；
     /// 3) 展开嵌套关联词条时采用 visited 集合 + 深度上限（默认且最大 2 层）防循环引用与防栈溢出。
     /// </summary>
     public sealed class KeywordTextParser
     {
         public const int MaxSupportedExpandDepth = 2;
+        public const char TokenOpenBracket = '【';
+        public const char TokenCloseBracket = '】';
 
         private readonly KeywordCatalog _catalog;
 
@@ -82,7 +84,7 @@ namespace StarGrid.Core.Keywords
         }
 
         /// <summary>
-        /// 解析任意文本中的 [词条名] 令牌，并按深度上限展开嵌套关联词条。
+        /// 解析任意文本中的 【效果名】 或 【效果名-数值】 令牌，并按深度上限展开嵌套关联词条。
         /// </summary>
         public KeywordParseResult Parse(string text, int maxExpandDepth = MaxSupportedExpandDepth)
         {
@@ -113,7 +115,7 @@ namespace StarGrid.Core.Keywords
 
             while (index < source.Length)
             {
-                if (source[index] != '[')
+                if (source[index] != TokenOpenBracket)
                 {
                     index++;
                     continue;
@@ -130,7 +132,7 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = source.Substring(index + 1, innerLength);
-                    if (_catalog.TryGetByDisplayName(candidateName, out KeywordDefinition matched))
+                    if (TryResolveKeyword(candidateName, out KeywordDefinition matched))
                     {
                         if (index > plainStart)
                         {
@@ -175,7 +177,7 @@ namespace StarGrid.Core.Keywords
         }
 
         /// <summary>
-        /// 从初始词条列表出发，迭代展开其 RelatedKeywordIds 与 ShortDescription 内嵌的 [词条名]；
+        /// 从初始词条列表出发，迭代展开其 RelatedKeywordIds 与 ShortDescription 内嵌的 【效果名】；
         /// 使用 visited 集合与最大深度上限（夹紧至 [0, 2]）防止循环引用导致死循环或栈溢出。
         /// </summary>
         public IReadOnlyList<KeywordDefinition> ExpandRelatedKeywords(
@@ -234,11 +236,42 @@ namespace StarGrid.Core.Keywords
                     }
                 }
 
-                // 2) 展开 ShortDescription 中内嵌的 [词条名]
+                // 2) 展开 ShortDescription 中内嵌的 【效果名】
                 ExtractEmbeddedKeywords(node.Definition.ShortDescription, visited, ordered, queue, nextDepth);
             }
 
             return ordered.Count == 0 ? Array.Empty<KeywordDefinition>() : Array.AsReadOnly(ordered.ToArray());
+        }
+
+        private bool TryResolveKeyword(string candidateName, out KeywordDefinition definition)
+        {
+            if (string.IsNullOrWhiteSpace(candidateName))
+            {
+                definition = null;
+                return false;
+            }
+
+            if (_catalog.TryGetByDisplayName(candidateName, out definition))
+            {
+                return true;
+            }
+
+            // 支持形如 【暴击蓄力-100】 的带数值后缀令牌解析
+            int dashIndex = candidateName.IndexOf('-');
+            if (dashIndex > 0 && dashIndex < candidateName.Length - 1)
+            {
+                string baseName = candidateName.Substring(0, dashIndex).Trim();
+                string suffix = candidateName.Substring(dashIndex + 1).Trim();
+                if (!string.IsNullOrEmpty(baseName)
+                    && !string.IsNullOrEmpty(suffix)
+                    && _catalog.TryGetByDisplayName(baseName, out definition))
+                {
+                    return true;
+                }
+            }
+
+            definition = null;
+            return false;
         }
 
         private void ExtractEmbeddedKeywords(
@@ -256,7 +289,7 @@ namespace StarGrid.Core.Keywords
             int index = 0;
             while (index < description.Length)
             {
-                if (description[index] != '[')
+                if (description[index] != TokenOpenBracket)
                 {
                     index++;
                     continue;
@@ -273,7 +306,7 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = description.Substring(index + 1, innerLength);
-                    if (_catalog.TryGetByDisplayName(candidateName, out KeywordDefinition embedded)
+                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded)
                         && visited.Add(embedded.Id))
                     {
                         ordered.Add(embedded);
@@ -292,12 +325,12 @@ namespace StarGrid.Core.Keywords
             for (int i = openBracketIndex + 1; i < text.Length; i++)
             {
                 char ch = text[i];
-                if (ch == ']')
+                if (ch == TokenCloseBracket)
                 {
                     return i;
                 }
 
-                if (ch == '[')
+                if (ch == TokenOpenBracket)
                 {
                     return -1;
                 }
