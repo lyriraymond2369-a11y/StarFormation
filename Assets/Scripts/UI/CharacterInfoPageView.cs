@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using StarGrid.Core;
 using StarGrid.Core.Character;
 using StarGrid.Core.Draft;
+using StarGrid.Core.Keywords;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,19 +44,22 @@ namespace StarGrid.UI
             Ultimate = 2
         }
 
-        private sealed class SkillSlotHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        private sealed class SkillSlotHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
         {
             private SkillSlotKind _kind;
             private Action<SkillSlotKind, Vector2> _onEnter;
+            private Action<SkillSlotKind, Vector2> _onMove;
             private Action<SkillSlotKind> _onExit;
 
             public void Bind(
                 SkillSlotKind kind,
                 Action<SkillSlotKind, Vector2> onEnter,
+                Action<SkillSlotKind, Vector2> onMove,
                 Action<SkillSlotKind> onExit)
             {
                 _kind = kind;
                 _onEnter = onEnter;
+                _onMove = onMove;
                 _onExit = onExit;
             }
 
@@ -62,6 +67,14 @@ namespace StarGrid.UI
             {
                 Vector2 position = eventData != null ? eventData.position : Vector2.zero;
                 _onEnter?.Invoke(_kind, position);
+            }
+
+            public void OnPointerMove(PointerEventData eventData)
+            {
+                if (eventData != null)
+                {
+                    _onMove?.Invoke(_kind, eventData.position);
+                }
             }
 
             public void OnPointerExit(PointerEventData eventData)
@@ -125,6 +138,7 @@ namespace StarGrid.UI
         private readonly List<UnitTemplate> _roster = new List<UnitTemplate>();
         private readonly List<RosterItemBinding> _spawnedItems = new List<RosterItemBinding>();
         private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+        private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
 
         private Func<string, Sprite> _externalPortraitResolver;
         private LeftViewMode _currentViewMode = LeftViewMode.Info;
@@ -146,6 +160,11 @@ namespace StarGrid.UI
         private void Awake()
         {
             InitializeIfNeeded();
+        }
+
+        private void OnDisable()
+        {
+            HideSkillSlotTooltip();
         }
 
         private void OnDestroy()
@@ -198,11 +217,22 @@ namespace StarGrid.UI
             }
 
             ConfigureRosterGridLayout();
-            BindSkillHoverSlot(basicAttackSlot, SkillSlotKind.BasicAttack);
-            BindSkillHoverSlot(passiveSlot, SkillSlotKind.Passive);
-            BindSkillHoverSlot(ultimateSlot, SkillSlotKind.Ultimate);
+            BindSkillHoverSlot(basicAttackSlot, basicAttackSlotLabel, SkillSlotKind.BasicAttack);
+            BindSkillHoverSlot(passiveSlot, passiveSlotLabel, SkillSlotKind.Passive);
+            BindSkillHoverSlot(ultimateSlot, ultimateSlotLabel, SkillSlotKind.Ultimate);
 
             ApplyViewMode(LeftViewMode.Info);
+        }
+
+        /// <summary>
+        /// 注入外部悬停浮窗视图（仅在 Inspector 未连线 hoverTooltipView 时作为空值兜底）。
+        /// </summary>
+        public void SetHoverTooltipViewIfMissing(UnitHoverTooltipView fallbackTooltipView)
+        {
+            if (hoverTooltipView == null && fallbackTooltipView != null)
+            {
+                hoverTooltipView = fallbackTooltipView;
+            }
         }
 
         /// <summary>
@@ -386,12 +416,8 @@ namespace StarGrid.UI
                     break;
 
                 case SkillSlotKind.Passive:
-                    string passiveName = string.IsNullOrWhiteSpace(profile.PassiveName)
-                        ? "被动·待实装"
-                        : profile.PassiveName;
-                    string passiveDesc = string.IsNullOrWhiteSpace(profile.PassiveDescription)
-                        ? "待实装"
-                        : profile.PassiveDescription;
+                    string passiveName = ResolvePassiveDisplayName(unit, profile);
+                    string passiveDesc = ResolvePassiveDescription(unit, profile);
                     slotTitle = $"> 被动：{passiveName}";
                     slotDescription = passiveDesc;
                     break;
@@ -405,7 +431,50 @@ namespace StarGrid.UI
                     break;
             }
 
-            hoverTooltipView.ShowSkillSlot(slotTitle, slotDescription, screenPosition);
+            hoverTooltipView.ShowSkillSlot(slotTitle, slotDescription, screenPosition, _keywordParser);
+        }
+
+        /// <summary>
+        /// 格式化百分比数值（如 0.20 -> "20%"，0.125 -> "12.5%"）。
+        /// </summary>
+        public static string FormatRatePercent(double rate)
+        {
+            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0.0)
+            {
+                return "0%";
+            }
+
+            double rounded = Math.Round(rate * 100.0, 1, MidpointRounding.AwayFromZero);
+            return $"{rounded.ToString("0.#", CultureInfo.InvariantCulture)}%";
+        }
+
+        /// <summary>
+        /// 生成左侧「数值视图」的完整摘要文本（含 T14.5 暴击率/防暴率/格挡率/破击率与大招点数上限）。
+        /// </summary>
+        public static string BuildStatsSummaryText(UnitTemplate unit, CharacterProfile profile)
+        {
+            if (unit == null)
+            {
+                return string.Empty;
+            }
+
+            CharacterProfile effectiveProfile = profile
+                ?? CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
+            string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
+            string critRate = FormatRatePercent(CharacterBase.GetDefaultCritRate(unit.RoleType));
+            string critResist = FormatRatePercent(CharacterBase.GetDefaultCritResist(unit.RoleType));
+            string blockRate = FormatRatePercent(CharacterBase.GetDefaultBlockRate(unit.RoleType));
+            string pierceRate = FormatRatePercent(CharacterBase.GetDefaultPierceRate(unit.RoleType));
+            int maxUltimatePoints = CharacterBase.GetDefaultMaxUltimatePoints(unit.RoleType);
+
+            return $"定位：{effectiveProfile.Title} ({roleName})\n"
+                + $"HP：{unit.MaxHp}\n"
+                + $"ATK：{unit.Attack}\n"
+                + $"DEF：{unit.Defense}\n"
+                + $"SPD：{unit.Speed}\n"
+                + $"暴击率：{critRate}  |  防暴率：{critResist}\n"
+                + $"格挡率：{blockRate}  |  破击率：{pierceRate}\n"
+                + $"大招点数上限：{maxUltimatePoints}";
         }
 
         /// <summary>
@@ -455,25 +524,63 @@ namespace StarGrid.UI
             ShowSkillSlotTooltip(kind, screenPosition);
         }
 
+        private void HandleSkillSlotPointerMove(SkillSlotKind kind, Vector2 screenPosition)
+        {
+            if (hoverTooltipView != null && hoverTooltipView.IsVisible)
+            {
+                hoverTooltipView.UpdatePosition(screenPosition);
+            }
+        }
+
         private void HandleSkillSlotPointerExit(SkillSlotKind kind)
         {
             HideSkillSlotTooltip();
         }
 
-        private void BindSkillHoverSlot(RectTransform slotRect, SkillSlotKind kind)
+        private void BindSkillHoverSlot(RectTransform slotRect, TMP_Text fallbackLabel, SkillSlotKind kind)
         {
-            if (slotRect == null)
+            RectTransform targetRect = slotRect != null
+                ? slotRect
+                : (fallbackLabel != null ? fallbackLabel.rectTransform : null);
+
+            if (targetRect == null)
             {
                 return;
             }
 
-            SkillSlotHoverRelay relay = slotRect.GetComponent<SkillSlotHoverRelay>();
+            EnsureRaycastableSlot(targetRect, fallbackLabel);
+
+            SkillSlotHoverRelay relay = targetRect.GetComponent<SkillSlotHoverRelay>();
             if (relay == null)
             {
-                relay = slotRect.gameObject.AddComponent<SkillSlotHoverRelay>();
+                relay = targetRect.gameObject.AddComponent<SkillSlotHoverRelay>();
             }
 
-            relay.Bind(kind, HandleSkillSlotPointerEnter, HandleSkillSlotPointerExit);
+            relay.Bind(kind, HandleSkillSlotPointerEnter, HandleSkillSlotPointerMove, HandleSkillSlotPointerExit);
+        }
+
+        private static void EnsureRaycastableSlot(RectTransform slotRect, TMP_Text fallbackLabel)
+        {
+            Graphic selfGraphic = slotRect.GetComponent<Graphic>();
+            if (selfGraphic != null)
+            {
+                selfGraphic.raycastTarget = true;
+                return;
+            }
+
+            Graphic[] childGraphics = slotRect.GetComponentsInChildren<Graphic>(true);
+            for (int i = 0; i < childGraphics.Length; i++)
+            {
+                if (childGraphics[i] != null && childGraphics[i].raycastTarget)
+                {
+                    return;
+                }
+            }
+
+            if (fallbackLabel != null)
+            {
+                fallbackLabel.raycastTarget = true;
+            }
         }
 
         private void ConfigureRosterGridLayout()
@@ -539,13 +646,7 @@ namespace StarGrid.UI
 
             if (statsSummaryText != null)
             {
-                string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
-                statsSummaryText.text =
-                    $"定位：{profile.Title} ({roleName})\n"
-                    + $"HP：{unit.MaxHp}\n"
-                    + $"ATK：{unit.Attack}\n"
-                    + $"DEF：{unit.Defense}\n"
-                    + $"SPD：{unit.Speed}";
+                statsSummaryText.text = BuildStatsSummaryText(unit, profile);
             }
 
             if (basicAttackSlotLabel != null)
@@ -555,15 +656,35 @@ namespace StarGrid.UI
 
             if (passiveSlotLabel != null)
             {
-                passiveSlotLabel.text = string.IsNullOrWhiteSpace(profile.PassiveName)
-                    ? "被动·待实装"
-                    : profile.PassiveName;
+                passiveSlotLabel.text = ResolvePassiveDisplayName(unit, profile);
             }
 
             if (ultimateSlotLabel != null)
             {
                 ultimateSlotLabel.text = profile.UltimateName;
             }
+        }
+
+        private static string ResolvePassiveDisplayName(UnitTemplate unit, CharacterProfile profile)
+        {
+            if (profile != null && !string.IsNullOrWhiteSpace(profile.PassiveName))
+            {
+                return profile.PassiveName;
+            }
+
+            return CharacterProfileCatalog.GetRolePassiveName(unit.RoleType);
+        }
+
+        private static string ResolvePassiveDescription(UnitTemplate unit, CharacterProfile profile)
+        {
+            if (profile != null
+                && !string.IsNullOrWhiteSpace(profile.PassiveDescription)
+                && !StringComparer.Ordinal.Equals(profile.PassiveDescription, "待实装"))
+            {
+                return profile.PassiveDescription;
+            }
+
+            return CharacterProfileCatalog.GetRolePassiveDescription(unit.RoleType);
         }
 
         private void RenderEmptyLeftPanel()

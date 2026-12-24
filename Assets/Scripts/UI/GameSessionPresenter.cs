@@ -130,6 +130,9 @@ namespace StarGrid.UI
                 mainBattleView.DeployExitRequested += HandleDeployExitRequested;
                 mainBattleView.DeploySlotClicked += HandleDeploySlotClicked;
                 mainBattleView.RosterUnitClicked += HandleRosterUnitClicked;
+                mainBattleView.RosterUnitDroppedOnDeploySlot += HandleRosterUnitDroppedOnDeploySlot;
+                mainBattleView.DeploySlotDroppedOnDeploySlot += HandleDeploySlotDroppedOnDeploySlot;
+                mainBattleView.DeploySlotDraggedOutToRoster += HandleDeploySlotDraggedOutToRoster;
                 mainBattleView.BuffChoiceSelected += HandleBuffChoiceSelected;
                 mainBattleView.BuffDraftCloseRequested += HandleBuffDraftCloseRequested;
                 mainBattleView.ResultPrimaryActionRequested += HandleResultPrimaryActionRequested;
@@ -203,6 +206,9 @@ namespace StarGrid.UI
                 mainBattleView.DeployExitRequested -= HandleDeployExitRequested;
                 mainBattleView.DeploySlotClicked -= HandleDeploySlotClicked;
                 mainBattleView.RosterUnitClicked -= HandleRosterUnitClicked;
+                mainBattleView.RosterUnitDroppedOnDeploySlot -= HandleRosterUnitDroppedOnDeploySlot;
+                mainBattleView.DeploySlotDroppedOnDeploySlot -= HandleDeploySlotDroppedOnDeploySlot;
+                mainBattleView.DeploySlotDraggedOutToRoster -= HandleDeploySlotDraggedOutToRoster;
                 mainBattleView.BuffChoiceSelected -= HandleBuffChoiceSelected;
                 mainBattleView.BuffDraftCloseRequested -= HandleBuffDraftCloseRequested;
                 mainBattleView.ResultPrimaryActionRequested -= HandleResultPrimaryActionRequested;
@@ -516,6 +522,163 @@ namespace StarGrid.UI
             SyncAfterFormationEdited();
         }
 
+        private void HandleRosterUnitDroppedOnDeploySlot(string unitId, int targetSlotIndex)
+        {
+            if (_isBattlePlaying
+                || _playerFormation == null
+                || _playerFormationStorage == null
+                || _playerFormationStorage.IsLocked
+                || string.IsNullOrWhiteSpace(unitId))
+            {
+                return;
+            }
+
+            if (targetSlotIndex < GridSlotMapping.MinSlotIndex || targetSlotIndex > GridSlotMapping.MaxSlotIndex)
+            {
+                return;
+            }
+
+            if (!BuildRosterLookup().ContainsKey(unitId))
+            {
+                return;
+            }
+
+            int sourceSlot = FindDeployedSlot(unitId);
+            bool hasOccupant = _playerFormation.TryGetUnitAt(targetSlotIndex, out string occupantId);
+
+            if (hasOccupant && StringComparer.Ordinal.Equals(occupantId, unitId))
+            {
+                _selectedRosterUnitId = null;
+                RefreshDeployModalView();
+                return;
+            }
+
+            if (!hasOccupant)
+            {
+                if (sourceSlot > 0)
+                {
+                    _playerFormation.TryRemove(sourceSlot);
+                    if (!_playerFormation.TryDeploy(unitId, targetSlotIndex))
+                    {
+                        _playerFormation.TryDeploy(unitId, sourceSlot);
+                    }
+                }
+                else
+                {
+                    if (!_playerFormation.TryDeploy(unitId, targetSlotIndex))
+                    {
+                        mainBattleView.SetBattleToast(
+                            $"已达最大上阵人数（{_playerFormation.MaxDeployedUnits}/{_playerFormation.MaxDeployedUnits}），可拖至已占格替换或先下阵角色。");
+                        _selectedRosterUnitId = null;
+                        RefreshDeployModalView();
+                        return;
+                    }
+                }
+            }
+            else
+            {
+                _playerFormation.TryRemove(targetSlotIndex);
+                if (sourceSlot > 0)
+                {
+                    _playerFormation.TryRemove(sourceSlot);
+                    bool deployedDragged = _playerFormation.TryDeploy(unitId, targetSlotIndex);
+                    bool deployedOccupant = _playerFormation.TryDeploy(occupantId, sourceSlot);
+                    if (!deployedDragged || !deployedOccupant)
+                    {
+                        _playerFormation.TryRemove(targetSlotIndex);
+                        _playerFormation.TryRemove(sourceSlot);
+                        _playerFormation.TryDeploy(occupantId, targetSlotIndex);
+                        _playerFormation.TryDeploy(unitId, sourceSlot);
+                    }
+                }
+                else
+                {
+                    if (!_playerFormation.TryDeploy(unitId, targetSlotIndex))
+                    {
+                        _playerFormation.TryDeploy(occupantId, targetSlotIndex);
+                    }
+                }
+            }
+
+            _selectedRosterUnitId = null;
+            SyncAfterFormationEdited();
+        }
+
+        private void HandleDeploySlotDroppedOnDeploySlot(int sourceSlotIndex, int targetSlotIndex)
+        {
+            if (_isBattlePlaying
+                || _playerFormation == null
+                || _playerFormationStorage == null
+                || _playerFormationStorage.IsLocked)
+            {
+                return;
+            }
+
+            if (sourceSlotIndex == targetSlotIndex
+                || sourceSlotIndex < GridSlotMapping.MinSlotIndex
+                || sourceSlotIndex > GridSlotMapping.MaxSlotIndex
+                || targetSlotIndex < GridSlotMapping.MinSlotIndex
+                || targetSlotIndex > GridSlotMapping.MaxSlotIndex)
+            {
+                return;
+            }
+
+            if (!_playerFormation.TryGetUnitAt(sourceSlotIndex, out string sourceUnitId)
+                || string.IsNullOrWhiteSpace(sourceUnitId))
+            {
+                return;
+            }
+
+            bool hasTargetOccupant = _playerFormation.TryGetUnitAt(targetSlotIndex, out string targetUnitId);
+            _playerFormation.TryRemove(sourceSlotIndex);
+
+            if (!hasTargetOccupant)
+            {
+                if (!_playerFormation.TryDeploy(sourceUnitId, targetSlotIndex))
+                {
+                    _playerFormation.TryDeploy(sourceUnitId, sourceSlotIndex);
+                }
+            }
+            else
+            {
+                _playerFormation.TryRemove(targetSlotIndex);
+                bool deployedSource = _playerFormation.TryDeploy(sourceUnitId, targetSlotIndex);
+                bool deployedTarget = _playerFormation.TryDeploy(targetUnitId, sourceSlotIndex);
+                if (!deployedSource || !deployedTarget)
+                {
+                    _playerFormation.TryRemove(targetSlotIndex);
+                    _playerFormation.TryRemove(sourceSlotIndex);
+                    _playerFormation.TryDeploy(sourceUnitId, sourceSlotIndex);
+                    _playerFormation.TryDeploy(targetUnitId, targetSlotIndex);
+                }
+            }
+
+            _selectedRosterUnitId = null;
+            SyncAfterFormationEdited();
+        }
+
+        private void HandleDeploySlotDraggedOutToRoster(int sourceSlotIndex)
+        {
+            if (_isBattlePlaying
+                || _playerFormation == null
+                || _playerFormationStorage == null
+                || _playerFormationStorage.IsLocked)
+            {
+                return;
+            }
+
+            if (sourceSlotIndex < GridSlotMapping.MinSlotIndex || sourceSlotIndex > GridSlotMapping.MaxSlotIndex)
+            {
+                return;
+            }
+
+            if (_playerFormation.TryRemove(sourceSlotIndex))
+            {
+                _selectedRosterUnitId = null;
+                SyncAfterFormationEdited();
+            }
+        }
+
         private void HandleStageRulesRequested()
         {
             int stageIndex = _stageManager != null ? _stageManager.CurrentStageIndex : 1;
@@ -537,6 +700,13 @@ namespace StarGrid.UI
             }
 
             mainBattleView.HideUnitHoverTooltip();
+            UnitHoverTooltipView sharedTooltip = mainBattleView.HoverTooltipView;
+            if (sharedTooltip != null
+                && (sharedTooltip.transform.parent == null || sharedTooltip.transform.parent.gameObject.activeInHierarchy))
+            {
+                characterInfoPageView.SetHoverTooltipViewIfMissing(sharedTooltip);
+            }
+
             characterInfoPageView.Open(_draftService.Roster);
         }
 

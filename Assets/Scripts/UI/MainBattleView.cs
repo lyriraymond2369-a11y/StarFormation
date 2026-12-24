@@ -9,6 +9,7 @@ using StarGrid.Core.Draft;
 using StarGrid.Core.Stage;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarGrid.UI
@@ -69,6 +70,14 @@ namespace StarGrid.UI
         [SerializeField] private Button deployConfirmButton;
         [SerializeField] private Button deployExitButton;
 
+        [Header("T15 Deploy Drag & Badge (Optional)")]
+        [SerializeField] private DeployRosterCardView[] rosterCards;
+        [SerializeField] private GameObject[] rosterDeployedBadges;
+        [SerializeField] private RectTransform rosterDropZoneRect;
+        [SerializeField] private RectTransform deployDragGhostRoot;
+        [SerializeField] private Image deployDragGhostPortrait;
+        [SerializeField] private TMP_Text deployDragGhostLabel;
+
         [Header("Modal: Panel_StageRules (levelrulepage)")]
         [SerializeField] private GameObject panelStageRules;
         [SerializeField] private TMP_Text stageRulesTitleText;
@@ -93,14 +102,40 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text restartButtonLabel;
         [SerializeField] private Button resultReturnMainButton;
 
+        private enum DeployDragSourceKind
+        {
+            None = 0,
+            RosterCard = 1,
+            DeploySlot = 2
+        }
+
+        private struct ActiveDeployDrag
+        {
+            public DeployDragSourceKind SourceKind;
+            public string UnitId;
+            public int SourceSlotIndex;
+            public bool DropHandled;
+
+            public bool IsActive => SourceKind != DeployDragSourceKind.None;
+        }
+
         private readonly Dictionary<int, UnitSlotView> _playerSlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly Dictionary<int, UnitSlotView> _enemySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly Dictionary<int, UnitSlotView> _deploySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly List<string> _rosterUnitIds = new List<string>();
+        private readonly List<DeployRosterCardView> _resolvedRosterCards = new List<DeployRosterCardView>();
         private readonly List<string> _buffChoiceIds = new List<string>();
         private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
+        private Canvas _rootCanvas;
+        private RectTransform _runtimeDragGhostRoot;
+        private Image _runtimeDragGhostPortrait;
+        private TMP_Text _runtimeDragGhostLabel;
+        private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
+
+        /// <summary>主战斗界面的悬停提示浮窗引用（供外部只读复用）。</summary>
+        public UnitHoverTooltipView HoverTooltipView => hoverTooltipView;
 
         public event Action DeployRequested;
         public event Action StartBattleRequested;
@@ -113,6 +148,9 @@ namespace StarGrid.UI
         public event Action DeployExitRequested;
         public event Action<int> DeploySlotClicked;
         public event Action<string> RosterUnitClicked;
+        public event Action<string, int> RosterUnitDroppedOnDeploySlot;
+        public event Action<int, int> DeploySlotDroppedOnDeploySlot;
+        public event Action<int> DeploySlotDraggedOutToRoster;
         public event Action<string> BuffChoiceSelected;
         public event Action BuffDraftCloseRequested;
         public event Action RestartRequested;
@@ -129,10 +167,26 @@ namespace StarGrid.UI
 
         private void OnDestroy()
         {
+            CancelActiveDeployDrag();
             UnbindButtonListeners();
+            UnbindRosterCardListeners();
             UnbindSlotListeners(_playerSlotByIndex.Values);
             UnbindSlotListeners(_enemySlotByIndex.Values);
             UnbindSlotListeners(_deploySlotByIndex.Values);
+
+            if (_runtimeDragGhostRoot != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeDragGhostRoot.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeDragGhostRoot.gameObject);
+                }
+
+                _runtimeDragGhostRoot = null;
+            }
         }
 
         /// <summary>
@@ -146,13 +200,16 @@ namespace StarGrid.UI
             }
 
             _initialized = true;
+            _rootCanvas = GetComponentInParent<Canvas>();
 
             RebuildPortraitLookup();
             ResolveAndConfigureGridSlots(TeamSide.Player, playerGridRoot, ref playerSlots, _playerSlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
+            ResolveAndConfigureRosterCards();
 
             BindButtonListeners();
+            HideDeployDragGhost();
             HideAllModals();
             SetCombatHudVisible(false);
             HideUnitHoverTooltip();
@@ -504,6 +561,11 @@ namespace StarGrid.UI
         /// </summary>
         public void SetDeployModalVisible(bool visible)
         {
+            if (!visible)
+            {
+                CancelActiveDeployDrag();
+            }
+
             if (panelDeploy != null)
             {
                 panelDeploy.SetActive(visible);
@@ -511,7 +573,38 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 刷新布阵弹窗中的可上阵角色列表、上阵人数 X/5 与提示信息。
+        /// 获取指定角色在备战池中对应的卡片视图（可空）。
+        /// </summary>
+        public DeployRosterCardView GetRosterCardView(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < _resolvedRosterCards.Count; i++)
+            {
+                DeployRosterCardView card = _resolvedRosterCards[i];
+                if (card != null && StringComparer.Ordinal.Equals(card.UnitId, unitId))
+                {
+                    return card;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 按 UnitId 同步指定备战池角色卡片的「已上阵」角标状态。
+        /// </summary>
+        public void SetRosterDeployedBadge(string unitId, bool isDeployed)
+        {
+            DeployRosterCardView card = GetRosterCardView(unitId);
+            card?.SetDeployedBadge(isDeployed);
+        }
+
+        /// <summary>
+        /// 刷新布阵弹窗中的可上阵角色列表、上阵人数 X/5、已上阵角标与提示信息。
         /// </summary>
         public void RenderDeployRoster(
             IReadOnlyList<UnitTemplate> roster,
@@ -519,6 +612,7 @@ namespace StarGrid.UI
             string selectedUnitId,
             int maxDeployedUnits)
         {
+            InitializeIfNeeded();
             _rosterUnitIds.Clear();
 
             var deployedUnitToSlot = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -542,8 +636,8 @@ namespace StarGrid.UI
             if (deploySummaryText != null)
             {
                 string selectedHint = string.IsNullOrEmpty(selectedUnitId)
-                    ? "点击右侧角色选中，再点击左侧格子放置/换位；未选中时点击已占格可移除。"
-                    : $"当前选中：{selectedUnitId}（点击目标格放置或换位）";
+                    ? "可拖拽角色上阵/换位/拖回备战池下阵，或点击角色与格子布阵。"
+                    : $"当前选中：{selectedUnitId}（点击目标格放置或换位，也可直接拖拽）";
                 deploySummaryText.text = $"已上阵：{deployedCount} / {maxDeployedUnits}  |  {selectedHint}";
             }
 
@@ -564,8 +658,11 @@ namespace StarGrid.UI
             for (int i = 0; i < rosterButtons.Length; i++)
             {
                 Button btn = rosterButtons[i];
+                DeployRosterCardView card = i < _resolvedRosterCards.Count ? _resolvedRosterCards[i] : null;
                 if (btn == null)
                 {
+                    _rosterUnitIds.Add(string.Empty);
+                    card?.ClearBinding();
                     continue;
                 }
 
@@ -576,6 +673,7 @@ namespace StarGrid.UI
                     btn.gameObject.SetActive(true);
 
                     bool isSelected = StringComparer.Ordinal.Equals(unit.UnitId, selectedUnitId);
+                    bool isDeployed = deployedUnitToSlot.ContainsKey(unit.UnitId);
                     CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
                     Sprite portrait = ResolvePortraitByUnitId(unit.UnitId);
 
@@ -596,10 +694,13 @@ namespace StarGrid.UI
                             ? $"{prefix}HP {unit.MaxHp}"
                             : $"{prefix}{profile.DisplayName}\nHP {unit.MaxHp}";
                     }
+
+                    card?.BindRosterUnit(unit.UnitId, profile.DisplayName, portrait, isDeployed);
                 }
                 else
                 {
                     _rosterUnitIds.Add(string.Empty);
+                    card?.ClearBinding();
                     btn.gameObject.SetActive(false);
                 }
             }
@@ -902,11 +1003,18 @@ namespace StarGrid.UI
 
                 int mappedSlotIndex = GridSlotMapping.ToSlotIndexFromLinearIndex(side, linearIndex);
                 slotView.ConfigureSlot(side, mappedSlotIndex);
+                slotView.SetDragEnabled(bindClickForDeploy);
                 lookup[mappedSlotIndex] = slotView;
 
                 if (bindClickForDeploy)
                 {
                     slotView.Clicked += HandleDeploySlotClicked;
+                    slotView.DragStarted += HandleDeploySlotDragStarted;
+                    slotView.Dragging += HandleDeploySlotDragging;
+                    slotView.DragEnded += HandleDeploySlotDragEnded;
+                    slotView.DroppedOnSlot += HandleDeploySlotDropped;
+                    slotView.DragPointerEntered += HandleDeploySlotDragPointerEntered;
+                    slotView.DragPointerExited += HandleDeploySlotDragPointerExited;
                 }
 
                 if (bindHoverForTooltip)
@@ -1201,9 +1309,77 @@ namespace StarGrid.UI
                 if (slot != null)
                 {
                     slot.Clicked -= HandleDeploySlotClicked;
+                    slot.DragStarted -= HandleDeploySlotDragStarted;
+                    slot.Dragging -= HandleDeploySlotDragging;
+                    slot.DragEnded -= HandleDeploySlotDragEnded;
+                    slot.DroppedOnSlot -= HandleDeploySlotDropped;
+                    slot.DragPointerEntered -= HandleDeploySlotDragPointerEntered;
+                    slot.DragPointerExited -= HandleDeploySlotDragPointerExited;
                     slot.Hovered -= HandleSlotHovered;
                     slot.HoverExited -= HandleSlotHoverExited;
                     slot.UnbindUnit();
+                }
+            }
+        }
+
+        private void ResolveAndConfigureRosterCards()
+        {
+            UnbindRosterCardListeners();
+            _resolvedRosterCards.Clear();
+
+            if (rosterButtons == null || rosterButtons.Length == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < rosterButtons.Length; i++)
+            {
+                Button btn = rosterButtons[i];
+                DeployRosterCardView card = null;
+
+                if (rosterCards != null && i < rosterCards.Length && rosterCards[i] != null)
+                {
+                    card = rosterCards[i];
+                }
+                else if (btn != null)
+                {
+                    card = btn.GetComponent<DeployRosterCardView>();
+                    if (card == null)
+                    {
+                        card = btn.gameObject.AddComponent<DeployRosterCardView>();
+                    }
+                }
+
+                if (card != null)
+                {
+                    GameObject externalBadge = rosterDeployedBadges != null && i < rosterDeployedBadges.Length
+                        ? rosterDeployedBadges[i]
+                        : null;
+                    TMP_Text fontSource = rosterButtonLabels != null && i < rosterButtonLabels.Length
+                        ? rosterButtonLabels[i]
+                        : null;
+                    card.ConfigureBadgeFallback(externalBadge, fontSource);
+                    card.DragStarted += HandleRosterCardDragStarted;
+                    card.Dragging += HandleRosterCardDragging;
+                    card.DragEnded += HandleRosterCardDragEnded;
+                    card.DroppedOnCard += HandleRosterCardDropped;
+                }
+
+                _resolvedRosterCards.Add(card);
+            }
+        }
+
+        private void UnbindRosterCardListeners()
+        {
+            for (int i = 0; i < _resolvedRosterCards.Count; i++)
+            {
+                DeployRosterCardView card = _resolvedRosterCards[i];
+                if (card != null)
+                {
+                    card.DragStarted -= HandleRosterCardDragStarted;
+                    card.Dragging -= HandleRosterCardDragging;
+                    card.DragEnded -= HandleRosterCardDragEnded;
+                    card.DroppedOnCard -= HandleRosterCardDropped;
                 }
             }
         }
@@ -1258,10 +1434,466 @@ namespace StarGrid.UI
 
         private void HandleRosterButtonClicked(int index)
         {
+            if (index >= 0
+                && index < _resolvedRosterCards.Count
+                && _resolvedRosterCards[index] != null
+                && _resolvedRosterCards[index].ShouldSuppressClick)
+            {
+                return;
+            }
+
             if (index >= 0 && index < _rosterUnitIds.Count && !string.IsNullOrEmpty(_rosterUnitIds[index]))
             {
                 RosterUnitClicked?.Invoke(_rosterUnitIds[index]);
             }
+        }
+
+        private void HandleRosterCardDragStarted(DeployRosterCardView card, PointerEventData eventData)
+        {
+            if (card == null || string.IsNullOrWhiteSpace(card.UnitId))
+            {
+                return;
+            }
+
+            ClearAllDeployDropHighlights();
+            _activeDeployDrag = new ActiveDeployDrag
+            {
+                SourceKind = DeployDragSourceKind.RosterCard,
+                UnitId = card.UnitId,
+                SourceSlotIndex = 0,
+                DropHandled = false
+            };
+
+            ShowDeployDragGhost(card.DisplayName, card.PortraitSprite, eventData != null ? eventData.position : Vector2.zero);
+        }
+
+        private void HandleRosterCardDragging(DeployRosterCardView card, PointerEventData eventData)
+        {
+            if (!_activeDeployDrag.IsActive || eventData == null)
+            {
+                return;
+            }
+
+            UpdateDeployDragGhostPosition(eventData.position);
+        }
+
+        private void HandleRosterCardDragEnded(DeployRosterCardView card, PointerEventData eventData)
+        {
+            CompleteDeployDragWithFallback(eventData);
+        }
+
+        private void HandleRosterCardDropped(DeployRosterCardView targetCard, PointerEventData eventData)
+        {
+            if (!_activeDeployDrag.IsActive || _activeDeployDrag.SourceKind != DeployDragSourceKind.DeploySlot)
+            {
+                return;
+            }
+
+            int sourceSlot = _activeDeployDrag.SourceSlotIndex;
+            _activeDeployDrag.DropHandled = true;
+            CancelActiveDeployDrag();
+            DeploySlotDraggedOutToRoster?.Invoke(sourceSlot);
+        }
+
+        private void HandleDeploySlotDragStarted(UnitSlotView slotView, PointerEventData eventData)
+        {
+            if (slotView == null || !slotView.HasUnit)
+            {
+                return;
+            }
+
+            ClearAllDeployDropHighlights();
+            ICharacterBase boundUnit = slotView.BoundUnit;
+            string displayName = CharacterProfileCatalog.ResolveForUnit(boundUnit).DisplayName;
+            Sprite portrait = slotView.PortraitSprite != null
+                ? slotView.PortraitSprite
+                : ResolvePortraitForUnit(boundUnit);
+
+            _activeDeployDrag = new ActiveDeployDrag
+            {
+                SourceKind = DeployDragSourceKind.DeploySlot,
+                UnitId = boundUnit.InstanceId,
+                SourceSlotIndex = slotView.SlotIndex,
+                DropHandled = false
+            };
+
+            ShowDeployDragGhost(displayName, portrait, eventData != null ? eventData.position : Vector2.zero);
+        }
+
+        private void HandleDeploySlotDragging(UnitSlotView slotView, PointerEventData eventData)
+        {
+            if (!_activeDeployDrag.IsActive || eventData == null)
+            {
+                return;
+            }
+
+            UpdateDeployDragGhostPosition(eventData.position);
+        }
+
+        private void HandleDeploySlotDragEnded(UnitSlotView slotView, PointerEventData eventData)
+        {
+            CompleteDeployDragWithFallback(eventData);
+        }
+
+        private void HandleDeploySlotDropped(UnitSlotView targetSlot, PointerEventData eventData)
+        {
+            if (!_activeDeployDrag.IsActive || targetSlot == null)
+            {
+                return;
+            }
+
+            ActiveDeployDrag drag = _activeDeployDrag;
+            _activeDeployDrag.DropHandled = true;
+            CancelActiveDeployDrag();
+            DispatchDeployDropToSlot(drag, targetSlot.SlotIndex);
+        }
+
+        private void HandleDeploySlotDragPointerEntered(UnitSlotView slotView)
+        {
+            if (!_activeDeployDrag.IsActive || slotView == null)
+            {
+                return;
+            }
+
+            ClearAllDeployDropHighlights();
+            slotView.SetDropTargetHighlight(true);
+        }
+
+        private void HandleDeploySlotDragPointerExited(UnitSlotView slotView)
+        {
+            if (slotView != null)
+            {
+                slotView.SetDropTargetHighlight(false);
+            }
+        }
+
+        private void CompleteDeployDragWithFallback(PointerEventData eventData)
+        {
+            if (!_activeDeployDrag.IsActive)
+            {
+                CancelActiveDeployDrag();
+                return;
+            }
+
+            ActiveDeployDrag drag = _activeDeployDrag;
+            CancelActiveDeployDrag();
+
+            if (drag.DropHandled || eventData == null)
+            {
+                return;
+            }
+
+            Camera eventCamera = ResolveCanvasEventCamera(eventData);
+            if (TryFindDeploySlotAtScreenPoint(eventData.position, eventCamera, out UnitSlotView hitSlot))
+            {
+                DispatchDeployDropToSlot(drag, hitSlot.SlotIndex);
+                return;
+            }
+
+            if (drag.SourceKind == DeployDragSourceKind.DeploySlot
+                && IsScreenPointOverRosterArea(eventData.position, eventCamera))
+            {
+                DeploySlotDraggedOutToRoster?.Invoke(drag.SourceSlotIndex);
+            }
+        }
+
+        private void DispatchDeployDropToSlot(ActiveDeployDrag drag, int targetSlotIndex)
+        {
+            if (drag.SourceKind == DeployDragSourceKind.RosterCard)
+            {
+                if (!string.IsNullOrWhiteSpace(drag.UnitId))
+                {
+                    RosterUnitDroppedOnDeploySlot?.Invoke(drag.UnitId, targetSlotIndex);
+                }
+
+                return;
+            }
+
+            if (drag.SourceKind == DeployDragSourceKind.DeploySlot && drag.SourceSlotIndex != targetSlotIndex)
+            {
+                DeploySlotDroppedOnDeploySlot?.Invoke(drag.SourceSlotIndex, targetSlotIndex);
+            }
+        }
+
+        private void CancelActiveDeployDrag()
+        {
+            _activeDeployDrag = default;
+            ClearAllDeployDropHighlights();
+            HideDeployDragGhost();
+
+            for (int i = 0; i < _resolvedRosterCards.Count; i++)
+            {
+                _resolvedRosterCards[i]?.CancelDragVisual();
+            }
+
+            foreach (UnitSlotView slot in _deploySlotByIndex.Values)
+            {
+                slot?.CancelDragVisual();
+            }
+        }
+
+        private void ClearAllDeployDropHighlights()
+        {
+            foreach (UnitSlotView slot in _deploySlotByIndex.Values)
+            {
+                slot?.SetDropTargetHighlight(false);
+            }
+        }
+
+        private bool TryFindDeploySlotAtScreenPoint(Vector2 screenPoint, Camera eventCamera, out UnitSlotView matchedSlot)
+        {
+            foreach (UnitSlotView slot in _deploySlotByIndex.Values)
+            {
+                if (slot == null || !slot.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                RectTransform rect = slot.transform as RectTransform;
+                if (rect != null && RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, eventCamera))
+                {
+                    matchedSlot = slot;
+                    return true;
+                }
+            }
+
+            matchedSlot = null;
+            return false;
+        }
+
+        private bool IsScreenPointOverRosterArea(Vector2 screenPoint, Camera eventCamera)
+        {
+            if (rosterDropZoneRect != null
+                && rosterDropZoneRect.gameObject.activeInHierarchy
+                && RectTransformUtility.RectangleContainsScreenPoint(rosterDropZoneRect, screenPoint, eventCamera))
+            {
+                return true;
+            }
+
+            if (rosterButtons == null || rosterButtons.Length == 0)
+            {
+                return false;
+            }
+
+            Transform sharedParent = null;
+            for (int i = 0; i < rosterButtons.Length; i++)
+            {
+                Button btn = rosterButtons[i];
+                if (btn == null || !btn.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                RectTransform btnRect = btn.transform as RectTransform;
+                if (btnRect != null && RectTransformUtility.RectangleContainsScreenPoint(btnRect, screenPoint, eventCamera))
+                {
+                    return true;
+                }
+
+                if (sharedParent == null)
+                {
+                    sharedParent = btn.transform.parent;
+                }
+            }
+
+            if (sharedParent != null
+                && sharedParent != deployGridRoot
+                && (panelDeploy == null || sharedParent != panelDeploy.transform))
+            {
+                RectTransform parentRect = sharedParent as RectTransform;
+                if (parentRect != null && RectTransformUtility.RectangleContainsScreenPoint(parentRect, screenPoint, eventCamera))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Camera ResolveCanvasEventCamera(PointerEventData eventData)
+        {
+            if (eventData != null && eventData.pressEventCamera != null)
+            {
+                return eventData.pressEventCamera;
+            }
+
+            if (_rootCanvas == null)
+            {
+                _rootCanvas = GetComponentInParent<Canvas>();
+            }
+
+            if (_rootCanvas == null || _rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
+            {
+                return null;
+            }
+
+            return _rootCanvas.worldCamera;
+        }
+
+        private void ShowDeployDragGhost(string displayName, Sprite portrait, Vector2 screenPosition)
+        {
+            RectTransform ghostRoot = ResolveOrCreateDragGhost(out Image ghostPortrait, out TMP_Text ghostLabel);
+            if (ghostRoot == null)
+            {
+                return;
+            }
+
+            bool hasPortrait = ghostPortrait != null && portrait != null;
+            if (ghostPortrait != null)
+            {
+                ghostPortrait.sprite = portrait;
+                ghostPortrait.gameObject.SetActive(hasPortrait);
+            }
+
+            if (ghostLabel != null)
+            {
+                ghostLabel.text = displayName ?? string.Empty;
+                ghostLabel.gameObject.SetActive(!hasPortrait || ghostPortrait == null);
+            }
+
+            ghostRoot.gameObject.SetActive(true);
+            ghostRoot.SetAsLastSibling();
+            UpdateDeployDragGhostPosition(screenPosition);
+        }
+
+        private void HideDeployDragGhost()
+        {
+            if (deployDragGhostRoot != null)
+            {
+                deployDragGhostRoot.gameObject.SetActive(false);
+            }
+
+            if (_runtimeDragGhostRoot != null)
+            {
+                _runtimeDragGhostRoot.gameObject.SetActive(false);
+            }
+        }
+
+        private void UpdateDeployDragGhostPosition(Vector2 screenPosition)
+        {
+            RectTransform ghostRoot = deployDragGhostRoot != null ? deployDragGhostRoot : _runtimeDragGhostRoot;
+            if (ghostRoot == null || !ghostRoot.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            if (_rootCanvas == null)
+            {
+                _rootCanvas = GetComponentInParent<Canvas>();
+            }
+
+            RectTransform parentRect = ghostRoot.parent as RectTransform;
+            if (parentRect == null)
+            {
+                ghostRoot.position = screenPosition;
+                return;
+            }
+
+            Camera cam = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _rootCanvas.worldCamera
+                : null;
+
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, screenPosition, cam, out Vector2 localPoint))
+            {
+                ghostRoot.anchoredPosition = localPoint;
+            }
+        }
+
+        private RectTransform ResolveOrCreateDragGhost(out Image ghostPortrait, out TMP_Text ghostLabel)
+        {
+            if (deployDragGhostRoot != null)
+            {
+                CanvasGroup cg = deployDragGhostRoot.GetComponent<CanvasGroup>();
+                if (cg == null)
+                {
+                    cg = deployDragGhostRoot.gameObject.AddComponent<CanvasGroup>();
+                }
+
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+
+                ghostPortrait = deployDragGhostPortrait;
+                ghostLabel = deployDragGhostLabel;
+                return deployDragGhostRoot;
+            }
+
+            if (_runtimeDragGhostRoot == null)
+            {
+                if (_rootCanvas == null)
+                {
+                    _rootCanvas = GetComponentInParent<Canvas>();
+                }
+
+                Transform parent = _rootCanvas != null
+                    ? _rootCanvas.transform
+                    : (panelDeploy != null ? panelDeploy.transform : transform);
+
+                var ghostGo = new GameObject(
+                    "DeployDragGhost_Runtime",
+                    typeof(RectTransform),
+                    typeof(CanvasGroup),
+                    typeof(Image));
+                ghostGo.transform.SetParent(parent, false);
+
+                _runtimeDragGhostRoot = ghostGo.GetComponent<RectTransform>();
+                _runtimeDragGhostRoot.sizeDelta = new Vector2(116f, 116f);
+
+                CanvasGroup cg = ghostGo.GetComponent<CanvasGroup>();
+                cg.alpha = 0.86f;
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+
+                Image bg = ghostGo.GetComponent<Image>();
+                bg.color = new Color(0.118f, 0.227f, 0.373f, 0.92f);
+                bg.raycastTarget = false;
+
+                var portraitGo = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
+                portraitGo.transform.SetParent(ghostGo.transform, false);
+                RectTransform portraitRect = portraitGo.GetComponent<RectTransform>();
+                portraitRect.anchorMin = Vector2.zero;
+                portraitRect.anchorMax = Vector2.one;
+                portraitRect.offsetMin = new Vector2(6f, 6f);
+                portraitRect.offsetMax = new Vector2(-6f, -6f);
+                _runtimeDragGhostPortrait = portraitGo.GetComponent<Image>();
+                _runtimeDragGhostPortrait.preserveAspect = true;
+                _runtimeDragGhostPortrait.raycastTarget = false;
+
+                var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                labelGo.transform.SetParent(ghostGo.transform, false);
+                RectTransform labelRect = labelGo.GetComponent<RectTransform>();
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.offsetMin = new Vector2(8f, 8f);
+                labelRect.offsetMax = new Vector2(-8f, -8f);
+                TextMeshProUGUI tmp = labelGo.GetComponent<TextMeshProUGUI>();
+                TMP_Text fontSource = deploySummaryText != null
+                    ? deploySummaryText
+                    : (rosterButtonLabels != null && rosterButtonLabels.Length > 0 ? rosterButtonLabels[0] : null);
+                if (fontSource != null)
+                {
+                    if (fontSource.font != null)
+                    {
+                        tmp.font = fontSource.font;
+                    }
+
+                    if (fontSource.fontSharedMaterial != null)
+                    {
+                        tmp.fontSharedMaterial = fontSource.fontSharedMaterial;
+                    }
+                }
+
+                tmp.fontSize = 18f;
+                tmp.color = Color.white;
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.raycastTarget = false;
+                _runtimeDragGhostLabel = tmp;
+
+                ghostGo.SetActive(false);
+            }
+
+            ghostPortrait = _runtimeDragGhostPortrait;
+            ghostLabel = _runtimeDragGhostLabel;
+            return _runtimeDragGhostRoot;
         }
 
         private void HandleBuffChoiceClicked(int index)

@@ -26,7 +26,13 @@ namespace StarGrid.UI
     /// 并负责受击闪白、分类飘字、阵亡置灰、攻击/受击高亮与鼠标悬停事件转发。
     /// 仅通过 ICharacterBase 契约读取快照并订阅事件。
     /// </summary>
-    public sealed class UnitSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public sealed class UnitSlotView : MonoBehaviour,
+        IPointerEnterHandler,
+        IPointerExitHandler,
+        IBeginDragHandler,
+        IDragHandler,
+        IEndDragHandler,
+        IDropHandler
     {
         [Header("Slot Identity")]
         [SerializeField] private TeamSide teamSide = TeamSide.Player;
@@ -56,6 +62,7 @@ namespace StarGrid.UI
         [SerializeField] private Color actingHighlightColor = new Color(0.992f, 0.878f, 0.278f, 1.0f); // Gold glow
         [SerializeField] private Color targetHighlightColor = new Color(0.976f, 0.451f, 0.086f, 1.0f); // Orange-crimson target glow
         [SerializeField] private Color selectedHighlightColor = new Color(0.204f, 0.827f, 0.600f, 1.0f); // Emerald glow
+        [SerializeField] private Color dropTargetHighlightColor = new Color(0.984f, 0.749f, 0.141f, 1.0f); // Amber drop glow
         [SerializeField] private Color hitFlashColor = new Color(1.0f, 1.0f, 1.0f, 0.95f);
         [SerializeField] private Color defeatedBackgroundColor = new Color(0.145f, 0.165f, 0.200f, 0.60f);
         [SerializeField] private Color defeatedBorderColor = new Color(0.392f, 0.455f, 0.545f, 0.55f);
@@ -77,6 +84,10 @@ namespace StarGrid.UI
         private bool _isActing;
         private bool _isTargetHighlighted;
         private bool _isSelected;
+        private bool _isDropTargetHighlighted;
+        private bool _dragEnabled;
+        private bool _isDragging;
+        private int _suppressClickUntilFrame = -1;
         private bool _displayAlive;
         private int _displayHp;
         private int _displayMaxHp;
@@ -88,6 +99,9 @@ namespace StarGrid.UI
         public int SlotIndex => slotIndex;
         public ICharacterBase BoundUnit => _boundUnit;
         public bool HasUnit => _boundUnit != null;
+        public Sprite PortraitSprite => _portraitSprite;
+        public bool IsDragEnabled => _dragEnabled;
+        public bool IsDragging => _isDragging;
         public int DisplayHp => _displayHp;
         public int DisplayMaxHp => _displayMaxHp;
         public bool DisplayAlive => _displayAlive;
@@ -95,6 +109,12 @@ namespace StarGrid.UI
         public event Action<UnitSlotView> Clicked;
         public event Action<UnitSlotView, Vector2> Hovered;
         public event Action<UnitSlotView> HoverExited;
+        public event Action<UnitSlotView, PointerEventData> DragStarted;
+        public event Action<UnitSlotView, PointerEventData> Dragging;
+        public event Action<UnitSlotView, PointerEventData> DragEnded;
+        public event Action<UnitSlotView, PointerEventData> DroppedOnSlot;
+        public event Action<UnitSlotView> DragPointerEntered;
+        public event Action<UnitSlotView> DragPointerExited;
 
         private void Awake()
         {
@@ -111,6 +131,22 @@ namespace StarGrid.UI
             RefreshSlotNumberLabel();
         }
 
+        private void OnDisable()
+        {
+            if (_isDragging)
+            {
+                _isDragging = false;
+                _isDropTargetHighlighted = false;
+                RefreshVisualState();
+                DragEnded?.Invoke(this, null);
+            }
+            else if (_isDropTargetHighlighted)
+            {
+                _isDropTargetHighlighted = false;
+                RefreshVisualState();
+            }
+        }
+
         private void OnDestroy()
         {
             if (slotButton != null)
@@ -123,6 +159,11 @@ namespace StarGrid.UI
 
         public void OnPointerEnter(PointerEventData eventData)
         {
+            if (_dragEnabled)
+            {
+                DragPointerEntered?.Invoke(this);
+            }
+
             if (_boundUnit != null && eventData != null)
             {
                 Hovered?.Invoke(this, eventData.position);
@@ -131,7 +172,62 @@ namespace StarGrid.UI
 
         public void OnPointerExit(PointerEventData eventData)
         {
+            if (_dragEnabled)
+            {
+                DragPointerExited?.Invoke(this);
+            }
+
             HoverExited?.Invoke(this);
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (!_dragEnabled
+                || _boundUnit == null
+                || eventData == null
+                || eventData.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+
+            _isDragging = true;
+            _suppressClickUntilFrame = Time.frameCount + 1;
+            RefreshVisualState();
+            DragStarted?.Invoke(this, eventData);
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_isDragging)
+            {
+                return;
+            }
+
+            _suppressClickUntilFrame = Time.frameCount + 1;
+            Dragging?.Invoke(this, eventData);
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            if (!_isDragging)
+            {
+                return;
+            }
+
+            _isDragging = false;
+            _suppressClickUntilFrame = Time.frameCount;
+            RefreshVisualState();
+            DragEnded?.Invoke(this, eventData);
+        }
+
+        public void OnDrop(PointerEventData eventData)
+        {
+            if (!_dragEnabled)
+            {
+                return;
+            }
+
+            DroppedOnSlot?.Invoke(this, eventData);
         }
 
         /// <summary>
@@ -260,6 +356,42 @@ namespace StarGrid.UI
         public void SetSelectedHighlight(bool selected)
         {
             _isSelected = selected;
+            RefreshVisualState();
+        }
+
+        /// <summary>
+        /// 启用或禁用该槽位的布阵拖拽交互（仅布阵弹窗棋盘开启，主战斗棋盘保持关闭）。
+        /// </summary>
+        public void SetDragEnabled(bool enabled)
+        {
+            _dragEnabled = enabled;
+            if (!enabled)
+            {
+                CancelDragVisual();
+            }
+        }
+
+        /// <summary>
+        /// 设置拖拽悬停投放目标高亮态。
+        /// </summary>
+        public void SetDropTargetHighlight(bool highlighted)
+        {
+            if (_isDropTargetHighlighted == highlighted)
+            {
+                return;
+            }
+
+            _isDropTargetHighlighted = highlighted;
+            RefreshVisualState();
+        }
+
+        /// <summary>
+        /// 清除本槽位的拖拽态与投放高亮态。
+        /// </summary>
+        public void CancelDragVisual()
+        {
+            _isDragging = false;
+            _isDropTargetHighlighted = false;
             RefreshVisualState();
         }
 
@@ -398,6 +530,11 @@ namespace StarGrid.UI
 
         private void HandleSlotClicked()
         {
+            if (_isDragging || Time.frameCount <= _suppressClickUntilFrame)
+            {
+                return;
+            }
+
             Clicked?.Invoke(this);
         }
 
@@ -518,7 +655,14 @@ namespace StarGrid.UI
 
                 if (borderImage != null)
                 {
-                    borderImage.color = _isSelected ? selectedHighlightColor : emptyBorderColor;
+                    if (_isDropTargetHighlighted)
+                    {
+                        borderImage.color = dropTargetHighlightColor;
+                    }
+                    else
+                    {
+                        borderImage.color = _isSelected ? selectedHighlightColor : emptyBorderColor;
+                    }
                 }
 
                 if (slotCanvasGroup != null)
@@ -576,7 +720,11 @@ namespace StarGrid.UI
 
             if (borderImage != null)
             {
-                if (_isActing)
+                if (_isDropTargetHighlighted)
+                {
+                    borderImage.color = dropTargetHighlightColor;
+                }
+                else if (_isActing)
                 {
                     borderImage.color = actingHighlightColor;
                 }
@@ -602,7 +750,14 @@ namespace StarGrid.UI
 
             if (slotCanvasGroup != null)
             {
-                slotCanvasGroup.alpha = _displayAlive ? 1f : 0.45f;
+                if (_isDragging)
+                {
+                    slotCanvasGroup.alpha = 0.55f;
+                }
+                else
+                {
+                    slotCanvasGroup.alpha = _displayAlive ? 1f : 0.45f;
+                }
             }
         }
 

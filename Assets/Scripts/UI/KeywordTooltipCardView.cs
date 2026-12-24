@@ -47,6 +47,11 @@ namespace StarGrid.UI
         /// </summary>
         public void Bind(KeywordDefinition definition, KeywordTextParser parser = null)
         {
+            if (cardRoot == null)
+            {
+                cardRoot = gameObject;
+            }
+
             _boundKeyword = definition;
             if (definition == null)
             {
@@ -92,6 +97,11 @@ namespace StarGrid.UI
         /// </summary>
         public void Hide()
         {
+            if (cardRoot == null)
+            {
+                cardRoot = gameObject;
+            }
+
             _boundKeyword = null;
             if (cardRoot != null)
             {

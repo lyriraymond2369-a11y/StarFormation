@@ -42,10 +42,35 @@ namespace StarGrid.UI
 
         private Canvas _parentCanvas;
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
+        private readonly List<KeywordDefinition> _activeSideKeywords = new List<KeywordDefinition>(MaxVisibleKeywordCards);
         private bool _hasVisibleKeywordCards;
+        private bool _initialized;
+        private bool _isShowing;
+
+        /// <summary>浮窗当前是否处于显示状态。</summary>
+        public bool IsVisible => tooltipRoot != null ? tooltipRoot.activeSelf : gameObject.activeSelf;
+
+        /// <summary>当前展示的侧边关联词条列表（只读）。</summary>
+        public IReadOnlyList<KeywordDefinition> ActiveSideKeywords => _activeSideKeywords;
 
         private void Awake()
         {
+            EnsureInitialized();
+            if (!_isShowing)
+            {
+                Hide();
+            }
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
+
             if (tooltipRoot == null)
             {
                 tooltipRoot = gameObject;
@@ -57,7 +82,6 @@ namespace StarGrid.UI
             }
 
             _parentCanvas = GetComponentInParent<Canvas>();
-            Hide();
         }
 
         /// <summary>
@@ -84,6 +108,8 @@ namespace StarGrid.UI
             Vector2 screenPosition,
             KeywordTextParser keywordParser = null)
         {
+            EnsureInitialized();
+            _isShowing = true;
             KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
 
             if (titleText != null)
@@ -228,6 +254,7 @@ namespace StarGrid.UI
 
             if (statsText != null)
             {
+                statsText.gameObject.SetActive(true);
                 if (!hasDedicatedSkillFields && profile != null)
                 {
                     var statsSb = new StringBuilder();
@@ -257,6 +284,7 @@ namespace StarGrid.UI
 
             if (buffListText != null)
             {
+                buffListText.gameObject.SetActive(true);
                 if (buffLines == null || buffLines.Count == 0)
                 {
                     buffListText.text = "当前无生效 Buff / Debuff";
@@ -290,19 +318,21 @@ namespace StarGrid.UI
                 ultimateParseResult,
                 buffLines,
                 parser);
-            BindKeywordSideCards(sideKeywords, parser);
 
             if (tooltipRoot != null)
             {
                 tooltipRoot.SetActive(true);
             }
 
+            BringToFront();
+            BindKeywordSideCards(sideKeywords, parser);
+            ForceRebuildTooltipLayout();
             UpdatePosition(screenPosition);
         }
 
         /// <summary>
-        /// T12.6 单技能槽悬停显示入口：用于角色信息页的普攻/被动/大招槽悬停展示，
-        /// 仅展示该技能标题、高亮 【效果名】 描述与关联侧边词条说明卡。
+        /// T12.6 / T14.6 单技能槽悬停显示入口：用于角色信息页的普攻/被动/大招槽悬停展示，
+        /// 仅展示该技能标题、高亮 【效果名】 描述与关联侧边词条说明卡（未连线侧边卡时自动内联兜底）。
         /// </summary>
         public void ShowSkillSlot(
             string skillTitle,
@@ -310,11 +340,18 @@ namespace StarGrid.UI
             Vector2 screenPosition,
             KeywordTextParser keywordParser = null)
         {
+            EnsureInitialized();
+            _isShowing = true;
             KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
+
+            string rawTitle = skillTitle ?? string.Empty;
+            KeywordParseResult titleParseResult = !string.IsNullOrWhiteSpace(rawTitle)
+                ? parser.Parse(rawTitle)
+                : null;
 
             if (titleText != null)
             {
-                titleText.text = skillTitle ?? string.Empty;
+                titleText.text = rawTitle;
             }
 
             string rawDescription = skillDescription ?? string.Empty;
@@ -355,37 +392,52 @@ namespace StarGrid.UI
                 ultimateDescriptionText.text = string.Empty;
             }
 
+            bool hasDesc = !string.IsNullOrWhiteSpace(highlightedDescription);
             if (skillDescriptionText != null)
             {
-                bool hasDesc = !string.IsNullOrWhiteSpace(highlightedDescription);
                 skillDescriptionText.gameObject.SetActive(hasDesc);
                 skillDescriptionText.text = highlightedDescription;
 
                 if (statsText != null)
                 {
                     statsText.text = string.Empty;
+                    statsText.gameObject.SetActive(false);
                 }
             }
             else if (statsText != null)
             {
+                statsText.gameObject.SetActive(hasDesc);
                 statsText.text = highlightedDescription;
-            }
-
-            if (buffListText != null)
-            {
-                buffListText.text = string.Empty;
             }
 
             var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             AppendKeywords(parseResult, seen, collected);
-            BindKeywordSideCards(collected, parser);
+            AppendKeywords(titleParseResult, seen, collected);
 
             if (tooltipRoot != null)
             {
                 tooltipRoot.SetActive(true);
             }
 
+            BringToFront();
+            int boundSideCards = BindKeywordSideCards(collected, parser);
+
+            if (buffListText != null)
+            {
+                if (boundSideCards == 0 && collected.Count > 0)
+                {
+                    buffListText.text = BuildInlineKeywordFallbackText(collected, parser);
+                    buffListText.gameObject.SetActive(true);
+                }
+                else
+                {
+                    buffListText.text = string.Empty;
+                    buffListText.gameObject.SetActive(false);
+                }
+            }
+
+            ForceRebuildTooltipLayout();
             UpdatePosition(screenPosition);
         }
 
@@ -394,6 +446,10 @@ namespace StarGrid.UI
         /// </summary>
         public void Hide()
         {
+            EnsureInitialized();
+            _isShowing = false;
+            _activeSideKeywords.Clear();
+
             if (tooltipRoot != null)
             {
                 tooltipRoot.SetActive(false);
@@ -404,6 +460,7 @@ namespace StarGrid.UI
 
         public void UpdatePosition(Vector2 screenPosition)
         {
+            EnsureInitialized();
             if (tooltipRect == null)
             {
                 return;
@@ -526,17 +583,30 @@ namespace StarGrid.UI
             }
         }
 
-        private void BindKeywordSideCards(IReadOnlyList<KeywordDefinition> keywords, KeywordTextParser parser)
+        private int BindKeywordSideCards(IReadOnlyList<KeywordDefinition> keywords, KeywordTextParser parser)
         {
             _hasVisibleKeywordCards = false;
+            _activeSideKeywords.Clear();
 
-            if (keywordCardViews == null || keywordCardViews.Length == 0 || keywords == null || keywords.Count == 0)
+            if (keywords != null)
             {
-                HideKeywordSideCards();
-                return;
+                int copyCount = Mathf.Min(MaxVisibleKeywordCards, keywords.Count);
+                for (int i = 0; i < copyCount; i++)
+                {
+                    if (keywords[i] != null)
+                    {
+                        _activeSideKeywords.Add(keywords[i]);
+                    }
+                }
             }
 
-            int limit = Mathf.Min(MaxVisibleKeywordCards, Mathf.Min(keywordCardViews.Length, keywords.Count));
+            if (keywordCardViews == null || keywordCardViews.Length == 0 || _activeSideKeywords.Count == 0)
+            {
+                HideKeywordSideCards();
+                return 0;
+            }
+
+            int limit = Mathf.Min(MaxVisibleKeywordCards, Mathf.Min(keywordCardViews.Length, _activeSideKeywords.Count));
             int boundCount = 0;
 
             for (int i = 0; i < keywordCardViews.Length; i++)
@@ -547,9 +617,9 @@ namespace StarGrid.UI
                     continue;
                 }
 
-                if (i < limit && keywords[i] != null)
+                if (i < limit)
                 {
-                    card.Bind(keywords[i], parser);
+                    card.Bind(_activeSideKeywords[i], parser);
                     boundCount++;
                 }
                 else
@@ -567,6 +637,66 @@ namespace StarGrid.UI
                     LayoutRebuilder.ForceRebuildLayoutImmediate(keywordCardContainerRect);
                 }
             }
+
+            return boundCount;
+        }
+
+        private void BringToFront()
+        {
+            if (tooltipRect != null && tooltipRect.parent != null
+                && tooltipRect.parent.GetComponent<LayoutGroup>() == null)
+            {
+                tooltipRect.SetAsLastSibling();
+            }
+
+            if (keywordCardContainerRect != null && keywordCardContainerRect.parent != null
+                && keywordCardContainerRect.parent.GetComponent<LayoutGroup>() == null)
+            {
+                keywordCardContainerRect.SetAsLastSibling();
+            }
+        }
+
+        private void ForceRebuildTooltipLayout()
+        {
+            if (tooltipRect != null && tooltipRect.gameObject.activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(tooltipRect);
+            }
+        }
+
+        private static string BuildInlineKeywordFallbackText(
+            IReadOnlyList<KeywordDefinition> keywords,
+            KeywordTextParser parser)
+        {
+            if (keywords == null || keywords.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < keywords.Count; i++)
+            {
+                KeywordDefinition def = keywords[i];
+                if (def == null)
+                {
+                    continue;
+                }
+
+                if (sb.Length > 0)
+                {
+                    sb.AppendLine();
+                }
+
+                string colorHex = KeywordTooltipCardView.GetCategoryColorHex(def.Category);
+                string categoryName = KeywordCatalog.FormatCategoryName(def.Category);
+                KeywordParseResult parsedDesc = parser.Parse(def.ShortDescription, 0);
+                sb.Append("> <color=").Append(colorHex).Append("><b>【")
+                    .Append(def.DisplayName).Append("】</b></color> [")
+                    .Append(categoryName).Append("] ")
+                    .Append(KeywordTooltipCardView.FormatRichText(parsedDesc));
+            }
+
+            return sb.ToString();
         }
 
         private void HideKeywordSideCards()
