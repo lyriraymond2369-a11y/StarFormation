@@ -7,6 +7,7 @@ using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 using StarGrid.Core.Keywords;
+using StarGrid.Core.Relic;
 using StarGrid.Core.Stage;
 using TMPro;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace StarGrid.UI
 
         [Header("Side Buff / Debuff Bars (Legacy / MainPage)")]
         [SerializeField] private TMP_Text playerBuffListText;
+        [SerializeField] private TMP_Text playerRelicListText;
         [SerializeField] private TMP_Text enemyBuffListText;
 
         [Header("T08 CombatPage HUD")]
@@ -640,17 +642,79 @@ namespace StarGrid.UI
         /// </summary>
         public void UpdatePlayerBuffBar(IReadOnlyList<BuffDefinition> activeBuffs)
         {
-            string formatted = FormatPlayerBuffText(activeBuffs);
+            UpdatePlayerBuffBar(activeBuffs, null);
+        }
+
+        /// <summary>
+        /// 渲染左侧我方永久 Buff 与已持有遗物列表（若未单独连线 playerRelicListText，则自动追加简洁遗物文本段）。
+        /// </summary>
+        public void UpdatePlayerBuffBar(
+            IReadOnlyList<BuffDefinition> activeBuffs,
+            IReadOnlyList<RelicDefinition> ownedRelics)
+        {
+            string formattedBuffs = FormatPlayerBuffText(activeBuffs);
+            UpdatePlayerRelicBar(ownedRelics);
+
+            string combinedText = formattedBuffs;
+            if (playerRelicListText == null && ownedRelics != null && ownedRelics.Count > 0)
+            {
+                combinedText = $"{formattedBuffs}\n\n{FormatPlayerRelicText(ownedRelics)}";
+            }
 
             if (playerBuffListText != null)
             {
-                playerBuffListText.text = formatted;
+                playerBuffListText.text = combinedText;
             }
 
             if (deployBuffListText != null)
             {
-                deployBuffListText.text = formatted;
+                deployBuffListText.text = combinedText;
             }
+        }
+
+        /// <summary>
+        /// 单独更新已持有遗物文本展示位（如 Inspector 已连线 playerRelicListText）。
+        /// </summary>
+        public void UpdatePlayerRelicBar(IReadOnlyList<RelicDefinition> ownedRelics)
+        {
+            if (playerRelicListText == null)
+            {
+                return;
+            }
+
+            playerRelicListText.text = FormatPlayerRelicText(ownedRelics);
+        }
+
+        /// <summary>
+        /// 格式化已持有遗物的简洁中文文本列表（使用 ASCII > 与 1星/2星/3星，严禁使用 \u25B6）。
+        /// </summary>
+        public static string FormatPlayerRelicText(IReadOnlyList<RelicDefinition> ownedRelics)
+        {
+            if (ownedRelics == null || ownedRelics.Count == 0)
+            {
+                return "> 遗物：暂无";
+            }
+
+            var sb = new StringBuilder();
+            sb.Append("> 遗物（").Append(ownedRelics.Count).Append("）：");
+            for (int i = 0; i < ownedRelics.Count; i++)
+            {
+                RelicDefinition relic = ownedRelics[i];
+                if (relic == null)
+                {
+                    continue;
+                }
+
+                sb.AppendLine();
+                sb.Append("- ")
+                    .Append(relic.DisplayName)
+                    .Append(' ')
+                    .Append(RarityTierUtility.FormatBracketTag(relic.Rarity))
+                    .Append(' ')
+                    .Append(relic.EffectTag);
+            }
+
+            return sb.ToString();
         }
 
         /// <summary>
@@ -844,12 +908,13 @@ namespace StarGrid.UI
                     if (rosterButtonLabels != null && i < rosterButtonLabels.Length && rosterButtonLabels[i] != null)
                     {
                         string prefix = isSelected ? "> " : string.Empty;
+                        string rarityTag = RarityTierUtility.FormatBracketTag(unit.Rarity);
                         rosterButtonLabels[i].text = hasPortrait
-                            ? $"{prefix}HP {unit.MaxHp}"
-                            : $"{prefix}{profile.DisplayName}\nHP {unit.MaxHp}";
+                            ? $"{prefix}{rarityTag} HP {unit.MaxHp}"
+                            : $"{prefix}{profile.DisplayName} {rarityTag}\nHP {unit.MaxHp}";
                     }
 
-                    card?.BindRosterUnit(unit.UnitId, profile.DisplayName, portrait, isDeployed);
+                    card?.BindRosterUnit(unit.UnitId, profile.DisplayName, portrait, isDeployed, unit.Rarity);
                 }
                 else
                 {
@@ -1009,11 +1074,12 @@ namespace StarGrid.UI
                                 ? $"{currentStacks}/{buff.MaxStacks}"
                                 : $"{currentStacks}/不限";
                             string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
+                            string rarityLabel = RarityTierUtility.FormatLabel(buff.Rarity);
                             string formattedDesc = KeywordTooltipCardView.FormatRichText(
                                 _keywordParser.Parse(buff.Description, 0),
                                 includeLinks: false);
                             buffChoiceLabels[i].text =
-                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{formattedDesc}";
+                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {rarityLabel} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{formattedDesc}";
                         }
                     }
                     else

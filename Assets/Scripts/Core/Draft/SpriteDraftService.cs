@@ -10,12 +10,23 @@ namespace StarGrid.Core.Draft
     /// </summary>
     public sealed class UnitTemplate
     {
-        public string UnitId { get; }
-        public RoleType RoleType { get; }
-        public int MaxHp { get; }
-        public int Attack { get; }
-        public int Defense { get; }
-        public int Speed { get; }
+        private readonly string _unitId;
+        private readonly RoleType _roleType;
+        private readonly int _maxHp;
+        private readonly int _attack;
+        private readonly int _defense;
+        private readonly int _speed;
+        private readonly RarityTier _rarity;
+
+        public string UnitId => _unitId;
+        public RoleType RoleType => _roleType;
+        public int MaxHp => _maxHp;
+        public int Attack => _attack;
+        public int Defense => _defense;
+        public int Speed => _speed;
+
+        /// <summary>角色模板星级（1星 / 2星 / 3星，默认 1星）。</summary>
+        public RarityTier Rarity => _rarity;
 
         public UnitTemplate(
             string unitId,
@@ -23,7 +34,8 @@ namespace StarGrid.Core.Draft
             int maxHp,
             int attack,
             int defense,
-            int speed)
+            int speed,
+            RarityTier rarity = RarityTier.OneStar)
         {
             if (unitId == null)
             {
@@ -55,12 +67,15 @@ namespace StarGrid.Core.Draft
                 throw new ArgumentOutOfRangeException(nameof(speed), "Speed cannot be negative.");
             }
 
-            UnitId = unitId;
-            RoleType = roleType;
-            MaxHp = maxHp;
-            Attack = attack;
-            Defense = defense;
-            Speed = speed;
+            RarityTierUtility.Validate(rarity, nameof(rarity));
+
+            _unitId = unitId;
+            _roleType = roleType;
+            _maxHp = maxHp;
+            _attack = attack;
+            _defense = defense;
+            _speed = speed;
+            _rarity = rarity;
         }
     }
 

@@ -78,8 +78,11 @@ namespace StarGrid.Core.Buff
         /// <summary>局内动态叠层类效果（如战意）的单场层数上限（0 表示无额外参数上限）。</summary>
         public int ParameterCap { get; }
 
+        /// <summary>永久 Buff 星级（1星 / 2星 / 3星，默认 1星）。</summary>
+        public RarityTier Rarity { get; }
+
         /// <summary>
-        /// T06 向后兼容构造函数（不设叠层上限，自动推断分类与生效范围文本）。
+        /// T06 向后兼容构造函数（不设叠层上限，自动推断分类与生效范围文本，默认 1星）。
         /// </summary>
         public BuffDefinition(
             string buffId,
@@ -97,12 +100,13 @@ namespace StarGrid.Core.Buff
                 InferDefaultScopeText(effectType),
                 maxStacks: 0,
                 triggerTag: InferDefaultTriggerTag(effectType),
-                parameterCap: effectType == BuffEffectType.BattleFervorPerHit ? 5 : 0)
+                parameterCap: effectType == BuffEffectType.BattleFervorPerHit ? 5 : 0,
+                rarity: RarityTier.OneStar)
         {
         }
 
         /// <summary>
-        /// T08 完整元数据构造函数。
+        /// T08 / T18 完整元数据构造函数（rarity 默认 OneStar，保持向后兼容）。
         /// </summary>
         public BuffDefinition(
             string buffId,
@@ -114,7 +118,8 @@ namespace StarGrid.Core.Buff
             string scopeText,
             int maxStacks,
             string triggerTag = "",
-            int parameterCap = 0)
+            int parameterCap = 0,
+            RarityTier rarity = RarityTier.OneStar)
         {
             if (buffId == null)
             {
@@ -141,6 +146,8 @@ namespace StarGrid.Core.Buff
                 throw new ArgumentOutOfRangeException(nameof(parameterCap), parameterCap, "ParameterCap cannot be negative.");
             }
 
+            RarityTierUtility.Validate(rarity, nameof(rarity));
+
             BuffId = buffId;
             DisplayName = displayName ?? string.Empty;
             EffectType = effectType;
@@ -151,6 +158,7 @@ namespace StarGrid.Core.Buff
             MaxStacks = maxStacks;
             TriggerTag = triggerTag ?? string.Empty;
             ParameterCap = parameterCap;
+            Rarity = rarity;
         }
 
         private static BuffCategory InferDefaultCategory(BuffEffectType effectType)
@@ -442,6 +450,181 @@ namespace StarGrid.Core.Buff
             }
 
             return Array.AsReadOnly(_currentChoices.ToArray());
+        }
+
+        /// <summary>
+        /// 按星级权重无放回随机抽取 min(count, 可用未满层候选数) 个不重复 Buff 并缓存在 CurrentChoices。
+        /// 支持可选最低星级保底（例如 Elite 保底 TwoStar+，Boss 保底 ThreeStar）及外部随机源覆盖。
+        /// </summary>
+        public IReadOnlyList<BuffDefinition> RollChoicesByWeights(
+            int count,
+            IReadOnlyDictionary<RarityTier, int> weights,
+            RarityTier? guaranteedMinRarity = null,
+            IRandomSource randomOverride = null)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), "Choice count cannot be negative.");
+            }
+
+            if (weights == null)
+            {
+                throw new ArgumentNullException(nameof(weights));
+            }
+
+            foreach (KeyValuePair<RarityTier, int> kvp in weights)
+            {
+                RarityTierUtility.Validate(kvp.Key, nameof(weights));
+                if (kvp.Value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(weights),
+                        kvp.Value,
+                        $"Rarity weight for {kvp.Key} cannot be negative.");
+                }
+            }
+
+            if (guaranteedMinRarity.HasValue)
+            {
+                RarityTierUtility.Validate(guaranteedMinRarity.Value, nameof(guaranteedMinRarity));
+            }
+
+            _currentChoices.Clear();
+
+            var available = new List<BuffDefinition>(_pool.Count);
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                BuffDefinition candidate = _pool[i];
+                if (candidate.MaxStacks > 0 && GetStackCount(candidate.BuffId) >= candidate.MaxStacks)
+                {
+                    continue;
+                }
+
+                available.Add(candidate);
+            }
+
+            int targetCount = Math.Min(count, available.Count);
+            if (targetCount == 0)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            IRandomSource rng = randomOverride ?? _random;
+            var picked = new List<BuffDefinition>(targetCount);
+
+            if (guaranteedMinRarity.HasValue)
+            {
+                var guaranteedPool = new List<BuffDefinition>(available.Count);
+                for (int i = 0; i < available.Count; i++)
+                {
+                    if (available[i].Rarity >= guaranteedMinRarity.Value)
+                    {
+                        guaranteedPool.Add(available[i]);
+                    }
+                }
+
+                if (guaranteedPool.Count > 0)
+                {
+                    BuffDefinition guaranteedPick = PickOneByTierWeights(guaranteedPool, weights, rng);
+                    picked.Add(guaranteedPick);
+                    available.Remove(guaranteedPick);
+                }
+            }
+
+            while (picked.Count < targetCount && available.Count > 0)
+            {
+                BuffDefinition nextPick = PickOneByTierWeights(available, weights, rng);
+                picked.Add(nextPick);
+                available.Remove(nextPick);
+            }
+
+            // 当存在保底项时对已抽取结果做一次确定性洗牌，避免保底高星卡固定停留在首位
+            if (guaranteedMinRarity.HasValue && picked.Count > 1)
+            {
+                for (int i = picked.Count - 1; i > 0; i--)
+                {
+                    int swapIndex = rng.NextInclusive(0, i);
+                    BuffDefinition temp = picked[i];
+                    picked[i] = picked[swapIndex];
+                    picked[swapIndex] = temp;
+                }
+            }
+
+            for (int i = 0; i < picked.Count; i++)
+            {
+                _currentChoices.Add(picked[i]);
+            }
+
+            return Array.AsReadOnly(_currentChoices.ToArray());
+        }
+
+        private static BuffDefinition PickOneByTierWeights(
+            List<BuffDefinition> candidates,
+            IReadOnlyDictionary<RarityTier, int> weights,
+            IRandomSource rng)
+        {
+            var tiers = new List<RarityTier>(3);
+            var tierWeights = new List<int>(3);
+            int totalWeight = 0;
+
+            RarityTier[] orderedTiers = { RarityTier.OneStar, RarityTier.TwoStar, RarityTier.ThreeStar };
+            for (int t = 0; t < orderedTiers.Length; t++)
+            {
+                RarityTier tier = orderedTiers[t];
+                bool hasTierCandidate = false;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (candidates[i].Rarity == tier)
+                    {
+                        hasTierCandidate = true;
+                        break;
+                    }
+                }
+
+                if (!hasTierCandidate)
+                {
+                    continue;
+                }
+
+                int weight = weights.TryGetValue(tier, out int configured) ? configured : 0;
+                if (weight > 0)
+                {
+                    tiers.Add(tier);
+                    tierWeights.Add(weight);
+                    totalWeight += weight;
+                }
+            }
+
+            if (totalWeight <= 0)
+            {
+                int fallbackIndex = rng.NextInclusive(0, candidates.Count - 1);
+                return candidates[fallbackIndex];
+            }
+
+            int roll = rng.NextInclusive(1, totalWeight);
+            int cumulative = 0;
+            RarityTier selectedTier = tiers[tiers.Count - 1];
+            for (int i = 0; i < tiers.Count; i++)
+            {
+                cumulative += tierWeights[i];
+                if (roll <= cumulative)
+                {
+                    selectedTier = tiers[i];
+                    break;
+                }
+            }
+
+            var matching = new List<BuffDefinition>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (candidates[i].Rarity == selectedTier)
+                {
+                    matching.Add(candidates[i]);
+                }
+            }
+
+            int pickIndex = rng.NextInclusive(0, matching.Count - 1);
+            return matching[pickIndex];
         }
 
         /// <summary>

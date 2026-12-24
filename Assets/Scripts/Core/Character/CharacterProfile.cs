@@ -20,6 +20,7 @@ namespace StarGrid.Core.Character
         private readonly string _passiveRoleLayer;
         private readonly string _passivePersistentLayer;
         private readonly string _passiveTriggerLayer;
+        private readonly RarityTier _rarity;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -60,6 +61,9 @@ namespace StarGrid.Core.Character
             || !string.IsNullOrEmpty(_passivePersistentLayer)
             || !string.IsNullOrEmpty(_passiveTriggerLayer);
 
+        /// <summary>角色星级（1星 / 2星 / 3星，默认 1星）。</summary>
+        public RarityTier Rarity => _rarity;
+
         public CharacterProfile(
             string displayName,
             string title,
@@ -71,7 +75,8 @@ namespace StarGrid.Core.Character
             string passiveDescription = null,
             string passiveRoleLayer = null,
             string passivePersistentLayer = null,
-            string passiveTriggerLayer = null)
+            string passiveTriggerLayer = null,
+            RarityTier rarity = RarityTier.OneStar)
         {
             if (displayName == null)
             {
@@ -133,6 +138,8 @@ namespace StarGrid.Core.Character
                 throw new ArgumentException("UltimateDescription cannot be empty or whitespace.", nameof(ultimateDescription));
             }
 
+            RarityTierUtility.Validate(rarity, nameof(rarity));
+
             _displayName = displayName.Trim();
             _title = title.Trim();
             _basicAttackName = basicAttackName.Trim();
@@ -143,6 +150,7 @@ namespace StarGrid.Core.Character
             _passiveRoleLayer = string.IsNullOrWhiteSpace(passiveRoleLayer) ? string.Empty : passiveRoleLayer.Trim();
             _passivePersistentLayer = string.IsNullOrWhiteSpace(passivePersistentLayer) ? string.Empty : passivePersistentLayer.Trim();
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer) ? string.Empty : passiveTriggerLayer.Trim();
+            _rarity = rarity;
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {

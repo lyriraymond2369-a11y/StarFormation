@@ -452,6 +452,7 @@ namespace StarGrid.UI
 
             CharacterProfile effectiveProfile = profile
                 ?? CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
+            RarityTier effectiveRarity = ResolveEffectiveRarity(unit, effectiveProfile);
             string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
             string critRate = FormatRatePercent(CharacterBase.GetDefaultCritRate(unit.RoleType));
             string critResist = FormatRatePercent(CharacterBase.GetDefaultCritResist(unit.RoleType));
@@ -460,6 +461,7 @@ namespace StarGrid.UI
             int maxUltimatePoints = CharacterBase.GetDefaultMaxUltimatePoints(unit.RoleType);
 
             return $"定位：{effectiveProfile.Title} ({roleName})\n"
+                + $"星级：{RarityTierUtility.FormatLabel(effectiveRarity)}\n"
                 + $"HP：{unit.MaxHp}\n"
                 + $"ATK：{unit.Attack}\n"
                 + $"DEF：{unit.Defense}\n"
@@ -646,6 +648,7 @@ namespace StarGrid.UI
         private void RenderSelectedUnit(UnitTemplate unit)
         {
             CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
+            RarityTier rarity = ResolveEffectiveRarity(unit, profile);
 
             if (displayNameText != null)
             {
@@ -654,7 +657,8 @@ namespace StarGrid.UI
 
             if (titleText != null)
             {
-                titleText.text = profile.Title;
+                titleText.richText = true;
+                titleText.text = $"{profile.Title} · {RarityTierUtility.FormatRichTextLabel(rarity)}";
             }
 
             Sprite portrait = ResolvePortraitSprite(unit.UnitId);
@@ -828,7 +832,8 @@ namespace StarGrid.UI
 
             if (labelText != null)
             {
-                labelText.text = profile.DisplayName;
+                RarityTier rarity = ResolveEffectiveRarity(unit, profile);
+                labelText.text = $"{profile.DisplayName}\n{RarityTierUtility.FormatBracketTag(rarity)}";
                 labelText.gameObject.SetActive(!hasPortrait);
             }
 
@@ -889,7 +894,9 @@ namespace StarGrid.UI
                     if (unit != null)
                     {
                         CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
-                        item.LabelText.text = isSelected ? $"> {profile.DisplayName}" : profile.DisplayName;
+                        RarityTier rarity = ResolveEffectiveRarity(unit, profile);
+                        string prefix = isSelected ? "> " : string.Empty;
+                        item.LabelText.text = $"{prefix}{profile.DisplayName}\n{RarityTierUtility.FormatBracketTag(rarity)}";
                     }
                 }
             }
@@ -924,6 +931,16 @@ namespace StarGrid.UI
         private bool ContainsUnit(string unitId)
         {
             return FindUnit(unitId) != null;
+        }
+
+        private static RarityTier ResolveEffectiveRarity(UnitTemplate unit, CharacterProfile profile)
+        {
+            if (unit != null && unit.Rarity != RarityTier.OneStar)
+            {
+                return unit.Rarity;
+            }
+
+            return profile != null ? profile.Rarity : RarityTier.OneStar;
         }
 
         private UnitTemplate FindUnit(string unitId)

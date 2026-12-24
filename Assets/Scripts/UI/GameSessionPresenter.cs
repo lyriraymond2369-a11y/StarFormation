@@ -11,6 +11,8 @@ using StarGrid.Core.Effects;
 using StarGrid.Core.Grid;
 using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
+using StarGrid.Core.Relic;
+using StarGrid.Core.Reward;
 using StarGrid.Core.Stage;
 using UnityEngine;
 
@@ -25,8 +27,10 @@ namespace StarGrid.UI
     public sealed class GameSessionPresenter : MonoBehaviour
     {
         public const string GameRulesModalTitle = "游戏规则";
+        public const int StarterTeamSize = 4;
 
         private const string BossUnitId = "BOSS_九重齿轮主脑";
+        private static readonly IReadOnlyDictionary<int, string> EmptyDeployedSnapshot = new Dictionary<int, string>(0);
 
         [Header("View Reference")]
         [SerializeField] private MainBattleView mainBattleView;
@@ -51,6 +55,11 @@ namespace StarGrid.UI
         private StageManager _stageManager;
         private GridFormation _playerFormationStorage;
         private IGridFormation _playerFormation;
+        private CharacterTemplateCatalog _characterCatalog;
+        private RelicCatalog _relicCatalog;
+        private RelicInventory _relicInventory;
+        private RewardPoolResolver _rewardPoolResolver;
+        private NodeRewardBundle _pendingRewardBundle;
         private SpriteDraftService _draftService;
         private BuffSystem _buffSystem;
         private BattleBuffRuntime _battleBuffRuntime;
@@ -67,7 +76,6 @@ namespace StarGrid.UI
         private bool _isBattlePlaying;
         private bool _skipRequested;
         private bool _pendingNextStageAfterResultModal;
-        private int _nextRecruitSerial = 1;
         private int _displayedOverloadStacks;
         private BossPhase? _displayedBossPhase;
         private Coroutine _playbackRoutine;
@@ -77,6 +85,7 @@ namespace StarGrid.UI
         private MapNodeData _activeMapNode;
         private MapBattleLaunchContext _activeMapBattleContext;
         private bool _isNodeMapMode;
+        private int _lastSessionSeed;
         private int _lastAppliedBattleSeed;
         private bool _nodeMapEventsBound;
 
@@ -102,6 +111,27 @@ namespace StarGrid.UI
 
         /// <summary>当前是否运行在 T17 Roguelike 节点地图流程模式下。</summary>
         public bool IsNodeMapMode => _isNodeMapMode;
+
+        /// <summary>当前局已持有的遗物只读列表（防重复获取）。</summary>
+        public IReadOnlyList<RelicDefinition> OwnedRelics => _relicInventory != null
+            ? _relicInventory.OwnedRelics
+            : Array.Empty<RelicDefinition>();
+
+        /// <summary>当前局玩家已持有的备战池角色列表（只读）。</summary>
+        public IReadOnlyList<UnitTemplate> PlayerRoster => _draftService != null
+            ? _draftService.Roster
+            : Array.Empty<UnitTemplate>();
+
+        /// <summary>当前我方已布阵槽位快照（只读）。</summary>
+        public IReadOnlyDictionary<int, string> PlayerDeployedSnapshot => _playerFormation != null
+            ? _playerFormation.GetDeployedSnapshot()
+            : EmptyDeployedSnapshot;
+
+        /// <summary>最近一次结算解析得到的节点分档奖励方案（只读）。</summary>
+        public NodeRewardBundle PendingRewardBundle => _pendingRewardBundle;
+
+        /// <summary>当前局使用的初始会话随机种子。</summary>
+        public int LastSessionSeed => _lastSessionSeed;
 
         /// <summary>最近一次由节点地图下发并生效的战斗随机种子。</summary>
         public int LastAppliedBattleSeed => _lastAppliedBattleSeed;
@@ -373,7 +403,15 @@ namespace StarGrid.UI
         /// </summary>
         public void StartNewRun()
         {
-            InitializeSessionCoreServices(Environment.TickCount ^ GetInstanceID());
+            StartNewRun(Environment.TickCount ^ GetInstanceID());
+        }
+
+        /// <summary>
+        /// 使用显式确定性会话种子重置并开启一轮全新的 3 关试玩流程（同种子复现完全一致的开局阵容与奖励序列）。
+        /// </summary>
+        public void StartNewRun(int sessionSeed)
+        {
+            InitializeSessionCoreServices(sessionSeed);
 
             _isNodeMapMode = false;
             _runMapController = null;
@@ -507,9 +545,10 @@ namespace StarGrid.UI
             _skipRequested = false;
             _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
-            _nextRecruitSerial = 1;
             _displayedOverloadStacks = 0;
             _displayedBossPhase = null;
+            _lastSessionSeed = sessionSeed;
+            _pendingRewardBundle = null;
 
             _config = new GameConfig(
                 rows: GameConfig.DefaultRows,
@@ -525,7 +564,17 @@ namespace StarGrid.UI
             _playerFormationStorage = new GridFormation(_config);
             _playerFormation = _playerFormationStorage;
 
-            _draftService = new SpriteDraftService(CreateInitialPlayerRoster(), _random, _config);
+            _characterCatalog = CharacterTemplateCatalog.Default;
+            _relicCatalog = RelicCatalog.Default;
+            _relicInventory = new RelicInventory();
+            _rewardPoolResolver = new RewardPoolResolver(_relicCatalog);
+
+            IReadOnlyList<UnitTemplate> starterRoster = RollStarterRosterWithFrontlineGuarantee(
+                _characterCatalog.CreateUnitTemplates(),
+                _random,
+                _config,
+                StarterTeamSize);
+            _draftService = new SpriteDraftService(starterRoster, _random, _config);
             _buffSystem = new BuffSystem(BuildSessionBuffPool(), _random);
             _battleBuffRuntime = new BattleBuffRuntime(_buffSystem);
             _effectResolver = new EffectResolver();
@@ -538,7 +587,7 @@ namespace StarGrid.UI
             mainBattleView?.HideUnitHoverTooltip();
             mainBattleView?.ClearBattleLog();
             mainBattleView?.SetBattleToast(string.Empty);
-            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, _relicInventory.OwnedRelics);
         }
 
         private void HandleStageStateChanged(StageState previousState, StageState currentState)
@@ -556,7 +605,7 @@ namespace StarGrid.UI
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
                     mainBattleView.ShowResultModal(
                         true,
-                        $"已击破【九重齿轮主脑】并完成全部 {_config.TotalStages} 关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}",
+                        $"已击破【九重齿轮主脑】并完成全部 {_config.TotalStages} 关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}  |  已持有遗物：{OwnedRelics.Count}",
                         "重新开始");
                     break;
 
@@ -592,7 +641,7 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
             mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, 0));
             mainBattleView.UpdateHeaderStatus(stageIndex, 0, _displayedBossPhase);
             mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：可点击“布阵”调整站位，或直接开始战斗");
@@ -977,7 +1026,7 @@ namespace StarGrid.UI
 
             _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
             mainBattleView.HideBuffDraftModal();
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
             if (_isNodeMapMode)
@@ -1006,7 +1055,7 @@ namespace StarGrid.UI
 
             _buffSystem?.SkipCurrentChoices();
             mainBattleView?.HideBuffDraftModal();
-            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
             if (_isNodeMapMode)
@@ -1114,7 +1163,8 @@ namespace StarGrid.UI
             ICharacterBase unit = slotView.BoundUnit;
             CharacterProfile profile = CharacterProfileCatalog.ResolveForUnit(unit);
             string rowName = FormatColumnName(unit.Col);
-            string title = $"{profile.DisplayName} · {profile.Title} ({rowName} #{unit.SlotIndex})";
+            string rarityTag = RarityTierUtility.FormatBracketTag(profile.Rarity);
+            string title = $"{profile.DisplayName} {rarityTag} · {profile.Title} ({rowName} #{unit.SlotIndex})";
             string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
 
             var buffLines = new List<string>();
@@ -1546,23 +1596,32 @@ namespace StarGrid.UI
                 {
                     if (_activeMapBattleContext != null && _activeMapBattleContext.IsBoss)
                     {
+                        RelicDefinition bossRelic = ResolveAndGrantBossVictoryReward();
+                        string relicLine = bossRelic != null
+                            ? $"\n获得 Boss 遗物：{bossRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossRelic.Rarity)}（已持有 {OwnedRelics.Count} 件）"
+                            : $"\n已持有遗物：{OwnedRelics.Count} 件";
+
                         _runMapController?.CompleteCurrentNode();
                         _activeMapNode = null;
                         _activeMapBattleContext = null;
                         _pendingNextStageAfterResultModal = false;
+                        mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
                         mainBattleView.SetPrimaryButtonsInteractable(false, false);
                         mainBattleView.ShowResultModal(
                             true,
-                            $"已击破【九重齿轮主脑】并完成本次航图闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}",
+                            $"已击破【九重齿轮主脑】并完成本次航图闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
                             "重新开始");
                         return;
                     }
 
                     _pendingNextStageAfterResultModal = true;
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                    string nodeTypeLabel = _activeMapNode != null
+                        ? NodeMapPageView.FormatNodeTypeLabel(_activeMapNode.NodeType)
+                        : "战斗";
                     mainBattleView.ShowResultModal(
                         true,
-                        $"已通过节点 {_activeMapNode?.NodeId ?? string.Empty} 战斗。\n点击“下一关”选择 1 项永久 Buff 并返回航图。",
+                        $"已通过节点 {_activeMapNode?.NodeId ?? string.Empty}（{nodeTypeLabel}）。\n点击“下一关”领取节点奖励并返回航图。",
                         "下一关");
                     return;
                 }
@@ -1618,7 +1677,7 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
             mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(context.EncounterStageIndex, _displayedBossPhase, 0));
             mainBattleView.UpdateHeaderStatus(context.EncounterStageIndex, 0, _displayedBossPhase);
             mainBattleView.SetBattleToast(
@@ -1729,11 +1788,71 @@ namespace StarGrid.UI
             mainPageRoot.SetActive(visible);
         }
 
+        private MapNodeType GetCurrentRewardNodeType()
+        {
+            return _isNodeMapMode && _activeMapNode != null
+                ? _activeMapNode.NodeType
+                : MapNodeType.Battle;
+        }
+
+        private RelicDefinition ResolveAndGrantBossVictoryReward()
+        {
+            if (_rewardPoolResolver == null || _buffSystem == null || _random == null)
+            {
+                return null;
+            }
+
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                MapNodeType.Boss,
+                _buffSystem,
+                _random,
+                _relicInventory?.OwnedRelicIds,
+                catalog.CreateUnitTemplates(),
+                GetOwnedUnitIds());
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            if (grantedRelic != null && _relicInventory != null)
+            {
+                _relicInventory.TryAdd(grantedRelic);
+            }
+
+            return grantedRelic;
+        }
+
         private void OpenPostStageBuffChoice(int clearedStageIndex)
         {
-            IReadOnlyList<BuffDefinition> choices = _buffSystem.RollChoices(3);
-            mainBattleView.SetBattleToast($"第 {clearedStageIndex} 关胜利！请选择 1 项永久强化 Buff");
-            mainBattleView.ShowBuffDraftModal(clearedStageIndex, choices, _buffSystem.GetStackCount);
+            MapNodeType nodeType = GetCurrentRewardNodeType();
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    nodeType,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                _pendingRewardBundle = new NodeRewardBundle(nodeType, _buffSystem.RollChoices(3));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            string tierLabel = FormatRewardNodeTierLabel(nodeType);
+            string toast = addedRelic
+                ? $"{tierLabel}胜利！获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
+                : $"第 {clearedStageIndex} 关（{tierLabel}）胜利！请选择 1 项永久强化 Buff";
+            mainBattleView.SetBattleToast(toast);
+            mainBattleView.ShowBuffDraftModal(clearedStageIndex, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
         }
 
         private void SyncAfterFormationEdited()
@@ -1752,7 +1871,7 @@ namespace StarGrid.UI
                 return;
             }
 
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
             mainBattleView.RenderDeployRoster(
                 _draftService.Roster,
                 _playerFormation.GetDeployedSnapshot(),
@@ -1813,11 +1932,24 @@ namespace StarGrid.UI
                     continue;
                 }
 
-                StatBonus bonus = _buffSystem.ComputeUnitBonus(entry.Key, snapshot, _config.Rows);
-                int maxHp = Math.Max(1, (int)Math.Round(template.MaxHp * (1.0 + bonus.MaxHpPercent), MidpointRounding.AwayFromZero) + bonus.MaxHpFlat);
-                int attack = Math.Max(0, (int)Math.Round(template.Attack * (1.0 + bonus.AttackPercent), MidpointRounding.AwayFromZero) + bonus.AttackFlat);
-                int defense = Math.Max(0, template.Defense + bonus.DefenseFlat);
-                int speed = Math.Max(0, (int)Math.Round(template.Speed * (1.0 + bonus.SpeedPercent), MidpointRounding.AwayFromZero) + bonus.SpeedFlat);
+                StatBonus buffBonus = _buffSystem.ComputeUnitBonus(entry.Key, snapshot, _config.Rows);
+                StatBonus relicBonus = _relicInventory != null ? _relicInventory.ComputeTotalStatBonus() : default;
+                int maxHp = Math.Max(
+                    1,
+                    (int)Math.Round(template.MaxHp * (1.0 + buffBonus.MaxHpPercent + relicBonus.MaxHpPercent), MidpointRounding.AwayFromZero)
+                        + buffBonus.MaxHpFlat
+                        + relicBonus.MaxHpFlat);
+                int attack = Math.Max(
+                    0,
+                    (int)Math.Round(template.Attack * (1.0 + buffBonus.AttackPercent + relicBonus.AttackPercent), MidpointRounding.AwayFromZero)
+                        + buffBonus.AttackFlat
+                        + relicBonus.AttackFlat);
+                int defense = Math.Max(0, template.Defense + buffBonus.DefenseFlat + relicBonus.DefenseFlat);
+                int speed = Math.Max(
+                    0,
+                    (int)Math.Round(template.Speed * (1.0 + buffBonus.SpeedPercent + relicBonus.SpeedPercent), MidpointRounding.AwayFromZero)
+                        + buffBonus.SpeedFlat
+                        + relicBonus.SpeedFlat);
 
                 ICharacterBase unit = new CharacterBase(
                     roleType: template.RoleType,
@@ -1867,31 +1999,200 @@ namespace StarGrid.UI
 
         private void DeployInitialStarterFormation()
         {
-            IReadOnlyList<UnitTemplate> roster = _draftService.Roster;
-            int[] starterSlots = { 1, 2, 5, 8 };
+            if (_draftService == null || _playerFormation == null)
+            {
+                return;
+            }
 
-            int deployCount = Math.Min(starterSlots.Length, roster.Count);
+            IReadOnlyList<UnitTemplate> rolled = _draftService.RollUniqueCandidates(StarterTeamSize);
+            if (rolled.Count == 0)
+            {
+                return;
+            }
+
+            // 前排保底排布：确保至少 1 名 Tank / Balanced 落入前排 1/2 槽位（列主序前排为 1/2/3）
+            var ordered = new List<UnitTemplate>(rolled.Count);
+            var backline = new List<UnitTemplate>(rolled.Count);
+            for (int i = 0; i < rolled.Count; i++)
+            {
+                UnitTemplate candidate = rolled[i];
+                if (IsFrontlineRole(candidate.RoleType))
+                {
+                    ordered.Add(candidate);
+                }
+                else
+                {
+                    backline.Add(candidate);
+                }
+            }
+
+            for (int i = 0; i < backline.Count; i++)
+            {
+                ordered.Add(backline[i]);
+            }
+
+            int[] starterSlots = { 1, 2, 5, 8 };
+            int deployCount = Math.Min(starterSlots.Length, ordered.Count);
             for (int i = 0; i < deployCount; i++)
             {
-                _playerFormation.TryDeploy(roster[i].UnitId, starterSlots[i]);
+                _playerFormation.TryDeploy(ordered[i].UnitId, starterSlots[i]);
             }
         }
 
         private void TryRecruitNewRosterUnit(int clearedStageIndex)
         {
-            UnitTemplate newRecruit;
-            if (clearedStageIndex == 1)
+            if (_draftService == null)
             {
-                newRecruit = new UnitTemplate($"星灵_援军{_nextRecruitSerial++}", RoleType.DPS, 120, 35, 7, 14);
-            }
-            else
-            {
-                newRecruit = new UnitTemplate($"星灵_援军{_nextRecruitSerial++}", RoleType.Speedster, 105, 27, 8, 22);
+                return;
             }
 
-            if (_draftService.TryAddToPool(newRecruit))
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            RewardPoolResolver resolver = _rewardPoolResolver ?? new RewardPoolResolver(_relicCatalog ?? RelicCatalog.Default);
+            IReadOnlyList<string> ownedIds = GetOwnedUnitIds();
+
+            UnitTemplate newRecruit = _pendingRewardBundle?.RecruitCandidate;
+            if (newRecruit == null || ContainsUnitId(ownedIds, newRecruit.UnitId))
             {
-                mainBattleView.SetBattleToast($"新援军【{newRecruit.UnitId}】已加入备战池！可点击“布阵”编入阵型。");
+                newRecruit = resolver.RollRecruitCandidate(
+                    GetCurrentRewardNodeType(),
+                    catalog.CreateUnitTemplates(),
+                    ownedIds,
+                    _random);
+            }
+
+            _pendingRewardBundle = null;
+
+            if (newRecruit != null && _draftService.TryAddToPool(newRecruit))
+            {
+                CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(
+                    newRecruit.UnitId,
+                    newRecruit.RoleType,
+                    TeamSide.Player);
+                mainBattleView?.SetBattleToast(
+                    $"新援军【{profile.DisplayName} {RarityTierUtility.FormatBracketTag(newRecruit.Rarity)}】已加入备战池！可点击“布阵”编入阵型。");
+            }
+        }
+
+        /// <summary>
+        /// 从单点角色目录经 SpriteDraftService.RollUniqueCandidates 无放回随机抽取开局角色，
+        /// 并保证至少包含 1 名 Tank 或 Balanced（避免纯脆皮开局），全程走注入的 IRandomSource。
+        /// </summary>
+        public static IReadOnlyList<UnitTemplate> RollStarterRosterWithFrontlineGuarantee(
+            IReadOnlyList<UnitTemplate> fullPool,
+            IRandomSource random,
+            IGameConfig config = null,
+            int starterCount = StarterTeamSize)
+        {
+            if (fullPool == null)
+            {
+                throw new ArgumentNullException(nameof(fullPool));
+            }
+
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            if (starterCount <= 0 || fullPool.Count == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var poolDraft = new SpriteDraftService(fullPool, random, config);
+            IReadOnlyList<UnitTemplate> rolled = poolDraft.RollUniqueCandidates(starterCount);
+            if (rolled.Count == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var selected = new List<UnitTemplate>(rolled.Count);
+            bool hasFrontline = false;
+            var selectedIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < rolled.Count; i++)
+            {
+                UnitTemplate unit = rolled[i];
+                selected.Add(unit);
+                selectedIds.Add(unit.UnitId);
+                if (IsFrontlineRole(unit.RoleType))
+                {
+                    hasFrontline = true;
+                }
+            }
+
+            if (!hasFrontline)
+            {
+                var remainingFrontline = new List<UnitTemplate>();
+                for (int i = 0; i < fullPool.Count; i++)
+                {
+                    UnitTemplate candidate = fullPool[i];
+                    if (candidate != null
+                        && !selectedIds.Contains(candidate.UnitId)
+                        && IsFrontlineRole(candidate.RoleType))
+                    {
+                        remainingFrontline.Add(candidate);
+                    }
+                }
+
+                if (remainingFrontline.Count > 0)
+                {
+                    int pickIndex = random.NextInclusive(0, remainingFrontline.Count - 1);
+                    selected[selected.Count - 1] = remainingFrontline[pickIndex];
+                }
+            }
+
+            return selected.AsReadOnly();
+        }
+
+        private static bool IsFrontlineRole(RoleType roleType)
+        {
+            return roleType == RoleType.Tank || roleType == RoleType.Balanced;
+        }
+
+        private IReadOnlyList<string> GetOwnedUnitIds()
+        {
+            if (_draftService == null || _draftService.Roster.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            IReadOnlyList<UnitTemplate> roster = _draftService.Roster;
+            var ids = new string[roster.Count];
+            for (int i = 0; i < roster.Count; i++)
+            {
+                ids[i] = roster[i].UnitId;
+            }
+
+            return ids;
+        }
+
+        private static bool ContainsUnitId(IReadOnlyList<string> ids, string unitId)
+        {
+            if (ids == null || string.IsNullOrWhiteSpace(unitId))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(ids[i], unitId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string FormatRewardNodeTierLabel(MapNodeType nodeType)
+        {
+            switch (nodeType)
+            {
+                case MapNodeType.Elite:
+                    return "精英节点";
+                case MapNodeType.Boss:
+                    return "Boss 节点";
+                default:
+                    return "普通战斗";
             }
         }
 
@@ -2134,7 +2435,8 @@ namespace StarGrid.UI
                 category: BuffCategory.BaseStat,
                 scopeText: "全队",
                 maxStacks: 3,
-                triggerTag: "伤害提升"));
+                triggerTag: "伤害提升",
+                rarity: RarityTier.TwoStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_dmg_taken_down_15",
@@ -2145,7 +2447,8 @@ namespace StarGrid.UI
                 category: BuffCategory.BaseStat,
                 scopeText: "全队",
                 maxStacks: 3,
-                triggerTag: "受伤降低"));
+                triggerTag: "受伤降低",
+                rarity: RarityTier.TwoStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_crit_up_20",
@@ -2156,7 +2459,8 @@ namespace StarGrid.UI
                 category: BuffCategory.ArmorBreakFervor,
                 scopeText: "全队",
                 maxStacks: 2,
-                triggerTag: "暴击提升"));
+                triggerTag: "暴击提升",
+                rarity: RarityTier.ThreeStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_pierce_up_20",
@@ -2167,7 +2471,8 @@ namespace StarGrid.UI
                 category: BuffCategory.ArmorBreakFervor,
                 scopeText: "全队",
                 maxStacks: 3,
-                triggerTag: "破击提升"));
+                triggerTag: "破击提升",
+                rarity: RarityTier.TwoStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_block_up_20",
@@ -2178,7 +2483,8 @@ namespace StarGrid.UI
                 category: BuffCategory.FormationSynergy,
                 scopeText: "全队",
                 maxStacks: 3,
-                triggerTag: "格挡强化"));
+                triggerTag: "格挡强化",
+                rarity: RarityTier.TwoStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_point_gain_1",
@@ -2189,7 +2495,8 @@ namespace StarGrid.UI
                 category: BuffCategory.ConditionalRhythm,
                 scopeText: "全队",
                 maxStacks: 2,
-                triggerTag: "点数获取"));
+                triggerTag: "点数获取",
+                rarity: RarityTier.ThreeStar));
 
             combined.Add(new BuffDefinition(
                 buffId: "buff_kw_point_drain_1",
@@ -2200,7 +2507,8 @@ namespace StarGrid.UI
                 category: BuffCategory.ConditionalRhythm,
                 scopeText: "全队",
                 maxStacks: 2,
-                triggerTag: "点数汲取"));
+                triggerTag: "点数汲取",
+                rarity: RarityTier.ThreeStar));
 
             return combined.AsReadOnly();
         }
@@ -2287,18 +2595,6 @@ namespace StarGrid.UI
             return kind == KeywordDamageModifierKind.DamageTakenUp
                 || kind == KeywordDamageModifierKind.BlockRateDown
                 || kind == KeywordDamageModifierKind.DefenseDown;
-        }
-
-        private static IReadOnlyList<UnitTemplate> CreateInitialPlayerRoster()
-        {
-            return new[]
-            {
-                new UnitTemplate("星灵_铁壁", RoleType.Tank, 190, 20, 17, 9),
-                new UnitTemplate("星灵_均衡", RoleType.Balanced, 148, 26, 12, 12),
-                new UnitTemplate("星灵_破军", RoleType.DPS, 118, 34, 7, 13),
-                new UnitTemplate("星灵_疾风", RoleType.Speedster, 102, 24, 7, 21),
-                new UnitTemplate("星灵_重盾", RoleType.Tank, 185, 19, 16, 8)
-            };
         }
     }
 }

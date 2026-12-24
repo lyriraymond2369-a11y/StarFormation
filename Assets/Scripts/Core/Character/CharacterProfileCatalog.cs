@@ -179,233 +179,154 @@ namespace StarGrid.Core.Character
             }
         }
 
-        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录（T15.7 三层被动结构）。</summary>
+        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录（T15.7 三层被动 + T18 单点数据源复用与星级标注）。</summary>
         public static CharacterProfileCatalog CreateDefault()
         {
-            var map = new Dictionary<string, CharacterProfile>(StringComparer.Ordinal)
+            CharacterTemplateCatalog playerCatalog = CharacterTemplateCatalog.Default;
+            var map = new Dictionary<string, CharacterProfile>(StringComparer.Ordinal);
+
+            // ---- 我方可用角色池（直接复用 CharacterTemplateCatalog 单一事实源，消除双处手写） ----
+            IReadOnlyList<CharacterDefinition> playerDefinitions = playerCatalog.All;
+            for (int i = 0; i < playerDefinitions.Count; i++)
             {
-                // ---- 我方初始 Roster（5 名） ----
-                ["星灵_铁壁"] = new CharacterProfile(
-                    displayName: "铁壁·岳",
-                    title: "前排护卫",
-                    basicAttackName: "玄岩重击",
-                    basicAttackDescription: "立足前排（1/2/3）攻击同排敌方前锋，稳固防线并寻求【受伤降低-20】以分担正面火力。",
-                    ultimateName: "玄岩壁垒",
-                    ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【护盾-400】与【受伤降低-30】以稳固防线（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【受伤降低-20】;",
-                    passiveTriggerLayer: "回合开始时，使同横排的最后一个单位获得【暴击乏力-50】;"),
+                CharacterDefinition def = playerDefinitions[i];
+                map.Add(def.UnitId, def.ToCharacterProfile());
+            }
 
-                ["星灵_均衡"] = new CharacterProfile(
-                    displayName: "星辉·凛",
-                    title: "中排策应",
-                    basicAttackName: "星轨光矢",
-                    basicAttackDescription: "在中排（4/5/6）稳定打击敌方同排目标，配合【伤害提升-20】持续推进战局。",
-                    ultimateName: "星轨协奏",
-                    ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升-25】与【受伤降低-20】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
-                    passivePersistentLayer: "拥有【伤害提升-15】;",
-                    passiveTriggerLayer: "回合开始时，使自身与同纵列友军获得【暴击蓄力-25】;"),
+            // ---- Stage 1 敌方（3 名，1星） ----
+            map["S1_铁盾哨兵"] = new CharacterProfile(
+                displayName: "铁盾哨兵·甲",
+                title: "前哨重卫",
+                basicAttackName: "哨盾撞击",
+                basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
+                ultimateName: "哨塔盾墙",
+                ultimateDescription: "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【防御提升-6】;",
+                passiveTriggerLayer: "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;",
+                rarity: RarityTier.OneStar);
 
-                ["星灵_破军"] = new CharacterProfile(
-                    displayName: "破军·炎",
-                    title: "后排重炮",
-                    basicAttackName: "炎炮直击",
-                    basicAttackDescription: "从后排（7/8/9）轰击同排敌方目标，依托高攻击与【伤害提升-25】撕开前排防线。",
-                    ultimateName: "裂穹贯星",
-                    ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升-40】并倾泻重炮火力（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
-                    passivePersistentLayer: "拥有【暴伤提升-30】;",
-                    passiveTriggerLayer: "攻击生命高于 50% 的目标时，本次出手前获得【暴击蓄力-35】;"),
+            map["S1_齿轮步兵"] = new CharacterProfile(
+                displayName: "齿轮步兵·贰",
+                title: "巡逻构装",
+                basicAttackName: "齿轮突刺",
+                basicAttackDescription: "按标准战阵向前推进，攻击同排目标并借【伤害提升-15】持续施压。",
+                ultimateName: "发条强袭",
+                ultimateDescription: "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Balanced),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                passivePersistentLayer: "拥有【伤害提升-15】;",
+                passiveTriggerLayer: "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;",
+                rarity: RarityTier.OneStar);
 
-                ["星灵_疾风"] = new CharacterProfile(
-                    displayName: "疾风·羽",
-                    title: "高速游侠",
-                    basicAttackName: "疾风穿刺",
-                    basicAttackDescription: "凭借高速度抢占先手，快速打击同排前锋并借【伤害提升-20】压低敌方血线。",
-                    ultimateName: "流光瞬影",
-                    ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低-25】与【受伤提升-30】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
-                    passivePersistentLayer: "拥有【破击提升-20】;",
-                    passiveTriggerLayer: "我方先手回合开始时，自身获得【破击蓄力-40】;"),
+            map["S1_星火射手"] = new CharacterProfile(
+                displayName: "星火射手·烬",
+                title: "中排狙击",
+                basicAttackName: "星火点射",
+                basicAttackDescription: "依托中排（4/5/6）掩护持续射击，配合【伤害提升-20】威胁我方前排。",
+                ultimateName: "余烬齐射",
+                ultimateDescription: "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.DPS),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                passivePersistentLayer: "拥有【暴击提升-15】;",
+                passiveTriggerLayer: "偶数回合开始时，自身获得【暴击蓄力-40】;",
+                rarity: RarityTier.OneStar);
 
-                ["星灵_重盾"] = new CharacterProfile(
-                    displayName: "重盾·磐",
-                    title: "铁卫堡垒",
-                    basicAttackName: "铁壁冲撞",
-                    basicAttackDescription: "以高防御驻守前排（1/2/3）迎击敌方主力，凭借【受伤降低-20】稳固阵线。",
-                    ultimateName: "星穹守护",
-                    ultimateDescription: "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【格挡强化-25】;",
-                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;"),
+            // ---- Stage 2 敌方（4 名，2星） ----
+            map["S2_重甲卫士A"] = new CharacterProfile(
+                displayName: "重甲卫士·左翼",
+                title: "重甲前卫",
+                basicAttackName: "重钢挥击",
+                basicAttackDescription: "镇守前排上路（1号位），以高额防御与【受伤降低-20】拖慢我方推进。",
+                ultimateName: "重钢镇守",
+                ultimateDescription: "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【受伤降低-20】;",
+                passiveTriggerLayer: "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;",
+                rarity: RarityTier.TwoStar);
 
-                // ---- 我方关间援军（2 名） ----
-                ["星灵_援军1"] = new CharacterProfile(
-                    displayName: "赤霄·曜",
-                    title: "破阵射手",
-                    basicAttackName: "赤霄贯射",
-                    basicAttackDescription: "于中后排锁定敌方同排目标，凭借高攻击与【伤害提升-25】打出稳定压制。",
-                    ultimateName: "曜炎齐射",
-                    ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
-                    passivePersistentLayer: "拥有【暴击提升-15】;",
-                    passiveTriggerLayer: "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;"),
+            map["S2_重甲卫士B"] = new CharacterProfile(
+                displayName: "重甲卫士·右翼",
+                title: "重甲前卫",
+                basicAttackName: "重钢压制",
+                basicAttackDescription: "镇守前排下路（3号位），依托【防御提升-6】稳固阵线并掩护中后排输出单位。",
+                ultimateName: "重钢反震",
+                ultimateDescription: "震慑正面来敌，对目标施加【伤害降低-25】以减缓我方攻势（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【格挡强化-20】;",
+                passiveTriggerLayer: "受击后，使正面攻击者下一次出手获得【暴击乏力-40】;",
+                rarity: RarityTier.TwoStar);
 
-                ["星灵_援军2"] = new CharacterProfile(
-                    displayName: "灵枢·澜",
-                    title: "灵枢奇袭",
-                    basicAttackName: "灵枢快斩",
-                    basicAttackDescription: "高速切入打击同排敌方单位，配合【伤害提升-20】加快团队推进节奏。",
-                    ultimateName: "星芒破袭",
-                    ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升-35】与【伤害降低-25】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
-                    passivePersistentLayer: "拥有【破击提升-25】;",
-                    passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;"),
+            map["S2_裂隙炮手"] = new CharacterProfile(
+                displayName: "裂隙炮手·轰",
+                title: "中排重火",
+                basicAttackName: "裂隙炮击",
+                basicAttackDescription: "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升-25】压制我方前排。",
+                ultimateName: "裂隙轰鸣",
+                ultimateDescription: "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.DPS),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                passivePersistentLayer: "拥有【暴伤提升-25】;",
+                passiveTriggerLayer: "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;",
+                rarity: RarityTier.TwoStar);
 
-                // ---- Stage 1 敌方（3 名） ----
-                ["S1_铁盾哨兵"] = new CharacterProfile(
-                    displayName: "铁盾哨兵·甲",
-                    title: "前哨重卫",
-                    basicAttackName: "哨盾撞击",
-                    basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
-                    ultimateName: "哨塔盾墙",
-                    ultimateDescription: "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【防御提升-6】;",
-                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;"),
+            map["S2_脉冲斥候"] = new CharacterProfile(
+                displayName: "脉冲斥候·闪",
+                title: "后排高速",
+                basicAttackName: "脉冲点袭",
+                basicAttackDescription: "潜伏后排（8号位）大幅拉高敌方总速度，借【攻击提升-8】优先出手压低我方血量。",
+                ultimateName: "脉冲干扰",
+                ultimateDescription: "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Speedster),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
+                passivePersistentLayer: "拥有【攻击提升-8】;",
+                passiveTriggerLayer: "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;",
+                rarity: RarityTier.TwoStar);
 
-                ["S1_齿轮步兵"] = new CharacterProfile(
-                    displayName: "齿轮步兵·贰",
-                    title: "巡逻构装",
-                    basicAttackName: "齿轮突刺",
-                    basicAttackDescription: "按标准战阵向前推进，攻击同排目标并借【伤害提升-15】持续施压。",
-                    ultimateName: "发条强袭",
-                    ultimateDescription: "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
-                    passivePersistentLayer: "拥有【伤害提升-15】;",
-                    passiveTriggerLayer: "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;"),
+            // ---- Stage 3 敌方与 Boss（3 名：护盾 2星 / 主脑 3星） ----
+            map["S3_核心护盾A"] = new CharacterProfile(
+                displayName: "核心护盾·乾",
+                title: "主脑近卫",
+                basicAttackName: "近卫撞击",
+                basicAttackDescription: "拱卫主脑左翼前排（1号位），依托高防御与【受伤降低-25】吸收正面攻势。",
+                ultimateName: "核心护幕",
+                ultimateDescription: "展开左翼屏障，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【受伤降低-25】;",
+                passiveTriggerLayer: "战斗开始时，自身获得【护盾-220】，并在存活期间为主脑分担正面火力;",
+                rarity: RarityTier.TwoStar);
 
-                ["S1_星火射手"] = new CharacterProfile(
-                    displayName: "星火射手·烬",
-                    title: "中排狙击",
-                    basicAttackName: "星火点射",
-                    basicAttackDescription: "依托中排（4/5/6）掩护持续射击，配合【伤害提升-20】威胁我方前排。",
-                    ultimateName: "余烬齐射",
-                    ultimateDescription: "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
-                    passivePersistentLayer: "拥有【暴击提升-15】;",
-                    passiveTriggerLayer: "偶数回合开始时，自身获得【暴击蓄力-40】;"),
+            map["S3_核心护盾B"] = new CharacterProfile(
+                displayName: "核心护盾·坤",
+                title: "主脑近卫",
+                basicAttackName: "矩阵截击",
+                basicAttackDescription: "拱卫主脑右翼前排（3号位），借【防御提升-8】稳守防线以延长主脑核心存活时间。",
+                ultimateName: "矩阵援护",
+                ultimateDescription: "协同干扰我方前排，施加【伤害降低-25】并强化自身【受伤降低-25】（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【防御提升-8】;",
+                passiveTriggerLayer: "回合开始时，使同横排最靠前的我方单位获得【伤害降低-20】;",
+                rarity: RarityTier.TwoStar);
 
-                // ---- Stage 2 敌方（4 名） ----
-                ["S2_重甲卫士A"] = new CharacterProfile(
-                    displayName: "重甲卫士·左翼",
-                    title: "重甲前卫",
-                    basicAttackName: "重钢挥击",
-                    basicAttackDescription: "镇守前排上路（1号位），以高额防御与【受伤降低-20】拖慢我方推进。",
-                    ultimateName: "重钢镇守",
-                    ultimateDescription: "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【受伤降低-20】;",
-                    passiveTriggerLayer: "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;"),
+            map["BOSS_九重齿轮主脑"] = new CharacterProfile(
+                displayName: "九重齿轮主脑",
+                title: "终局主宰 · 三阶段 Boss",
+                basicAttackName: "主脑射线",
+                basicAttackDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发【伤害提升-30】。",
+                ultimateName: "九重星枢过载",
+                ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
+                passiveName: GetRolePassiveName(RoleType.Balanced),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                passivePersistentLayer: "拥有【伤害提升-25】;",
+                passiveTriggerLayer: "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;",
+                rarity: RarityTier.ThreeStar);
 
-                ["S2_重甲卫士B"] = new CharacterProfile(
-                    displayName: "重甲卫士·右翼",
-                    title: "重甲前卫",
-                    basicAttackName: "重钢压制",
-                    basicAttackDescription: "镇守前排下路（3号位），依托【防御提升-6】稳固阵线并掩护中后排输出单位。",
-                    ultimateName: "重钢反震",
-                    ultimateDescription: "震慑正面来敌，对目标施加【伤害降低-25】以减缓我方攻势（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【格挡强化-20】;",
-                    passiveTriggerLayer: "受击后，使正面攻击者下一次出手获得【暴击乏力-40】;"),
-
-                ["S2_裂隙炮手"] = new CharacterProfile(
-                    displayName: "裂隙炮手·轰",
-                    title: "中排重火",
-                    basicAttackName: "裂隙炮击",
-                    basicAttackDescription: "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升-25】压制我方前排。",
-                    ultimateName: "裂隙轰鸣",
-                    ultimateDescription: "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
-                    passivePersistentLayer: "拥有【暴伤提升-25】;",
-                    passiveTriggerLayer: "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;"),
-
-                ["S2_脉冲斥候"] = new CharacterProfile(
-                    displayName: "脉冲斥候·闪",
-                    title: "后排高速",
-                    basicAttackName: "脉冲点袭",
-                    basicAttackDescription: "潜伏后排（8号位）大幅拉高敌方总速度，借【攻击提升-8】优先出手压低我方血量。",
-                    ultimateName: "脉冲干扰",
-                    ultimateDescription: "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
-                    passivePersistentLayer: "拥有【攻击提升-8】;",
-                    passiveTriggerLayer: "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;"),
-
-                // ---- Stage 3 敌方与 Boss（3 名） ----
-                ["S3_核心护盾A"] = new CharacterProfile(
-                    displayName: "核心护盾·乾",
-                    title: "主脑近卫",
-                    basicAttackName: "近卫撞击",
-                    basicAttackDescription: "拱卫主脑左翼前排（1号位），依托高防御与【受伤降低-25】吸收正面攻势。",
-                    ultimateName: "核心护幕",
-                    ultimateDescription: "展开左翼屏障，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【受伤降低-25】;",
-                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-220】，并在存活期间为主脑分担正面火力;"),
-
-                ["S3_核心护盾B"] = new CharacterProfile(
-                    displayName: "核心护盾·坤",
-                    title: "主脑近卫",
-                    basicAttackName: "矩阵截击",
-                    basicAttackDescription: "拱卫主脑右翼前排（3号位），借【防御提升-8】稳守防线以延长主脑核心存活时间。",
-                    ultimateName: "矩阵援护",
-                    ultimateDescription: "协同干扰我方前排，施加【伤害降低-25】并强化自身【受伤降低-25】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
-                    passivePersistentLayer: "拥有【防御提升-8】;",
-                    passiveTriggerLayer: "回合开始时，使同横排最靠前的我方单位获得【伤害降低-20】;"),
-
-                ["BOSS_九重齿轮主脑"] = new CharacterProfile(
-                    displayName: "九重齿轮主脑",
-                    title: "终局主宰 · 三阶段 Boss",
-                    basicAttackName: "主脑射线",
-                    basicAttackDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发【伤害提升-30】。",
-                    ultimateName: "九重星枢过载",
-                    ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
-                    passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
-                    passivePersistentLayer: "拥有【伤害提升-25】;",
-                    passiveTriggerLayer: "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;")
-            };
-
-            var playerRosterIds = new[]
-            {
-                "星灵_铁壁",
-                "星灵_均衡",
-                "星灵_破军",
-                "星灵_疾风",
-                "星灵_重盾",
-                "星灵_援军1",
-                "星灵_援军2"
-            };
-
-            return new CharacterProfileCatalog(map, playerRosterIds);
+            return new CharacterProfileCatalog(map, playerCatalog.GetUnitIds());
         }
 
         private static CharacterProfile CreateFallbackProfile(string unitId, RoleType roleType, TeamSide teamSide)

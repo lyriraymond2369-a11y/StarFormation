@@ -1,4 +1,5 @@
 using System;
+using StarGrid.Core;
 using StarGrid.Core.Buff;
 using StarGrid.Core.Keywords;
 using TMPro;
@@ -84,6 +85,7 @@ namespace StarGrid.UI
         [SerializeField] private Button selectButton;
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private TMP_Text categoryBadgeText;
+        [SerializeField] private TMP_Text rarityBadgeText;
         [SerializeField] private TMP_Text scopeText;
         [SerializeField] private TMP_Text descriptionText;
         [SerializeField] private TMP_Text stackText;
@@ -91,8 +93,14 @@ namespace StarGrid.UI
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
         private string _boundBuffId;
+        private RarityTier _boundRarity = RarityTier.OneStar;
 
         public string BoundBuffId => _boundBuffId;
+        public RarityTier BoundRarity => _boundRarity;
+        public string DisplayedCategoryBadge => categoryBadgeText != null ? categoryBadgeText.text : string.Empty;
+        public string DisplayedRarityBadge => rarityBadgeText != null
+            ? rarityBadgeText.text
+            : RarityTierUtility.FormatLabel(_boundRarity);
         public string DisplayedDescription => descriptionText != null ? descriptionText.text : string.Empty;
 
         public event Action<string> Selected;
@@ -133,11 +141,13 @@ namespace StarGrid.UI
             if (buff == null)
             {
                 _boundBuffId = null;
+                _boundRarity = RarityTier.OneStar;
                 gameObject.SetActive(false);
                 return;
             }
 
             _boundBuffId = buff.Id;
+            _boundRarity = buff.Rarity;
             gameObject.SetActive(true);
 
             if (nameText != null)
@@ -145,9 +155,23 @@ namespace StarGrid.UI
                 nameText.text = buff.DisplayName;
             }
 
-            if (categoryBadgeText != null)
+            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
+            string rarityRichLabel = RarityTierUtility.FormatRichTextLabel(buff.Rarity);
+
+            if (rarityBadgeText != null)
             {
-                categoryBadgeText.text = BuffCatalog.FormatCategoryName(buff.Category);
+                rarityBadgeText.richText = true;
+                rarityBadgeText.text = rarityRichLabel;
+
+                if (categoryBadgeText != null)
+                {
+                    categoryBadgeText.text = categoryName;
+                }
+            }
+            else if (categoryBadgeText != null)
+            {
+                categoryBadgeText.richText = true;
+                categoryBadgeText.text = $"{categoryName} | {rarityRichLabel}";
             }
 
             if (scopeText != null)

@@ -14,7 +14,7 @@ namespace StarGrid.Core.Buff
         {
             var pool = new List<BuffDefinition>
             {
-                // ---- 1. 基础数值类（保留 T06 既有 4 个 + 新增 3 个） ----
+                // ---- 1. 基础数值类（保留 T06 既有 4 个 + 新增 3 个；1星基础数值为主，百分比增幅为 2星） ----
                 new BuffDefinition(
                     buffId: "buff_spd_15",
                     displayName: "星轨加速",
@@ -24,7 +24,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_atk_6",
@@ -35,7 +36,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_def_4",
@@ -46,7 +48,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_hp_15",
@@ -57,7 +60,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_atk_pct_12",
@@ -68,7 +72,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_hp_flat_25",
@@ -79,7 +84,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_spd_flat_4",
@@ -90,7 +96,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.BaseStat,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: string.Empty),
+                    triggerTag: string.Empty,
+                    rarity: RarityTier.OneStar),
 
                 // ---- 2. 列主序站位协同类（保留 T06 紧邻协防 + 前/中/后排协同） ----
                 new BuffDefinition(
@@ -102,7 +109,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.FormationSynergy,
                     scopeText: "相邻友军",
                     maxStacks: 3,
-                    triggerTag: "紧邻协防"),
+                    triggerTag: "紧邻协防",
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_front_bastion",
@@ -113,7 +121,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.FormationSynergy,
                     scopeText: "前排 1/2/3",
                     maxStacks: 3,
-                    triggerTag: "前排壁垒"),
+                    triggerTag: "前排壁垒",
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_mid_support",
@@ -124,7 +133,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.FormationSynergy,
                     scopeText: "中排 4/5/6",
                     maxStacks: 3,
-                    triggerTag: "中排策应"),
+                    triggerTag: "中排策应",
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_mid_tactics",
@@ -135,7 +145,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.FormationSynergy,
                     scopeText: "中排 4/5/6",
                     maxStacks: 3,
-                    triggerTag: "中排调度"),
+                    triggerTag: "中排调度",
+                    rarity: RarityTier.OneStar),
 
                 new BuffDefinition(
                     buffId: "buff_back_volley",
@@ -146,7 +157,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.FormationSynergy,
                     scopeText: "后排 7/8/9",
                     maxStacks: 3,
-                    triggerTag: "后排齐射"),
+                    triggerTag: "后排齐射",
+                    rarity: RarityTier.ThreeStar),
 
                 // ---- 3. 条件触发 / 节奏类 ----
                 new BuffDefinition(
@@ -158,7 +170,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.ConditionalRhythm,
                     scopeText: "全队",
                     maxStacks: 2,
-                    triggerTag: "先手突袭"),
+                    triggerTag: "先手突袭",
+                    rarity: RarityTier.ThreeStar),
 
                 new BuffDefinition(
                     buffId: "buff_low_hp_guard",
@@ -169,7 +182,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.ConditionalRhythm,
                     scopeText: "全队",
                     maxStacks: 2,
-                    triggerTag: "低血护体"),
+                    triggerTag: "低血护体",
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_low_hp_counter",
@@ -180,7 +194,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.ConditionalRhythm,
                     scopeText: "全队",
                     maxStacks: 2,
-                    triggerTag: "坚韧反击"),
+                    triggerTag: "坚韧反击",
+                    rarity: RarityTier.TwoStar),
 
                 new BuffDefinition(
                     buffId: "buff_round_regen",
@@ -191,7 +206,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.ConditionalRhythm,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: "回合续航"),
+                    triggerTag: "回合续航",
+                    rarity: RarityTier.TwoStar),
 
                 // ---- 4. 反制 / 破防战意类 ----
                 new BuffDefinition(
@@ -203,7 +219,8 @@ namespace StarGrid.Core.Buff
                     category: BuffCategory.ArmorBreakFervor,
                     scopeText: "全队",
                     maxStacks: 3,
-                    triggerTag: "破甲锋芒"),
+                    triggerTag: "破甲锋芒",
+                    rarity: RarityTier.ThreeStar),
 
                 new BuffDefinition(
                     buffId: "buff_battle_fervor",
@@ -215,10 +232,16 @@ namespace StarGrid.Core.Buff
                     scopeText: "全队",
                     maxStacks: 2,
                     triggerTag: "战意叠层",
-                    parameterCap: 4)
+                    parameterCap: 4,
+                    rarity: RarityTier.ThreeStar)
             };
 
             return new ReadOnlyCollection<BuffDefinition>(pool);
+        }
+
+        public static string FormatRarityName(RarityTier rarity)
+        {
+            return RarityTierUtility.FormatLabel(rarity);
         }
 
         public static string FormatCategoryName(BuffCategory category)

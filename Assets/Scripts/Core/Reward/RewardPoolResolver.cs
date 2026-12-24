@@ -1,0 +1,529 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using StarGrid.Core.Buff;
+using StarGrid.Core.Draft;
+using StarGrid.Core.Map;
+using StarGrid.Core.Relic;
+
+namespace StarGrid.Core.Reward
+{
+    /// <summary>
+    /// 单个战斗节点档位（Battle / Elite / Boss）的奖励权重与保底配置（不可变只读）。
+    /// </summary>
+    public sealed class NodeRewardTierProfile
+    {
+        private readonly MapNodeType _nodeType;
+        private readonly int _buffChoiceCount;
+        private readonly IReadOnlyDictionary<RarityTier, int> _buffRarityWeights;
+        private readonly RarityTier? _guaranteedMinBuffRarity;
+        private readonly int _relicChoiceCount;
+        private readonly bool _guaranteesRelic;
+        private readonly IReadOnlyDictionary<RarityTier, int> _relicRarityWeights;
+        private readonly IReadOnlyDictionary<RarityTier, int> _recruitRarityWeights;
+        private readonly RarityTier? _guaranteedMinRecruitRarity;
+
+        public MapNodeType NodeType => _nodeType;
+        public int BuffChoiceCount => _buffChoiceCount;
+        public IReadOnlyDictionary<RarityTier, int> BuffRarityWeights => _buffRarityWeights;
+        public RarityTier? GuaranteedMinBuffRarity => _guaranteedMinBuffRarity;
+        public int RelicChoiceCount => _relicChoiceCount;
+        public bool GuaranteesRelic => _guaranteesRelic;
+        public IReadOnlyDictionary<RarityTier, int> RelicRarityWeights => _relicRarityWeights;
+        public IReadOnlyDictionary<RarityTier, int> RecruitRarityWeights => _recruitRarityWeights;
+        public RarityTier? GuaranteedMinRecruitRarity => _guaranteedMinRecruitRarity;
+
+        public NodeRewardTierProfile(
+            MapNodeType nodeType,
+            int buffChoiceCount,
+            IReadOnlyDictionary<RarityTier, int> buffRarityWeights,
+            RarityTier? guaranteedMinBuffRarity,
+            int relicChoiceCount,
+            bool guaranteesRelic,
+            IReadOnlyDictionary<RarityTier, int> relicRarityWeights,
+            IReadOnlyDictionary<RarityTier, int> recruitRarityWeights,
+            RarityTier? guaranteedMinRecruitRarity = null)
+        {
+            if (buffChoiceCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(buffChoiceCount), "BuffChoiceCount cannot be negative.");
+            }
+
+            if (relicChoiceCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(relicChoiceCount), "RelicChoiceCount cannot be negative.");
+            }
+
+            if (guaranteesRelic && relicChoiceCount <= 0)
+            {
+                throw new ArgumentException("RelicChoiceCount must be positive when GuaranteesRelic is true.", nameof(relicChoiceCount));
+            }
+
+            if (guaranteedMinBuffRarity.HasValue)
+            {
+                RarityTierUtility.Validate(guaranteedMinBuffRarity.Value, nameof(guaranteedMinBuffRarity));
+            }
+
+            if (guaranteedMinRecruitRarity.HasValue)
+            {
+                RarityTierUtility.Validate(guaranteedMinRecruitRarity.Value, nameof(guaranteedMinRecruitRarity));
+            }
+
+            _nodeType = nodeType;
+            _buffChoiceCount = buffChoiceCount;
+            _buffRarityWeights = CopyAndValidateWeights(buffRarityWeights, nameof(buffRarityWeights));
+            _guaranteedMinBuffRarity = guaranteedMinBuffRarity;
+            _relicChoiceCount = relicChoiceCount;
+            _guaranteesRelic = guaranteesRelic;
+            _relicRarityWeights = CopyAndValidateWeights(relicRarityWeights, nameof(relicRarityWeights));
+            _recruitRarityWeights = CopyAndValidateWeights(recruitRarityWeights, nameof(recruitRarityWeights));
+            _guaranteedMinRecruitRarity = guaranteedMinRecruitRarity;
+        }
+
+        private static IReadOnlyDictionary<RarityTier, int> CopyAndValidateWeights(
+            IReadOnlyDictionary<RarityTier, int> weights,
+            string paramName)
+        {
+            if (weights == null)
+            {
+                throw new ArgumentNullException(paramName);
+            }
+
+            var copy = new Dictionary<RarityTier, int>(3);
+            foreach (KeyValuePair<RarityTier, int> kvp in weights)
+            {
+                RarityTierUtility.Validate(kvp.Key, paramName);
+                if (kvp.Value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(paramName, kvp.Value, $"Weight for {kvp.Key} cannot be negative.");
+                }
+
+                copy[kvp.Key] = kvp.Value;
+            }
+
+            return new ReadOnlyDictionary<RarityTier, int>(copy);
+        }
+    }
+
+    /// <summary>
+    /// 节点战斗胜利后的结构化奖励包（不可变只读）：
+    /// 包含按节点档位抽取的 Buff 候选、遗物候选/必得遗物与可选援军候选。
+    /// </summary>
+    public sealed class NodeRewardBundle
+    {
+        private readonly MapNodeType _nodeType;
+        private readonly IReadOnlyList<BuffDefinition> _buffChoices;
+        private readonly IReadOnlyList<RelicDefinition> _relicChoices;
+        private readonly RelicDefinition _guaranteedRelic;
+        private readonly UnitTemplate _recruitCandidate;
+
+        public MapNodeType NodeType => _nodeType;
+        public IReadOnlyList<BuffDefinition> BuffChoices => _buffChoices;
+        public IReadOnlyList<RelicDefinition> RelicChoices => _relicChoices;
+
+        /// <summary>Boss 节点必得遗物（无剩余未持有遗物或非必得档位时为 null）。</summary>
+        public RelicDefinition GuaranteedRelic => _guaranteedRelic;
+
+        /// <summary>可选援军候选（全员已持有或未提供角色池时为 null）。</summary>
+        public UnitTemplate RecruitCandidate => _recruitCandidate;
+
+        /// <summary>当前奖励包是否包含至少 1 件遗物（必得或候选）。</summary>
+        public bool HasRelicReward => _guaranteedRelic != null || _relicChoices.Count > 0;
+
+        public NodeRewardBundle(
+            MapNodeType nodeType,
+            IReadOnlyList<BuffDefinition> buffChoices,
+            IReadOnlyList<RelicDefinition> relicChoices = null,
+            RelicDefinition guaranteedRelic = null,
+            UnitTemplate recruitCandidate = null)
+        {
+            _nodeType = nodeType;
+            _buffChoices = buffChoices != null ? CopyList(buffChoices) : Array.Empty<BuffDefinition>();
+            _relicChoices = relicChoices != null ? CopyList(relicChoices) : Array.Empty<RelicDefinition>();
+            _guaranteedRelic = guaranteedRelic;
+            _recruitCandidate = recruitCandidate;
+        }
+
+        private static IReadOnlyList<T> CopyList<T>(IReadOnlyList<T> source)
+        {
+            if (source.Count == 0)
+            {
+                return Array.Empty<T>();
+            }
+
+            var arr = new T[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                arr[i] = source[i];
+            }
+
+            return Array.AsReadOnly(arr);
+        }
+    }
+
+    /// <summary>
+    /// 节点分档奖励解析器（零 UnityEngine 依赖）：
+    /// 按 Battle / Elite / Boss 区分 Buff 星级权重、最低星级保底、遗物奖励与援军星级权重。
+    /// </summary>
+    public sealed class RewardPoolResolver
+    {
+        private readonly RelicCatalog _relicCatalog;
+        private readonly IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> _profiles;
+
+        public RelicCatalog RelicCatalog => _relicCatalog;
+
+        public RewardPoolResolver(
+            RelicCatalog relicCatalog = null,
+            IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> customProfiles = null)
+        {
+            _relicCatalog = relicCatalog ?? RelicCatalog.Default;
+            _profiles = customProfiles != null
+                ? BuildCustomProfiles(customProfiles)
+                : CreateDefaultProfiles();
+        }
+
+        /// <summary>创建默认三档（Battle / Elite / Boss）只读奖励权重配置。</summary>
+        public static IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> CreateDefaultProfiles()
+        {
+            var map = new Dictionary<MapNodeType, NodeRewardTierProfile>
+            {
+                [MapNodeType.Battle] = new NodeRewardTierProfile(
+                    nodeType: MapNodeType.Battle,
+                    buffChoiceCount: 3,
+                    buffRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 65,
+                        [RarityTier.TwoStar] = 30,
+                        [RarityTier.ThreeStar] = 5
+                    },
+                    guaranteedMinBuffRarity: null,
+                    relicChoiceCount: 0,
+                    guaranteesRelic: false,
+                    relicRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 0,
+                        [RarityTier.TwoStar] = 100,
+                        [RarityTier.ThreeStar] = 0
+                    },
+                    recruitRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 65,
+                        [RarityTier.TwoStar] = 30,
+                        [RarityTier.ThreeStar] = 5
+                    },
+                    guaranteedMinRecruitRarity: null),
+
+                [MapNodeType.Elite] = new NodeRewardTierProfile(
+                    nodeType: MapNodeType.Elite,
+                    buffChoiceCount: 3,
+                    buffRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 20,
+                        [RarityTier.TwoStar] = 55,
+                        [RarityTier.ThreeStar] = 25
+                    },
+                    guaranteedMinBuffRarity: RarityTier.TwoStar,
+                    relicChoiceCount: 1,
+                    guaranteesRelic: false,
+                    relicRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 0,
+                        [RarityTier.TwoStar] = 70,
+                        [RarityTier.ThreeStar] = 30
+                    },
+                    recruitRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 15,
+                        [RarityTier.TwoStar] = 55,
+                        [RarityTier.ThreeStar] = 30
+                    },
+                    guaranteedMinRecruitRarity: RarityTier.TwoStar),
+
+                [MapNodeType.Boss] = new NodeRewardTierProfile(
+                    nodeType: MapNodeType.Boss,
+                    buffChoiceCount: 3,
+                    buffRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 0,
+                        [RarityTier.TwoStar] = 40,
+                        [RarityTier.ThreeStar] = 60
+                    },
+                    guaranteedMinBuffRarity: RarityTier.ThreeStar,
+                    relicChoiceCount: 1,
+                    guaranteesRelic: true,
+                    relicRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 0,
+                        [RarityTier.TwoStar] = 25,
+                        [RarityTier.ThreeStar] = 75
+                    },
+                    recruitRarityWeights: new Dictionary<RarityTier, int>
+                    {
+                        [RarityTier.OneStar] = 0,
+                        [RarityTier.TwoStar] = 35,
+                        [RarityTier.ThreeStar] = 65
+                    },
+                    guaranteedMinRecruitRarity: RarityTier.ThreeStar)
+            };
+
+            return new ReadOnlyDictionary<MapNodeType, NodeRewardTierProfile>(map);
+        }
+
+        /// <summary>获取指定节点类型对应的奖励档位配置（非战斗节点回退至 Battle 档位）。</summary>
+        public NodeRewardTierProfile GetTierProfile(MapNodeType nodeType)
+        {
+            if (_profiles.TryGetValue(nodeType, out NodeRewardTierProfile profile))
+            {
+                return profile;
+            }
+
+            return _profiles[MapNodeType.Battle];
+        }
+
+        /// <summary>
+        /// 按节点类型解析结构化奖励方案（Buff 候选 + 遗物候选/必得遗物 + 可选未持有援军），全程使用注入的 IRandomSource。
+        /// </summary>
+        public NodeRewardBundle ResolveRewards(
+            MapNodeType nodeType,
+            BuffSystem buffSystem,
+            IRandomSource random,
+            IEnumerable<string> ownedRelicIds = null,
+            IReadOnlyList<UnitTemplate> allPlayerTemplates = null,
+            IEnumerable<string> ownedUnitIds = null)
+        {
+            if (buffSystem == null)
+            {
+                throw new ArgumentNullException(nameof(buffSystem));
+            }
+
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            NodeRewardTierProfile profile = GetTierProfile(nodeType);
+
+            IReadOnlyList<BuffDefinition> buffChoices = buffSystem.RollChoicesByWeights(
+                profile.BuffChoiceCount,
+                profile.BuffRarityWeights,
+                profile.GuaranteedMinBuffRarity,
+                randomOverride: random);
+
+            IReadOnlyList<RelicDefinition> relicChoices = RollRelicChoices(profile, ownedRelicIds, random);
+            RelicDefinition guaranteedRelic = profile.GuaranteesRelic && relicChoices.Count > 0
+                ? relicChoices[0]
+                : null;
+
+            UnitTemplate recruitCandidate = allPlayerTemplates != null && allPlayerTemplates.Count > 0
+                ? RollRecruitCandidate(nodeType, allPlayerTemplates, ownedUnitIds, random)
+                : null;
+
+            return new NodeRewardBundle(
+                nodeType: profile.NodeType,
+                buffChoices: buffChoices,
+                relicChoices: relicChoices,
+                guaranteedRelic: guaranteedRelic,
+                recruitCandidate: recruitCandidate);
+        }
+
+        /// <summary>
+        /// 从尚未持有的我方角色池中按当前节点奖励档位（星级权重与可选保底）随机抽取 1 名援军。
+        /// </summary>
+        public UnitTemplate RollRecruitCandidate(
+            MapNodeType nodeType,
+            IReadOnlyList<UnitTemplate> allPlayerTemplates,
+            IEnumerable<string> ownedUnitIds,
+            IRandomSource random)
+        {
+            if (allPlayerTemplates == null)
+            {
+                throw new ArgumentNullException(nameof(allPlayerTemplates));
+            }
+
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            var ownedSet = new HashSet<string>(StringComparer.Ordinal);
+            if (ownedUnitIds != null)
+            {
+                foreach (string id in ownedUnitIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        ownedSet.Add(id.Trim());
+                    }
+                }
+            }
+
+            var unowned = new List<UnitTemplate>(allPlayerTemplates.Count);
+            for (int i = 0; i < allPlayerTemplates.Count; i++)
+            {
+                UnitTemplate candidate = allPlayerTemplates[i];
+                if (candidate != null && !ownedSet.Contains(candidate.UnitId))
+                {
+                    unowned.Add(candidate);
+                }
+            }
+
+            if (unowned.Count == 0)
+            {
+                return null;
+            }
+
+            NodeRewardTierProfile profile = GetTierProfile(nodeType);
+            List<UnitTemplate> eligible = unowned;
+
+            if (profile.GuaranteedMinRecruitRarity.HasValue)
+            {
+                var highRarity = new List<UnitTemplate>(unowned.Count);
+                for (int i = 0; i < unowned.Count; i++)
+                {
+                    if (unowned[i].Rarity >= profile.GuaranteedMinRecruitRarity.Value)
+                    {
+                        highRarity.Add(unowned[i]);
+                    }
+                }
+
+                if (highRarity.Count > 0)
+                {
+                    eligible = highRarity;
+                }
+            }
+
+            return PickOneByRarityWeights(eligible, u => u.Rarity, profile.RecruitRarityWeights, random);
+        }
+
+        private IReadOnlyList<RelicDefinition> RollRelicChoices(
+            NodeRewardTierProfile profile,
+            IEnumerable<string> ownedRelicIds,
+            IRandomSource random)
+        {
+            if (profile.RelicChoiceCount <= 0)
+            {
+                return Array.Empty<RelicDefinition>();
+            }
+
+            IReadOnlyList<RelicDefinition> unownedReadOnly = _relicCatalog.GetUnowned(ownedRelicIds);
+            if (unownedReadOnly.Count == 0)
+            {
+                return Array.Empty<RelicDefinition>();
+            }
+
+            var available = new List<RelicDefinition>(unownedReadOnly.Count);
+            for (int i = 0; i < unownedReadOnly.Count; i++)
+            {
+                available.Add(unownedReadOnly[i]);
+            }
+
+            int targetCount = Math.Min(profile.RelicChoiceCount, available.Count);
+            var picked = new RelicDefinition[targetCount];
+            for (int i = 0; i < targetCount; i++)
+            {
+                RelicDefinition chosen = PickOneByRarityWeights(
+                    available,
+                    r => r.Rarity,
+                    profile.RelicRarityWeights,
+                    random);
+                picked[i] = chosen;
+                available.Remove(chosen);
+            }
+
+            return Array.AsReadOnly(picked);
+        }
+
+        private static T PickOneByRarityWeights<T>(
+            List<T> candidates,
+            Func<T, RarityTier> raritySelector,
+            IReadOnlyDictionary<RarityTier, int> weights,
+            IRandomSource random)
+        {
+            var tiers = new List<RarityTier>(3);
+            var tierWeights = new List<int>(3);
+            int totalWeight = 0;
+
+            RarityTier[] orderedTiers = { RarityTier.OneStar, RarityTier.TwoStar, RarityTier.ThreeStar };
+            for (int t = 0; t < orderedTiers.Length; t++)
+            {
+                RarityTier tier = orderedTiers[t];
+                bool hasTierItem = false;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (raritySelector(candidates[i]) == tier)
+                    {
+                        hasTierItem = true;
+                        break;
+                    }
+                }
+
+                if (!hasTierItem)
+                {
+                    continue;
+                }
+
+                int weight = weights.TryGetValue(tier, out int configured) ? configured : 0;
+                if (weight > 0)
+                {
+                    tiers.Add(tier);
+                    tierWeights.Add(weight);
+                    totalWeight += weight;
+                }
+            }
+
+            if (totalWeight <= 0)
+            {
+                int fallbackIndex = random.NextInclusive(0, candidates.Count - 1);
+                return candidates[fallbackIndex];
+            }
+
+            int roll = random.NextInclusive(1, totalWeight);
+            int cumulative = 0;
+            RarityTier selectedTier = tiers[tiers.Count - 1];
+            for (int i = 0; i < tiers.Count; i++)
+            {
+                cumulative += tierWeights[i];
+                if (roll <= cumulative)
+                {
+                    selectedTier = tiers[i];
+                    break;
+                }
+            }
+
+            var matching = new List<T>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (raritySelector(candidates[i]) == selectedTier)
+                {
+                    matching.Add(candidates[i]);
+                }
+            }
+
+            int pickIndex = random.NextInclusive(0, matching.Count - 1);
+            return matching[pickIndex];
+        }
+
+        private static IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> BuildCustomProfiles(
+            IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> customProfiles)
+        {
+            var merged = new Dictionary<MapNodeType, NodeRewardTierProfile>();
+            IReadOnlyDictionary<MapNodeType, NodeRewardTierProfile> defaults = CreateDefaultProfiles();
+            foreach (KeyValuePair<MapNodeType, NodeRewardTierProfile> kvp in defaults)
+            {
+                merged[kvp.Key] = kvp.Value;
+            }
+
+            foreach (KeyValuePair<MapNodeType, NodeRewardTierProfile> kvp in customProfiles)
+            {
+                if (kvp.Value == null)
+                {
+                    throw new ArgumentException($"Tier profile for {kvp.Key} cannot be null.", nameof(customProfiles));
+                }
+
+                merged[kvp.Key] = kvp.Value;
+            }
+
+            return new ReadOnlyDictionary<MapNodeType, NodeRewardTierProfile>(merged);
+        }
+    }
+}

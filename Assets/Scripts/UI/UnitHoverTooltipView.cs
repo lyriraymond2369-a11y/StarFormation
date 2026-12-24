@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using StarGrid.Core;
 using StarGrid.Core.Character;
 using StarGrid.Core.Keywords;
 using TMPro;
@@ -273,6 +274,23 @@ namespace StarGrid.UI
             return KeywordTooltipCardView.IsGenericRolePassiveKeyword(definition);
         }
 
+        private static string AppendProfileRarityIfMissing(string title, CharacterProfile profile)
+        {
+            if (profile == null || string.IsNullOrWhiteSpace(title))
+            {
+                return title ?? string.Empty;
+            }
+
+            if (title.IndexOf("1星", StringComparison.Ordinal) >= 0
+                || title.IndexOf("2星", StringComparison.Ordinal) >= 0
+                || title.IndexOf("3星", StringComparison.Ordinal) >= 0)
+            {
+                return title;
+            }
+
+            return $"{title} {RarityTierUtility.FormatBracketTag(profile.Rarity)}";
+        }
+
         /// <summary>判断词条是否应自动作为角色专属侧边卡展示（仅非通用职业被动的角色专有词条）。</summary>
         public static bool ShouldShowAsAutoSideCard(KeywordDefinition definition)
         {
@@ -540,11 +558,12 @@ namespace StarGrid.UI
                 string resolvedTitle;
                 if (!string.IsNullOrWhiteSpace(title))
                 {
-                    resolvedTitle = title;
+                    resolvedTitle = AppendProfileRarityIfMissing(title, profile);
                 }
                 else if (profile != null)
                 {
-                    resolvedTitle = $"{profile.DisplayName} · {profile.Title}";
+                    string rarityTag = RarityTierUtility.FormatBracketTag(profile.Rarity);
+                    resolvedTitle = $"{profile.DisplayName} {rarityTag} · {profile.Title}";
                 }
                 else
                 {
