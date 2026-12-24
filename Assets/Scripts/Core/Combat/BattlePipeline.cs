@@ -13,12 +13,19 @@ namespace StarGrid.Core.Combat
     /// </summary>
     public sealed class BattlePipeline
     {
+        /// <summary>未注入自定义大招钩子时，开启自动大招的默认伤害倍率（150%）。</summary>
+        public const double DefaultUltimateDamageMultiplier = 1.5;
+
         private readonly IGameConfig _config;
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
         private readonly IBattleBuffHook _buffHook;
         private readonly IEffectResolver _effectResolver;
+        private readonly IRandomSource _randomSource;
+        private readonly IBattleUltimateHook _ultimateHook;
         private readonly int _totalSlots;
+
+        private bool _enableAutoUltimate;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
         private readonly List<ICharacterBase> _enemyUnits = new List<ICharacterBase>();
@@ -55,6 +62,15 @@ namespace StarGrid.Core.Combat
 
         /// <summary>本场战斗的只读可读性事件流视图（含普攻、0 伤、治疗、Buff 触发、Boss 阶段与过载、阵亡）。</summary>
         public IReadOnlyList<BattleCombatEvent> CombatEvents => _readOnlyCombatEvents;
+
+        /// <summary>是否允许在单位大招点数集满时于管线内自动触发大招结算并扣点（默认 false 以保持基线兼容）。</summary>
+        public bool EnableAutoUltimate => _enableAutoUltimate;
+
+        /// <summary>设置是否允许在管线内自动触发大招结算及扣点。</summary>
+        public void SetAutoUltimateEnabled(bool enabled)
+        {
+            _enableAutoUltimate = enabled;
+        }
 
         /// <summary>每次单位完成攻击结算并记录战报后触发。</summary>
         public event Action<BattleActionRecord> ActionExecuted;
@@ -97,6 +113,22 @@ namespace StarGrid.Core.Combat
             IDamageCalculator damageCalculator,
             IBattleBuffHook buffHook,
             IEffectResolver effectResolver)
+            : this(config, targetSelector, damageCalculator, buffHook, effectResolver, null, null, false)
+        {
+        }
+
+        /// <summary>
+        /// 构造战斗管线实例，支持注入确定性战斗随机源（用于暴击/格挡/破击判定）与大招释放钩子（T14 扩展构造）。
+        /// </summary>
+        public BattlePipeline(
+            IGameConfig config,
+            ITargetSelector targetSelector,
+            IDamageCalculator damageCalculator,
+            IBattleBuffHook buffHook,
+            IEffectResolver effectResolver,
+            IRandomSource randomSource,
+            IBattleUltimateHook ultimateHook = null,
+            bool enableAutoUltimate = false)
         {
             _config = config ?? GameConfig.Default;
 
@@ -121,6 +153,9 @@ namespace StarGrid.Core.Combat
             _damageCalculator = damageCalculator ?? new DefaultDamageCalculator();
             _buffHook = buffHook;
             _effectResolver = effectResolver;
+            _randomSource = randomSource ?? new SeededRandomSource(Guid.NewGuid().GetHashCode());
+            _ultimateHook = ultimateHook;
+            _enableAutoUltimate = enableAutoUltimate || ultimateHook != null;
             _readOnlyActionLog = new ReadOnlyCollection<BattleActionRecord>(_actionLog);
             _readOnlyCombatEvents = new ReadOnlyCollection<BattleCombatEvent>(_combatEvents);
         }
@@ -380,33 +415,55 @@ namespace StarGrid.Core.Combat
             List<string> triggerTags = null;
             int rawDamage = baseRawDamage;
 
+            bool isUltimate = false;
+            double skillMultiplier = 1.0;
+            if (_enableAutoUltimate && actor.IsUltimateReady)
+            {
+                bool shouldTrigger = _ultimateHook == null
+                    || _ultimateHook.ShouldTriggerUltimate(actor, target, _currentRound, _firstMover);
+                if (shouldTrigger && actor.TryConsumeUltimatePoints())
+                {
+                    isUltimate = true;
+                    skillMultiplier = _ultimateHook != null
+                        ? _ultimateHook.GetUltimateDamageMultiplier(actor, target, _currentRound, _firstMover)
+                        : DefaultUltimateDamageMultiplier;
+                    triggerTags = new List<string> { "大招" };
+                }
+            }
+
             if (_buffHook != null)
             {
-                triggerTags = new List<string>();
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string>();
+                }
+
                 rawDamage = _buffHook.ModifyDamage(actor, target, baseRawDamage, _currentRound, _firstMover, triggerTags);
             }
 
-            if (_effectResolver != null)
+            DamageResolutionResult baseResolution = _effectResolver != null
+                ? _effectResolver.ResolveDamage(actor, target, rawDamage, _currentRound, _firstMover)
+                : DamageResolutionResult.Passthrough(rawDamage);
+
+            DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
+                baseResolution,
+                actor,
+                target,
+                _randomSource,
+                skillMultiplier);
+
+            rawDamage = finalResolution.FinalDamage;
+
+            if (finalResolution.AppliedTags.Count > 0)
             {
-                DamageResolutionResult resolution = _effectResolver.ResolveDamage(
-                    actor,
-                    target,
-                    rawDamage,
-                    _currentRound,
-                    _firstMover);
-                rawDamage = resolution.FinalDamage;
-
-                if (resolution.AppliedTags.Count > 0)
+                if (triggerTags == null)
                 {
-                    if (triggerTags == null)
-                    {
-                        triggerTags = new List<string>(resolution.AppliedTags.Count);
-                    }
+                    triggerTags = new List<string>(finalResolution.AppliedTags.Count);
+                }
 
-                    for (int i = 0; i < resolution.AppliedTags.Count; i++)
-                    {
-                        AddUniqueTag(triggerTags, resolution.AppliedTags[i]);
-                    }
+                for (int i = 0; i < finalResolution.AppliedTags.Count; i++)
+                {
+                    AddUniqueTag(triggerTags, finalResolution.AppliedTags[i]);
                 }
             }
 
@@ -415,6 +472,12 @@ namespace StarGrid.Core.Combat
             int targetMaxHp = target.MaxHp;
             bool targetDefeated = !target.IsAlive;
             CombatEventKind eventKind = actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack;
+
+            if (!isUltimate && actor.IsAlive)
+            {
+                int ultimatePointsGain = finalResolution.IsPierced ? 2 : 1;
+                actor.GainUltimatePoints(ultimatePointsGain);
+            }
 
             var record = new BattleActionRecord(
                 _currentRound,
@@ -432,7 +495,11 @@ namespace StarGrid.Core.Combat
                 targetRemainingHp,
                 targetMaxHp,
                 targetDefeated,
-                triggerTags);
+                triggerTags,
+                finalResolution.IsCrit,
+                finalResolution.IsBlocked,
+                finalResolution.IsPierced,
+                isUltimate);
 
             _actionLog.Add(record);
 
@@ -451,7 +518,11 @@ namespace StarGrid.Core.Combat
                 finalAmount: actualDamage,
                 remainingHp: targetRemainingHp,
                 maxHp: targetMaxHp,
-                triggerTags: triggerTags));
+                triggerTags: triggerTags,
+                isCrit: finalResolution.IsCrit,
+                isBlocked: finalResolution.IsBlocked,
+                isPierced: finalResolution.IsPierced,
+                isUltimate: isUltimate));
 
             _buffHook?.OnAttackResolved(
                 actor,
@@ -461,6 +532,18 @@ namespace StarGrid.Core.Combat
                 _firstMover,
                 actualDamage,
                 EmitCombatEvent);
+
+            if (isUltimate)
+            {
+                _ultimateHook?.OnUltimateResolved(
+                    actor,
+                    target,
+                    _currentRound,
+                    turnSequenceInRound,
+                    _firstMover,
+                    actualDamage,
+                    EmitCombatEvent);
+            }
 
             if (targetDefeated)
             {

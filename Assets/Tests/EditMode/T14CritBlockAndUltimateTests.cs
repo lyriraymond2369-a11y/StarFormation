@@ -1,0 +1,555 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using StarGrid.Core;
+using StarGrid.Core.Combat;
+using StarGrid.Core.Config;
+using StarGrid.Core.Effects;
+using StarGrid.Core.Keywords;
+
+namespace StarGrid.Tests.EditMode
+{
+    /// <summary>
+    /// T14 定向验收：暴击倍率（200% / +40% / 防暴压制）、净格挡三分支（格挡/破击/不触发）、
+    /// 暴击与格挡/破击独立乘算、大招点数（+1 / 破击 +2 / 4 点与 3 点阈值及扣点）以及零值默认属性基线兼容。
+    /// </summary>
+    [TestFixture]
+    public class T14CritBlockAndUltimateTests
+    {
+        private sealed class CountingRandomSource : IRandomSource
+        {
+            private readonly Queue<int> _values;
+            public int CallCount { get; private set; }
+
+            public CountingRandomSource(params int[] values)
+            {
+                _values = new Queue<int>(values);
+            }
+
+            public int NextInclusive(int min, int max)
+            {
+                CallCount++;
+                if (_values.Count == 0)
+                {
+                    return min;
+                }
+
+                int next = _values.Dequeue();
+                if (next < min) return min;
+                if (next > max) return max;
+                return next;
+            }
+        }
+
+        private static CharacterBase CreateUnit(
+            string id,
+            RoleType role,
+            TeamSide side,
+            int slot,
+            int hp = 500,
+            int atk = 100,
+            int def = 0,
+            int spd = 10,
+            double critRate = 0.0,
+            double critResist = 0.0,
+            double blockRate = 0.0,
+            double pierceRate = 0.0,
+            double critDamageBonus = 0.0,
+            int? maxUltimatePointsOverride = null)
+        {
+            return new CharacterBase(
+                roleType: role,
+                teamSide: side,
+                slotIndex: slot,
+                randomSource: null,
+                instanceId: id,
+                maxHpOverride: hp,
+                attackOverride: atk,
+                defenseOverride: def,
+                speedOverride: spd,
+                profile: null,
+                critRate: critRate,
+                critResist: critResist,
+                blockRate: blockRate,
+                pierceRate: pierceRate,
+                critDamageBonus: critDamageBonus,
+                maxUltimatePointsOverride: maxUltimatePointsOverride);
+        }
+
+        [Test]
+        public void DefaultCritMultiplier_IsExactly200Percent()
+        {
+            Assert.AreEqual(2.0, EffectResolver.BaseCritMultiplier, 1e-12);
+            Assert.AreEqual(0.5, EffectResolver.BlockDamageMultiplier, 1e-12);
+            Assert.AreEqual(1.2, EffectResolver.PierceDamageMultiplier, 1e-12);
+
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1);
+
+            var resolver = new EffectResolver();
+            var rng = new CountingRandomSource();
+            DamageResolutionResult result = resolver.ResolveCombatDamage(attacker, defender, 100, rng);
+
+            Assert.IsTrue(result.IsCrit);
+            Assert.IsFalse(result.IsBlocked);
+            Assert.IsFalse(result.IsPierced);
+            Assert.AreEqual(2.0, result.CritMultiplier, 1e-9);
+            Assert.AreEqual(1.0, result.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(2.0, result.NetMultiplier, 1e-9);
+            Assert.AreEqual(200, result.FinalDamage);
+            Assert.AreEqual(0, rng.CallCount);
+            CollectionAssert.Contains(result.AppliedTags, "暴击");
+        }
+
+        [Test]
+        public void CritDamageBonus40Percent_RaisesCritMultiplierTo240Percent_FromStatAndKeyword()
+        {
+            // 角色自带暴伤 +40% => 200% + 40% = 240%
+            var attackerStat = CreateUnit("p_stat", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0, critDamageBonus: 0.40);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1);
+
+            var resolver = new EffectResolver();
+            DamageResolutionResult byStat = resolver.ResolveCombatDamage(attackerStat, defender, 100, new CountingRandomSource());
+
+            Assert.IsTrue(byStat.IsCrit);
+            Assert.AreEqual(2.40, byStat.CritMultiplier, 1e-9);
+            Assert.AreEqual(2.40, byStat.NetMultiplier, 1e-9);
+            Assert.AreEqual(240, byStat.FinalDamage);
+
+            // 词条「暴伤提升-40」同样把基础 200% 叠到 240%
+            var attackerKeyword = CreateUnit("p_kw", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0);
+            resolver.AddKeywordEffect(KeywordEffectIds.CritDamageUp, "p_kw", 0.40);
+            DamageResolutionResult byKeyword = resolver.ResolveCombatDamage(attackerKeyword, defender, 100, new CountingRandomSource());
+
+            Assert.IsTrue(byKeyword.IsCrit);
+            Assert.AreEqual(2.40, byKeyword.CritMultiplier, 1e-9);
+            Assert.AreEqual(240, byKeyword.FinalDamage);
+            CollectionAssert.Contains(byKeyword.AppliedTags, "暴伤提升");
+        }
+
+        [Test]
+        public void CritRateMinusCritResist_NonPositive_NeverCrits_AndConsumesNoRng()
+        {
+            var resolver = new EffectResolver();
+
+            // 相等边界：0.30 - 0.30 = 0 => 永不暴击
+            var equalAttacker = CreateUnit("p_eq", RoleType.DPS, TeamSide.Player, 1, critRate: 0.30, critDamageBonus: 0.50);
+            var equalDefender = CreateUnit("e_eq", RoleType.Tank, TeamSide.Enemy, 1, critResist: 0.30);
+            var rngEqual = new CountingRandomSource(0);
+            DamageResolutionResult equalResult = resolver.ResolveCombatDamage(equalAttacker, equalDefender, 100, rngEqual);
+
+            Assert.IsFalse(equalResult.IsCrit);
+            Assert.AreEqual(1.0, equalResult.CritMultiplier, 1e-9);
+            Assert.AreEqual(100, equalResult.FinalDamage);
+            Assert.AreEqual(0, rngEqual.CallCount);
+            CollectionAssert.DoesNotContain(equalResult.AppliedTags, "暴击");
+
+            // 防暴高于暴击：0.20 - 0.60 = -0.40 => 永不暴击，即使随机数为 0
+            var lowerAttacker = CreateUnit("p_low", RoleType.DPS, TeamSide.Player, 1, critRate: 0.20);
+            var highResistDefender = CreateUnit("e_high", RoleType.Tank, TeamSide.Enemy, 1, critResist: 0.60);
+            var rngLower = new CountingRandomSource(0);
+            DamageResolutionResult lowerResult = resolver.ResolveCombatDamage(lowerAttacker, highResistDefender, 100, rngLower);
+
+            Assert.IsFalse(lowerResult.IsCrit);
+            Assert.AreEqual(100, lowerResult.FinalDamage);
+            Assert.AreEqual(0, rngLower.CallCount);
+
+            // 100% 暴击被 100% 防暴完全抵消，也必须永不暴击
+            var fullAttacker = CreateUnit("p_full", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0);
+            var fullResistDefender = CreateUnit("e_full", RoleType.Tank, TeamSide.Enemy, 1, critResist: 1.0);
+            var rngFull = new CountingRandomSource(0);
+            DamageResolutionResult fullResult = resolver.ResolveCombatDamage(fullAttacker, fullResistDefender, 100, rngFull);
+
+            Assert.IsFalse(fullResult.IsCrit);
+            Assert.AreEqual(100, fullResult.FinalDamage);
+            Assert.AreEqual(0, rngFull.CallCount);
+        }
+
+        [Test]
+        public void NetBlockPositive_RollsBlockAtNetProbability_AndMultipliesBy050()
+        {
+            // netBlock = 0.60 - 0.10 = +0.50 => 50% 概率格挡（阈值 5000）
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, pierceRate: 0.10);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 0.60);
+            var resolver = new EffectResolver();
+
+            var rngBlock = new CountingRandomSource(4999);
+            DamageResolutionResult blocked = resolver.ResolveCombatDamage(attacker, defender, 100, rngBlock);
+            Assert.IsTrue(blocked.IsBlocked);
+            Assert.IsFalse(blocked.IsPierced);
+            Assert.IsFalse(blocked.IsCrit);
+            Assert.AreEqual(0.5, blocked.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(50, blocked.FinalDamage);
+            Assert.AreEqual(1, rngBlock.CallCount);
+            CollectionAssert.Contains(blocked.AppliedTags, "格挡");
+            CollectionAssert.DoesNotContain(blocked.AppliedTags, "破击");
+
+            var rngNoBlock = new CountingRandomSource(5000);
+            DamageResolutionResult normal = resolver.ResolveCombatDamage(attacker, defender, 100, rngNoBlock);
+            Assert.IsFalse(normal.IsBlocked);
+            Assert.IsFalse(normal.IsPierced);
+            Assert.AreEqual(1.0, normal.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(100, normal.FinalDamage);
+            Assert.AreEqual(1, rngNoBlock.CallCount);
+            CollectionAssert.DoesNotContain(normal.AppliedTags, "格挡");
+            CollectionAssert.DoesNotContain(normal.AppliedTags, "破击");
+        }
+
+        [Test]
+        public void NetBlockNegative_RollsPierceAtAbsNetProbability_AndMultipliesBy120()
+        {
+            // netBlock = 0.10 - 0.50 = -0.40 => 40% 概率破击（阈值 4000）
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, pierceRate: 0.50);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 0.10);
+            var resolver = new EffectResolver();
+
+            var rngPierce = new CountingRandomSource(3999);
+            DamageResolutionResult pierced = resolver.ResolveCombatDamage(attacker, defender, 100, rngPierce);
+            Assert.IsTrue(pierced.IsPierced);
+            Assert.IsFalse(pierced.IsBlocked);
+            Assert.IsFalse(pierced.IsCrit);
+            Assert.AreEqual(1.2, pierced.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(120, pierced.FinalDamage);
+            Assert.AreEqual(1, rngPierce.CallCount);
+            CollectionAssert.Contains(pierced.AppliedTags, "破击");
+            CollectionAssert.DoesNotContain(pierced.AppliedTags, "格挡");
+
+            var rngNoPierce = new CountingRandomSource(4000);
+            DamageResolutionResult normal = resolver.ResolveCombatDamage(attacker, defender, 100, rngNoPierce);
+            Assert.IsFalse(normal.IsBlocked);
+            Assert.IsFalse(normal.IsPierced);
+            Assert.AreEqual(1.0, normal.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(100, normal.FinalDamage);
+            Assert.AreEqual(1, rngNoPierce.CallCount);
+        }
+
+        [Test]
+        public void NetBlockZero_TriggersNeitherBlockNorPierce_AndConsumesNoRng()
+        {
+            var resolver = new EffectResolver();
+
+            // 格挡率 == 破击率 => 净格挡为 0，不触发任何分支、不消耗随机源
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, pierceRate: 0.40);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 0.40);
+            var rng = new CountingRandomSource(0);
+            DamageResolutionResult result = resolver.ResolveCombatDamage(attacker, defender, 100, rng);
+
+            Assert.IsFalse(result.IsBlocked);
+            Assert.IsFalse(result.IsPierced);
+            Assert.IsFalse(result.IsCrit);
+            Assert.AreEqual(1.0, result.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(100, result.FinalDamage);
+            Assert.AreEqual(0, rng.CallCount);
+            CollectionAssert.DoesNotContain(result.AppliedTags, "格挡");
+            CollectionAssert.DoesNotContain(result.AppliedTags, "破击");
+
+            // 双方均为 0 时同样不触发、不消耗随机源
+            var plainAttacker = CreateUnit("p2", RoleType.DPS, TeamSide.Player, 1);
+            var plainDefender = CreateUnit("e2", RoleType.Tank, TeamSide.Enemy, 1);
+            var rngPlain = new CountingRandomSource(0);
+            DamageResolutionResult plain = resolver.ResolveCombatDamage(plainAttacker, plainDefender, 100, rngPlain);
+
+            Assert.IsFalse(plain.IsBlocked);
+            Assert.IsFalse(plain.IsPierced);
+            Assert.AreEqual(100, plain.FinalDamage);
+            Assert.AreEqual(0, rngPlain.CallCount);
+        }
+
+        [Test]
+        public void CritAndBlock_AreIndependentMultipliers_240Times050Equals120()
+        {
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0, critDamageBonus: 0.40);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 1.0);
+
+            var resolver = new EffectResolver();
+            var rng = new CountingRandomSource();
+            DamageResolutionResult result = resolver.ResolveCombatDamage(attacker, defender, 100, rng);
+
+            Assert.IsTrue(result.IsCrit);
+            Assert.IsTrue(result.IsBlocked);
+            Assert.IsFalse(result.IsPierced);
+            Assert.AreEqual(2.40, result.CritMultiplier, 1e-9);
+            Assert.AreEqual(0.50, result.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(1.20, result.NetMultiplier, 1e-9);
+            Assert.AreEqual(120, result.FinalDamage);
+            Assert.AreEqual(0, rng.CallCount);
+            CollectionAssert.Contains(result.AppliedTags, "暴击");
+            CollectionAssert.Contains(result.AppliedTags, "格挡");
+            CollectionAssert.DoesNotContain(result.AppliedTags, "破击");
+        }
+
+        [Test]
+        public void CritAndPierce_AreIndependentMultipliers_240Times120Equals288()
+        {
+            var attacker = CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, critRate: 1.0, pierceRate: 1.0, critDamageBonus: 0.40);
+            var defender = CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, blockRate: 0.0);
+
+            var resolver = new EffectResolver();
+            var rng = new CountingRandomSource();
+            DamageResolutionResult result = resolver.ResolveCombatDamage(attacker, defender, 100, rng);
+
+            Assert.IsTrue(result.IsCrit);
+            Assert.IsTrue(result.IsPierced);
+            Assert.IsFalse(result.IsBlocked);
+            Assert.AreEqual(2.40, result.CritMultiplier, 1e-9);
+            Assert.AreEqual(1.20, result.BlockOrPierceMultiplier, 1e-9);
+            Assert.AreEqual(2.88, result.NetMultiplier, 1e-9);
+            Assert.AreEqual(288, result.FinalDamage);
+            Assert.AreEqual(0, rng.CallCount);
+            CollectionAssert.Contains(result.AppliedTags, "暴击");
+            CollectionAssert.Contains(result.AppliedTags, "破击");
+            CollectionAssert.DoesNotContain(result.AppliedTags, "格挡");
+        }
+
+        [Test]
+        public void CharacterBase_UltimateThresholdByRole_AndPointArithmetic()
+        {
+            // 主攻 DPS 需要 4 点
+            var dps = CreateUnit("dps", RoleType.DPS, TeamSide.Player, 1);
+            Assert.AreEqual(4, dps.MaxUltimatePoints);
+            Assert.AreEqual(1, dps.GainUltimatePoints(1));
+            Assert.AreEqual(1, dps.CurrentUltimatePoints);
+            Assert.AreEqual(2, dps.GainUltimatePoints(2));
+            Assert.AreEqual(3, dps.CurrentUltimatePoints);
+            Assert.IsFalse(dps.IsUltimateReady);
+            Assert.IsFalse(dps.TryConsumeUltimatePoints());
+            Assert.AreEqual(3, dps.CurrentUltimatePoints, "未就绪时不得扣点");
+
+            // 上限钳制：3 + 2 只能增加 1 点到 4
+            Assert.AreEqual(1, dps.GainUltimatePoints(2));
+            Assert.AreEqual(4, dps.CurrentUltimatePoints);
+            Assert.IsTrue(dps.IsUltimateReady);
+            Assert.IsTrue(dps.TryConsumeUltimatePoints());
+            Assert.AreEqual(0, dps.CurrentUltimatePoints);
+            Assert.IsFalse(dps.IsUltimateReady);
+
+            // 其余职业需要 3 点
+            foreach (RoleType role in new[] { RoleType.Tank, RoleType.Balanced, RoleType.Speedster })
+            {
+                var unit = CreateUnit("u_" + role, role, TeamSide.Player, 1);
+                Assert.AreEqual(3, unit.MaxUltimatePoints, role.ToString());
+                Assert.AreEqual(2, unit.GainUltimatePoints(2));
+                Assert.IsFalse(unit.IsUltimateReady);
+                Assert.IsFalse(unit.TryConsumeUltimatePoints());
+                Assert.AreEqual(2, unit.CurrentUltimatePoints);
+                Assert.AreEqual(1, unit.GainUltimatePoints(1));
+                Assert.IsTrue(unit.IsUltimateReady);
+                Assert.IsTrue(unit.TryConsumeUltimatePoints());
+                Assert.AreEqual(0, unit.CurrentUltimatePoints);
+            }
+        }
+
+        [Test]
+        public void BattlePipeline_NormalHit_GrantsExactlyOneUltimatePoint()
+        {
+            var player = CreateUnit("p1", RoleType.Balanced, TeamSide.Player, 1, hp: 500, atk: 50, def: 0, spd: 20);
+            var enemy = CreateUnit("e1", RoleType.Balanced, TeamSide.Enemy, 1, hp: 500, atk: 10, def: 0, spd: 10);
+
+            var pipeline = new BattlePipeline(
+                GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: false);
+            pipeline.Initialize(new[] { player }, new[] { enemy });
+
+            pipeline.StepRound();
+            Assert.AreEqual(1, player.CurrentUltimatePoints);
+            Assert.AreEqual(1, enemy.CurrentUltimatePoints);
+            Assert.IsFalse(pipeline.ActionLog[0].IsUltimate);
+            Assert.IsFalse(pipeline.ActionLog[0].IsPierced);
+            Assert.AreEqual(50, pipeline.ActionLog[0].ActualDamage);
+
+            pipeline.StepRound();
+            Assert.AreEqual(2, player.CurrentUltimatePoints);
+            Assert.AreEqual(2, enemy.CurrentUltimatePoints);
+        }
+
+        [Test]
+        public void BattlePipeline_PierceHit_GrantsTwoUltimatePointsTotal()
+        {
+            var piercer = CreateUnit(
+                "p_pierce", RoleType.Balanced, TeamSide.Player, 1,
+                hp: 500, atk: 50, def: 0, spd: 20, pierceRate: 1.0);
+            var target = CreateUnit(
+                "e_dummy", RoleType.Tank, TeamSide.Enemy, 1,
+                hp: 500, atk: 10, def: 0, spd: 10, blockRate: 0.0);
+
+            var pipeline = new BattlePipeline(
+                GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: false);
+            pipeline.Initialize(new[] { piercer }, new[] { target });
+            pipeline.StepRound();
+
+            BattleActionRecord hit = pipeline.ActionLog[0];
+            Assert.IsTrue(hit.IsPierced);
+            Assert.AreEqual(60, hit.ActualDamage); // 50 * 1.2
+            Assert.AreEqual(2, piercer.CurrentUltimatePoints, "破击命中应获得 2 点（普攻 1 + 破击额外 1）");
+            Assert.IsFalse(piercer.IsUltimateReady, "3 点大招职业仅 2 点不应就绪");
+        }
+
+        [Test]
+        public void BattlePipeline_DpsUltimate_RequiresFourPoints_ConsumesAllPoints_AndBlocksUltGain()
+        {
+            var dps = CreateUnit("p_dps", RoleType.DPS, TeamSide.Player, 1, hp: 500, atk: 10, def: 0, spd: 20);
+            var enemy = CreateUnit(
+                "e_dummy", RoleType.DPS, TeamSide.Enemy, 1,
+                hp: 500, atk: 1, def: 0, spd: 5, maxUltimatePointsOverride: 99);
+
+            var pipeline = new BattlePipeline(
+                GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: true);
+            pipeline.Initialize(new[] { dps }, new[] { enemy });
+
+            // 第 1~4 回合：每次普攻 +1，第 3 回合 3 点仍不能放大招，第 4 回合普攻后刚满 4 点
+            for (int round = 1; round <= 4; round++)
+            {
+                pipeline.StepRound();
+                Assert.AreEqual(round, dps.CurrentUltimatePoints, $"Round {round} points");
+                Assert.AreEqual(round < 4, !dps.IsUltimateReady, $"Round {round} ready state");
+                Assert.IsFalse(pipeline.ActionLog[(round - 1) * 2].IsUltimate, $"Round {round} should be normal attack");
+                Assert.AreEqual(10, pipeline.ActionLog[(round - 1) * 2].ActualDamage);
+            }
+
+            Assert.IsTrue(dps.IsUltimateReady);
+
+            // 第 5 回合：消耗全部 4 点释放大招（10 * 1.5 = 15），本次出手不再获得点数
+            pipeline.StepRound();
+            BattleActionRecord ultRecord = pipeline.ActionLog[8];
+            Assert.IsTrue(ultRecord.IsUltimate);
+            Assert.AreEqual(15, ultRecord.ActualDamage);
+            CollectionAssert.Contains(ultRecord.TriggerTags, "大招");
+            Assert.AreEqual(0, dps.CurrentUltimatePoints, "释放大招后点数应精确清零");
+            Assert.IsFalse(dps.IsUltimateReady);
+            Assert.AreEqual(0, dps.GainUltimatePoints(0));
+
+            // 第 6 回合：恢复普攻，命中后 +1
+            pipeline.StepRound();
+            BattleActionRecord nextRecord = pipeline.ActionLog[10];
+            Assert.IsFalse(nextRecord.IsUltimate);
+            Assert.AreEqual(10, nextRecord.ActualDamage);
+            Assert.AreEqual(1, dps.CurrentUltimatePoints);
+        }
+
+        [TestCase(RoleType.Tank)]
+        [TestCase(RoleType.Balanced)]
+        [TestCase(RoleType.Speedster)]
+        public void BattlePipeline_NonDpsUltimate_RequiresThreePoints_AndConsumesAllPoints(RoleType role)
+        {
+            var unit = CreateUnit("p_non_dps", role, TeamSide.Player, 1, hp: 500, atk: 10, def: 0, spd: 20);
+            var enemy = CreateUnit(
+                "e_dummy", RoleType.Tank, TeamSide.Enemy, 1,
+                hp: 500, atk: 1, def: 0, spd: 5, maxUltimatePointsOverride: 99);
+
+            var pipeline = new BattlePipeline(
+                GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: true);
+            pipeline.Initialize(new[] { unit }, new[] { enemy });
+
+            // 第 1~3 回合：普攻各 +1，第 2 回合未就绪，第 3 回合刚满 3 点
+            for (int round = 1; round <= 3; round++)
+            {
+                pipeline.StepRound();
+                Assert.AreEqual(round, unit.CurrentUltimatePoints, $"{role} Round {round} points");
+                Assert.AreEqual(round < 3, !unit.IsUltimateReady, $"{role} Round {round} ready state");
+                Assert.IsFalse(pipeline.ActionLog[(round - 1) * 2].IsUltimate);
+                Assert.AreEqual(10, pipeline.ActionLog[(round - 1) * 2].ActualDamage);
+            }
+
+            Assert.IsTrue(unit.IsUltimateReady);
+
+            // 第 4 回合：3 点扣光并释放大招
+            pipeline.StepRound();
+            BattleActionRecord ultRecord = pipeline.ActionLog[6];
+            Assert.IsTrue(ultRecord.IsUltimate);
+            Assert.AreEqual(15, ultRecord.ActualDamage);
+            CollectionAssert.Contains(ultRecord.TriggerTags, "大招");
+            Assert.AreEqual(0, unit.CurrentUltimatePoints, $"{role} 释放大招后点数应精确清零");
+            Assert.IsFalse(unit.IsUltimateReady);
+
+            // 第 5 回合：恢复普攻 +1
+            pipeline.StepRound();
+            Assert.IsFalse(pipeline.ActionLog[8].IsUltimate);
+            Assert.AreEqual(1, unit.CurrentUltimatePoints);
+        }
+
+        [Test]
+        public void BattlePipeline_AllZeroNewAttributes_MatchesLegacyBaselineBitForBit()
+        {
+            CharacterBase[] CreateTeam()
+            {
+                return new[]
+                {
+                    CreateUnit("p1", RoleType.DPS, TeamSide.Player, 1, hp: 300, atk: 50, def: 5, spd: 20),
+                    CreateUnit("p2", RoleType.Balanced, TeamSide.Player, 2, hp: 250, atk: 30, def: 8, spd: 12),
+                    CreateUnit("e1", RoleType.Tank, TeamSide.Enemy, 1, hp: 320, atk: 40, def: 6, spd: 15),
+                    CreateUnit("e2", RoleType.Speedster, TeamSide.Enemy, 2, hp: 220, atk: 25, def: 4, spd: 8)
+                };
+            }
+
+            CharacterBase[] legacyUnits = CreateTeam();
+            var legacyPipeline = new BattlePipeline();
+            legacyPipeline.Initialize(new[] { legacyUnits[0], legacyUnits[1] }, new[] { legacyUnits[2], legacyUnits[3] });
+            BattleResult legacyResult = legacyPipeline.RunToEnd();
+
+            CharacterBase[] newUnits = CreateTeam();
+            var rng = new CountingRandomSource(0, 0, 0, 0, 0, 0, 0, 0);
+            var newPipeline = new BattlePipeline(
+                GameConfig.Default, null, null, null, null, rng, null, enableAutoUltimate: false);
+            newPipeline.Initialize(new[] { newUnits[0], newUnits[1] }, new[] { newUnits[2], newUnits[3] });
+            BattleResult newResult = newPipeline.RunToEnd();
+
+            Assert.AreEqual(0, rng.CallCount, "所有新属性为 0 时不应消耗任何随机判定");
+            Assert.AreEqual(legacyResult.Outcome, newResult.Outcome);
+            Assert.AreEqual(legacyResult.FirstMover, newResult.FirstMover);
+            Assert.AreEqual(legacyResult.TotalRounds, newResult.TotalRounds);
+            Assert.AreEqual(legacyResult.PlayerTurns, newResult.PlayerTurns);
+            Assert.AreEqual(legacyResult.EnemyTurns, newResult.EnemyTurns);
+            Assert.AreEqual(legacyResult.ActionLog.Count, newResult.ActionLog.Count);
+            Assert.AreEqual(legacyResult.CombatEvents.Count, newResult.CombatEvents.Count);
+
+            for (int i = 0; i < legacyUnits.Length; i++)
+            {
+                Assert.AreEqual(legacyUnits[i].CurrentHp, newUnits[i].CurrentHp, $"Unit {i} HP");
+                Assert.AreEqual(legacyUnits[i].CurrentUltimatePoints, newUnits[i].CurrentUltimatePoints, $"Unit {i} ult points");
+            }
+
+            for (int i = 0; i < legacyResult.ActionLog.Count; i++)
+            {
+                BattleActionRecord a = legacyResult.ActionLog[i];
+                BattleActionRecord b = newResult.ActionLog[i];
+                Assert.AreEqual(a.RoundIndex, b.RoundIndex);
+                Assert.AreEqual(a.TurnSequenceInRound, b.TurnSequenceInRound);
+                Assert.AreEqual(a.FirstMover, b.FirstMover);
+                Assert.AreEqual(a.ActorTeam, b.ActorTeam);
+                Assert.AreEqual(a.ActorId, b.ActorId);
+                Assert.AreEqual(a.ActorSlot, b.ActorSlot);
+                Assert.AreEqual(a.TargetSide, b.TargetSide);
+                Assert.AreEqual(a.TargetId, b.TargetId);
+                Assert.AreEqual(a.TargetSlot, b.TargetSlot);
+                Assert.AreEqual(a.EventKind, b.EventKind);
+                Assert.AreEqual(a.RawDamage, b.RawDamage);
+                Assert.AreEqual(a.ActualDamage, b.ActualDamage);
+                Assert.AreEqual(a.TargetRemainingHp, b.TargetRemainingHp);
+                Assert.AreEqual(a.TargetMaxHp, b.TargetMaxHp);
+                Assert.AreEqual(a.TargetDefeated, b.TargetDefeated);
+                CollectionAssert.AreEqual(a.TriggerTags, b.TriggerTags);
+
+                Assert.IsFalse(b.IsCrit);
+                Assert.IsFalse(b.IsBlocked);
+                Assert.IsFalse(b.IsPierced);
+                Assert.IsFalse(b.IsUltimate);
+            }
+
+            for (int i = 0; i < legacyResult.CombatEvents.Count; i++)
+            {
+                BattleCombatEvent a = legacyResult.CombatEvents[i];
+                BattleCombatEvent b = newResult.CombatEvents[i];
+                Assert.AreEqual(a.EventKind, b.EventKind);
+                Assert.AreEqual(a.AttackerId, b.AttackerId);
+                Assert.AreEqual(a.TargetId, b.TargetId);
+                Assert.AreEqual(a.RawAmount, b.RawAmount);
+                Assert.AreEqual(a.FinalAmount, b.FinalAmount);
+                Assert.AreEqual(a.RemainingHp, b.RemainingHp);
+                CollectionAssert.AreEqual(a.TriggerTags, b.TriggerTags);
+                Assert.IsFalse(b.IsCrit);
+                Assert.IsFalse(b.IsBlocked);
+                Assert.IsFalse(b.IsPierced);
+                Assert.IsFalse(b.IsUltimate);
+            }
+        }
+    }
+}

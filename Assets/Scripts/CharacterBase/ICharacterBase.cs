@@ -29,6 +29,39 @@ namespace StarGrid.Core
         /// <summary>站位是否已锁定（战斗期锁定后不可修改 SlotIndex）。</summary>
         bool IsSlotLocked { get; }
 
+        /// <summary>暴击率（小数形式，如 0.25 表示 25%，默认 0）。</summary>
+        double CritRate => 0.0;
+
+        /// <summary>防暴率/抗暴击率（小数形式，默认 0）。</summary>
+        double CritResist => 0.0;
+
+        /// <summary>格挡率（小数形式，默认 0）。</summary>
+        double BlockRate => 0.0;
+
+        /// <summary>破击率（小数形式，默认 0）。</summary>
+        double PierceRate => 0.0;
+
+        /// <summary>暴击伤害加成（小数形式，直接加在 200% 基础暴击倍率上，默认 0）。</summary>
+        double CritDamageBonus => 0.0;
+
+        /// <summary>当前累计大招点数（运行时状态，默认 0）。</summary>
+        int CurrentUltimatePoints => 0;
+
+        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 4，其余职业默认 3）。</summary>
+        int MaxUltimatePoints => RoleType == RoleType.DPS ? 4 : 3;
+
+        /// <summary>大招是否已积满就绪。</summary>
+        bool IsUltimateReady => MaxUltimatePoints > 0 && CurrentUltimatePoints >= MaxUltimatePoints;
+
+        /// <summary>增加大招点数（上限钳制至 MaxUltimatePoints），返回实际增加的点数。</summary>
+        int GainUltimatePoints(int amount) => 0;
+
+        /// <summary>尝试消耗全部大招点数以释放大招；若尚未就绪则返回 false 且不扣点。</summary>
+        bool TryConsumeUltimatePoints() => false;
+
+        /// <summary>重置大招点数为 0。</summary>
+        void ResetUltimatePoints() { }
+
         /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
         event Action<ICharacterBase, int, int> HpChanged;
 

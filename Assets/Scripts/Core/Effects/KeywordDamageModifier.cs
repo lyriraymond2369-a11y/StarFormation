@@ -18,7 +18,10 @@ namespace StarGrid.Core.Effects
         DamageTakenUp = 2,
 
         /// <summary>kw_dmg_taken_down：降低受击方受到的伤害百分比。</summary>
-        DamageTakenDown = 3
+        DamageTakenDown = 3,
+
+        /// <summary>kw_crit_dmg_up：直接叠加在 200% 基础暴击倍率上的暴击伤害加成。</summary>
+        CritDamageUp = 4
     }
 
     /// <summary>
@@ -223,6 +226,9 @@ namespace StarGrid.Core.Effects
                 case KeywordDamageModifierKind.DamageTakenDown:
                     context.AddDamageTakenDownPercent(contribution, _displayName);
                     break;
+                case KeywordDamageModifierKind.CritDamageUp:
+                    context.AddCritDamageBonusPercent(contribution, _displayName);
+                    break;
             }
         }
 
@@ -248,6 +254,12 @@ namespace StarGrid.Core.Effects
         public static KeywordDamageModifier DamageTakenDown(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
         {
             return new KeywordDamageModifier(KeywordDamageModifierKind.DamageTakenDown, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「暴伤提升」(kw_crit_dmg_up) 修饰器。</summary>
+        public static KeywordDamageModifier CritDamageUp(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.CritDamageUp, unitInstanceId, percentPerStack, stacks, priority);
         }
 
         /// <summary>按词条 ID（kw_dmg_up / kw_dmg_down / kw_dmg_taken_up / kw_dmg_taken_down）创建单体修饰器。</summary>
@@ -295,6 +307,9 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.DamageTakenDown:
                     kind = KeywordDamageModifierKind.DamageTakenDown;
                     return true;
+                case KeywordEffectIds.CritDamageUp:
+                    kind = KeywordDamageModifierKind.CritDamageUp;
+                    return true;
                 default:
                     kind = default;
                     return false;
@@ -314,6 +329,8 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.DamageTakenUp;
                 case KeywordDamageModifierKind.DamageTakenDown:
                     return KeywordEffectIds.DamageTakenDown;
+                case KeywordDamageModifierKind.CritDamageUp:
+                    return KeywordEffectIds.CritDamageUp;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
@@ -322,7 +339,8 @@ namespace StarGrid.Core.Effects
         private static bool IsOutgoingKind(KeywordDamageModifierKind kind)
         {
             return kind == KeywordDamageModifierKind.DamageUp
-                || kind == KeywordDamageModifierKind.DamageDown;
+                || kind == KeywordDamageModifierKind.DamageDown
+                || kind == KeywordDamageModifierKind.CritDamageUp;
         }
 
         private static string ResolveDisplayName(string keywordId, KeywordDamageModifierKind kind, KeywordCatalog catalog)
@@ -342,6 +360,8 @@ namespace StarGrid.Core.Effects
                     return "受伤提升";
                 case KeywordDamageModifierKind.DamageTakenDown:
                     return "受伤降低";
+                case KeywordDamageModifierKind.CritDamageUp:
+                    return "暴伤提升";
                 default:
                     return keywordId;
             }

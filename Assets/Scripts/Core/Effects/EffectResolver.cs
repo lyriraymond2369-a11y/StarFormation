@@ -12,6 +12,18 @@ namespace StarGrid.Core.Effects
     /// </summary>
     public sealed class EffectResolver : IEffectResolver
     {
+        /// <summary>基础暴击倍率（200%）。</summary>
+        public const double BaseCritMultiplier = 2.0;
+
+        /// <summary>格挡减伤倍率（× 0.5）。</summary>
+        public const double BlockDamageMultiplier = 0.5;
+
+        /// <summary>破击增伤倍率（× 1.2）。</summary>
+        public const double PierceDamageMultiplier = 1.2;
+
+        /// <summary>确定性概率判定刻度（万分位，0.01% 精度）。</summary>
+        public const int ProbabilityResolution = 10000;
+
         private readonly List<ModifierEntry> _entries = new List<ModifierEntry>();
         private long _nextSequence;
 
@@ -199,7 +211,177 @@ namespace StarGrid.Core.Effects
                 incomingBonusPercent: context.IncomingBonusPercent,
                 incomingReductionPercent: context.IncomingReductionPercent,
                 hasModifiersApplied: true,
-                appliedTags: context.AppliedTags);
+                appliedTags: context.AppliedTags,
+                critDamageBonusPercent: context.CritDamageBonusPercent);
+        }
+
+        /// <summary>
+        /// 完整战斗伤害结算：先叠加 T13 4 项乘区与暴伤提升词条，再使用可注入随机源独立执行暴击与格挡/破击判定。
+        /// </summary>
+        public DamageResolutionResult ResolveCombatDamage(
+            ICharacterBase attacker,
+            ICharacterBase defender,
+            int baseDamage,
+            IRandomSource randomSource,
+            int roundIndex = 0,
+            TeamSide firstMover = TeamSide.Player,
+            double skillMultiplier = 1.0)
+        {
+            DamageResolutionResult modifierResult = ResolveDamage(attacker, defender, baseDamage, roundIndex, firstMover);
+            return ApplyCombatRolls(modifierResult, attacker, defender, randomSource, skillMultiplier);
+        }
+
+        /// <summary>
+        /// 在既有乘区解析结果之上独立执行暴击与格挡/破击判定并计算最终伤害。
+        /// 当所有概率均为 0 且 skillMultiplier == 1.0 时不消耗随机源，结果与原乘区结算 100% 一致。
+        /// </summary>
+        public static DamageResolutionResult ApplyCombatRolls(
+            DamageResolutionResult modifierResult,
+            ICharacterBase attacker,
+            ICharacterBase defender,
+            IRandomSource randomSource,
+            double skillMultiplier = 1.0)
+        {
+            if (modifierResult == null)
+            {
+                throw new ArgumentNullException(nameof(modifierResult));
+            }
+
+            if (attacker == null)
+            {
+                throw new ArgumentNullException(nameof(attacker));
+            }
+
+            if (defender == null)
+            {
+                throw new ArgumentNullException(nameof(defender));
+            }
+
+            if (double.IsNaN(skillMultiplier) || double.IsInfinity(skillMultiplier) || skillMultiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(skillMultiplier),
+                    skillMultiplier,
+                    "SkillMultiplier must be a non-negative finite number.");
+            }
+
+            double critChance = Math.Max(0.0, attacker.CritRate - defender.CritResist);
+            bool isCrit = RollProbability(critChance, randomSource);
+
+            double netBlock = defender.BlockRate - attacker.PierceRate;
+            bool isBlocked = false;
+            bool isPierced = false;
+            if (netBlock > 0.0)
+            {
+                isBlocked = RollProbability(netBlock, randomSource);
+            }
+            else if (netBlock < 0.0)
+            {
+                isPierced = RollProbability(Math.Abs(netBlock), randomSource);
+            }
+
+            bool isDefaultSkill = Math.Abs(skillMultiplier - 1.0) < 1e-12;
+            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill)
+            {
+                return modifierResult;
+            }
+
+            double critMult = isCrit
+                ? Math.Max(DamageModifierContext.MinMultiplier, BaseCritMultiplier + attacker.CritDamageBonus + modifierResult.CritDamageBonusPercent)
+                : 1.0;
+
+            double blockOrPierceMult = isBlocked
+                ? BlockDamageMultiplier
+                : (isPierced ? PierceDamageMultiplier : 1.0);
+
+            double totalMultiplier = Math.Max(
+                DamageModifierContext.MinMultiplier,
+                modifierResult.NetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
+
+            int finalDamage = ComputeFinalDamage(modifierResult.BaseDamage, totalMultiplier);
+
+            var tags = new List<string>(modifierResult.AppliedTags.Count + 3);
+            for (int i = 0; i < modifierResult.AppliedTags.Count; i++)
+            {
+                AddUniqueTag(tags, modifierResult.AppliedTags[i]);
+            }
+
+            if (isCrit)
+            {
+                AddUniqueTag(tags, "暴击");
+            }
+
+            if (isBlocked)
+            {
+                AddUniqueTag(tags, "格挡");
+            }
+            else if (isPierced)
+            {
+                AddUniqueTag(tags, "破击");
+            }
+
+            return new DamageResolutionResult(
+                baseDamage: modifierResult.BaseDamage,
+                finalDamage: finalDamage,
+                outgoingMultiplier: modifierResult.OutgoingMultiplier,
+                incomingMultiplier: modifierResult.IncomingMultiplier,
+                netMultiplier: totalMultiplier,
+                outgoingBonusPercent: modifierResult.OutgoingBonusPercent,
+                outgoingReductionPercent: modifierResult.OutgoingReductionPercent,
+                incomingBonusPercent: modifierResult.IncomingBonusPercent,
+                incomingReductionPercent: modifierResult.IncomingReductionPercent,
+                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill,
+                appliedTags: tags,
+                critDamageBonusPercent: modifierResult.CritDamageBonusPercent,
+                isCrit: isCrit,
+                isBlocked: isBlocked,
+                isPierced: isPierced,
+                critMultiplier: critMult,
+                blockOrPierceMultiplier: blockOrPierceMult);
+        }
+
+        /// <summary>
+        /// 使用可注入确定性随机源执行 [0, 1] 概率判定（<=0 恒为 false，>=1 恒为 true，均不消耗随机源）。
+        /// </summary>
+        public static bool RollProbability(double probability, IRandomSource randomSource)
+        {
+            if (double.IsNaN(probability) || probability <= 0.0)
+            {
+                return false;
+            }
+
+            if (probability >= 1.0)
+            {
+                return true;
+            }
+
+            if (randomSource == null)
+            {
+                throw new ArgumentNullException(
+                    nameof(randomSource),
+                    "IRandomSource is required when rolling a probability strictly between 0 and 1.");
+            }
+
+            int roll = randomSource.NextInclusive(0, ProbabilityResolution - 1);
+            return roll < probability * ProbabilityResolution;
+        }
+
+        private static void AddUniqueTag(List<string> tags, string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                return;
+            }
+
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(tags[i], tag))
+                {
+                    return;
+                }
+            }
+
+            tags.Add(tag);
         }
 
         private static int ComputeFinalDamage(int safeBase, double netMultiplier)

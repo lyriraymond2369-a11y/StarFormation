@@ -45,7 +45,8 @@ namespace StarGrid.Tests.EditMode
             "kw_dmg_up",
             "kw_dmg_down",
             "kw_dmg_taken_up",
-            "kw_dmg_taken_down"
+            "kw_dmg_taken_down",
+            "kw_crit_dmg_up"
         };
 
         private static readonly string[] ExpectedKeywordDisplayNames =
@@ -53,15 +54,12 @@ namespace StarGrid.Tests.EditMode
             "伤害提升",
             "伤害降低",
             "受伤提升",
-            "受伤降低"
+            "受伤降低",
+            "暴伤提升"
         };
 
         private static readonly string[] ForbiddenLegacyTerms =
         {
-            "暴击",
-            "暴伤",
-            "格挡",
-            "破击",
             "固伤",
             "无视防御",
             "灵盾",
@@ -519,9 +517,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(4, catalog.Count);
-            Assert.AreEqual(4, catalog.All.Count);
-            Assert.AreEqual(4, KeywordCatalog.Default.Count);
+            Assert.AreEqual(5, catalog.Count);
+            Assert.AreEqual(5, catalog.All.Count);
+            Assert.AreEqual(5, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -564,6 +562,9 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("受伤提升-80", takenUp.ShortDescription);
             Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_down", out KeywordDefinition takenDown));
             StringAssert.Contains("受伤降低-30", takenDown.ShortDescription);
+            Assert.IsTrue(catalog.TryGetById("kw_crit_dmg_up", out KeywordDefinition critDmgUp));
+            StringAssert.Contains("暴伤提升-50", critDmgUp.ShortDescription);
+            StringAssert.Contains("200%", critDmgUp.ShortDescription);
 
             Assert.AreEqual("攻击", KeywordCatalog.FormatCategoryName(KeywordCategory.Attack));
             Assert.AreEqual("防御", KeywordCatalog.FormatCategoryName(KeywordCategory.Defense));

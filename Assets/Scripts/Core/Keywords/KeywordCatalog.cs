@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// 只读词条精确目录：聚焦 4 项核心基础数值词条（伤害提升 / 伤害降低 / 受伤提升 / 受伤降低）。
+    /// 只读词条精确目录：聚焦核心基础数值词条（伤害提升 / 伤害降低 / 受伤提升 / 受伤降低 / 暴伤提升）。
     /// </summary>
     public sealed class KeywordCatalog
     {
@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心基础数值词条）。</summary>
+        /// <summary>创建默认只读词条目录（5 项核心基础数值词条）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -157,6 +157,13 @@ namespace StarGrid.Core.Keywords
                     displayName: "受伤降低",
                     category: KeywordCategory.Defense,
                     shortDescription: "受到的伤害降低对应百分比（如 受伤降低-30 代表受到的伤害降低 30%）。",
+                    isStackable: true),
+
+                new KeywordDefinition(
+                    id: "kw_crit_dmg_up",
+                    displayName: "暴伤提升",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "触发暴击时的伤害倍率直接叠加对应百分比（基础暴击倍率为 200%，如 暴伤提升-50 代表暴击倍率提升至 250%）。",
                     isStackable: true)
             };
 

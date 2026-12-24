@@ -52,6 +52,10 @@ namespace StarGrid.Core.Combat
         public IReadOnlyList<string> TriggerTags { get; }
         public int OverloadStacks { get; }
         public string DetailText { get; }
+        public bool IsCrit { get; }
+        public bool IsBlocked { get; }
+        public bool IsPierced { get; }
+        public bool IsUltimate { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -70,7 +74,11 @@ namespace StarGrid.Core.Combat
             int maxHp,
             IReadOnlyList<string> triggerTags = null,
             int overloadStacks = 0,
-            string detailText = "")
+            string detailText = "",
+            bool isCrit = false,
+            bool isBlocked = false,
+            bool isPierced = false,
+            bool isUltimate = false)
         {
             RoundIndex = roundIndex;
             TurnIndex = turnIndex;
@@ -89,6 +97,10 @@ namespace StarGrid.Core.Combat
             TriggerTags = CopyTags(triggerTags);
             OverloadStacks = overloadStacks;
             DetailText = detailText ?? string.Empty;
+            IsCrit = isCrit;
+            IsBlocked = isBlocked;
+            IsPierced = isPierced;
+            IsUltimate = isUltimate;
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)
@@ -134,6 +146,10 @@ namespace StarGrid.Core.Combat
         public int TargetMaxHp { get; }
         public bool TargetDefeated { get; }
         public IReadOnlyList<string> TriggerTags { get; }
+        public bool IsCrit { get; }
+        public bool IsBlocked { get; }
+        public bool IsPierced { get; }
+        public bool IsUltimate { get; }
 
         /// <summary>
         /// T04 向后兼容 11 参构造函数。
@@ -166,12 +182,16 @@ namespace StarGrid.Core.Combat
                 targetRemainingHp,
                 targetRemainingHp + Math.Max(0, actualDamage),
                 targetDefeated,
-                null)
+                null,
+                false,
+                false,
+                false,
+                false)
         {
         }
 
         /// <summary>
-        /// T08 完整可读性字段构造函数。
+        /// T08 向后兼容 16 参构造函数。
         /// </summary>
         public BattleActionRecord(
             int roundIndex,
@@ -190,6 +210,54 @@ namespace StarGrid.Core.Combat
             int targetMaxHp,
             bool targetDefeated,
             IReadOnlyList<string> triggerTags)
+            : this(
+                roundIndex,
+                turnSequenceInRound,
+                firstMover,
+                actorTeam,
+                actorId,
+                actorSlot,
+                targetSide,
+                targetId,
+                targetSlot,
+                eventKind,
+                rawDamage,
+                actualDamage,
+                targetRemainingHp,
+                targetMaxHp,
+                targetDefeated,
+                triggerTags,
+                false,
+                false,
+                false,
+                false)
+        {
+        }
+
+        /// <summary>
+        /// T14 完整战斗行动记录构造函数（含暴击 / 格挡 / 破击 / 大招判定结果）。
+        /// </summary>
+        public BattleActionRecord(
+            int roundIndex,
+            int turnSequenceInRound,
+            TeamSide firstMover,
+            TeamSide actorTeam,
+            string actorId,
+            int actorSlot,
+            TeamSide targetSide,
+            string targetId,
+            int targetSlot,
+            CombatEventKind eventKind,
+            int rawDamage,
+            int actualDamage,
+            int targetRemainingHp,
+            int targetMaxHp,
+            bool targetDefeated,
+            IReadOnlyList<string> triggerTags,
+            bool isCrit,
+            bool isBlocked,
+            bool isPierced,
+            bool isUltimate = false)
         {
             RoundIndex = roundIndex;
             TurnSequenceInRound = turnSequenceInRound;
@@ -206,6 +274,10 @@ namespace StarGrid.Core.Combat
             TargetRemainingHp = targetRemainingHp;
             TargetMaxHp = targetMaxHp;
             TargetDefeated = targetDefeated;
+            IsCrit = isCrit;
+            IsBlocked = isBlocked;
+            IsPierced = isPierced;
+            IsUltimate = isUltimate;
 
             if (triggerTags == null || triggerTags.Count == 0)
             {
@@ -277,6 +349,72 @@ namespace StarGrid.Core.Combat
                 ? new List<BattleCombatEvent>(combatEvents)
                 : new List<BattleCombatEvent>();
             CombatEvents = new ReadOnlyCollection<BattleCombatEvent>(eventSnapshot);
+        }
+    }
+
+    /// <summary>
+    /// 大招释放钩子契约：允许外部定制大招触发时机、伤害倍率与释放后附加效果。
+    /// </summary>
+    public interface IBattleUltimateHook
+    {
+        /// <summary>当单位大招点数已满（IsUltimateReady）时，判定本次出手是否立即释放大招。</summary>
+        bool ShouldTriggerUltimate(ICharacterBase actor, ICharacterBase target, int roundIndex, TeamSide firstMover);
+
+        /// <summary>返回本次大招的伤害倍率（如 1.5 表示 150%）。</summary>
+        double GetUltimateDamageMultiplier(ICharacterBase actor, ICharacterBase target, int roundIndex, TeamSide firstMover);
+
+        /// <summary>大招伤害结算完成后的回调，可用于附加 Buff、治疗或事件记录。</summary>
+        void OnUltimateResolved(
+            ICharacterBase actor,
+            ICharacterBase target,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            int actualDamage,
+            Action<BattleCombatEvent> emitEvent);
+    }
+
+    /// <summary>
+    /// 默认大招释放钩子实现：满点即放，默认 150% 伤害倍率。
+    /// </summary>
+    public sealed class DefaultBattleUltimateHook : IBattleUltimateHook
+    {
+        private readonly double _damageMultiplier;
+
+        public double DamageMultiplier => _damageMultiplier;
+
+        public DefaultBattleUltimateHook(double damageMultiplier = 1.5)
+        {
+            if (double.IsNaN(damageMultiplier) || double.IsInfinity(damageMultiplier) || damageMultiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(damageMultiplier),
+                    damageMultiplier,
+                    "Ultimate damage multiplier must be a non-negative finite number.");
+            }
+
+            _damageMultiplier = damageMultiplier;
+        }
+
+        public bool ShouldTriggerUltimate(ICharacterBase actor, ICharacterBase target, int roundIndex, TeamSide firstMover)
+        {
+            return actor != null && actor.IsUltimateReady;
+        }
+
+        public double GetUltimateDamageMultiplier(ICharacterBase actor, ICharacterBase target, int roundIndex, TeamSide firstMover)
+        {
+            return _damageMultiplier;
+        }
+
+        public void OnUltimateResolved(
+            ICharacterBase actor,
+            ICharacterBase target,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            int actualDamage,
+            Action<BattleCombatEvent> emitEvent)
+        {
         }
     }
 }

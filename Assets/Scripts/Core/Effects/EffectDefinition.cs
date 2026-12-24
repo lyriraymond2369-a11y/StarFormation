@@ -20,6 +20,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>受伤降低：降低受击方受到的伤害百分比，支持叠层累加。</summary>
         public const string DamageTakenDown = "kw_dmg_taken_down";
+
+        /// <summary>暴伤提升：直接叠加在 200% 基础暴击倍率上的暴击伤害加成，支持叠层累加。</summary>
+        public const string CritDamageUp = "kw_crit_dmg_up";
     }
 
     /// <summary>

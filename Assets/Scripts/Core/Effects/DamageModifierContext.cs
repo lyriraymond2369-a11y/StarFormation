@@ -26,6 +26,7 @@ namespace StarGrid.Core.Effects
         private double _outgoingReductionPercent;
         private double _incomingBonusPercent;
         private double _incomingReductionPercent;
+        private double _critDamageBonusPercent;
         private bool _hasAnyModifierApplied;
 
         /// <summary>攻击方单位。</summary>
@@ -54,6 +55,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>受击方累计「受伤降低」百分比总和（如 0.30 表示 -30%）。</summary>
         public double IncomingReductionPercent => _incomingReductionPercent;
+
+        /// <summary>攻击方累计「暴伤提升」百分比总和（直接叠加在 200% 基础暴击倍率上，如 0.50 表示 +50%）。</summary>
+        public double CritDamageBonusPercent => _critDamageBonusPercent;
 
         /// <summary>是否至少有一个修饰器参与了本次上下文结算。</summary>
         public bool HasAnyModifierApplied => _hasAnyModifierApplied;
@@ -130,6 +134,15 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>累加攻击方「暴伤提升」百分比（非负有限小数，直接加在 200% 基础暴击倍率上，如 0.50 表示 +50%）。</summary>
+        public void AddCritDamageBonusPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _critDamageBonusPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>追加去重后的触发标签。</summary>
         public void AddTag(string tag)
         {
@@ -176,6 +189,12 @@ namespace StarGrid.Core.Effects
         private readonly double _outgoingReductionPercent;
         private readonly double _incomingBonusPercent;
         private readonly double _incomingReductionPercent;
+        private readonly double _critDamageBonusPercent;
+        private readonly bool _isCrit;
+        private readonly bool _isBlocked;
+        private readonly bool _isPierced;
+        private readonly double _critMultiplier;
+        private readonly double _blockOrPierceMultiplier;
         private readonly bool _hasModifiersApplied;
         private readonly IReadOnlyList<string> _appliedTags;
 
@@ -188,6 +207,12 @@ namespace StarGrid.Core.Effects
         public double OutgoingReductionPercent => _outgoingReductionPercent;
         public double IncomingBonusPercent => _incomingBonusPercent;
         public double IncomingReductionPercent => _incomingReductionPercent;
+        public double CritDamageBonusPercent => _critDamageBonusPercent;
+        public bool IsCrit => _isCrit;
+        public bool IsBlocked => _isBlocked;
+        public bool IsPierced => _isPierced;
+        public double CritMultiplier => _critMultiplier;
+        public double BlockOrPierceMultiplier => _blockOrPierceMultiplier;
         public bool HasModifiersApplied => _hasModifiersApplied;
         public IReadOnlyList<string> AppliedTags => _appliedTags;
 
@@ -202,7 +227,13 @@ namespace StarGrid.Core.Effects
             double incomingBonusPercent,
             double incomingReductionPercent,
             bool hasModifiersApplied,
-            IReadOnlyList<string> appliedTags)
+            IReadOnlyList<string> appliedTags,
+            double critDamageBonusPercent = 0.0,
+            bool isCrit = false,
+            bool isBlocked = false,
+            bool isPierced = false,
+            double critMultiplier = 1.0,
+            double blockOrPierceMultiplier = 1.0)
         {
             _baseDamage = Math.Max(0, baseDamage);
             _finalDamage = Math.Max(0, finalDamage);
@@ -213,6 +244,12 @@ namespace StarGrid.Core.Effects
             _outgoingReductionPercent = outgoingReductionPercent;
             _incomingBonusPercent = incomingBonusPercent;
             _incomingReductionPercent = incomingReductionPercent;
+            _critDamageBonusPercent = Math.Max(0.0, critDamageBonusPercent);
+            _isCrit = isCrit;
+            _isBlocked = isBlocked;
+            _isPierced = isPierced;
+            _critMultiplier = Math.Max(DamageModifierContext.MinMultiplier, critMultiplier);
+            _blockOrPierceMultiplier = Math.Max(DamageModifierContext.MinMultiplier, blockOrPierceMultiplier);
             _hasModifiersApplied = hasModifiersApplied;
 
             if (appliedTags == null || appliedTags.Count == 0)

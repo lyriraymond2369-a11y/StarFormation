@@ -13,6 +13,8 @@ namespace StarGrid.Core
         public const int MaxSlotIndex = 9;
         public const int GridRows = 3;
         public const int GridColumns = 3;
+        public const int DefaultDpsMaxUltimatePoints = 4;
+        public const int DefaultOtherMaxUltimatePoints = 3;
 
         private static readonly IRandomSource DefaultRandomSource = new ThreadSafeDefaultRandomSource();
 
@@ -29,6 +31,13 @@ namespace StarGrid.Core
         private int _attack;
         private int _defense;
         private int _speed;
+        private readonly double _critRate;
+        private readonly double _critResist;
+        private readonly double _blockRate;
+        private readonly double _pierceRate;
+        private readonly double _critDamageBonus;
+        private readonly int _maxUltimatePoints;
+        private int _currentUltimatePoints;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -62,6 +71,36 @@ namespace StarGrid.Core
         public int Speed => _speed;
         public bool IsAlive => _currentHp > 0;
 
+        /// <summary>暴击率（小数形式，默认 0）。</summary>
+        public double CritRate => _critRate;
+
+        /// <summary>防暴率（小数形式，默认 0）。</summary>
+        public double CritResist => _critResist;
+
+        /// <summary>格挡率（小数形式，默认 0）。</summary>
+        public double BlockRate => _blockRate;
+
+        /// <summary>破击率（小数形式，默认 0）。</summary>
+        public double PierceRate => _pierceRate;
+
+        /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
+        public double CritDamageBonus => _critDamageBonus;
+
+        /// <summary>当前累计大招点数（运行时状态，初始 0）。</summary>
+        public int CurrentUltimatePoints => _currentUltimatePoints;
+
+        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 4，其余职业默认 3）。</summary>
+        public int MaxUltimatePoints => _maxUltimatePoints;
+
+        /// <summary>大招是否已积满就绪。</summary>
+        public bool IsUltimateReady => _maxUltimatePoints > 0 && _currentUltimatePoints >= _maxUltimatePoints;
+
+        /// <summary>按职业获取默认大招点数上限（主攻 DPS=4，其余=3）。</summary>
+        public static int GetDefaultMaxUltimatePoints(RoleType roleType)
+        {
+            return roleType == RoleType.DPS ? DefaultDpsMaxUltimatePoints : DefaultOtherMaxUltimatePoints;
+        }
+
         /// <summary>HP 实际发生变化时触发：(self, previousHp, currentHp)。</summary>
         public event Action<ICharacterBase, int, int> HpChanged;
 
@@ -80,6 +119,9 @@ namespace StarGrid.Core
         /// <summary>布阵期槽位变更时触发：(self, previousSlot, currentSlot)。</summary>
         public event Action<ICharacterBase, int, int> SlotChanged;
 
+        /// <summary>大招点数发生变化时触发：(self, previousPoints, currentPoints)。</summary>
+        public event Action<ICharacterBase, int, int> UltimatePointsChanged;
+
         /// <summary>
         /// 构造并初始化角色属性。
         /// 手动传入 override 值时严格对齐作者设定值且不触发随机浮动（也不会消耗随机源调用）；
@@ -95,7 +137,13 @@ namespace StarGrid.Core
             int? attackOverride = null,
             int? defenseOverride = null,
             int? speedOverride = null,
-            CharacterProfile profile = null)
+            CharacterProfile profile = null,
+            double critRate = 0.0,
+            double critResist = 0.0,
+            double blockRate = 0.0,
+            double pierceRate = 0.0,
+            double critDamageBonus = 0.0,
+            int? maxUltimatePointsOverride = null)
         {
             if (!Enum.IsDefined(typeof(RoleType), roleType))
             {
@@ -108,6 +156,19 @@ namespace StarGrid.Core
             }
 
             ValidateSlotIndex(slotIndex);
+            ValidateNonNegativeFiniteRate(critRate, nameof(critRate));
+            ValidateNonNegativeFiniteRate(critResist, nameof(critResist));
+            ValidateNonNegativeFiniteRate(blockRate, nameof(blockRate));
+            ValidateNonNegativeFiniteRate(pierceRate, nameof(pierceRate));
+            ValidateNonNegativeFiniteRate(critDamageBonus, nameof(critDamageBonus));
+
+            if (maxUltimatePointsOverride.HasValue && maxUltimatePointsOverride.Value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(maxUltimatePointsOverride),
+                    maxUltimatePointsOverride.Value,
+                    "MaxUltimatePointsOverride must be greater than 0.");
+            }
 
             _instanceId = string.IsNullOrWhiteSpace(instanceId)
                 ? Guid.NewGuid().ToString("N")
@@ -124,6 +185,13 @@ namespace StarGrid.Core
             _attack = ResolveStat(template.BaseAttack, template.AttackVariance, attackOverride, 0, nameof(attackOverride), effectiveRandom);
             _defense = ResolveStat(template.BaseDefense, template.DefenseVariance, defenseOverride, 0, nameof(defenseOverride), effectiveRandom);
             _speed = ResolveStat(template.BaseSpeed, template.SpeedVariance, speedOverride, 0, nameof(speedOverride), effectiveRandom);
+            _critRate = critRate;
+            _critResist = critResist;
+            _blockRate = blockRate;
+            _pierceRate = pierceRate;
+            _critDamageBonus = critDamageBonus;
+            _maxUltimatePoints = maxUltimatePointsOverride ?? GetDefaultMaxUltimatePoints(roleType);
+            _currentUltimatePoints = 0;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -301,6 +369,68 @@ namespace StarGrid.Core
         }
 
         /// <summary>
+        /// 增加大招点数（上限钳制至 MaxUltimatePoints）；已阵亡或已满时不增加，返回实际增加的点数。
+        /// </summary>
+        public int GainUltimatePoints(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(amount),
+                    amount,
+                    "Ultimate points gain amount must be non-negative.");
+            }
+
+            if (!IsAlive || amount == 0 || _currentUltimatePoints >= _maxUltimatePoints)
+            {
+                return 0;
+            }
+
+            int previous = _currentUltimatePoints;
+            long next = (long)_currentUltimatePoints + amount;
+            _currentUltimatePoints = next >= _maxUltimatePoints ? _maxUltimatePoints : (int)next;
+
+            int gained = _currentUltimatePoints - previous;
+            if (gained != 0)
+            {
+                UltimatePointsChanged?.Invoke(this, previous, _currentUltimatePoints);
+            }
+
+            return gained;
+        }
+
+        /// <summary>
+        /// 尝试消耗全部大招点数以释放大招；若单位已阵亡或尚未就绪则返回 false 且不扣点。
+        /// </summary>
+        public bool TryConsumeUltimatePoints()
+        {
+            if (!IsAlive || !IsUltimateReady)
+            {
+                return false;
+            }
+
+            int previous = _currentUltimatePoints;
+            _currentUltimatePoints = 0;
+            UltimatePointsChanged?.Invoke(this, previous, 0);
+            return true;
+        }
+
+        /// <summary>
+        /// 重置大招点数为 0。
+        /// </summary>
+        public void ResetUltimatePoints()
+        {
+            if (_currentUltimatePoints == 0)
+            {
+                return;
+            }
+
+            int previous = _currentUltimatePoints;
+            _currentUltimatePoints = 0;
+            UltimatePointsChanged?.Invoke(this, previous, 0);
+        }
+
+        /// <summary>
         /// 清理所有外部事件订阅，防止战斗结束或销毁后的引用残留。
         /// </summary>
         public virtual void Cleanup()
@@ -311,6 +441,7 @@ namespace StarGrid.Core
             TurnStarted = null;
             TurnEnded = null;
             SlotChanged = null;
+            UltimatePointsChanged = null;
         }
 
         private void ClampHpValue()
@@ -376,6 +507,17 @@ namespace StarGrid.Core
                     nameof(slotIndex),
                     slotIndex,
                     $"SlotIndex must be between {MinSlotIndex} and {MaxSlotIndex}.");
+            }
+        }
+
+        private static void ValidateNonNegativeFiniteRate(double value, string paramName)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    $"{paramName} must be a non-negative finite number.");
             }
         }
 
