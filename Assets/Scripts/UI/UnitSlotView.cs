@@ -467,6 +467,7 @@ namespace StarGrid.UI
             _boundUnit.TurnEnded += HandleUnitTurnEnded;
             _boundUnit.SlotChanged += HandleUnitSlotChanged;
             _boundUnit.ElementAttachmentChanged += HandleUnitElementAttachmentChanged;
+            _boundUnit.FreezeStateChanged += HandleUnitFreezeStateChanged;
             if (_boundUnit is CharacterBase characterBase)
             {
                 characterBase.ShieldChanged += HandleUnitShieldChanged;
@@ -488,6 +489,7 @@ namespace StarGrid.UI
                 _boundUnit.TurnEnded -= HandleUnitTurnEnded;
                 _boundUnit.SlotChanged -= HandleUnitSlotChanged;
                 _boundUnit.ElementAttachmentChanged -= HandleUnitElementAttachmentChanged;
+                _boundUnit.FreezeStateChanged -= HandleUnitFreezeStateChanged;
                 if (_boundUnit is CharacterBase characterBase)
                 {
                     characterBase.ShieldChanged -= HandleUnitShieldChanged;
@@ -1037,6 +1039,16 @@ namespace StarGrid.UI
             RefreshVisualState();
         }
 
+        private void HandleUnitFreezeStateChanged(ICharacterBase unit, bool isFrozen)
+        {
+            if (_replayMode || unit != _boundUnit)
+            {
+                return;
+            }
+
+            RefreshVisualState();
+        }
+
         /// <summary>
         /// 格式化当前单位的简洁元素附着与反应状态标签（禁 \u25B6，无状态时返回空串）。
         /// </summary>
@@ -1051,6 +1063,12 @@ namespace StarGrid.UI
             if (unit.AttachedElement != ElementType.None)
             {
                 sb.Append('[').Append(ElementTypeUtility.FormatDisplayName(unit.AttachedElement)).Append(']');
+            }
+
+            if (unit.IsFrozen)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append("[冻结]");
             }
 
             if (unit.HasElectroChargedMark)

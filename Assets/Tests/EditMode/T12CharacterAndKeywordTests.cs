@@ -77,9 +77,11 @@ namespace StarGrid.Tests.EditMode
             "kw_passive_speedster",
             "kw_element_attach",
             "kw_element_clear",
+            "kw_freeze",
             "kw_electro_charged",
             "kw_parasite",
             "kw_crystal_shield",
+            "kw_hp_supply",
             "kw_hp_regen"
         };
 
@@ -120,9 +122,11 @@ namespace StarGrid.Tests.EditMode
             "速攻被动",
             "元素附着",
             "元素摆脱",
+            "冻结",
             "电流感应",
             "寄生",
             "结晶护盾",
+            "生命补给",
             "生命恢复"
         };
 
@@ -720,9 +724,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(39, catalog.Count);
-            Assert.AreEqual(39, catalog.All.Count);
-            Assert.AreEqual(39, KeywordCatalog.Default.Count);
+            Assert.AreEqual(41, catalog.Count);
+            Assert.AreEqual(41, catalog.All.Count);
+            Assert.AreEqual(41, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -737,6 +741,7 @@ namespace StarGrid.Tests.EditMode
                 bool isTurnConcept = def.Id.EndsWith("_turn", StringComparison.Ordinal);
                 bool isElementAttach = StringComparer.Ordinal.Equals(def.Id, "kw_element_attach");
                 bool isT21NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_element_clear")
+                    || StringComparer.Ordinal.Equals(def.Id, "kw_freeze")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_electro_charged")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_parasite");
                 if (!isTurnConcept)
@@ -802,7 +807,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(39, catalog.Count);
+            Assert.AreEqual(41, catalog.Count);
 
             var expected = new[]
             {
@@ -837,7 +842,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(39, catalog.Count);
+            Assert.AreEqual(41, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

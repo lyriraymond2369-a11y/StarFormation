@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 1 项元素附着 + 5 项 T21 元素反应与回复词条 = 39 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 1 项元素附着 + 7 项 T21/T21.1 元素反应与回复词条 = 41 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -398,12 +398,12 @@ namespace StarGrid.Core.Keywords
                     isStackable: false,
                     isCharacterExclusive: true),
 
-                // ---- 元素附着与 T21 元素反应词条（6 项） ----
+                // ---- 元素附着与 T21/T21.1 元素反应词条（8 项） ----
                 new KeywordDefinition(
                     id: "kw_element_attach",
                     displayName: "元素附着",
                     category: KeywordCategory.Special,
-                    shortDescription: "给当前攻击附着指定元素，命中敌人时给予对方对应元素附着（如 【元素附着-水】 代表给当前攻击附着水元素，命中敌人时给予对方水元素附着）。",
+                    shortDescription: "给当前攻击附着指定元素以触发元素反应；其中水/火/雷/草命中未反应目标时可直接附着，风/岩/冰仅用于触发反应而不会直接附着（如 【元素附着-水】）。",
                     isStackable: false,
                     valueDescriptionTemplate: "给当前攻击附着 {0} 元素，命中敌人时给予对方 {0} 元素附着"),
 
@@ -411,9 +411,16 @@ namespace StarGrid.Core.Keywords
                     id: "kw_element_clear",
                     displayName: "元素摆脱",
                     category: KeywordCategory.Special,
-                    shortDescription: "附着元素后，经过指定数量的己方小回合自动清除当前元素（如 【元素摆脱-3】 代表经过 3 个己方小回合自动清除当前元素）。",
+                    shortDescription: "附着元素后，经过指定数量的完整大回合自动清除当前元素（默认每 1 个完整大回合结束时统一清空所有存活单位的元素附着；如 【元素摆脱-1】 代表经过 1 个完整大回合自动清除当前元素）。",
                     isStackable: false,
-                    valueDescriptionTemplate: "附着元素后，经过 {0} 个己方小回合自动清除当前元素"),
+                    valueDescriptionTemplate: "附着元素后，经过 {0} 个完整大回合自动清除当前元素"),
+
+                new KeywordDefinition(
+                    id: "kw_freeze",
+                    displayName: "冻结",
+                    category: KeywordCategory.Control,
+                    shortDescription: "冰元素攻击命中水附着目标触发的控制状态（【冻结】）：下一次轮到该单位出手时取消本次出手并解除冻结；冻结目标在反应判定中视同附着冰元素，被火/雷/风/岩命中将触发对应反应并解除冻结。",
+                    isStackable: false),
 
                 new KeywordDefinition(
                     id: "kw_electro_charged",
@@ -426,10 +433,10 @@ namespace StarGrid.Core.Keywords
                     id: "kw_parasite",
                     displayName: "寄生",
                     category: KeywordCategory.Control,
-                    shortDescription: "绽放反应施加的持续减益（如 【寄生-20】 / 【寄生-30】）：每个己方小回合开始时受到对应点数的伤害，并使施加者获得等量【生命恢复-20】。",
+                    shortDescription: "绽放反应施加的持续减益（如 【寄生-20】 / 【寄生-30】）：每个己方小回合开始时受到对应点数的伤害，并使施加者获得等量【生命补给-20】。",
                     isStackable: false,
-                    relatedKeywordIds: new[] { "kw_hp_regen" },
-                    valueDescriptionTemplate: "每个己方小回合开始时受到 {0} 点伤害，并使施加者获得【生命恢复-{0}】"),
+                    relatedKeywordIds: new[] { "kw_hp_supply" },
+                    valueDescriptionTemplate: "每个己方小回合开始时受到 {0} 点伤害，并使施加者获得【生命补给-{0}】"),
 
                 new KeywordDefinition(
                     id: "kw_crystal_shield",
@@ -440,12 +447,20 @@ namespace StarGrid.Core.Keywords
                     valueDescriptionTemplate: "获得本次伤害 50% 的护盾"),
 
                 new KeywordDefinition(
+                    id: "kw_hp_supply",
+                    displayName: "生命补给",
+                    category: KeywordCategory.Support,
+                    shortDescription: "恢复对应固定点数的当前生命值，不超过自身最大生命值（如 【生命补给-20】 代表恢复 20 点生命值）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "恢复 {0} 点生命值"),
+
+                new KeywordDefinition(
                     id: "kw_hp_regen",
                     displayName: "生命恢复",
                     category: KeywordCategory.Support,
-                    shortDescription: "恢复对应点数的当前生命值，不超过自身最大生命值（如 【生命恢复-20】 代表恢复 20 点生命值）。",
+                    shortDescription: "按自身最大生命值的对应百分比恢复当前生命值，不超过自身最大生命值（如 【生命恢复-20】 代表恢复最大生命值 20% 的生命值）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "恢复 {0} 点生命值")
+                    valueDescriptionTemplate: "恢复最大生命值 {0}% 的生命值")
             };
 
             return new KeywordCatalog(definitions);

@@ -5,7 +5,7 @@ namespace StarGrid.Core
     /// <summary>
     /// 原神式七元素属性枚举（零 UnityEngine 依赖）：
     /// 供角色定义、单位附着状态、【元素附着】词条解析与战斗管线透传共用。
-    /// 本轮（T20）仅建立元素枚举与附着地基，暂不实现元素反应结算（预留 T21 扩展）。
+    /// 仅水/火/雷/草可直接附着到单位身上；风/岩/冰仅用于攻击携带以触发元素反应。
     /// </summary>
     public enum ElementType
     {
@@ -30,10 +30,21 @@ namespace StarGrid.Core
             return element >= ElementType.None && element <= ElementType.Geo;
         }
 
-        /// <summary>判断元素是否为可附着的有效七元素之一（排除 None 与非法值）。</summary>
+        /// <summary>判断元素是否为有效七元素之一（排除 None 与非法值；用于词条解析与攻击携带元素）。</summary>
         public static bool IsAttachable(ElementType element)
         {
             return element >= ElementType.Hydro && element <= ElementType.Geo;
+        }
+
+        /// <summary>
+        /// 判断元素是否允许直接附着到单位身上（T21.1：仅水/火/雷/草返回 true；风/岩/冰与 None 返回 false）。
+        /// </summary>
+        public static bool IsDirectlyAttachable(this ElementType element)
+        {
+            return element == ElementType.Hydro
+                || element == ElementType.Pyro
+                || element == ElementType.Electro
+                || element == ElementType.Dendro;
         }
 
         /// <summary>校验元素枚举值是否合法，非法时抛出 ArgumentOutOfRangeException。</summary>

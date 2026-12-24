@@ -781,7 +781,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(39, catalog.Count);
+            Assert.AreEqual(41, catalog.Count);
             Assert.AreEqual("kw_element_attach", KeywordEffectIds.ElementAttach);
             Assert.IsTrue(catalog.TryGetById("kw_element_attach", out KeywordDefinition attachDef));
             Assert.AreEqual("元素附着", attachDef.DisplayName);
@@ -988,18 +988,28 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(3, changes.Count);
 
             // 再次附着后阵亡：ClampHp 清理附着并触发事件；阵亡单位不再接受附着。
-            unit.ApplyElementAttachment(ElementType.Cryo);
-            Assert.AreEqual(ElementType.Cryo, unit.AttachedElement);
+            // T21.1：冰/风/岩不再允许直接附着，改用草元素验证附着与阵亡清理。
+            unit.ApplyElementAttachment(ElementType.Electro);
+            Assert.AreEqual(ElementType.Electro, unit.AttachedElement);
             Assert.AreEqual(4, changes.Count);
+            unit.ApplyElementAttachment(ElementType.Cryo);
+            Assert.AreEqual(ElementType.Electro, unit.AttachedElement, "Cryo must not overwrite existing attachment.");
+            unit.ApplyElementAttachment(ElementType.Anemo);
+            unit.ApplyElementAttachment(ElementType.Geo);
+            Assert.AreEqual(ElementType.Electro, unit.AttachedElement);
+            Assert.AreEqual(4, changes.Count);
+            unit.ApplyElementAttachment(ElementType.Dendro);
+            Assert.AreEqual(ElementType.Dendro, unit.AttachedElement);
+            Assert.AreEqual(5, changes.Count);
             unit.TakeDamage(unit.MaxHp);
             Assert.IsFalse(unit.IsAlive);
             Assert.AreEqual(ElementType.None, unit.AttachedElement, "Death must clear attached element.");
-            Assert.AreEqual(5, changes.Count);
-            Assert.AreEqual((ElementType.Cryo, ElementType.None), changes[4]);
+            Assert.AreEqual(6, changes.Count);
+            Assert.AreEqual((ElementType.Dendro, ElementType.None), changes[5]);
 
             unit.ApplyElementAttachment(ElementType.Hydro);
             Assert.AreEqual(ElementType.None, unit.AttachedElement, "Dead units must ignore element attachment.");
-            Assert.AreEqual(5, changes.Count);
+            Assert.AreEqual(6, changes.Count);
 
             // 默认构造（profile 无元素）时天生元素与附着均为 None。
             CharacterBase plain = CreateUnit("T20_PLAIN_UNIT", RoleType.Balanced, TeamSide.Player, 1, maxHp: 100);
@@ -1033,45 +1043,58 @@ namespace StarGrid.Tests.EditMode
 
             pipeline.SetUnitAttackElement("T20_ATK", ElementType.Hydro);
             var targetChanges = new List<(ElementType Previous, ElementType Current)>();
+            var attachedWhenActed = new List<ElementType>();
             target.ElementAttachmentChanged += (_, previous, current) => targetChanges.Add((previous, current));
+            pipeline.ActionExecuted += record =>
+            {
+                if (string.Equals(record.ActorId, "T20_ATK", StringComparison.Ordinal))
+                {
+                    attachedWhenActed.Add(target.AttachedElement);
+                }
+            };
             pipeline.Initialize(new ICharacterBase[] { attacker }, new ICharacterBase[] { target });
             Assert.IsTrue(pipeline.StepRound());
 
             BattleCombatEvent hydroEvent = pipeline.CombatEvents.First(e => e.AttackerId == "T20_ATK");
             Assert.AreEqual(ElementType.Hydro, hydroEvent.AttachedElement);
-            Assert.AreEqual(ElementType.Hydro, target.AttachedElement);
             Assert.IsTrue(hydroEvent.TriggerTags.Contains("元素附着-水"));
             BattleActionRecord hydroRecord = pipeline.ActionLog.First(a => a.ActorId == "T20_ATK");
             Assert.AreEqual(ElementType.Hydro, hydroRecord.AttachedElement);
             Assert.IsTrue(hydroRecord.TriggerTags.Contains("元素附着-水"));
-            Assert.AreEqual(1, targetChanges.Count);
+            Assert.AreEqual(ElementType.Hydro, attachedWhenActed[0], "Hydro is attached during the round.");
+            Assert.AreEqual(ElementType.None, target.AttachedElement, "T21.1 full round end clears attachments.");
+            Assert.AreEqual(2, targetChanges.Count);
             Assert.AreEqual((ElementType.None, ElementType.Hydro), targetChanges[0]);
+            Assert.AreEqual((ElementType.Hydro, ElementType.None), targetChanges[1]);
 
             Assert.AreEqual(baselineEvent.FinalAmount, hydroEvent.FinalAmount,
                 "T20 must not implement element reactions or alter damage.");
             Assert.AreEqual(1, pipeline.CombatEvents.Count(e => e.AttackerId == "T20_ATK"),
                 "Attaching an element must not emit extra reaction events.");
 
-            // 第二轮切换为火元素：显式关闭 T21 元素反应，仅验证纯附着覆盖，不结算反应伤害。
+            // 第二轮切换为火元素：显式关闭 T21 元素反应，验证纯附着覆盖（回合中途），随后大回合结束清空。
             pipeline.SetElementReactionsEnabled(false);
             Assert.IsFalse(pipeline.EnableElementReactions);
             pipeline.SetUnitAttackElement("T20_ATK", ElementType.Pyro);
             Assert.IsTrue(pipeline.StepRound());
             BattleCombatEvent pyroEvent = pipeline.CombatEvents.Where(e => e.AttackerId == "T20_ATK").Skip(1).First();
             Assert.AreEqual(ElementType.Pyro, pyroEvent.AttachedElement);
-            Assert.AreEqual(ElementType.Pyro, target.AttachedElement);
             Assert.IsTrue(pyroEvent.TriggerTags.Contains("元素附着-火"));
+            Assert.AreEqual(ElementType.Pyro, attachedWhenActed[1], "Pyro overwrites during round 2.");
+            Assert.AreEqual(ElementType.None, target.AttachedElement, "Full round end clears Pyro.");
             Assert.AreEqual(baselineEvent.FinalAmount, pyroEvent.FinalAmount);
-            Assert.AreEqual(2, targetChanges.Count);
-            Assert.AreEqual((ElementType.Hydro, ElementType.Pyro), targetChanges[1]);
+            Assert.AreEqual(4, targetChanges.Count);
+            Assert.AreEqual((ElementType.None, ElementType.Pyro), targetChanges[2]);
+            Assert.AreEqual((ElementType.Pyro, ElementType.None), targetChanges[3]);
 
-            // 清除临时标记后攻击不再携带元素，但目标已有附着保持不变。
+            // 清除临时标记后攻击不再携带元素；目标在完整大回合口径下已清空，不残留旧附着。
             pipeline.ClearUnitAttackElements();
             Assert.IsTrue(pipeline.StepRound());
             BattleCombatEvent noElementEvent = pipeline.CombatEvents.Where(e => e.AttackerId == "T20_ATK").Skip(2).First();
             Assert.AreEqual(ElementType.None, noElementEvent.AttachedElement);
             Assert.IsFalse(noElementEvent.TriggerTags.Any(t => t.StartsWith("元素附着", StringComparison.Ordinal)));
-            Assert.AreEqual(ElementType.Pyro, target.AttachedElement, "Attached element persists when attack carries None.");
+            Assert.AreEqual(ElementType.None, attachedWhenActed[2]);
+            Assert.AreEqual(ElementType.None, target.AttachedElement, "No attack element and no prior attachment.");
 
             // 技能描述中的【元素附着-雷】：无需临时标记即可在命中时附着雷元素。
             CharacterProfile electroProfile = CreateProfile(
@@ -1081,24 +1104,42 @@ namespace StarGrid.Tests.EditMode
             CharacterBase skillAttacker = CreateUnit("T20_SKILL_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 300, atk: 20, def: 0, spd: 10, profile: electroProfile);
             CharacterBase skillTarget = CreateUnit("T20_SKILL_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 300, atk: 5, def: 0, spd: 1);
             BattlePipeline skillPipeline = CreateDeterministicPipeline();
+            ElementType skillAttachedMidRound = ElementType.None;
+            skillPipeline.ActionExecuted += record =>
+            {
+                if (string.Equals(record.ActorId, "T20_SKILL_ATK", StringComparison.Ordinal))
+                {
+                    skillAttachedMidRound = skillTarget.AttachedElement;
+                }
+            };
             skillPipeline.Initialize(new ICharacterBase[] { skillAttacker }, new ICharacterBase[] { skillTarget });
             Assert.IsTrue(skillPipeline.StepRound());
             BattleCombatEvent electroEvent = skillPipeline.CombatEvents.First(e => e.AttackerId == "T20_SKILL_ATK");
             Assert.AreEqual(ElementType.Electro, electroEvent.AttachedElement);
-            Assert.AreEqual(ElementType.Electro, skillTarget.AttachedElement);
+            Assert.AreEqual(ElementType.Electro, skillAttachedMidRound);
             Assert.IsTrue(electroEvent.TriggerTags.Contains("元素附着-雷"));
+            Assert.AreEqual(ElementType.None, skillTarget.AttachedElement, "Full round end clears Electro.");
 
             // 角色天生元素兜底：无技能词条与临时标记时使用 CharacterBase.Element。
             CharacterProfile pyroProfile = CreateProfile(element: ElementType.Pyro);
             CharacterBase innateAttacker = CreateUnit("T20_INNATE_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 300, atk: 20, def: 0, spd: 10, profile: pyroProfile);
             CharacterBase innateTarget = CreateUnit("T20_INNATE_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 300, atk: 5, def: 0, spd: 1);
             BattlePipeline innatePipeline = CreateDeterministicPipeline();
+            ElementType innateAttachedMidRound = ElementType.None;
+            innatePipeline.ActionExecuted += record =>
+            {
+                if (string.Equals(record.ActorId, "T20_INNATE_ATK", StringComparison.Ordinal))
+                {
+                    innateAttachedMidRound = innateTarget.AttachedElement;
+                }
+            };
             innatePipeline.Initialize(new ICharacterBase[] { innateAttacker }, new ICharacterBase[] { innateTarget });
             Assert.IsTrue(innatePipeline.StepRound());
             BattleCombatEvent innateEvent = innatePipeline.CombatEvents.First(e => e.AttackerId == "T20_INNATE_ATK");
             Assert.AreEqual(ElementType.Pyro, innateEvent.AttachedElement);
-            Assert.AreEqual(ElementType.Pyro, innateTarget.AttachedElement);
+            Assert.AreEqual(ElementType.Pyro, innateAttachedMidRound);
             Assert.IsTrue(innateEvent.TriggerTags.Contains("元素附着-火"));
+            Assert.AreEqual(ElementType.None, innateTarget.AttachedElement, "Full round end clears innate Pyro attachment.");
         }
 
         // ==================================================================

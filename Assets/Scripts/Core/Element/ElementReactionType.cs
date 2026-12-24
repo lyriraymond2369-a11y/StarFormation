@@ -3,8 +3,8 @@ using System;
 namespace StarGrid.Core
 {
     /// <summary>
-    /// T21 元素反应类型枚举（零 UnityEngine 依赖）：
-    /// 对应 7 种核心元素反应（绽放按水/雷分两档，共 9 个非 None 枚举值）。
+    /// T21 / T21.1 元素反应类型枚举（零 UnityEngine 依赖）：
+    /// 覆盖蒸发、融化、超导、超载、感电、绽放（水/雷）、扩散、结晶与冻结（共 10 个非 None 枚举值）。
     /// </summary>
     public enum ElementReactionType
     {
@@ -16,8 +16,9 @@ namespace StarGrid.Core
         ElectroCharged = 5, // 感电（水+雷 / 雷+水，可逆向）
         BloomHydro = 6,     // 绽放（水）（草+水 / 水+草，可逆向）
         BloomElectro = 7,   // 绽放（雷）（草+雷 / 雷+草，可逆向）
-        Swirl = 8,          // 扩散（风+X，不可逆向）
-        Crystallize = 9     // 结晶（岩+X，不可逆向）
+        Swirl = 8,          // 扩散（风+水/火/雷/冰，不可逆向）
+        Crystallize = 9,    // 结晶（岩+水/火/雷/冰，不可逆向）
+        Freeze = 10         // 冻结（冰+水，不可逆向）
     }
 
     /// <summary>
@@ -25,10 +26,10 @@ namespace StarGrid.Core
     /// </summary>
     public static class ElementReactionTypeUtility
     {
-        /// <summary>判断元素反应枚举值是否合法（None=0 .. Crystallize=9）。</summary>
+        /// <summary>判断元素反应枚举值是否合法（None=0 .. Freeze=10）。</summary>
         public static bool IsDefined(ElementReactionType reaction)
         {
-            return reaction >= ElementReactionType.None && reaction <= ElementReactionType.Crystallize;
+            return reaction >= ElementReactionType.None && reaction <= ElementReactionType.Freeze;
         }
 
         /// <summary>校验元素反应枚举值是否合法，非法时抛出 ArgumentOutOfRangeException。</summary>
@@ -39,7 +40,7 @@ namespace StarGrid.Core
                 throw new ArgumentOutOfRangeException(
                     paramName,
                     reaction,
-                    "ElementReactionType must be within [None(0), Crystallize(9)].");
+                    "ElementReactionType must be within [None(0), Freeze(10)].");
             }
         }
 
@@ -66,6 +67,8 @@ namespace StarGrid.Core
                     return "扩散";
                 case ElementReactionType.Crystallize:
                     return "结晶";
+                case ElementReactionType.Freeze:
+                    return "冻结";
                 default:
                     return "无";
             }

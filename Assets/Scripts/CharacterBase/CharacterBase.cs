@@ -45,6 +45,7 @@ namespace StarGrid.Core
         private int _currentShield;
         private int _maxShield;
         private ElementType _attachedElement;
+        private bool _isFrozen;
         private int _elementClearMaxTurns;
         private int _elementClearRemainingTurns;
         private int _superconductVulnerabilityTurns;
@@ -116,13 +117,19 @@ namespace StarGrid.Core
         /// <summary>角色天生元素属性（来源于只读档案，默认 ElementType.None）。</summary>
         public ElementType Element => _profile != null ? _profile.Element : ElementType.None;
 
-        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None）。</summary>
+        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None，仅水/火/雷/草可直接附着）。</summary>
         public ElementType AttachedElement => _attachedElement;
 
-        /// <summary>【元素摆脱-N】配置的己方小回合阈值（默认 3）。</summary>
+        /// <summary>当前单位是否处于【冻结】状态。</summary>
+        public bool IsFrozen => _isFrozen;
+
+        /// <summary>用于元素反应判定的有效底元素：若处于【冻结】则视同 ElementType.Cryo，否则返回 AttachedElement。</summary>
+        public ElementType EffectiveAttachedElement => _isFrozen ? ElementType.Cryo : _attachedElement;
+
+        /// <summary>【元素摆脱-N】配置的完整大回合阈值（默认 1）。</summary>
         public int ElementClearMaxTurns => _elementClearMaxTurns;
 
-        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余己方小回合数（无附着时为 0）。</summary>
+        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余完整大回合数（无附着时为 0）。</summary>
         public int ElementClearRemainingTurns => _elementClearRemainingTurns;
 
         /// <summary>超导反应施加的【受伤提升-50】剩余己方小回合数（0 表示未生效）。</summary>
@@ -196,6 +203,9 @@ namespace StarGrid.Core
 
         /// <summary>单位实时元素附着状态发生变化时触发：(self, previousElement, currentElement)。</summary>
         public event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged;
+
+        /// <summary>单位冻结状态发生变化时触发：(self, isFrozen)。</summary>
+        public event Action<ICharacterBase, bool> FreezeStateChanged;
 
         /// <summary>
         /// 构造并初始化角色属性。
@@ -276,6 +286,7 @@ namespace StarGrid.Core
             _currentShield = 0;
             _maxShield = 0;
             _attachedElement = ElementType.None;
+            _isFrozen = false;
             _elementClearMaxTurns = ResolveInitialElementClearTurns(_profile);
             _elementClearRemainingTurns = 0;
             _superconductVulnerabilityTurns = 0;
@@ -348,6 +359,23 @@ namespace StarGrid.Core
             }
 
             return actualHeal;
+        }
+
+        /// <summary>
+        /// 按最大生命值百分比受控治疗（对应【生命恢复-X】，maxHpRatio 为小数比例，如 0.20 代表 MaxHp × 20%，四舍五入 AwayFromZero）。
+        /// 已阵亡单位不会恢复生命。
+        /// </summary>
+        public int HealByMaxHpPercent(double maxHpRatio)
+        {
+            ValidateNonNegativeFiniteRate(maxHpRatio, nameof(maxHpRatio));
+
+            if (!IsAlive || maxHpRatio == 0.0)
+            {
+                return 0;
+            }
+
+            int amount = ElementReactionResolver.ScaleReactionAmount(_maxHp, maxHpRatio);
+            return Heal(amount);
         }
 
         /// <summary>
@@ -639,16 +667,16 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 受控施加元素附着并刷新【元素摆脱-N】倒计时：
+        /// 受控施加元素附着并刷新【元素摆脱-N】完整大回合倒计时：
         /// 1) 传入非法枚举值抛出 ArgumentOutOfRangeException；
-        /// 2) 传入 ElementType.None 或单位已阵亡时不覆盖/不清空已有附着（如需主动清除请调用 ClearElementAttachment）；
+        /// 2) 仅水/火/雷/草允许直接附着（T21.1：风/岩/冰与 None 不写入也不覆盖已有附着；如需主动清除请调用 ClearElementAttachment）；
         /// 3) 附着元素发生实际变更时更新 AttachedElement 并触发 ElementAttachmentChanged 事件。
         /// </summary>
         public void ApplyElementAttachment(ElementType element)
         {
             ElementTypeUtility.Validate(element, nameof(element));
 
-            if (!IsAlive || element == ElementType.None)
+            if (!IsAlive || !ElementTypeUtility.IsDirectlyAttachable(element))
             {
                 return;
             }
@@ -679,8 +707,48 @@ namespace StarGrid.Core
             ElementAttachmentChanged?.Invoke(this, previous, ElementType.None);
         }
 
+        /// <summary>施加【冻结】状态（仅存活单位生效；冻结目标在反应判定中视同附着冰，且下次出手被取消并解除冻结）。</summary>
+        public void ApplyFreeze()
+        {
+            if (!IsAlive || _isFrozen)
+            {
+                return;
+            }
+
+            _isFrozen = true;
+            FreezeStateChanged?.Invoke(this, true);
+        }
+
+        /// <summary>显式解除【冻结】状态。</summary>
+        public void ClearFreeze()
+        {
+            if (!_isFrozen)
+            {
+                return;
+            }
+
+            _isFrozen = false;
+            FreezeStateChanged?.Invoke(this, false);
+        }
+
         /// <summary>
-        /// 配置【元素摆脱-N】所需的己方小回合数（至少为 1）；若当前已附着元素，剩余回合数不会超过新的上限。
+        /// 单位回合行动开始时检查并消耗【冻结】：
+        /// 若当前存活且处于冻结，则解除冻结并返回 true（取消本次出手）；否则返回 false。
+        /// </summary>
+        public bool ConsumeFreezeOnTurnStart()
+        {
+            if (!IsAlive || !_isFrozen)
+            {
+                return false;
+            }
+
+            _isFrozen = false;
+            FreezeStateChanged?.Invoke(this, false);
+            return true;
+        }
+
+        /// <summary>
+        /// 配置【元素摆脱-N】所需的完整大回合数（至少为 1）；若当前已附着元素，剩余回合数不会超过新的上限。
         /// </summary>
         public void SetElementClearTurns(int turns)
         {
@@ -785,8 +853,8 @@ namespace StarGrid.Core
         /// <summary>
         /// 推进当前单位所属方 1 个己方小回合开始时的元素状态：
         /// 1) 若存在【寄生-X】，记录本次应触发的寄生跳伤与施加者并递减 1 个己方小回合；
-        /// 2) 若当前附着元素，递减【元素摆脱-N】倒计时并在归零时自动清除附着；
-        /// 3) 若存在超导【受伤提升-50】，递减 1 个己方小回合。
+        /// 2) 若存在超导【受伤提升-50】，递减 1 个己方小回合；
+        /// 注：T21.1 起【元素摆脱】改为完整大回合（Round）结束统一结算，此处不再递减或清除附着元素。
         /// </summary>
         public OwnerSmallTurnTickResult TickOwnerSmallTurnStart()
         {
@@ -815,19 +883,6 @@ namespace StarGrid.Core
                     : ParasiteEffect.None;
             }
 
-            bool elementCleared = false;
-            ElementType clearedElement = ElementType.None;
-            if (_attachedElement != ElementType.None && _elementClearRemainingTurns > 0)
-            {
-                _elementClearRemainingTurns--;
-                if (_elementClearRemainingTurns <= 0)
-                {
-                    clearedElement = _attachedElement;
-                    ClearElementAttachment();
-                    elementCleared = true;
-                }
-            }
-
             bool superconductExpired = false;
             if (_superconductVulnerabilityTurns > 0)
             {
@@ -840,8 +895,8 @@ namespace StarGrid.Core
             }
 
             return new OwnerSmallTurnTickResult(
-                elementCleared: elementCleared,
-                clearedElement: clearedElement,
+                elementCleared: false,
+                clearedElement: ElementType.None,
                 superconductExpired: superconductExpired,
                 parasiteTriggered: parasiteTriggered,
                 parasiteDamage: parasiteDamage,
@@ -850,10 +905,32 @@ namespace StarGrid.Core
                 parasiteRemainingTurnsAfterTick: parasiteRemainingAfterTick);
         }
 
-        /// <summary>清空全部元素附着与元素反应持续状态（附着、超导、电流感应、寄生）。</summary>
+        /// <summary>
+        /// 推进 1 个完整大回合（Round）结束时的【元素摆脱】结算：
+        /// 倒计时归零时清空当前附着元素并返回 true（默认 N=1 即每大回合结束清空附着，不解除冻结）。
+        /// </summary>
+        public bool TickFullRoundEnd()
+        {
+            if (!IsAlive || _attachedElement == ElementType.None)
+            {
+                return false;
+            }
+
+            if (_elementClearRemainingTurns > 1)
+            {
+                _elementClearRemainingTurns--;
+                return false;
+            }
+
+            ClearElementAttachment();
+            return true;
+        }
+
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、冻结、超导、电流感应、寄生）。</summary>
         public void ClearAllElementalStatuses()
         {
             ClearElementAttachment();
+            ClearFreeze();
             _superconductVulnerabilityTurns = 0;
             _hasElectroChargedMark = false;
             _parasiteEffect = ParasiteEffect.None;
@@ -873,6 +950,7 @@ namespace StarGrid.Core
             UltimatePointsChanged = null;
             ShieldChanged = null;
             ElementAttachmentChanged = null;
+            FreezeStateChanged = null;
         }
 
         private void ClampHpValue()

@@ -4,15 +4,15 @@ namespace StarGrid.Core
 {
     /// <summary>
     /// 纯 C# 元素反应方向性解析器与核心规则常量（sealed，零 UnityEngine 依赖）：
-    /// 约定 X + Y 表示「攻击携带 X 元素」命中「目标已附着 Y 元素」：
+    /// 约定 X + Y 表示「攻击携带 X 元素」命中「目标已附着（或冻结视同冰）Y 元素」：
     /// - 可逆向：蒸发（水/火）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）；
-    /// - 不可逆向：融化（仅火+冰）、扩散（仅风+水/火/雷/冰/草）、结晶（仅岩+水/火/雷/冰/草）；
-    /// - 岩+风 / 风+岩 / 同元素 / 任一方为 None：不触发反应（返回 None）。
+    /// - 不可逆向：融化（仅火+冰）、冻结（仅冰+水）、扩散（仅风+水/火/雷/冰）、结晶（仅岩+水/火/雷/冰）；
+    /// - 风+草 / 岩+草 / 岩+风 / 风+岩 / 同元素 / 任一方为 None：不触发反应（返回 None）。
     /// </summary>
     public sealed class ElementReactionResolver
     {
-        /// <summary>全局默认【元素摆脱-3】持续己方小回合数。</summary>
-        public const int DefaultElementClearTurns = 3;
+        /// <summary>全局默认【元素摆脱-1】持续完整大回合数（T21.1：每个完整大回合结束时统一清空所有存活单位的元素附着）。</summary>
+        public const int DefaultElementClearTurns = 1;
 
         /// <summary>蒸发伤害提升百分比（【伤害提升-50】）。</summary>
         public const double VaporizeDamageUpPercent = 0.50;
@@ -38,7 +38,7 @@ namespace StarGrid.Core
         /// <summary>水绽放【寄生-20】持续己方小回合数。</summary>
         public const int BloomHydroDurationTurns = 3;
 
-        /// <summary>水绽放同步【生命恢复-20】治疗量。</summary>
+        /// <summary>水绽放同步【生命补给-20】固定治疗量。</summary>
         public const int BloomHydroHealAmount = 20;
 
         /// <summary>雷绽放【寄生-30】每己方小回合固定伤害。</summary>
@@ -47,7 +47,7 @@ namespace StarGrid.Core
         /// <summary>雷绽放【寄生-30】持续己方小回合数。</summary>
         public const int BloomElectroDurationTurns = 2;
 
-        /// <summary>雷绽放同步【生命恢复-30】治疗量。</summary>
+        /// <summary>雷绽放同步【生命补给-30】固定治疗量。</summary>
         public const int BloomElectroHealAmount = 30;
 
         /// <summary>扩散周围目标溅射比例（本次伤害 50%）。</summary>
@@ -124,13 +124,19 @@ namespace StarGrid.Core
                 return ElementReactionType.BloomElectro;
             }
 
-            // 8) 扩散：仅 风+X（X 为水/火/雷/冰/草；不可逆向，且风+岩 / 岩+风不触发反应）
+            // 8) 冻结：仅 冰+水（不可逆向；水+冰 返回 None）
+            if (attackElement == ElementType.Cryo && targetElement == ElementType.Hydro)
+            {
+                return ElementReactionType.Freeze;
+            }
+
+            // 9) 扩散：仅 风+X（X 为水/火/雷/冰，不含草；不可逆向，且风+岩 / 岩+风不触发反应）
             if (attackElement == ElementType.Anemo && IsSwirlOrCrystallizeTarget(targetElement))
             {
                 return ElementReactionType.Swirl;
             }
 
-            // 9) 结晶：仅 岩+X（X 为水/火/雷/冰/草；不可逆向，且岩+风 / 风+岩不触发反应）
+            // 10) 结晶：仅 岩+X（X 为水/火/雷/冰，不含草；不可逆向，且岩+风 / 风+岩不触发反应）
             if (attackElement == ElementType.Geo && IsSwirlOrCrystallizeTarget(targetElement))
             {
                 return ElementReactionType.Crystallize;
@@ -176,13 +182,15 @@ namespace StarGrid.Core
             return ResolveReaction(attackElement, targetElement);
         }
 
-        private static bool IsSwirlOrCrystallizeTarget(ElementType targetElement)
+        /// <summary>
+        /// 判断目标元素是否可被扩散/结晶响应（T21.1：仅水/火/雷/冰，不含草/风/岩）。
+        /// </summary>
+        public static bool IsSwirlOrCrystallizeTarget(ElementType targetElement)
         {
             return targetElement == ElementType.Hydro
                 || targetElement == ElementType.Pyro
                 || targetElement == ElementType.Electro
-                || targetElement == ElementType.Cryo
-                || targetElement == ElementType.Dendro;
+                || targetElement == ElementType.Cryo;
         }
     }
 }

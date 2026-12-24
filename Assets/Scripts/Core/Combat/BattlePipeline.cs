@@ -18,6 +18,9 @@ namespace StarGrid.Core.Combat
         /// <summary>未注入自定义大招钩子时，开启自动大招的默认伤害倍率（150%）。</summary>
         public const double DefaultUltimateDamageMultiplier = 1.5;
 
+        /// <summary>二次元素反应溅射递归判定的最大深度上限（防极端构筑栈溢出死循环）。</summary>
+        public const int MaxReactionRecursionDepth = 8;
+
         private readonly IGameConfig _config;
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
@@ -326,6 +329,9 @@ namespace StarGrid.Core.Combat
                 }
             }
 
+            // T21.1 完整大回合（Round）结束：统一清空所有存活单位的元素附着（不解除冻结）
+            ProcessFullRoundEndElementClear();
+
             EvaluateWipeoutOutcome();
             if (_outcome == BattleOutcome.Ongoing && _config.MaxRounds > 0 && _currentRound >= _config.MaxRounds)
             {
@@ -444,10 +450,42 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            // T21 己方小回合开始状态推进：结算【寄生-X】跳伤与回血、【元素摆脱-N】清除及超导【受伤提升-50】倒计时
+            // T21 / T21.1 己方小回合开始状态推进：结算【寄生-X】跳伤与【生命补给】及超导【受伤提升-50】倒计时
+            // （【元素摆脱】已改为完整大回合结束统一清空，不在此处提前清除附着）
             ProcessTeamSmallTurnStart(actorTeamUnits, turnSequenceInRound);
             if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor))
             {
+                return;
+            }
+
+            // T21.1 冻结控制：轮到该单位出手时取消本次出手并解除冻结
+            if (actor.ConsumeFreezeOnTurnStart())
+            {
+                turnSequenceInRound++;
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: turnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: actor.TeamSide,
+                    targetId: actor.InstanceId,
+                    targetSlot: actor.SlotIndex,
+                    rawAmount: 0,
+                    finalAmount: 0,
+                    remainingHp: actor.CurrentHp,
+                    maxHp: actor.MaxHp,
+                    triggerTags: new[] { "冻结", "跳过出手" },
+                    detailText: "冻结跳过出手",
+                    shieldAmount: actor.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: actor.MaxShield,
+                    attachedElement: ElementType.None,
+                    reactionType: ElementReactionType.Freeze,
+                    isReactionSecondary: true));
+                EvaluateWipeoutOutcome();
                 return;
             }
 
@@ -521,11 +559,11 @@ namespace StarGrid.Core.Combat
                 baseResolution = DamageResolutionResult.Passthrough(rawDamage);
             }
 
-            // T21 元素反应命中前识别：蒸发（+50% 伤害提升）/ 融化（+100% 伤害提升）与超导（+50% 受伤提升）
+            // T21 / T21.1 元素反应命中前识别：冻结目标视同附着冰元素；蒸发（+50%）/ 融化（+100%）与超导（+50% 受伤提升）
             ElementType attackElement = ResolveAttackElement(actor, isUltimate, baseResolution);
-            ElementType targetAttachedBeforeHit = target.AttachedElement;
+            ElementType targetEffectiveBeforeHit = target.EffectiveAttachedElement;
             ElementReactionType reaction = _enableElementReactions
-                ? ElementReactionResolver.ResolveReaction(attackElement, targetAttachedBeforeHit)
+                ? ElementReactionResolver.ResolveReaction(attackElement, targetEffectiveBeforeHit)
                 : ElementReactionType.None;
 
             double reactionDamageUp = ElementReactionResolver.GetAmplifyingDamageUpPercent(reaction);
@@ -622,12 +660,13 @@ namespace StarGrid.Core.Combat
             // 结算本次出手命中的大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
             EffectResolver.ApplyUltimatePointEffects(actor, target, finalResolution);
 
-            // T21 元素消耗与附着更新：触发反应时清除目标原附着并记录反应标签；未触发反应时按普通附着/覆盖处理。
+            // T21 / T21.1 元素消耗与附着更新：触发反应时清除目标原附着并解除冻结；未触发反应时仅水/火/雷/草可直接附着
             if (reaction != ElementReactionType.None)
             {
                 if (target.IsAlive)
                 {
                     target.ClearElementAttachment();
+                    target.ClearFreeze();
                 }
 
                 if (triggerTags == null)
@@ -639,17 +678,20 @@ namespace StarGrid.Core.Combat
             }
             else if (attackElement != ElementType.None)
             {
-                if (target.IsAlive)
+                if (ElementTypeUtility.IsDirectlyAttachable(attackElement))
                 {
-                    target.ApplyElementAttachment(attackElement);
-                }
+                    if (target.IsAlive)
+                    {
+                        target.ApplyElementAttachment(attackElement);
+                    }
 
-                if (triggerTags == null)
-                {
-                    triggerTags = new List<string>(1);
-                }
+                    if (triggerTags == null)
+                    {
+                        triggerTags = new List<string>(1);
+                    }
 
-                AddUniqueTag(triggerTags, $"元素附着-{ElementTypeUtility.FormatDisplayName(attackElement)}");
+                    AddUniqueTag(triggerTags, $"元素附着-{ElementTypeUtility.FormatDisplayName(attackElement)}");
+                }
             }
 
             var record = new BattleActionRecord(
@@ -750,17 +792,17 @@ namespace StarGrid.Core.Combat
                     reactionType: reaction));
             }
 
-            // T21 反应后置效果结算（超导 / 超载 / 感电 / 绽放 / 扩散 / 结晶），所有二次伤害均标记 IsReactionSecondary=true 防递归连锁
+            // T21 / T21.1 反应后置效果结算（超导 / 超载 / 感电 / 绽放 / 扩散 / 结晶 / 冻结），二次溅射可递归触发反应（受 MaxReactionRecursionDepth 保护）
             if (reaction != ElementReactionType.None)
             {
                 ExecutePostHitReactionEffects(
                     reaction,
                     actor,
                     target,
-                    opponents,
                     rawDamage,
-                    targetAttachedBeforeHit,
-                    turnSequenceInRound);
+                    targetEffectiveBeforeHit,
+                    turnSequenceInRound,
+                    recursionDepth: 0);
             }
 
             ActionExecuted?.Invoke(record);
@@ -845,7 +887,7 @@ namespace StarGrid.Core.Combat
                         isReactionSecondary: true));
                 }
 
-                // 施加该寄生的攻击者若存活则同步获得等量【生命恢复-X】，若已阵亡则跳过回血
+                // 施加该寄生的攻击者若存活则同步获得等量【生命补给-X】，若已阵亡则跳过回血
                 if (source != null && IsUnitAlive(source))
                 {
                     int actualHeal = source.Heal(tick.ParasiteDamage);
@@ -866,8 +908,8 @@ namespace StarGrid.Core.Combat
                             finalAmount: actualHeal,
                             remainingHp: source.CurrentHp,
                             maxHp: source.MaxHp,
-                            triggerTags: new[] { $"生命恢复-{tick.ParasiteDamage}", parasiteTag },
-                            detailText: $"生命恢复 +{actualHeal}",
+                            triggerTags: new[] { $"生命补给-{tick.ParasiteDamage}", parasiteTag },
+                            detailText: $"生命补给 +{actualHeal}",
                             shieldAmount: source.CurrentShield,
                             shieldAbsorbed: 0,
                             shieldMax: source.MaxShield,
@@ -881,17 +923,71 @@ namespace StarGrid.Core.Combat
             EvaluateWipeoutOutcome();
         }
 
+        private void ProcessFullRoundEndElementClear()
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (IsUnitAlive(unit))
+                {
+                    unit.TickFullRoundEnd();
+                }
+            }
+
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                ICharacterBase unit = _enemyUnits[i];
+                if (IsUnitAlive(unit))
+                {
+                    unit.TickFullRoundEnd();
+                }
+            }
+        }
+
         private void ExecutePostHitReactionEffects(
             ElementReactionType reaction,
             ICharacterBase actor,
             ICharacterBase target,
-            List<ICharacterBase> opponents,
             int referenceDamage,
-            ElementType targetAttachedBeforeHit,
-            int turnSequenceInRound)
+            ElementType targetEffectiveBeforeHit,
+            int turnSequenceInRound,
+            int recursionDepth)
         {
             switch (reaction)
             {
+                case ElementReactionType.Freeze:
+                {
+                    if (IsUnitAlive(target))
+                    {
+                        target.ApplyFreeze();
+                        EmitCombatEvent(new BattleCombatEvent(
+                            roundIndex: _currentRound,
+                            turnIndex: turnSequenceInRound,
+                            firstMover: _firstMover,
+                            eventKind: CombatEventKind.BuffTriggered,
+                            attackerSide: actor.TeamSide,
+                            attackerId: actor.InstanceId,
+                            attackerSlot: actor.SlotIndex,
+                            targetSide: target.TeamSide,
+                            targetId: target.InstanceId,
+                            targetSlot: target.SlotIndex,
+                            rawAmount: 1,
+                            finalAmount: 1,
+                            remainingHp: target.CurrentHp,
+                            maxHp: target.MaxHp,
+                            triggerTags: new[] { "冻结" },
+                            detailText: "冻结",
+                            shieldAmount: target.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: target.MaxShield,
+                            attachedElement: ElementType.None,
+                            reactionType: ElementReactionType.Freeze,
+                            isReactionSecondary: true));
+                    }
+
+                    break;
+                }
+
                 case ElementReactionType.Superconduct:
                 {
                     if (IsUnitAlive(target))
@@ -931,17 +1027,20 @@ namespace StarGrid.Core.Combat
                         referenceDamage,
                         ElementReactionResolver.OverloadSplashDamageRatio);
                     var victims = new List<ICharacterBase>(5);
-                    var seenIds = new HashSet<string>(StringComparer.Ordinal);
+                    // 受击目标本身不重复吃超载
+                    var seenIds = new HashSet<string>(StringComparer.Ordinal) { target.InstanceId };
+                    List<ICharacterBase> targetTeamUnits = GetTeamUnits(target.TeamSide);
 
+                    // 保留攻击方自身 50% 自伤（若攻击方与受击目标非同一人）
                     TryAddAliveVictim(actor, victims, seenIds);
-                    TryAddAliveVictim(target, victims, seenIds);
 
                     int targetRow = (target.SlotIndex - 1) % _config.Rows;
                     int targetCol = (target.SlotIndex - 1) / _config.Rows;
-                    // 受击方上方、后方、下方存活角色（列主序：上=row-1，后=col+1，下=row+1）
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow - 1, targetCol), victims, seenIds);
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol + 1), victims, seenIds);
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow + 1, targetCol), victims, seenIds);
+                    // 受击目标周围前后上下 4 格存活角色（列主序：前=col-1，后=col+1，上=row-1，下=row+1）
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow, targetCol - 1), victims, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow, targetCol + 1), victims, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow - 1, targetCol), victims, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow + 1, targetCol), victims, seenIds);
 
                     var overloadTags = new[] { "超载", "元素附着-火" };
                     for (int i = 0; i < victims.Count; i++)
@@ -954,7 +1053,8 @@ namespace StarGrid.Core.Combat
                             secondaryAttachment: ElementType.Pyro,
                             tags: overloadTags,
                             detailText: "超载溅射",
-                            turnSequenceInRound: turnSequenceInRound);
+                            turnSequenceInRound: turnSequenceInRound,
+                            recursionDepth: recursionDepth);
                     }
 
                     break;
@@ -970,12 +1070,13 @@ namespace StarGrid.Core.Combat
                     int chainDamage = ElementReactionResolver.ScaleReactionAmount(
                         referenceDamage,
                         ElementReactionResolver.ElectroChargedChainDamageRatio);
-                    List<ICharacterBase> aliveOpponents = BuildSortedAliveQueue(opponents);
+                    List<ICharacterBase> targetTeamUnits = GetTeamUnits(target.TeamSide);
+                    List<ICharacterBase> aliveTargets = BuildSortedAliveQueue(targetTeamUnits);
                     var chainTags = new[] { "感电", "电流感应" };
 
-                    for (int i = 0; i < aliveOpponents.Count; i++)
+                    for (int i = 0; i < aliveTargets.Count; i++)
                     {
-                        ICharacterBase candidate = aliveOpponents[i];
+                        ICharacterBase candidate = aliveTargets[i];
                         // 本次受击目标本身已由主攻击结算 100% 伤害，按实际结算去重避免重复扣血
                         if (StringComparer.Ordinal.Equals(candidate.InstanceId, target.InstanceId))
                         {
@@ -995,7 +1096,8 @@ namespace StarGrid.Core.Combat
                             secondaryAttachment: ElementType.None,
                             tags: chainTags,
                             detailText: "感电传导",
-                            turnSequenceInRound: turnSequenceInRound);
+                            turnSequenceInRound: turnSequenceInRound,
+                            recursionDepth: recursionDepth);
                     }
 
                     break;
@@ -1029,7 +1131,7 @@ namespace StarGrid.Core.Combat
 
                 case ElementReactionType.Swirl:
                 {
-                    if (targetAttachedBeforeHit == ElementType.None)
+                    if (targetEffectiveBeforeHit == ElementType.None)
                     {
                         break;
                     }
@@ -1042,16 +1144,17 @@ namespace StarGrid.Core.Combat
 
                     var neighbors = new List<ICharacterBase>(4);
                     var seenIds = new HashSet<string>(StringComparer.Ordinal) { target.InstanceId };
+                    List<ICharacterBase> targetTeamUnits = GetTeamUnits(target.TeamSide);
                     // 目标周围角色（前、后、上、下）
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol - 1), neighbors, seenIds);
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol + 1), neighbors, seenIds);
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow - 1, targetCol), neighbors, seenIds);
-                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow + 1, targetCol), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow, targetCol - 1), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow, targetCol + 1), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow - 1, targetCol), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow + 1, targetCol), neighbors, seenIds);
 
                     var swirlTags = new[]
                     {
                         "扩散",
-                        $"元素附着-{ElementTypeUtility.FormatDisplayName(targetAttachedBeforeHit)}"
+                        $"元素附着-{ElementTypeUtility.FormatDisplayName(targetEffectiveBeforeHit)}"
                     };
 
                     for (int i = 0; i < neighbors.Count; i++)
@@ -1061,10 +1164,11 @@ namespace StarGrid.Core.Combat
                             victim: neighbors[i],
                             damage: swirlDamage,
                             reaction: ElementReactionType.Swirl,
-                            secondaryAttachment: targetAttachedBeforeHit,
+                            secondaryAttachment: targetEffectiveBeforeHit,
                             tags: swirlTags,
                             detailText: "扩散溅射",
-                            turnSequenceInRound: turnSequenceInRound);
+                            turnSequenceInRound: turnSequenceInRound,
+                            recursionDepth: recursionDepth);
                     }
 
                     break;
@@ -1148,8 +1252,8 @@ namespace StarGrid.Core.Combat
                         finalAmount: actualHeal,
                         remainingHp: actor.CurrentHp,
                         maxHp: actor.MaxHp,
-                        triggerTags: new[] { reactionName, $"生命恢复-{healAmount}" },
-                        detailText: $"生命恢复 +{actualHeal}",
+                        triggerTags: new[] { reactionName, $"生命补给-{healAmount}" },
+                        detailText: $"生命补给 +{actualHeal}",
                         shieldAmount: actor.CurrentShield,
                         shieldAbsorbed: 0,
                         shieldMax: actor.MaxShield,
@@ -1168,24 +1272,81 @@ namespace StarGrid.Core.Combat
             ElementType secondaryAttachment,
             IReadOnlyList<string> tags,
             string detailText,
-            int turnSequenceInRound)
+            int turnSequenceInRound,
+            int recursionDepth)
         {
             if (!IsUnitAlive(victim))
             {
                 return;
             }
 
-            int safeDamage = Math.Max(0, damage);
+            // T21.1 二次溅射允许递归进入元素反应判定（受 MaxReactionRecursionDepth = 8 保护）
+            ElementType victimEffectiveBeforeHit = victim.EffectiveAttachedElement;
+            ElementReactionType chainedReaction = (_enableElementReactions
+                && secondaryAttachment != ElementType.None
+                && recursionDepth < MaxReactionRecursionDepth)
+                ? ElementReactionResolver.ResolveReaction(secondaryAttachment, victimEffectiveBeforeHit)
+                : ElementReactionType.None;
+
+            double chainedDamageUp = ElementReactionResolver.GetAmplifyingDamageUpPercent(chainedReaction);
+            double victimSuperconductTakenUp = victim.HasSuperconductVulnerability
+                ? ElementReactionResolver.SuperconductDamageTakenUpPercent
+                : 0.0;
+            double totalMultiplier = (1.0 + chainedDamageUp) * (1.0 + victimSuperconductTakenUp);
+            int safeDamage = totalMultiplier > 1.0
+                ? ElementReactionResolver.ScaleReactionAmount(Math.Max(0, damage), totalMultiplier)
+                : Math.Max(0, damage);
+
             int shieldPeakBefore = victim.MaxShield;
             int shieldAbsorbed = victim.AbsorbDamageWithShield(safeDamage);
             int hpDamage = Math.Max(0, safeDamage - shieldAbsorbed);
             int actualDamage = victim.TakeDamage(hpDamage);
             bool defeated = !victim.IsAlive;
 
-            // 二次溅射可按规则施加新元素附着，但严格不触发递归反应连锁（IsReactionSecondary = true）
-            if (!defeated && secondaryAttachment != ElementType.None)
+            if (chainedReaction != ElementReactionType.None)
+            {
+                if (!defeated)
+                {
+                    victim.ClearElementAttachment();
+                    victim.ClearFreeze();
+                }
+            }
+            else if (!defeated && ElementTypeUtility.IsDirectlyAttachable(secondaryAttachment))
             {
                 victim.ApplyElementAttachment(secondaryAttachment);
+            }
+
+            ElementReactionType emittedReaction = chainedReaction != ElementReactionType.None
+                ? chainedReaction
+                : reaction;
+            IReadOnlyList<string> emittedTags = tags;
+            string emittedDetail = detailText;
+            if (chainedReaction != ElementReactionType.None || victimSuperconductTakenUp > 0.0)
+            {
+                var mergedTags = new List<string>((tags != null ? tags.Count : 0) + 2);
+                if (tags != null)
+                {
+                    for (int i = 0; i < tags.Count; i++)
+                    {
+                        AddUniqueTag(mergedTags, tags[i]);
+                    }
+                }
+
+                if (victimSuperconductTakenUp > 0.0)
+                {
+                    AddUniqueTag(mergedTags, "受伤提升-50");
+                }
+
+                if (chainedReaction != ElementReactionType.None)
+                {
+                    string chainedName = ElementReactionTypeUtility.FormatDisplayName(chainedReaction);
+                    AddUniqueTag(mergedTags, chainedName);
+                    emittedDetail = string.IsNullOrWhiteSpace(detailText)
+                        ? chainedName
+                        : $"{detailText}->{chainedName}";
+                }
+
+                emittedTags = mergedTags;
             }
 
             int remainingShield = victim.CurrentShield;
@@ -1208,13 +1369,13 @@ namespace StarGrid.Core.Combat
                 finalAmount: actualDamage,
                 remainingHp: victim.CurrentHp,
                 maxHp: victim.MaxHp,
-                triggerTags: tags,
-                detailText: detailText,
+                triggerTags: emittedTags,
+                detailText: emittedDetail,
                 shieldAmount: remainingShield,
                 shieldAbsorbed: shieldAbsorbed,
                 shieldMax: maxShield,
                 attachedElement: secondaryAttachment,
-                reactionType: reaction,
+                reactionType: emittedReaction,
                 isReactionSecondary: true));
 
             if (defeated)
@@ -1234,11 +1395,28 @@ namespace StarGrid.Core.Combat
                     finalAmount: actualDamage,
                     remainingHp: 0,
                     maxHp: victim.MaxHp,
-                    triggerTags: tags,
-                    detailText: detailText,
-                    reactionType: reaction,
+                    triggerTags: emittedTags,
+                    detailText: emittedDetail,
+                    reactionType: emittedReaction,
                     isReactionSecondary: true));
             }
+
+            if (chainedReaction != ElementReactionType.None)
+            {
+                ExecutePostHitReactionEffects(
+                    reaction: chainedReaction,
+                    actor: actor,
+                    target: victim,
+                    referenceDamage: safeDamage,
+                    targetEffectiveBeforeHit: victimEffectiveBeforeHit,
+                    turnSequenceInRound: turnSequenceInRound,
+                    recursionDepth: recursionDepth + 1);
+            }
+        }
+
+        private List<ICharacterBase> GetTeamUnits(TeamSide side)
+        {
+            return side == TeamSide.Player ? _playerUnits : _enemyUnits;
         }
 
         private static DamageResolutionResult ApplyElementalMultipliers(

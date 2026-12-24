@@ -73,22 +73,41 @@ namespace StarGrid.Core
         /// <summary>角色天生元素属性（默认 ElementType.None）。</summary>
         ElementType Element => ElementType.None;
 
-        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None）。</summary>
+        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None，仅水/火/雷/草可直接附着）。</summary>
         ElementType AttachedElement => ElementType.None;
 
+        /// <summary>当前单位是否处于【冻结】状态。</summary>
+        bool IsFrozen => false;
+
+        /// <summary>用于元素反应判定的有效底元素：若处于【冻结】则视同 ElementType.Cryo，否则返回 AttachedElement。</summary>
+        ElementType EffectiveAttachedElement => IsFrozen ? ElementType.Cryo : AttachedElement;
+
         /// <summary>
-        /// 受控施加元素附着：ElementType.None 不覆盖已有附着（需清空时请调用 ClearElementAttachment）；
-        /// 同时重置【元素摆脱-N】倒计时。
+        /// 受控施加元素附着：仅可直接附着元素（水/火/雷/草）生效；
+        /// None 或风/岩/冰不写入也不覆盖已有附着（需清空时请调用 ClearElementAttachment）；
+        /// 同时重置【元素摆脱-N】完整大回合倒计时。
         /// </summary>
         void ApplyElementAttachment(ElementType element) { }
 
         /// <summary>清空当前单位身上的元素附着状态并归零【元素摆脱】倒计时。</summary>
         void ClearElementAttachment() { }
 
-        /// <summary>【元素摆脱-N】配置的己方小回合阈值（默认 3）。</summary>
+        /// <summary>施加【冻结】状态（仅存活单位生效；下次轮到该单位出手时取消出手并解除冻结）。</summary>
+        void ApplyFreeze() { }
+
+        /// <summary>显式解除【冻结】状态。</summary>
+        void ClearFreeze() { }
+
+        /// <summary>
+        /// 单位回合行动开始时检查并消耗【冻结】：
+        /// 若当前存活且处于冻结，则解除冻结并返回 true（表示本次出手应取消）；否则返回 false。
+        /// </summary>
+        bool ConsumeFreezeOnTurnStart() => false;
+
+        /// <summary>【元素摆脱-N】配置的完整大回合阈值（默认 1，即每完成 1 个完整大回合清空附着）。</summary>
         int ElementClearMaxTurns => ElementReactionResolver.DefaultElementClearTurns;
 
-        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余己方小回合数（无附着时为 0）。</summary>
+        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余完整大回合数（无附着时为 0）。</summary>
         int ElementClearRemainingTurns => 0;
 
         /// <summary>超导反应施加的【受伤提升-50】剩余己方小回合数（0 表示未生效）。</summary>
@@ -106,8 +125,11 @@ namespace StarGrid.Core
         /// <summary>当前是否处于【寄生-X】生效状态。</summary>
         bool HasParasite => ParasiteEffect.IsActive;
 
-        /// <summary>配置当前单位的【元素摆脱-N】小回合上限（N &gt;= 1）。</summary>
+        /// <summary>配置当前单位的【元素摆脱-N】完整大回合上限（N &gt;= 1）。</summary>
         void SetElementClearTurns(int turns) { }
+
+        /// <summary>按最大生命值百分比受控治疗（对应【生命恢复-X】，maxHpRatio 为小数比例，如 0.20 代表 MaxHp × 20%）。</summary>
+        int HealByMaxHpPercent(double maxHpRatio) => 0;
 
         /// <summary>施加或刷新超导【受伤提升-50】持续状态（默认 4 个己方小回合）。</summary>
         void ApplySuperconductVulnerability(int durationTurns = ElementReactionResolver.SuperconductDurationTurns) { }
@@ -133,15 +155,37 @@ namespace StarGrid.Core
 
         /// <summary>
         /// 推进当前单位所属方 1 个己方小回合开始的状态结算：
-        /// 触发【寄生-X】跳伤判定并倒计时，同时推进【元素摆脱-N】与超导【受伤提升-50】剩余回合数。
+        /// 触发【寄生-X】跳伤判定并倒计时，同时推进超导【受伤提升-50】剩余回合数（不再在此处推进【元素摆脱】）。
         /// </summary>
         OwnerSmallTurnTickResult TickOwnerSmallTurnStart() => default;
 
-        /// <summary>清空全部元素附着与元素反应持续状态（附着、超导、电流感应、寄生）。</summary>
+        /// <summary>
+        /// 推进 1 个完整大回合（Round）结束时的【元素摆脱】结算：
+        /// 倒计时归零时清空当前附着元素并返回 true（默认 N=1 即每大回合结束统一清空附着，不解除冻结）。
+        /// </summary>
+        bool TickFullRoundEnd()
+        {
+            if (AttachedElement != ElementType.None)
+            {
+                ClearElementAttachment();
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、冻结、超导、电流感应、寄生）。</summary>
         void ClearAllElementalStatuses() { }
 
         /// <summary>单位元素附着状态发生实际变更时触发：(self, previousElement, currentElement)。</summary>
         event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged
+        {
+            add { }
+            remove { }
+        }
+
+        /// <summary>单位冻结状态发生实际变更时触发：(self, isFrozen)。</summary>
+        event Action<ICharacterBase, bool> FreezeStateChanged
         {
             add { }
             remove { }
