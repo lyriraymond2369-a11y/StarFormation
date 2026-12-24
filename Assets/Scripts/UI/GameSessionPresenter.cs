@@ -10,6 +10,7 @@ using StarGrid.Core.Draft;
 using StarGrid.Core.Effects;
 using StarGrid.Core.Grid;
 using StarGrid.Core.Keywords;
+using StarGrid.Core.Map;
 using StarGrid.Core.Stage;
 using UnityEngine;
 
@@ -35,6 +36,9 @@ namespace StarGrid.UI
         [SerializeField] private SettingsPanelView settingsPanelView;
         [SerializeField] private CharacterInfoPageView characterInfoPageView;
         [SerializeField] private GameObject mainPageRoot;
+
+        [Header("T17 Node Map Reference")]
+        [SerializeField] private NodeMapPageView nodeMapPageView;
 
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
@@ -69,6 +73,12 @@ namespace StarGrid.UI
         private Coroutine _playbackRoutine;
         private GameSettingsStorage _settingsStorage;
         private GameSettings _currentSettings = GameSettings.Default;
+        private RunMapController _runMapController;
+        private MapNodeData _activeMapNode;
+        private MapBattleLaunchContext _activeMapBattleContext;
+        private bool _isNodeMapMode;
+        private int _lastAppliedBattleSeed;
+        private bool _nodeMapEventsBound;
 
         /// <summary>当前生效的玩家设置（只读契约）。</summary>
         public IGameSettings CurrentSettings => _currentSettings;
@@ -80,6 +90,27 @@ namespace StarGrid.UI
 
         /// <summary>当前生效的关键词效果解析器（与关间 Buff 池联动）。</summary>
         public IEffectResolver ActiveEffectResolver => _effectResolver;
+
+        /// <summary>当前局绑定的 Roguelike 节点地图控制器（仅节点地图模式下非空）。</summary>
+        public IRunMapController RunMapController => _runMapController;
+
+        /// <summary>当前进入中的地图节点（未进入任何节点时为 null）。</summary>
+        public MapNodeData ActiveMapNode => _activeMapNode;
+
+        /// <summary>当前战斗类节点的桥接启动上下文（含 battleSeed 与遭遇档位）。</summary>
+        public MapBattleLaunchContext ActiveMapBattleContext => _activeMapBattleContext;
+
+        /// <summary>当前是否运行在 T17 Roguelike 节点地图流程模式下。</summary>
+        public bool IsNodeMapMode => _isNodeMapMode;
+
+        /// <summary>最近一次由节点地图下发并生效的战斗随机种子。</summary>
+        public int LastAppliedBattleSeed => _lastAppliedBattleSeed;
+
+        /// <summary>选中 Battle / Elite / Boss 节点并即将进入战斗时触发（携带 battleSeed）。</summary>
+        public event Action<MapBattleLaunchContext> MapBattleLaunching;
+
+        /// <summary>选中 Event / Rest / Shop 节点时触发占位回调（为 T18 留口）。</summary>
+        public event Action<MapNodeData> MapPlaceholderNodeEntered;
 
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
@@ -170,6 +201,8 @@ namespace StarGrid.UI
             {
                 characterInfoPageView.CloseRequested += HandleCharacterInfoCloseRequested;
             }
+
+            BindNodeMapViewEvents();
         }
 
         private void Start()
@@ -186,10 +219,16 @@ namespace StarGrid.UI
             settingsPanelView?.SetVisible(false);
             characterInfoPageView?.InitializeIfNeeded();
             characterInfoPageView?.SetVisible(false);
+            nodeMapPageView?.InitializeIfNeeded();
+            nodeMapPageView?.SetVisible(false);
 
             if (startPageView != null)
             {
                 EnterStartPage();
+            }
+            else if (nodeMapPageView != null)
+            {
+                StartNodeMapRun();
             }
             else
             {
@@ -248,6 +287,8 @@ namespace StarGrid.UI
             {
                 characterInfoPageView.CloseRequested -= HandleCharacterInfoCloseRequested;
             }
+
+            UnbindNodeMapViewEvents();
         }
 
         private void OnDestroy()
@@ -269,6 +310,9 @@ namespace StarGrid.UI
             _skipRequested = false;
             _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
+            _isNodeMapMode = false;
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
             mainBattleView?.SetCombatHudVisible(false);
@@ -276,6 +320,7 @@ namespace StarGrid.UI
             mainBattleView?.ClearAllActingHighlights();
             settingsPanelView?.Close();
             characterInfoPageView?.Close();
+            nodeMapPageView?.SetVisible(false);
 
             if (mainPageRoot != null)
             {
@@ -328,6 +373,133 @@ namespace StarGrid.UI
         /// </summary>
         public void StartNewRun()
         {
+            InitializeSessionCoreServices(Environment.TickCount ^ GetInstanceID());
+
+            _isNodeMapMode = false;
+            _runMapController = null;
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            _lastAppliedBattleSeed = 0;
+
+            nodeMapPageView?.SetVisible(false);
+            _stageManager.StartRun();
+        }
+
+        /// <summary>
+        /// 动态绑定或替换节点地图页面视图（支持场景预绑定与测试注入）。
+        /// </summary>
+        public void SetNodeMapPageView(NodeMapPageView view)
+        {
+            if (ReferenceEquals(nodeMapPageView, view))
+            {
+                return;
+            }
+
+            UnbindNodeMapViewEvents();
+            nodeMapPageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindNodeMapViewEvents();
+            }
+        }
+
+        /// <summary>
+        /// 开启一轮全新的 T17 Roguelike 节点地图闯关流程。
+        /// </summary>
+        public void StartNodeMapRun(IMapConfig mapConfig = null)
+        {
+            IMapConfig effectiveConfig = mapConfig
+                ?? MapConfig.Default.WithSeed(Environment.TickCount ^ GetInstanceID());
+
+            InitializeSessionCoreServices(effectiveConfig.Seed);
+
+            var generator = new RunMapGenerator();
+            RunMapData mapData = generator.Generate(effectiveConfig);
+            _runMapController = new RunMapController(mapData);
+            _isNodeMapMode = true;
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            _lastAppliedBattleSeed = 0;
+
+            SetMainPageRootVisibleForMap(false);
+            if (nodeMapPageView != null)
+            {
+                nodeMapPageView.InitializeIfNeeded();
+                nodeMapPageView.HidePlaceholderModal();
+                nodeMapPageView.RenderMap(_runMapController);
+                nodeMapPageView.SetVisible(true);
+            }
+        }
+
+        /// <summary>
+        /// 尝试进入节点地图中的目标节点：
+        /// Battle / Elite / Boss 节点传递对应 battleSeed 并进入战斗准备界面；
+        /// Event / Rest / Shop 节点触发占位回调并弹出占位视图（为 T18 留口）。
+        /// </summary>
+        public bool TrySelectMapNode(string nodeId)
+        {
+            if (!_isNodeMapMode || _runMapController == null || _isBattlePlaying)
+            {
+                return false;
+            }
+
+            if (!_runMapController.TryEnterNode(nodeId))
+            {
+                return false;
+            }
+
+            MapNodeData node = _runMapController.Map.GetNode(nodeId);
+            _activeMapNode = node;
+
+            if (node.IsCombatNode)
+            {
+                MapBattleLaunchContext context = MapBattleLaunchContext.FromNode(node, _runMapController.Map.LayerCount);
+                _activeMapBattleContext = context;
+                _lastAppliedBattleSeed = context.BattleSeed;
+                _random = new SeededRandomSource(context.BattleSeed);
+
+                MapBattleLaunching?.Invoke(context);
+
+                nodeMapPageView?.SetVisible(false);
+                SetMainPageRootVisibleForMap(true);
+                PrepareMapCombatEncounter(context);
+                return true;
+            }
+
+            _activeMapBattleContext = null;
+            nodeMapPageView?.RenderMap(_runMapController);
+            MapPlaceholderNodeEntered?.Invoke(node);
+            nodeMapPageView?.ShowPlaceholderModal(node);
+            return true;
+        }
+
+        /// <summary>
+        /// 完成当前处于占位态的非战斗节点（Event / Rest / Shop）并返回可选下一跳状态。
+        /// </summary>
+        public bool CompleteActivePlaceholderNode()
+        {
+            if (!_isNodeMapMode
+                || _runMapController == null
+                || _activeMapNode == null
+                || _activeMapNode.IsCombatNode
+                || !_runMapController.IsCurrentNodeInProgress)
+            {
+                return false;
+            }
+
+            if (!_runMapController.CompleteCurrentNode())
+            {
+                return false;
+            }
+
+            _activeMapNode = null;
+            nodeMapPageView?.HidePlaceholderModal();
+            nodeMapPageView?.RenderMap(_runMapController);
+            return true;
+        }
+
+        private void InitializeSessionCoreServices(int sessionSeed)
+        {
             StopPlaybackIfRunning();
             DetachStageManagerEvents();
 
@@ -346,7 +518,7 @@ namespace StarGrid.UI
                 totalStages: GameConfig.DefaultTotalStages,
                 maxRounds: Mathf.Max(0, maxRoundsPerBattle));
 
-            _random = new SeededRandomSource(Environment.TickCount ^ GetInstanceID());
+            _random = new SeededRandomSource(sessionSeed);
             _stageManager = new StageManager(_config);
             _stageManager.StateChanged += HandleStageStateChanged;
 
@@ -360,15 +532,13 @@ namespace StarGrid.UI
 
             DeployInitialStarterFormation();
 
-            mainBattleView.HideAllModals();
+            mainBattleView?.HideAllModals();
             characterInfoPageView?.Close();
-            mainBattleView.SetCombatHudVisible(false);
-            mainBattleView.HideUnitHoverTooltip();
-            mainBattleView.ClearBattleLog();
-            mainBattleView.SetBattleToast(string.Empty);
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
-
-            _stageManager.StartRun();
+            mainBattleView?.SetCombatHudVisible(false);
+            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.ClearBattleLog();
+            mainBattleView?.SetBattleToast(string.Empty);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
         }
 
         private void HandleStageStateChanged(StageState previousState, StageState currentState)
@@ -696,7 +866,7 @@ namespace StarGrid.UI
 
         private void HandleStageRulesRequested()
         {
-            int stageIndex = _stageManager != null ? _stageManager.CurrentStageIndex : 1;
+            int stageIndex = GetCurrentEncounterStageIndex();
             string title = $"第 {stageIndex} 关规则说明";
             string body = BuildStageRulesDescription(stageIndex);
             mainBattleView.ShowStageRulesModal(title, body);
@@ -752,8 +922,20 @@ namespace StarGrid.UI
             mainBattleView.SetPrimaryButtonsInteractable(false, false);
 
             _playerFormation.LockFormation();
-            RebuildPlayerUnitsFromFormation();
-            BuildEnemyUnitsForStage(_stageManager.CurrentStageIndex);
+            if (_isNodeMapMode && _activeMapBattleContext != null)
+            {
+                _lastAppliedBattleSeed = _activeMapBattleContext.BattleSeed;
+                _random = new SeededRandomSource(_activeMapBattleContext.BattleSeed);
+                RebuildPlayerUnitsFromFormation();
+                BuildEnemyUnitsForEncounter(
+                    _activeMapBattleContext.EncounterStageIndex,
+                    _activeMapBattleContext.IsElite);
+            }
+            else
+            {
+                RebuildPlayerUnitsFromFormation();
+                BuildEnemyUnitsForStage(_stageManager.CurrentStageIndex);
+            }
 
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
@@ -797,7 +979,13 @@ namespace StarGrid.UI
             mainBattleView.HideBuffDraftModal();
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
 
-            TryRecruitNewRosterUnit(_stageManager.CurrentStageIndex);
+            TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isNodeMapMode)
+            {
+                CompleteActiveCombatNodeAndReturnToMap();
+                return;
+            }
+
             _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
         }
 
@@ -820,7 +1008,13 @@ namespace StarGrid.UI
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs);
 
-            TryRecruitNewRosterUnit(_stageManager.CurrentStageIndex);
+            TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isNodeMapMode)
+            {
+                CompleteActiveCombatNodeAndReturnToMap();
+                return;
+            }
+
             _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
         }
 
@@ -835,7 +1029,13 @@ namespace StarGrid.UI
             {
                 _pendingNextStageAfterResultModal = false;
                 mainBattleView.HideAllModals();
-                OpenPostStageBuffChoice(_stageManager.CurrentStageIndex);
+                OpenPostStageBuffChoice(GetCurrentEncounterStageIndex());
+                return;
+            }
+
+            if (_isNodeMapMode)
+            {
+                StartNodeMapRun();
                 return;
             }
 
@@ -852,6 +1052,13 @@ namespace StarGrid.UI
             settingsPanelView?.Close();
             startPageView?.HideGameRulesModal();
             startPageView?.SetVisible(false);
+
+            if (nodeMapPageView != null)
+            {
+                StartNodeMapRun();
+                return;
+            }
+
             if (mainPageRoot != null)
             {
                 mainPageRoot.SetActive(true);
@@ -942,7 +1149,7 @@ namespace StarGrid.UI
             }
             else if (unit.TeamSide == TeamSide.Enemy && _currentBoss != null && ReferenceEquals(unit, _currentBoss))
             {
-                IReadOnlyList<string> bossStatuses = BuildEnemyStatusList(_stageManager.CurrentStageIndex, _displayedBossPhase, _displayedOverloadStacks);
+                IReadOnlyList<string> bossStatuses = BuildEnemyStatusList(GetCurrentEncounterStageIndex(), _displayedBossPhase, _displayedOverloadStacks);
                 for (int i = 0; i < bossStatuses.Count; i++)
                 {
                     buffLines.Add(bossStatuses[i]);
@@ -1104,7 +1311,7 @@ namespace StarGrid.UI
             List<CombatTurnQueueView.QueueUnitEntry> alivePlayerQueue,
             List<CombatTurnQueueView.QueueUnitEntry> aliveEnemyQueue)
         {
-            int stageIndex = _stageManager.CurrentStageIndex;
+            int stageIndex = GetCurrentEncounterStageIndex();
             _displayedBossPhase = _currentBoss != null ? (BossPhase?)BossPhase.Phase1 : null;
             _displayedOverloadStacks = 0;
 
@@ -1332,6 +1539,43 @@ namespace StarGrid.UI
         private void HandleBattlePlaybackFinished(BattleResult result)
         {
             mainBattleView.SetBattleToast(string.Empty);
+
+            if (_isNodeMapMode)
+            {
+                if (result.Outcome == BattleOutcome.PlayerWin)
+                {
+                    if (_activeMapBattleContext != null && _activeMapBattleContext.IsBoss)
+                    {
+                        _runMapController?.CompleteCurrentNode();
+                        _activeMapNode = null;
+                        _activeMapBattleContext = null;
+                        _pendingNextStageAfterResultModal = false;
+                        mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                        mainBattleView.ShowResultModal(
+                            true,
+                            $"已击破【九重齿轮主脑】并完成本次航图闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}",
+                            "重新开始");
+                        return;
+                    }
+
+                    _pendingNextStageAfterResultModal = true;
+                    mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                    mainBattleView.ShowResultModal(
+                        true,
+                        $"已通过节点 {_activeMapNode?.NodeId ?? string.Empty} 战斗。\n点击“下一关”选择 1 项永久 Buff 并返回航图。",
+                        "下一关");
+                    return;
+                }
+
+                _pendingNextStageAfterResultModal = false;
+                mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                mainBattleView.ShowResultModal(
+                    false,
+                    $"在节点 {_activeMapNode?.NodeId ?? string.Empty} 战败。\n点击“重新开始”再次挑战，或返回主界面。",
+                    "重新开始");
+                return;
+            }
+
             int stageIndex = _stageManager.CurrentStageIndex;
 
             if (result.Outcome == BattleOutcome.PlayerWin && stageIndex < _config.TotalStages)
@@ -1346,6 +1590,143 @@ namespace StarGrid.UI
             }
 
             _stageManager.AdvanceAfterBattle(result.Outcome);
+        }
+
+        private void PrepareMapCombatEncounter(MapBattleLaunchContext context)
+        {
+            _isBattlePlaying = false;
+            _skipRequested = false;
+            _pendingNextStageAfterResultModal = false;
+            _selectedRosterUnitId = null;
+            _displayedOverloadStacks = 0;
+
+            _playerFormationStorage.UnlockFormation();
+
+            RebuildPlayerUnitsFromFormation();
+            BuildEnemyUnitsForEncounter(context.EncounterStageIndex, context.IsElite);
+            _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
+
+            if (mainBattleView == null)
+            {
+                return;
+            }
+
+            mainBattleView.SetBattleReplayMode(false);
+            mainBattleView.SetCombatHudVisible(false);
+            mainBattleView.HideUnitHoverTooltip();
+            mainBattleView.ClearAllActingHighlights();
+            mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
+            mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
+            mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
+            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(context.EncounterStageIndex, _displayedBossPhase, 0));
+            mainBattleView.UpdateHeaderStatus(context.EncounterStageIndex, 0, _displayedBossPhase);
+            mainBattleView.SetBattleToast(
+                $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}，Seed: {context.BattleSeed}）备战中");
+            RefreshPrimaryButtonsState();
+        }
+
+        private void CompleteActiveCombatNodeAndReturnToMap()
+        {
+            _runMapController?.CompleteCurrentNode();
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+
+            mainBattleView?.HideAllModals();
+            mainBattleView?.SetCombatHudVisible(false);
+            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.ClearAllActingHighlights();
+            SetMainPageRootVisibleForMap(false);
+
+            if (nodeMapPageView != null && _runMapController != null)
+            {
+                nodeMapPageView.RenderMap(_runMapController);
+                nodeMapPageView.SetVisible(true);
+            }
+        }
+
+        private void BuildEnemyUnitsForEncounter(int stageIndex, bool isElite)
+        {
+            if (!isElite || stageIndex >= 3)
+            {
+                BuildEnemyUnitsForStage(stageIndex);
+                return;
+            }
+
+            CleanupUnitList(_enemyUnits);
+            _currentBoss = null;
+            _bossPhaseController = null;
+
+            // 精英节点基于第 2 关敌军编组进行小幅精英数值强化（保持角色档案 ID 完整映射）
+            _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 1, _random, "S2_重甲卫士A", 200, 24, 16, 9));
+            _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 3, _random, "S2_重甲卫士B", 200, 24, 16, 9));
+            _enemyUnits.Add(new CharacterBase(RoleType.DPS, TeamSide.Enemy, 5, _random, "S2_裂隙炮手", 132, 37, 9, 14));
+            _enemyUnits.Add(new CharacterBase(RoleType.Speedster, TeamSide.Enemy, 8, _random, "S2_脉冲斥候", 115, 28, 8, 21));
+        }
+
+        private int GetCurrentEncounterStageIndex()
+        {
+            if (_isNodeMapMode && _activeMapBattleContext != null)
+            {
+                return _activeMapBattleContext.EncounterStageIndex;
+            }
+
+            return _stageManager != null && _stageManager.CurrentStageIndex > 0
+                ? _stageManager.CurrentStageIndex
+                : 1;
+        }
+
+        private void BindNodeMapViewEvents()
+        {
+            if (nodeMapPageView == null || _nodeMapEventsBound)
+            {
+                return;
+            }
+
+            nodeMapPageView.NodeSelected += HandleMapNodeSelected;
+            nodeMapPageView.PlaceholderContinueRequested += HandleMapPlaceholderContinueRequested;
+            nodeMapPageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            nodeMapPageView.SettingsRequested += HandleSettingsRequested;
+            _nodeMapEventsBound = true;
+        }
+
+        private void UnbindNodeMapViewEvents()
+        {
+            if (nodeMapPageView == null || !_nodeMapEventsBound)
+            {
+                return;
+            }
+
+            nodeMapPageView.NodeSelected -= HandleMapNodeSelected;
+            nodeMapPageView.PlaceholderContinueRequested -= HandleMapPlaceholderContinueRequested;
+            nodeMapPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            nodeMapPageView.SettingsRequested -= HandleSettingsRequested;
+            _nodeMapEventsBound = false;
+        }
+
+        private void HandleMapNodeSelected(string nodeId)
+        {
+            TrySelectMapNode(nodeId);
+        }
+
+        private void HandleMapPlaceholderContinueRequested()
+        {
+            CompleteActivePlaceholderNode();
+        }
+
+        private void SetMainPageRootVisibleForMap(bool visible)
+        {
+            if (mainPageRoot == null)
+            {
+                return;
+            }
+
+            if (!visible && nodeMapPageView != null && nodeMapPageView.transform.IsChildOf(mainPageRoot.transform))
+            {
+                return;
+            }
+
+            mainPageRoot.SetActive(visible);
         }
 
         private void OpenPostStageBuffChoice(int clearedStageIndex)
