@@ -11,16 +11,30 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// 悬停角色/技能单格浮动窗（Hover Tooltip，T15.5 交互重构）：
+    /// 悬停角色/技能单格浮动窗（Hover Tooltip，T15.5 / T15.6 交互与可读性重构）：
     /// 1) 出现时定位一次，取消跟随鼠标移动；
-    /// 2) 鼠标从触发源移入主浮窗或侧边卡区域时保持显示（IPointerEnterHandler / IPointerExitHandler + 延迟/双区域检测），
-    ///    仅当同时离开触发源与所有解释框区域后才隐藏；
-    /// 3) 收口触发条件：不平铺基础通用解释；仅角色专有效果（IsCharacterExclusive）在侧边卡展示，
-    ///    仅当鼠标悬停到文本中的 【效果名-数值】 令牌时弹出对应的动态数值解释浮卡。
+    /// 2) 扩大主弹窗与侧边词条卡的射线命中范围并开启 CanvasGroup 交互，鼠标移入任意弹窗区域后锁定保留当前弹窗，
+    ///    不被底层其他可悬停项切换，直到完全移出所有弹窗区域后经宽限延迟隐藏；
+    /// 3) 过滤通用四大职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）的自动侧边卡；
+    ///    仅角色专属词条自动侧边展示，技能描述内被鼠标悬停命中的效果词条（【效果名-数值】等）在右侧并列弹出解释卡。
     /// </summary>
     public sealed class UnitHoverTooltipView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         public const int MaxVisibleKeywordCards = 3;
+        public const float DefaultTooltipWidth = 600f;
+        public const float DefaultMinTooltipHeight = 136f;
+        public const float DefaultHorizontalPadding = 24f;
+        public const float DefaultTopPadding = 18f;
+        public const float DefaultBottomPadding = 20f;
+        public const float DefaultSectionSpacing = 12f;
+        public const float DefaultSubItemSpacing = 6f;
+        public const float DefaultTitleFontSize = 30f;
+        public const float DefaultSectionHeaderFontSize = 24f;
+        public const float DefaultBodyFontSize = 23f;
+        public const float DefaultLineSpacing = 8f;
+        public const float DefaultHoverRetentionMargin = 16f;
+        public const float MinKeywordCardGap = 18f;
+        public const float MinEdgePadding = 20f;
 
         private sealed class TooltipAreaPointerRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
@@ -44,19 +58,22 @@ namespace StarGrid.UI
             }
         }
 
-        private sealed class KeywordLinkHoverRelay : MonoBehaviour, IPointerMoveHandler, IPointerExitHandler
+        private sealed class KeywordLinkHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
         {
             private TMP_Text _targetText;
+            private Func<KeywordCatalog> _catalogProvider;
             private Action<string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
             private string _currentTokenText;
 
             public void Bind(
                 TMP_Text targetText,
+                Func<KeywordCatalog> catalogProvider,
                 Action<string, Vector2> onLinkHovered,
                 Action onLinkExited)
             {
                 _targetText = targetText;
+                _catalogProvider = catalogProvider;
                 _onLinkHovered = onLinkHovered;
                 _onLinkExited = onLinkExited;
             }
@@ -66,16 +83,56 @@ namespace StarGrid.UI
                 _currentTokenText = null;
             }
 
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
             public void OnPointerMove(PointerEventData eventData)
             {
-                if (_targetText == null || eventData == null)
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                if (_currentTokenText != null)
+                {
+                    _currentTokenText = null;
+                    _onLinkExited?.Invoke();
+                }
+            }
+
+            private void EvaluatePointer(PointerEventData eventData)
+            {
+                if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
                 {
                     return;
                 }
 
+                string rawText = _targetText.text;
+                if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                {
+                    ClearHoveredLinkIfNeeded();
+                    return;
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    _targetText.ForceMeshUpdate();
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    ClearHoveredLinkIfNeeded();
+                    return;
+                }
+
                 Canvas canvas = _targetText.canvas;
-                Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                    ? (eventData.enterEventCamera != null ? eventData.enterEventCamera : canvas.worldCamera)
+                Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? (eventData.enterEventCamera != null
+                        ? eventData.enterEventCamera
+                        : (eventData.pressEventCamera != null ? eventData.pressEventCamera : rootCanvas.worldCamera))
                     : null;
 
                 int linkIndex = TMP_TextUtilities.FindIntersectingLink(_targetText, eventData.position, cam);
@@ -83,7 +140,8 @@ namespace StarGrid.UI
                 {
                     TMP_LinkInfo linkInfo = _targetText.textInfo.linkInfo[linkIndex];
                     string linkId = linkInfo.GetLinkID();
-                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkId, out string tokenText))
+                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
+                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkId, catalog, out string tokenText))
                     {
                         if (!StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
                         {
@@ -95,14 +153,10 @@ namespace StarGrid.UI
                     }
                 }
 
-                if (_currentTokenText != null)
-                {
-                    _currentTokenText = null;
-                    _onLinkExited?.Invoke();
-                }
+                ClearHoveredLinkIfNeeded();
             }
 
-            public void OnPointerExit(PointerEventData eventData)
+            private void ClearHoveredLinkIfNeeded()
             {
                 if (_currentTokenText != null)
                 {
@@ -129,14 +183,15 @@ namespace StarGrid.UI
         [SerializeField] private RectTransform keywordCardContainerRect;
         [SerializeField] private KeywordTooltipCardView[] keywordCardViews;
 
-        [Header("T15.5 Hover Retention & Numeric Keyword Popup (Optional)")]
-        [SerializeField, Min(0f)] private float hideGraceDelay = 0.18f;
+        [Header("T15.5 / T15.6 Hover Retention & Numeric Keyword Popup (Optional)")]
+        [SerializeField, Min(0f)] private float hideGraceDelay = 0.24f;
+        [SerializeField, Min(0f)] private float hoverRetentionMargin = DefaultHoverRetentionMargin;
         [SerializeField] private KeywordTooltipCardView hoveredKeywordPopupCard;
 
         [Header("Positioning")]
-        [SerializeField] private Vector2 screenOffset = new Vector2(24f, -24f);
-        [SerializeField] private float edgePadding = 16f;
-        [SerializeField] private float keywordCardGap = 12f;
+        [SerializeField] private Vector2 screenOffset = new Vector2(22f, -22f);
+        [SerializeField] private float edgePadding = MinEdgePadding;
+        [SerializeField] private float keywordCardGap = MinKeywordCardGap;
 
         private Canvas _parentCanvas;
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
@@ -147,6 +202,8 @@ namespace StarGrid.UI
         private KeywordTooltipCardView _runtimeHoveredKeywordCard;
         private string _activeHoveredKeywordTokenText = string.Empty;
         private bool _hasVisibleKeywordCards;
+        private bool _sideCardsPlacedOnRight = true;
+        private float _sideCardsBottomY;
         private bool _initialized;
         private bool _isShowing;
 
@@ -201,6 +258,78 @@ namespace StarGrid.UI
             }
         }
 
+        private float EffectiveHoverRetentionMargin => Mathf.Max(hoverRetentionMargin, DefaultHoverRetentionMargin);
+        private float EffectiveKeywordCardGap => Mathf.Max(keywordCardGap, MinKeywordCardGap);
+        private float EffectiveEdgePadding => Mathf.Max(edgePadding, MinEdgePadding);
+
+        /// <summary>判断词条是否为应跳过自动侧边卡的通用职业被动。</summary>
+        public static bool IsGenericRolePassiveKeyword(KeywordDefinition definition)
+        {
+            return KeywordTooltipCardView.IsGenericRolePassiveKeyword(definition);
+        }
+
+        /// <summary>判断词条是否应自动作为角色专属侧边卡展示（仅非通用职业被动的角色专有词条）。</summary>
+        public static bool ShouldShowAsAutoSideCard(KeywordDefinition definition)
+        {
+            return definition != null
+                && definition.IsCharacterExclusive
+                && !IsGenericRolePassiveKeyword(definition);
+        }
+
+        /// <summary>
+        /// 只要当前弹窗可见且指针仍位于主弹窗或任意已弹出词条解释框内，即锁定当前弹窗，阻止底层其他悬停项切换。
+        /// </summary>
+        public bool IsHoverLocked()
+        {
+            return _isShowing && IsVisible && IsPointerOverTooltipArea;
+        }
+
+        /// <summary>
+        /// 判断给定屏幕坐标（或当前指针区域状态）是否触发跨悬停项锁定：
+        /// 只要指针位于主弹窗 + 已弹出词条卡任一区域内（含外扩命中边距），均优先锁定保留当前弹窗。
+        /// </summary>
+        public bool IsHoverLocked(Vector2 screenPosition)
+        {
+            return _isShowing
+                && IsVisible
+                && (IsPointerOverTooltipArea || IsScreenPointInsideTooltipAreas(screenPosition));
+        }
+
+        /// <summary>
+        /// 检查给定屏幕坐标是否落在当前可见的主弹窗、侧边词条卡或悬停词条浮卡（含外扩命中边距）任一区域内。
+        /// </summary>
+        public bool IsScreenPointInsideTooltipAreas(Vector2 screenPosition)
+        {
+            if (!IsVisible)
+            {
+                return false;
+            }
+
+            float margin = EffectiveHoverRetentionMargin;
+            if (IsScreenPointInExpandedRect(tooltipRect, screenPosition, margin))
+            {
+                return true;
+            }
+
+            if (_hasVisibleKeywordCards
+                && keywordCardContainerRect != null
+                && keywordCardContainerRect.gameObject.activeInHierarchy
+                && IsScreenPointInExpandedRect(keywordCardContainerRect, screenPosition, margin))
+            {
+                return true;
+            }
+
+            KeywordTooltipCardView hoveredCard = ResolveExistingHoveredKeywordCard();
+            if (hoveredCard != null
+                && hoveredCard.IsVisible
+                && IsScreenPointInExpandedRect(hoveredCard.transform as RectTransform, screenPosition, margin))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
         private void Awake()
         {
             EnsureInitialized();
@@ -212,6 +341,14 @@ namespace StarGrid.UI
 
         private void Update()
         {
+            if (_isShowing && !IsVisible)
+            {
+                _isShowing = false;
+                ResetPointerStates();
+                HideHoveredKeywordToken();
+                return;
+            }
+
             if (_pendingHide)
             {
                 TickHideDelay(Time.unscaledDeltaTime);
@@ -305,6 +442,7 @@ namespace StarGrid.UI
             }
 
             _parentCanvas = GetComponentInParent<Canvas>();
+            ApplyTooltipReadabilityStyle();
 
             AttachAreaHoverRelay(
                 tooltipRect,
@@ -320,6 +458,7 @@ namespace StarGrid.UI
 
             if (hoveredKeywordPopupCard != null)
             {
+                hoveredKeywordPopupCard.ApplyReadabilityStyle();
                 AttachAreaHoverRelay(
                     hoveredKeywordPopupCard.transform as RectTransform,
                     skipIfSameAsSelf: true,
@@ -339,6 +478,7 @@ namespace StarGrid.UI
                 {
                     if (keywordCardViews[i] != null)
                     {
+                        keywordCardViews[i].ApplyReadabilityStyle();
                         AttachKeywordLinkHoverRelay(keywordCardViews[i].DescriptionText);
                     }
                 }
@@ -371,6 +511,12 @@ namespace StarGrid.UI
             KeywordTextParser keywordParser = null)
         {
             EnsureInitialized();
+            if (IsHoverLocked(screenPosition))
+            {
+                CancelPendingHide();
+                return;
+            }
+
             _isShowing = true;
             _isPointerInTrigger = true;
             CancelPendingHide();
@@ -592,6 +738,7 @@ namespace StarGrid.UI
                 tooltipRoot.SetActive(true);
             }
 
+            EnsureInteractiveCanvasGroups(tooltipRect);
             BringToFront();
             BindKeywordSideCards(sideKeywords, parser);
             ForceRebuildTooltipLayout();
@@ -599,9 +746,10 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// T12.6 / T14.6 / T15.5 单技能槽悬停显示入口：
+        /// T12.6 / T14.6 / T15.5 / T15.6 单技能槽悬停显示入口：
         /// 仅展示该技能标题、带链接高亮的 【效果名-数值】 描述；
-        /// 不平铺基础通用词条说明，仅当该技能包含角色专有效果（IsCharacterExclusive）时展示侧边卡。
+        /// 跳过通用职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）的自动侧边卡；
+        /// 仅角色专属词条自动侧边展示，或鼠标悬停具体效果词条时右侧并列弹出解释卡。
         /// 出现时定位一次，取消跟随鼠标。
         /// </summary>
         public void ShowSkillSlot(
@@ -611,6 +759,12 @@ namespace StarGrid.UI
             KeywordTextParser keywordParser = null)
         {
             EnsureInitialized();
+            if (IsHoverLocked(screenPosition))
+            {
+                CancelPendingHide();
+                return;
+            }
+
             _isShowing = true;
             _isPointerInTrigger = true;
             CancelPendingHide();
@@ -696,6 +850,7 @@ namespace StarGrid.UI
                 tooltipRoot.SetActive(true);
             }
 
+            EnsureInteractiveCanvasGroups(tooltipRect);
             BringToFront();
             int boundSideCards = BindKeywordSideCards(collected, parser);
 
@@ -718,8 +873,8 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 悬停到文本中的 【效果名-数值】 令牌时弹出对应的动态数值解释浮卡（如 【受伤提升-40】 -> "受到的伤害提升 40%"）。
-        /// 仅对带数值后缀的已收录效果令牌生效；无数值后缀或未知词条不弹出。
+        /// 悬停到文本中的效果词条令牌（如 【受伤提升-40】、【护盾-400】 等非通用职业被动效果）时，
+        /// 在主弹窗右侧（空间不足时左侧）并列弹出对应的 KeywordTooltipCardView 解释卡片。
         /// </summary>
         public bool ShowHoveredKeywordToken(
             string tokenText,
@@ -731,9 +886,8 @@ namespace StarGrid.UI
 
             if (!parser.TryParseSingleToken(tokenText, out KeywordTextToken token)
                 || !token.IsKeyword
-                || !token.HasValueSuffix)
+                || IsGenericRolePassiveKeyword(token.Keyword))
             {
-                HideHoveredKeywordToken();
                 return false;
             }
 
@@ -745,10 +899,14 @@ namespace StarGrid.UI
 
             _activeHoveredKeywordTokenText = token.Text;
             card.BindToken(token, parser);
+            CancelPendingHide();
 
             RectTransform cardRect = card.transform as RectTransform;
             if (cardRect != null)
             {
+                EnsureAreaRaycastable(cardRect, EffectiveHoverRetentionMargin);
+                BringToFront();
+
                 if (cardRect.parent != null && cardRect.parent.GetComponent<LayoutGroup>() == null)
                 {
                     cardRect.SetAsLastSibling();
@@ -759,14 +917,14 @@ namespace StarGrid.UI
                     LayoutRebuilder.ForceRebuildLayoutImmediate(cardRect);
                 }
 
-                PositionStandaloneRect(cardRect, screenPosition);
+                PositionHoveredKeywordCard(cardRect, screenPosition);
             }
 
             return true;
         }
 
         /// <summary>
-        /// 隐藏当前 【效果名-数值】 动态解释浮卡。
+        /// 隐藏当前悬停效果词条的解释浮卡。
         /// </summary>
         public void HideHoveredKeywordToken()
         {
@@ -808,8 +966,6 @@ namespace StarGrid.UI
                 return;
             }
 
-            Vector2 targetPos = screenPosition + screenOffset;
-
             if (_parentCanvas == null)
             {
                 _parentCanvas = GetComponentInParent<Canvas>();
@@ -818,37 +974,53 @@ namespace StarGrid.UI
             RectTransform canvasRect = _parentCanvas != null ? _parentCanvas.transform as RectTransform : null;
             if (canvasRect == null)
             {
-                tooltipRect.position = targetPos;
+                tooltipRect.position = screenPosition + screenOffset;
                 return;
             }
 
-            Camera cam = _parentCanvas.renderMode == RenderMode.ScreenSpaceOverlay
-                ? null
-                : _parentCanvas.worldCamera;
-
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, targetPos, cam, out Vector2 localPoint))
+            Camera cam = ResolveCanvasCamera(_parentCanvas);
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPosition, cam, out Vector2 cursorLocal))
             {
                 Vector2 halfCanvas = canvasRect.rect.size * 0.5f;
-                Vector2 mainSize = tooltipRect.rect.size;
+                Vector2 mainSize = ResolveEffectiveSize(tooltipRect, DefaultTooltipWidth, DefaultMinTooltipHeight);
                 Vector2 mainPivot = tooltipRect.pivot;
+                float effectiveEdge = EffectiveEdgePadding;
+                float minOffset = EffectiveHoverRetentionMargin + 6f;
+                float offsetX = Mathf.Max(Mathf.Abs(screenOffset.x), minOffset);
+                float offsetY = Mathf.Max(Mathf.Abs(screenOffset.y), minOffset);
 
-                float minX = -halfCanvas.x + edgePadding + mainSize.x * mainPivot.x;
-                float maxX = halfCanvas.x - edgePadding - mainSize.x * (1f - mainPivot.x);
-                float minY = -halfCanvas.y + edgePadding + mainSize.y * mainPivot.y;
-                float maxY = halfCanvas.y - edgePadding - mainSize.y * (1f - mainPivot.y);
-
-                if (maxX >= minX)
+                float desiredLeft = cursorLocal.x + offsetX;
+                if (desiredLeft + mainSize.x > halfCanvas.x - effectiveEdge)
                 {
-                    localPoint.x = Mathf.Clamp(localPoint.x, minX, maxX);
+                    desiredLeft = cursorLocal.x - offsetX - mainSize.x;
                 }
 
-                if (maxY >= minY)
+                float desiredTop = cursorLocal.y - offsetY;
+                if (desiredTop - mainSize.y < -halfCanvas.y + effectiveEdge)
                 {
-                    localPoint.y = Mathf.Clamp(localPoint.y, minY, maxY);
+                    desiredTop = cursorLocal.y + offsetY + mainSize.y;
                 }
 
-                tooltipRect.anchoredPosition = localPoint;
-                PositionKeywordCardContainer(canvasRect, halfCanvas, localPoint, mainSize, mainPivot);
+                float minLeft = -halfCanvas.x + effectiveEdge;
+                float maxLeft = halfCanvas.x - effectiveEdge - mainSize.x;
+                if (maxLeft >= minLeft)
+                {
+                    desiredLeft = Mathf.Clamp(desiredLeft, minLeft, maxLeft);
+                }
+
+                float minTop = -halfCanvas.y + effectiveEdge + mainSize.y;
+                float maxTop = halfCanvas.y - effectiveEdge;
+                if (maxTop >= minTop)
+                {
+                    desiredTop = Mathf.Clamp(desiredTop, minTop, maxTop);
+                }
+
+                Vector2 anchoredPos = new Vector2(
+                    desiredLeft + mainSize.x * mainPivot.x,
+                    desiredTop - mainSize.y * (1f - mainPivot.y));
+                tooltipRect.anchoredPosition = anchoredPos;
+
+                PositionKeywordCardContainer(canvasRect, halfCanvas, anchoredPos, mainSize, mainPivot);
             }
         }
 
@@ -895,7 +1067,12 @@ namespace StarGrid.UI
 
         private void HandleTextKeywordLinkExited()
         {
-            HideHoveredKeywordToken();
+            // 主弹窗显示期间保持并列词条卡不闪烁消失（支持从主弹窗跨缝隙移入右侧词条卡，或悬停另一词条时直接切换）；
+            // 当鼠标完全移出所有弹窗区域后，由 Hide() 统一隐藏主弹窗与词条卡。
+            if (!_isShowing)
+            {
+                HideHoveredKeywordToken();
+            }
         }
 
         private void EvaluateHideState()
@@ -958,11 +1135,11 @@ namespace StarGrid.UI
 
             if (skipIfSameAsSelf && targetRect.gameObject == gameObject)
             {
-                EnsureAreaRaycastable(targetRect);
+                EnsureAreaRaycastable(targetRect, EffectiveHoverRetentionMargin);
                 return;
             }
 
-            EnsureAreaRaycastable(targetRect);
+            EnsureAreaRaycastable(targetRect, EffectiveHoverRetentionMargin);
 
             TooltipAreaPointerRelay relay = targetRect.GetComponent<TooltipAreaPointerRelay>();
             if (relay == null)
@@ -987,39 +1164,61 @@ namespace StarGrid.UI
                 relay = text.gameObject.AddComponent<KeywordLinkHoverRelay>();
             }
 
-            relay.Bind(text, HandleTextKeywordLinkHovered, HandleTextKeywordLinkExited);
+            relay.Bind(text, ResolveActiveKeywordCatalog, HandleTextKeywordLinkHovered, HandleTextKeywordLinkExited);
             if (!_linkHoverRelays.Contains(relay))
             {
                 _linkHoverRelays.Add(relay);
             }
         }
 
-        private static void EnsureAreaRaycastable(RectTransform rect)
+        private KeywordCatalog ResolveActiveKeywordCatalog()
+        {
+            return (_activeKeywordParser ?? _defaultKeywordParser).Catalog;
+        }
+
+        private void EnsureInteractiveCanvasGroups(Transform target)
+        {
+            Transform current = target;
+            while (current != null)
+            {
+                CanvasGroup cg = current.GetComponent<CanvasGroup>();
+                if (cg != null)
+                {
+                    cg.blocksRaycasts = true;
+                    cg.interactable = true;
+                }
+
+                if (current == transform)
+                {
+                    break;
+                }
+
+                current = current.parent;
+            }
+        }
+
+        private void EnsureAreaRaycastable(RectTransform rect, float expandMargin)
         {
             if (rect == null)
             {
                 return;
             }
 
+            EnsureInteractiveCanvasGroups(rect);
+
             Graphic selfGraphic = rect.GetComponent<Graphic>();
-            if (selfGraphic != null)
+            if (selfGraphic == null)
             {
-                selfGraphic.raycastTarget = true;
-                return;
+                Image fallbackCatcher = rect.gameObject.AddComponent<Image>();
+                fallbackCatcher.color = new Color(0f, 0f, 0f, 0f);
+                selfGraphic = fallbackCatcher;
             }
 
-            Graphic[] children = rect.GetComponentsInChildren<Graphic>(true);
-            for (int i = 0; i < children.Length; i++)
+            selfGraphic.raycastTarget = true;
+            if (expandMargin > 0f)
             {
-                if (children[i] != null && children[i].raycastTarget)
-                {
-                    return;
-                }
+                selfGraphic.raycastPadding = new Vector4(-expandMargin, -expandMargin, -expandMargin, -expandMargin);
             }
-
-            Image fallbackCatcher = rect.gameObject.AddComponent<Image>();
-            fallbackCatcher.color = new Color(0f, 0f, 0f, 0f);
-            fallbackCatcher.raycastTarget = true;
         }
 
         private KeywordTooltipCardView ResolveExistingHoveredKeywordCard()
@@ -1031,6 +1230,7 @@ namespace StarGrid.UI
         {
             if (hoveredKeywordPopupCard != null)
             {
+                hoveredKeywordPopupCard.ApplyReadabilityStyle();
                 return hoveredKeywordPopupCard;
             }
 
@@ -1058,6 +1258,86 @@ namespace StarGrid.UI
             return _runtimeHoveredKeywordCard;
         }
 
+        private void PositionHoveredKeywordCard(RectTransform cardRect, Vector2 screenPosition)
+        {
+            if (cardRect == null)
+            {
+                return;
+            }
+
+            if (_parentCanvas == null)
+            {
+                _parentCanvas = GetComponentInParent<Canvas>();
+            }
+
+            RectTransform parentRect = cardRect.parent as RectTransform;
+            if (_isShowing && IsVisible && tooltipRect != null && parentRect != null && parentRect == tooltipRect.parent)
+            {
+                Vector2 halfParent = parentRect.rect.size * 0.5f;
+                Vector2 mainPos = tooltipRect.anchoredPosition;
+                Vector2 mainSize = ResolveEffectiveSize(tooltipRect, DefaultTooltipWidth, DefaultMinTooltipHeight);
+                Vector2 mainPivot = tooltipRect.pivot;
+                Vector2 cardSize = ResolveEffectiveSize(
+                    cardRect,
+                    KeywordTooltipCardView.DefaultCardWidth,
+                    KeywordTooltipCardView.DefaultMinCardHeight);
+                Vector2 cardPivot = cardRect.pivot;
+                float effectiveGap = EffectiveKeywordCardGap;
+                float effectiveEdge = EffectiveEdgePadding;
+
+                float mainLeft = mainPos.x - mainSize.x * mainPivot.x;
+                float mainRight = mainLeft + mainSize.x;
+                float mainTop = mainPos.y + mainSize.y * (1f - mainPivot.y);
+
+                float rightCandidateLeft = mainRight + effectiveGap;
+                bool fitsRight = (rightCandidateLeft + cardSize.x) <= (halfParent.x - effectiveEdge);
+                float leftCandidateLeft = mainLeft - effectiveGap - cardSize.x;
+                bool fitsLeft = leftCandidateLeft >= (-halfParent.x + effectiveEdge);
+
+                bool placeOnRight = fitsRight || !fitsLeft;
+                float chosenLeft = placeOnRight ? rightCandidateLeft : leftCandidateLeft;
+                float chosenTop = mainTop;
+
+                if (_hasVisibleKeywordCards && placeOnRight == _sideCardsPlacedOnRight)
+                {
+                    float stackedTop = _sideCardsBottomY - 12f;
+                    if (stackedTop - cardSize.y >= -halfParent.y + effectiveEdge)
+                    {
+                        chosenTop = stackedTop;
+                    }
+                    else if (placeOnRight && fitsLeft)
+                    {
+                        chosenLeft = leftCandidateLeft;
+                    }
+                    else if (!placeOnRight && fitsRight)
+                    {
+                        chosenLeft = rightCandidateLeft;
+                    }
+                }
+
+                float minLeft = -halfParent.x + effectiveEdge;
+                float maxLeft = halfParent.x - effectiveEdge - cardSize.x;
+                if (maxLeft >= minLeft)
+                {
+                    chosenLeft = Mathf.Clamp(chosenLeft, minLeft, maxLeft);
+                }
+
+                float minTop = -halfParent.y + effectiveEdge + cardSize.y;
+                float maxTop = halfParent.y - effectiveEdge;
+                if (maxTop >= minTop)
+                {
+                    chosenTop = Mathf.Clamp(chosenTop, minTop, maxTop);
+                }
+
+                float anchoredX = chosenLeft + cardSize.x * cardPivot.x;
+                float anchoredY = chosenTop - cardSize.y * (1f - cardPivot.y);
+                cardRect.anchoredPosition = new Vector2(anchoredX, anchoredY);
+                return;
+            }
+
+            PositionStandaloneRect(cardRect, screenPosition);
+        }
+
         private void PositionStandaloneRect(RectTransform targetRect, Vector2 screenPosition)
         {
             if (targetRect == null)
@@ -1065,7 +1345,7 @@ namespace StarGrid.UI
                 return;
             }
 
-            Vector2 targetPos = screenPosition + new Vector2(18f, -18f);
+            Vector2 targetPos = screenPosition + new Vector2(22f, -22f);
             if (_parentCanvas == null)
             {
                 _parentCanvas = GetComponentInParent<Canvas>();
@@ -1078,20 +1358,18 @@ namespace StarGrid.UI
                 return;
             }
 
-            Camera cam = _parentCanvas != null && _parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
-                ? _parentCanvas.worldCamera
-                : null;
-
+            Camera cam = ResolveCanvasCamera(_parentCanvas);
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, targetPos, cam, out Vector2 localPoint))
             {
                 Vector2 halfParent = parentRect.rect.size * 0.5f;
                 Vector2 size = targetRect.rect.size;
                 Vector2 pivot = targetRect.pivot;
+                float effectiveEdge = EffectiveEdgePadding;
 
-                float minX = -halfParent.x + edgePadding + size.x * pivot.x;
-                float maxX = halfParent.x - edgePadding - size.x * (1f - pivot.x);
-                float minY = -halfParent.y + edgePadding + size.y * pivot.y;
-                float maxY = halfParent.y - edgePadding - size.y * (1f - pivot.y);
+                float minX = -halfParent.x + effectiveEdge + size.x * pivot.x;
+                float maxX = halfParent.x - effectiveEdge - size.x * (1f - pivot.x);
+                float minY = -halfParent.y + effectiveEdge + size.y * pivot.y;
+                float maxY = halfParent.y - effectiveEdge - size.y * (1f - pivot.y);
 
                 if (maxX >= minX)
                 {
@@ -1105,6 +1383,68 @@ namespace StarGrid.UI
 
                 targetRect.anchoredPosition = localPoint;
             }
+        }
+
+        private bool IsScreenPointInExpandedRect(RectTransform rect, Vector2 screenPosition, float margin)
+        {
+            if (rect == null || !rect.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            Rect bounds = rect.rect;
+            if (bounds.width <= 0f || bounds.height <= 0f)
+            {
+                return false;
+            }
+
+            if (_parentCanvas == null)
+            {
+                _parentCanvas = GetComponentInParent<Canvas>();
+            }
+
+            Camera cam = ResolveCanvasCamera(_parentCanvas);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screenPosition, cam, out Vector2 localPoint))
+            {
+                return false;
+            }
+
+            return localPoint.x >= bounds.xMin - margin
+                && localPoint.x <= bounds.xMax + margin
+                && localPoint.y >= bounds.yMin - margin
+                && localPoint.y <= bounds.yMax + margin;
+        }
+
+        private static Vector2 ResolveEffectiveSize(RectTransform rect, float fallbackWidth, float fallbackHeight)
+        {
+            if (rect == null)
+            {
+                return new Vector2(fallbackWidth, fallbackHeight);
+            }
+
+            Vector2 size = rect.rect.size;
+            if (size.x <= 0f)
+            {
+                size.x = rect.sizeDelta.x > 0f ? rect.sizeDelta.x : fallbackWidth;
+            }
+
+            if (size.y <= 0f)
+            {
+                size.y = rect.sizeDelta.y > 0f ? rect.sizeDelta.y : fallbackHeight;
+            }
+
+            return size;
+        }
+
+        private static Camera ResolveCanvasCamera(Canvas canvas)
+        {
+            if (canvas == null)
+            {
+                return null;
+            }
+
+            Canvas rootCanvas = canvas.rootCanvas != null ? canvas.rootCanvas : canvas;
+            return rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
         }
 
         private static string FormatUltimateDescription(
@@ -1138,7 +1478,7 @@ namespace StarGrid.UI
             var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
-            // T15.5 收口：侧边卡仅展示角色专有效果（IsCharacterExclusive），不平铺基础通用效果说明
+            // T15.6 收口：跳过通用职业被动，仅展示角色专属词条（ShouldShowAsAutoSideCard）
             AppendExclusiveKeywords(passiveParseResult, seen, collected);
             AppendExclusiveKeywords(basicParseResult, seen, collected);
             AppendExclusiveKeywords(ultimateParseResult, seen, collected);
@@ -1174,7 +1514,7 @@ namespace StarGrid.UI
             for (int i = 0; i < expanded.Count && collected.Count < MaxVisibleKeywordCards; i++)
             {
                 KeywordDefinition def = expanded[i];
-                if (def != null && def.IsCharacterExclusive && seen.Add(def.Id))
+                if (ShouldShowAsAutoSideCard(def) && seen.Add(def.Id))
                 {
                     collected.Add(def);
                 }
@@ -1191,7 +1531,7 @@ namespace StarGrid.UI
                 int copyCount = Mathf.Min(MaxVisibleKeywordCards, keywords.Count);
                 for (int i = 0; i < copyCount; i++)
                 {
-                    if (keywords[i] != null && keywords[i].IsCharacterExclusive)
+                    if (ShouldShowAsAutoSideCard(keywords[i]))
                     {
                         _activeSideKeywords.Add(keywords[i]);
                     }
@@ -1218,6 +1558,7 @@ namespace StarGrid.UI
                 if (i < limit)
                 {
                     card.Bind(_activeSideKeywords[i], parser);
+                    EnsureAreaRaycastable(card.transform as RectTransform, 10f);
                     boundCount++;
                 }
                 else
@@ -1232,6 +1573,7 @@ namespace StarGrid.UI
                 keywordCardContainerRect.gameObject.SetActive(_hasVisibleKeywordCards);
                 if (_hasVisibleKeywordCards)
                 {
+                    EnsureAreaRaycastable(keywordCardContainerRect, EffectiveHoverRetentionMargin);
                     LayoutRebuilder.ForceRebuildLayoutImmediate(keywordCardContainerRect);
                 }
             }
@@ -1241,6 +1583,11 @@ namespace StarGrid.UI
 
         private void BringToFront()
         {
+            if (transform.parent != null && transform.parent.GetComponent<LayoutGroup>() == null)
+            {
+                transform.SetAsLastSibling();
+            }
+
             if (tooltipRect != null && tooltipRect.parent != null
                 && tooltipRect.parent.GetComponent<LayoutGroup>() == null)
             {
@@ -1252,13 +1599,198 @@ namespace StarGrid.UI
             {
                 keywordCardContainerRect.SetAsLastSibling();
             }
+
+            KeywordTooltipCardView hoveredCard = ResolveExistingHoveredKeywordCard();
+            if (hoveredCard != null && hoveredCard.IsVisible && hoveredCard.transform.parent != null
+                && hoveredCard.transform.parent.GetComponent<LayoutGroup>() == null)
+            {
+                hoveredCard.transform.SetAsLastSibling();
+            }
+        }
+
+        private void ApplyTooltipReadabilityStyle()
+        {
+            ApplyTooltipTextStyle(titleText, DefaultTitleFontSize, 4f);
+            ApplyTooltipTextStyle(statsText, DefaultBodyFontSize, DefaultLineSpacing);
+            ApplyTooltipTextStyle(skillNameText, DefaultSectionHeaderFontSize, 4f);
+            ApplyTooltipTextStyle(skillDescriptionText, DefaultBodyFontSize, DefaultLineSpacing);
+            ApplyTooltipTextStyle(passiveNameText, DefaultSectionHeaderFontSize, 4f);
+            ApplyTooltipTextStyle(passiveDescriptionText, DefaultBodyFontSize, DefaultLineSpacing);
+            ApplyTooltipTextStyle(ultimateNameText, DefaultSectionHeaderFontSize, 4f);
+            ApplyTooltipTextStyle(ultimateDescriptionText, DefaultBodyFontSize, DefaultLineSpacing);
+            ApplyTooltipTextStyle(buffListText, DefaultBodyFontSize, DefaultLineSpacing);
+
+            if (keywordCardContainerRect != null)
+            {
+                VerticalLayoutGroup sideLayout = keywordCardContainerRect.GetComponent<VerticalLayoutGroup>();
+                if (sideLayout != null)
+                {
+                    sideLayout.spacing = Mathf.Max(sideLayout.spacing, 12f);
+                }
+            }
+        }
+
+        private static void ApplyTooltipTextStyle(TMP_Text tmp, float minFontSize, float lineSpacingFloor)
+        {
+            if (tmp == null)
+            {
+                return;
+            }
+
+            if (tmp.fontSize < minFontSize)
+            {
+                tmp.fontSize = minFontSize;
+            }
+
+            if (tmp.enableAutoSizing)
+            {
+                if (tmp.fontSizeMax < minFontSize)
+                {
+                    tmp.fontSizeMax = minFontSize;
+                }
+
+                if (tmp.fontSizeMin < minFontSize * 0.85f)
+                {
+                    tmp.fontSizeMin = minFontSize * 0.85f;
+                }
+            }
+
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            if (tmp.lineSpacing < lineSpacingFloor)
+            {
+                tmp.lineSpacing = lineSpacingFloor;
+            }
         }
 
         private void ForceRebuildTooltipLayout()
         {
-            if (tooltipRect != null && tooltipRect.gameObject.activeInHierarchy)
+            if (tooltipRect == null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(tooltipRect);
+                return;
+            }
+
+            ApplyTooltipReadabilityStyle();
+
+            float targetWidth = Mathf.Max(tooltipRect.sizeDelta.x, DefaultTooltipWidth);
+            LayoutGroup layout = tooltipRect.GetComponent<LayoutGroup>();
+
+            if (layout != null)
+            {
+                if (layout is VerticalLayoutGroup vlg)
+                {
+                    int hPad = Mathf.RoundToInt(DefaultHorizontalPadding);
+                    int tPad = Mathf.RoundToInt(DefaultTopPadding);
+                    int bPad = Mathf.RoundToInt(DefaultBottomPadding);
+                    vlg.padding.left = Mathf.Max(vlg.padding.left, hPad);
+                    vlg.padding.right = Mathf.Max(vlg.padding.right, hPad);
+                    vlg.padding.top = Mathf.Max(vlg.padding.top, tPad);
+                    vlg.padding.bottom = Mathf.Max(vlg.padding.bottom, bPad);
+                    vlg.spacing = Mathf.Max(vlg.spacing, DefaultSectionSpacing);
+                }
+
+                tooltipRect.sizeDelta = new Vector2(targetWidth, tooltipRect.sizeDelta.y);
+                if (tooltipRect.gameObject.activeInHierarchy)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(tooltipRect);
+                }
+            }
+            else
+            {
+                float innerWidth = Mathf.Max(240f, targetWidth - DefaultHorizontalPadding * 2f);
+                float cursorY = DefaultTopPadding;
+                bool hasPlacedAny = false;
+
+                PlaceTooltipSection(titleText, innerWidth, 38f, 0f, ref cursorY, ref hasPlacedAny);
+                PlaceTooltipSection(statsText, innerWidth, 32f, DefaultSectionSpacing, ref cursorY, ref hasPlacedAny);
+                PlaceTooltipSection(skillNameText, innerWidth, 32f, DefaultSectionSpacing, ref cursorY, ref hasPlacedAny);
+                PlaceTooltipSection(
+                    skillDescriptionText,
+                    innerWidth,
+                    36f,
+                    IsSectionActive(skillNameText) ? DefaultSubItemSpacing : DefaultSectionSpacing,
+                    ref cursorY,
+                    ref hasPlacedAny);
+                PlaceTooltipSection(passiveNameText, innerWidth, 32f, DefaultSectionSpacing, ref cursorY, ref hasPlacedAny);
+                PlaceTooltipSection(
+                    passiveDescriptionText,
+                    innerWidth,
+                    36f,
+                    IsSectionActive(passiveNameText) ? DefaultSubItemSpacing : DefaultSectionSpacing,
+                    ref cursorY,
+                    ref hasPlacedAny);
+                PlaceTooltipSection(ultimateNameText, innerWidth, 32f, DefaultSectionSpacing, ref cursorY, ref hasPlacedAny);
+                PlaceTooltipSection(
+                    ultimateDescriptionText,
+                    innerWidth,
+                    36f,
+                    IsSectionActive(ultimateNameText) ? DefaultSubItemSpacing : DefaultSectionSpacing,
+                    ref cursorY,
+                    ref hasPlacedAny);
+                PlaceTooltipSection(buffListText, innerWidth, 32f, DefaultSectionSpacing, ref cursorY, ref hasPlacedAny);
+
+                float totalHeight = Mathf.Max(DefaultMinTooltipHeight, cursorY + DefaultBottomPadding);
+                tooltipRect.sizeDelta = new Vector2(targetWidth, totalHeight);
+            }
+
+            RefreshActiveTextMeshes();
+        }
+
+        private static bool IsSectionActive(TMP_Text tmp)
+        {
+            return tmp != null && tmp.gameObject.activeSelf && !string.IsNullOrEmpty(tmp.text);
+        }
+
+        private static void PlaceTooltipSection(
+            TMP_Text tmp,
+            float innerWidth,
+            float minHeight,
+            float gapBefore,
+            ref float cursorY,
+            ref bool hasPlacedAny)
+        {
+            if (!IsSectionActive(tmp))
+            {
+                return;
+            }
+
+            if (hasPlacedAny && gapBefore > 0f)
+            {
+                cursorY += gapBefore;
+            }
+
+            Vector2 preferred = tmp.GetPreferredValues(tmp.text ?? string.Empty, innerWidth, 0f);
+            float height = Mathf.Max(minHeight, preferred.y > 0f ? Mathf.Ceil(preferred.y) + 6f : minHeight);
+
+            RectTransform rect = tmp.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(DefaultHorizontalPadding, -cursorY);
+            rect.sizeDelta = new Vector2(innerWidth, height);
+
+            cursorY += height;
+            hasPlacedAny = true;
+        }
+
+        private void RefreshActiveTextMeshes()
+        {
+            RefreshTextMeshIfActive(titleText);
+            RefreshTextMeshIfActive(statsText);
+            RefreshTextMeshIfActive(skillNameText);
+            RefreshTextMeshIfActive(skillDescriptionText);
+            RefreshTextMeshIfActive(passiveNameText);
+            RefreshTextMeshIfActive(passiveDescriptionText);
+            RefreshTextMeshIfActive(ultimateNameText);
+            RefreshTextMeshIfActive(ultimateDescriptionText);
+            RefreshTextMeshIfActive(buffListText);
+        }
+
+        private static void RefreshTextMeshIfActive(TMP_Text tmp)
+        {
+            if (tmp != null && tmp.gameObject.activeInHierarchy)
+            {
+                tmp.ForceMeshUpdate();
             }
         }
 
@@ -1275,7 +1807,7 @@ namespace StarGrid.UI
             for (int i = 0; i < keywords.Count; i++)
             {
                 KeywordDefinition def = keywords[i];
-                if (def == null || !def.IsCharacterExclusive)
+                if (!ShouldShowAsAutoSideCard(def))
                 {
                     continue;
                 }
@@ -1335,31 +1867,36 @@ namespace StarGrid.UI
 
             Vector2 sideSize = keywordCardContainerRect.rect.size;
             Vector2 sidePivot = keywordCardContainerRect.pivot;
+            float effectiveGap = EffectiveKeywordCardGap;
+            float effectiveEdge = EffectiveEdgePadding;
 
             float mainLeft = mainAnchoredPos.x - mainSize.x * mainPivot.x;
             float mainRight = mainLeft + mainSize.x;
             float mainTop = mainAnchoredPos.y + mainSize.y * (1f - mainPivot.y);
 
-            float rightCandidateLeft = mainRight + keywordCardGap;
-            bool fitsRight = (rightCandidateLeft + sideSize.x) <= (halfCanvas.x - edgePadding);
+            float rightCandidateLeft = mainRight + effectiveGap;
+            bool fitsRight = (rightCandidateLeft + sideSize.x) <= (halfCanvas.x - effectiveEdge);
 
-            float leftCandidateLeft = mainLeft - keywordCardGap - sideSize.x;
+            float leftCandidateLeft = mainLeft - effectiveGap - sideSize.x;
             float chosenLeft = fitsRight ? rightCandidateLeft : leftCandidateLeft;
 
-            float minLeft = -halfCanvas.x + edgePadding;
-            float maxLeft = halfCanvas.x - edgePadding - sideSize.x;
+            float minLeft = -halfCanvas.x + effectiveEdge;
+            float maxLeft = halfCanvas.x - effectiveEdge - sideSize.x;
             if (maxLeft >= minLeft)
             {
                 chosenLeft = Mathf.Clamp(chosenLeft, minLeft, maxLeft);
             }
 
             float chosenTop = mainTop;
-            float minTop = -halfCanvas.y + edgePadding + sideSize.y;
-            float maxTop = halfCanvas.y - edgePadding;
+            float minTop = -halfCanvas.y + effectiveEdge + sideSize.y;
+            float maxTop = halfCanvas.y - effectiveEdge;
             if (maxTop >= minTop)
             {
                 chosenTop = Mathf.Clamp(chosenTop, minTop, maxTop);
             }
+
+            _sideCardsPlacedOnRight = fitsRight;
+            _sideCardsBottomY = chosenTop - sideSize.y;
 
             float anchoredX = chosenLeft + sideSize.x * sidePivot.x;
             float anchoredY = chosenTop - sideSize.y * (1f - sidePivot.y);

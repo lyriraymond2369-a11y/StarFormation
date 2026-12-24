@@ -21,6 +21,8 @@ namespace StarGrid.UI
     /// </summary>
     public sealed class GameSessionPresenter : MonoBehaviour
     {
+        public const string GameRulesModalTitle = "游戏规则";
+
         private const string BossUnitId = "BOSS_九重齿轮主脑";
 
         [Header("View Reference")]
@@ -146,6 +148,7 @@ namespace StarGrid.UI
             if (startPageView != null)
             {
                 startPageView.StartGameRequested += HandleStartGameRequested;
+                startPageView.GameRulesRequested += HandleGameRulesRequested;
                 startPageView.SettingsRequested += HandleSettingsRequested;
                 startPageView.QuitGameRequested += HandleQuitGameRequested;
             }
@@ -223,6 +226,7 @@ namespace StarGrid.UI
             if (startPageView != null)
             {
                 startPageView.StartGameRequested -= HandleStartGameRequested;
+                startPageView.GameRulesRequested -= HandleGameRulesRequested;
                 startPageView.SettingsRequested -= HandleSettingsRequested;
                 startPageView.QuitGameRequested -= HandleQuitGameRequested;
             }
@@ -271,6 +275,7 @@ namespace StarGrid.UI
                 mainPageRoot.SetActive(false);
             }
 
+            startPageView?.HideGameRulesModal();
             startPageView?.SetVisible(true);
         }
 
@@ -836,6 +841,7 @@ namespace StarGrid.UI
         private void HandleStartGameRequested()
         {
             settingsPanelView?.Close();
+            startPageView?.HideGameRulesModal();
             startPageView?.SetVisible(false);
             if (mainPageRoot != null)
             {
@@ -843,6 +849,11 @@ namespace StarGrid.UI
             }
 
             StartNewRun();
+        }
+
+        private void HandleGameRulesRequested()
+        {
+            startPageView?.ShowGameRulesModal(GameRulesModalTitle, BuildGameRulesDescription());
         }
 
         private void HandleReturnToStartRequested()
@@ -1661,27 +1672,43 @@ namespace StarGrid.UI
             return $"Boss 血量降至 {transition.HpPercent}%，进入 P3【过载】（每回合叠加全队百分比跳伤）！";
         }
 
-        private static string BuildStageRulesDescription(int stageIndex)
+        /// <summary>
+        /// 通用游戏规则说明（供开始界面「游戏规则」弹窗调用，已从关卡规则中抽离）。
+        /// </summary>
+        public static string BuildGameRulesDescription()
+        {
+            return "> 核心对战规则\n"
+                + "1. 先手判定：双方存活单位速度（SPD）总和较高的一方先手（速度相同时我方先手）；每方按槽位顺序（1-9）依次行动。\n"
+                + "2. 横排顺位索敌：每次攻击优先锁定敌方同横排最靠前（前排 > 中排 > 后排）的存活目标；同横排清空后按第 1/2/3 行顺延索敌。\n"
+                + "3. 暴击 / 格挡 / 破击：实际暴击率 = Max(0, 暴击率 - 目标防暴率)，格挡命中时受击伤害 ×50%，破击命中时伤害 ×110% 且额外 +1 大招点数。\n"
+                + "4. 战后 3 选 1 奖励：每关胜利后可从 3 项永久 Buff 中任选 1 项强化全队（也可跳过），并解锁 1 名新援军加入备战池。\n"
+                + "5. 战前备战：开战前可点击“布阵”调整上阵精灵与 3×3 九宫格站位，点击“角色信息”查看角色数值与技能详情。";
+        }
+
+        /// <summary>
+        /// 各关卡独立规则说明（Stage 1 / 2 / 3 各自独立分条，内嵌 【效果-数值】 词条供 Rich Text 悬停解析）。
+        /// </summary>
+        public static string BuildStageRulesDescription(int stageIndex)
         {
             switch (stageIndex)
             {
                 case 1:
-                    return "【第 1 关：前哨巡逻队】\n"
-                        + "• 先手判定：双方存活单位速度（SPD）总和较高一方先手（相同我方先手）。\n"
-                        + "• 横排顺位索敌：优先攻击同排最靠前敌方；同排清空后按行顺延。\n"
-                        + "• 胜利奖励：3 选 1 永久 Buff，并解锁 1 名新援军加入备战池。";
+                    return "> 第 1 关：前哨巡逻队\n"
+                        + "1. 前哨防线：敌方前排由铁盾哨兵与齿轮步兵驻守，常驻【防御提升-6】与【受伤降低-20】以延缓正面推进。\n"
+                        + "2. 中排火力点：星火射手依托前排掩护输出，常驻【伤害提升-20】并在偶数回合触发【暴击蓄力-40】压低前排血线。\n"
+                        + "3. 破阵要点：建议将主力输出对位第 1 / 2 横排，优先击穿哨兵防线并叠加【受伤提升-30】快速收割中排射手。";
 
                 case 2:
-                    return "【第 2 关：重甲护卫阵】\n"
-                        + "• 敌方前排双坦克与后排高速输出协同，建议通过“布阵”调整前排承伤与站位协同 Buff。\n"
-                        + "• 胜利奖励：再获 1 项永久 Buff 与 1 名高速援军，迎战第 3 关 Boss。";
+                    return "> 第 2 关：重甲护卫阵\n"
+                        + "1. 双坦壁垒：敌方上下两路前排均部署重甲卫士，常驻【受伤降低-20】与【格挡强化-20】，受击还会施加【暴击乏力-40】压制我方暴击。\n"
+                        + "2. 中后排协同：中排裂隙炮手凭借【暴伤提升-25】与【伤害提升-25】持续倾泻重火；后排脉冲斥候凭高速抢占先手并携带【攻击提升-8】。\n"
+                        + "3. 破阵要点：中路（第 2 横排）无敌方前排阻挡，可集中火力穿透中路直击裂隙炮手，并为前排配置【护盾-180】稳固阵线。";
 
                 default:
-                    return "【第 3 关：Boss 九重齿轮主脑】\n"
-                        + "• P1（HP > 66%）：常规攻防形态。\n"
-                        + "• P2（33% < HP ≤ 66%）：偶数回合激活【相位偏移】，免疫直接攻击伤害。\n"
-                        + "• P3（HP ≤ 33%）：每回合结束叠加 1 层【过载】，对我方全体造成 5% × 层数 最大生命伤害。\n"
-                        + "• 击败全部敌方单位即可通关！";
+                    return "> 第 3 关：九重齿轮主脑（终局 Boss 战）\n"
+                        + "1. 主脑近卫与 P1 阶段（HP > 66%）：左右双核心护盾携带【护盾-220】与【受伤降低-25】护卫主脑，主脑本体常驻【伤害提升-25】持续施压。\n"
+                        + "2. P2 相位偏移（33% < HP <= 66%）：主脑在偶数回合激活相位偏移，免疫所有直接攻击伤害；建议在奇数回合配合【受伤提升-40】集中抢攻。\n"
+                        + "3. P3 过载倒计时（HP <= 33%）：每回合结束叠加 1 层过载，对我方全体造成 5% × 层数 最大生命伤害，同时主脑获得【暴击蓄力-50】；击败全部敌方单位即可通关！";
             }
         }
 

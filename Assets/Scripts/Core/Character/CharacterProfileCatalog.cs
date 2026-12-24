@@ -145,23 +145,41 @@ namespace StarGrid.Core.Character
             }
         }
 
-        /// <summary>按职业获取对应的默认职业被动精确说明（内嵌 【效果名-数值】 令牌）。</summary>
+        /// <summary>按职业获取对应的被动第一层（共有职业层）文案。</summary>
+        public static string GetRolePassiveLayerText(RoleType roleType)
+        {
+            return $"拥有【{GetRolePassiveName(roleType)}】;";
+        }
+
+        /// <summary>按职业获取对应的默认三层职业被动精确说明（内嵌 【效果名-数值】 令牌）。</summary>
         public static string GetRolePassiveDescription(RoleType roleType)
         {
             switch (roleType)
             {
                 case RoleType.DPS:
-                    return "【主攻被动】：默认暴击 20% / 防暴 5% / 格挡 5% / 破击 20%（大招上限 6 点），擅长叠加 【暴击提升-15】 与 【暴伤提升-30】 倾泻爆发。";
+                    return CharacterProfile.FormatThreeLayerPassiveDescription(
+                        GetRolePassiveLayerText(RoleType.DPS),
+                        "拥有【暴击提升-15】;",
+                        "擅长叠加【暴伤提升-30】倾泻爆发（默认暴击 20% / 防暴 5% / 格挡 5% / 破击 20%，大招上限 6 点）;");
                 case RoleType.Tank:
-                    return "【坦克被动】：默认暴击 5% / 防暴 20% / 格挡 25% / 破击 5%（大招上限 4 点），前排驻守时依托 【格挡强化-20】 与 【受伤降低-20】 吸收火力。";
+                    return CharacterProfile.FormatThreeLayerPassiveDescription(
+                        GetRolePassiveLayerText(RoleType.Tank),
+                        "拥有【受伤降低-20】;",
+                        "前排驻守时依托【格挡强化-20】吸收正面火力（默认暴击 5% / 防暴 20% / 格挡 25% / 破击 5%，大招上限 4 点）;");
                 case RoleType.Speedster:
-                    return "【速攻被动】：默认暴击 15% / 防暴 10% / 格挡 8% / 破击 25%（大招上限 4 点），高频触发破击额外回能并擅长借 【破击提升-20】 抢占节奏。";
+                    return CharacterProfile.FormatThreeLayerPassiveDescription(
+                        GetRolePassiveLayerText(RoleType.Speedster),
+                        "拥有【破击提升-20】;",
+                        "高频触发破击额外回能并借【破击蓄力-30】抢占先手节奏（默认暴击 15% / 防暴 10% / 格挡 8% / 破击 25%，大招上限 4 点）;");
                 default:
-                    return "【均衡被动】：默认暴击 12% / 防暴 12% / 格挡 12% / 破击 12%（大招上限 4 点），攻守兼备并灵活衔接 【伤害提升-15】 与 【受伤降低-15】。";
+                    return CharacterProfile.FormatThreeLayerPassiveDescription(
+                        GetRolePassiveLayerText(RoleType.Balanced),
+                        "拥有【伤害提升-15】;",
+                        "攻守兼备并灵活衔接【受伤降低-15】稳固阵线（默认暴击 12% / 防暴 12% / 格挡 12% / 破击 12%，大招上限 4 点）;");
             }
         }
 
-        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录。</summary>
+        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录（T15.7 三层被动结构）。</summary>
         public static CharacterProfileCatalog CreateDefault()
         {
             var map = new Dictionary<string, CharacterProfile>(StringComparer.Ordinal)
@@ -175,7 +193,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "玄岩壁垒",
                     ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【护盾-400】与【受伤降低-30】以稳固防线（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【受伤降低-20】;",
+                    passiveTriggerLayer: "回合开始时，使同横排的最后一个单位获得【暴击乏力-50】;"),
 
                 ["星灵_均衡"] = new CharacterProfile(
                     displayName: "星辉·凛",
@@ -185,7 +205,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星轨协奏",
                     ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升-25】与【受伤降低-20】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Balanced)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                    passivePersistentLayer: "拥有【伤害提升-15】;",
+                    passiveTriggerLayer: "回合开始时，使自身与同纵列友军获得【暴击蓄力-25】;"),
 
                 ["星灵_破军"] = new CharacterProfile(
                     displayName: "破军·炎",
@@ -195,7 +217,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "裂穹贯星",
                     ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升-40】并倾泻重炮火力（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                    passivePersistentLayer: "拥有【暴伤提升-30】;",
+                    passiveTriggerLayer: "攻击生命高于 50% 的目标时，本次出手前获得【暴击蓄力-35】;"),
 
                 ["星灵_疾风"] = new CharacterProfile(
                     displayName: "疾风·羽",
@@ -205,7 +229,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "流光瞬影",
                     ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低-25】与【受伤提升-30】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
+                    passivePersistentLayer: "拥有【破击提升-20】;",
+                    passiveTriggerLayer: "我方先手回合开始时，自身获得【破击蓄力-40】;"),
 
                 ["星灵_重盾"] = new CharacterProfile(
                     displayName: "重盾·磐",
@@ -215,7 +241,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星穹守护",
                     ultimateDescription: "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【格挡强化-25】;",
+                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;"),
 
                 // ---- 我方关间援军（2 名） ----
                 ["星灵_援军1"] = new CharacterProfile(
@@ -226,7 +254,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "曜炎齐射",
                     ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                    passivePersistentLayer: "拥有【暴击提升-15】;",
+                    passiveTriggerLayer: "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;"),
 
                 ["星灵_援军2"] = new CharacterProfile(
                     displayName: "灵枢·澜",
@@ -236,7 +266,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星芒破袭",
                     ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升-35】与【伤害降低-25】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
+                    passivePersistentLayer: "拥有【破击提升-25】;",
+                    passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;"),
 
                 // ---- Stage 1 敌方（3 名） ----
                 ["S1_铁盾哨兵"] = new CharacterProfile(
@@ -247,7 +279,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "哨塔盾墙",
                     ultimateDescription: "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【防御提升-6】;",
+                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;"),
 
                 ["S1_齿轮步兵"] = new CharacterProfile(
                     displayName: "齿轮步兵·贰",
@@ -257,7 +291,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "发条强袭",
                     ultimateDescription: "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Balanced)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                    passivePersistentLayer: "拥有【伤害提升-15】;",
+                    passiveTriggerLayer: "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;"),
 
                 ["S1_星火射手"] = new CharacterProfile(
                     displayName: "星火射手·烬",
@@ -267,7 +303,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "余烬齐射",
                     ultimateDescription: "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                    passivePersistentLayer: "拥有【暴击提升-15】;",
+                    passiveTriggerLayer: "偶数回合开始时，自身获得【暴击蓄力-40】;"),
 
                 // ---- Stage 2 敌方（4 名） ----
                 ["S2_重甲卫士A"] = new CharacterProfile(
@@ -278,7 +316,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "重钢镇守",
                     ultimateDescription: "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【受伤降低-20】;",
+                    passiveTriggerLayer: "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;"),
 
                 ["S2_重甲卫士B"] = new CharacterProfile(
                     displayName: "重甲卫士·右翼",
@@ -288,7 +328,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "重钢反震",
                     ultimateDescription: "震慑正面来敌，对目标施加【伤害降低-25】以减缓我方攻势（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【格挡强化-20】;",
+                    passiveTriggerLayer: "受击后，使正面攻击者下一次出手获得【暴击乏力-40】;"),
 
                 ["S2_裂隙炮手"] = new CharacterProfile(
                     displayName: "裂隙炮手·轰",
@@ -298,7 +340,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "裂隙轰鸣",
                     ultimateDescription: "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
-                    passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.DPS),
+                    passivePersistentLayer: "拥有【暴伤提升-25】;",
+                    passiveTriggerLayer: "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;"),
 
                 ["S2_脉冲斥候"] = new CharacterProfile(
                     displayName: "脉冲斥候·闪",
@@ -308,7 +352,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "脉冲干扰",
                     ultimateDescription: "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Speedster),
+                    passivePersistentLayer: "拥有【攻击提升-8】;",
+                    passiveTriggerLayer: "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;"),
 
                 // ---- Stage 3 敌方与 Boss（3 名） ----
                 ["S3_核心护盾A"] = new CharacterProfile(
@@ -319,7 +365,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "核心护幕",
                     ultimateDescription: "展开左翼屏障，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【受伤降低-25】;",
+                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-220】，并在存活期间为主脑分担正面火力;"),
 
                 ["S3_核心护盾B"] = new CharacterProfile(
                     displayName: "核心护盾·坤",
@@ -329,7 +377,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "矩阵援护",
                     ultimateDescription: "协同干扰我方前排，施加【伤害降低-25】并强化自身【受伤降低-25】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                    passivePersistentLayer: "拥有【防御提升-8】;",
+                    passiveTriggerLayer: "回合开始时，使同横排最靠前的我方单位获得【伤害降低-20】;"),
 
                 ["BOSS_九重齿轮主脑"] = new CharacterProfile(
                     displayName: "九重齿轮主脑",
@@ -339,7 +389,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "九重星枢过载",
                     ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
-                    passiveDescription: GetRolePassiveDescription(RoleType.Balanced))
+                    passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                    passivePersistentLayer: "拥有【伤害提升-25】;",
+                    passiveTriggerLayer: "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;")
             };
 
             var playerRosterIds = new[]

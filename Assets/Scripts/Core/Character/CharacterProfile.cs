@@ -1,9 +1,11 @@
 using System;
+using System.Text;
 
 namespace StarGrid.Core.Character
 {
     /// <summary>
     /// 只读角色身份与技能档案值对象（不可变、sealed、private readonly，零 UnityEngine 依赖）。
+    /// T15.7：支持三层被动结构（1. 共有职业层 / 2. 共有效果池长期层 / 3. 短期或角色专属触发层），并保留向后兼容构造参数。
     /// </summary>
     public sealed class CharacterProfile
     {
@@ -15,6 +17,9 @@ namespace StarGrid.Core.Character
         private readonly string _ultimateDescription;
         private readonly string _passiveName;
         private readonly string _passiveDescription;
+        private readonly string _passiveRoleLayer;
+        private readonly string _passivePersistentLayer;
+        private readonly string _passiveTriggerLayer;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -25,20 +30,35 @@ namespace StarGrid.Core.Character
         /// <summary>角色普攻名称。</summary>
         public string BasicAttackName => _basicAttackName;
 
-        /// <summary>角色普攻精确描述（允许嵌入 【效果名】 令牌）。</summary>
+        /// <summary>角色普攻精确描述（允许嵌入 【效果名-数值】 令牌）。</summary>
         public string BasicAttackDescription => _basicAttackDescription;
 
         /// <summary>角色大招名称。</summary>
         public string UltimateName => _ultimateName;
 
-        /// <summary>角色大招精确描述（允许嵌入 【效果名】 令牌；未实装结算时标注“大招·待实装”）。</summary>
+        /// <summary>角色大招精确描述（允许嵌入 【效果名-数值】 令牌；未实装结算时标注“大招·待实装”）。</summary>
         public string UltimateDescription => _ultimateDescription;
 
         /// <summary>角色被动技能名称（对应职业被动或角色专属被动，未配置时为空字符串）。</summary>
         public string PassiveName => _passiveName;
 
-        /// <summary>角色被动技能描述（允许嵌入 【效果名】 令牌，未配置时默认“待实装”）。</summary>
+        /// <summary>角色被动技能完整描述（支持三层结构，允许嵌入 【效果名-数值】 令牌，未配置时默认“待实装”）。</summary>
         public string PassiveDescription => _passiveDescription;
+
+        /// <summary>被动第一层（共有职业层，如“拥有【坦克被动】;”）。未分拆配置时为空字符串。</summary>
+        public string PassiveRoleLayer => _passiveRoleLayer;
+
+        /// <summary>被动第二层（共有效果池长期层，如“拥有【受伤降低-20】;”）。未分拆配置时为空字符串。</summary>
+        public string PassivePersistentLayer => _passivePersistentLayer;
+
+        /// <summary>被动第三层（回合/条件触发的短期效果或角色专属机制）。未分拆配置时为空字符串。</summary>
+        public string PassiveTriggerLayer => _passiveTriggerLayer;
+
+        /// <summary>当前档案是否包含结构化三层被动数据。</summary>
+        public bool HasStructuredPassive =>
+            !string.IsNullOrEmpty(_passiveRoleLayer)
+            || !string.IsNullOrEmpty(_passivePersistentLayer)
+            || !string.IsNullOrEmpty(_passiveTriggerLayer);
 
         public CharacterProfile(
             string displayName,
@@ -48,7 +68,10 @@ namespace StarGrid.Core.Character
             string ultimateName,
             string ultimateDescription,
             string passiveName = null,
-            string passiveDescription = null)
+            string passiveDescription = null,
+            string passiveRoleLayer = null,
+            string passivePersistentLayer = null,
+            string passiveTriggerLayer = null)
         {
             if (displayName == null)
             {
@@ -117,7 +140,62 @@ namespace StarGrid.Core.Character
             _ultimateName = ultimateName.Trim();
             _ultimateDescription = ultimateDescription.Trim();
             _passiveName = string.IsNullOrWhiteSpace(passiveName) ? string.Empty : passiveName.Trim();
-            _passiveDescription = string.IsNullOrWhiteSpace(passiveDescription) ? "待实装" : passiveDescription.Trim();
+            _passiveRoleLayer = string.IsNullOrWhiteSpace(passiveRoleLayer) ? string.Empty : passiveRoleLayer.Trim();
+            _passivePersistentLayer = string.IsNullOrWhiteSpace(passivePersistentLayer) ? string.Empty : passivePersistentLayer.Trim();
+            _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer) ? string.Empty : passiveTriggerLayer.Trim();
+
+            if (!string.IsNullOrWhiteSpace(passiveDescription))
+            {
+                _passiveDescription = passiveDescription.Trim();
+            }
+            else if (HasStructuredPassive)
+            {
+                _passiveDescription = FormatThreeLayerPassiveDescription(
+                    _passiveRoleLayer,
+                    _passivePersistentLayer,
+                    _passiveTriggerLayer);
+            }
+            else
+            {
+                _passiveDescription = "待实装";
+            }
+        }
+
+        /// <summary>
+        /// 按三层结构拼接规范被动文案：
+        /// 1. 共有职业层
+        /// 2. 共有效果池长期层
+        /// 3. 短期/角色专属触发层
+        /// </summary>
+        public static string FormatThreeLayerPassiveDescription(
+            string roleLayer,
+            string persistentLayer,
+            string triggerLayer)
+        {
+            var sb = new StringBuilder();
+            int index = 1;
+
+            AppendPassiveLayer(sb, ref index, roleLayer);
+            AppendPassiveLayer(sb, ref index, persistentLayer);
+            AppendPassiveLayer(sb, ref index, triggerLayer);
+
+            return sb.Length > 0 ? sb.ToString() : "待实装";
+        }
+
+        private static void AppendPassiveLayer(StringBuilder sb, ref int index, string layerText)
+        {
+            if (string.IsNullOrWhiteSpace(layerText))
+            {
+                return;
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(index).Append(". ").Append(layerText.Trim());
+            index++;
         }
     }
 }

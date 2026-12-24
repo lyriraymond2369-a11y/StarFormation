@@ -155,8 +155,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: -172, y: 74}
-  m_SizeDelta: {x: 260, y: 78}
+  m_AnchoredPosition: {x: -318, y: 74}
+  m_SizeDelta: {x: 260, y: 84}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &6676311
 MonoBehaviour:
@@ -433,6 +433,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -1155,6 +1156,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -1400,6 +1402,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -3154,8 +3157,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 0, y: -140}
-  m_SizeDelta: {x: 420, y: 132}
+  m_AnchoredPosition: {x: 0, y: -180}
+  m_SizeDelta: {x: 500, y: 168}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &98241052
 MonoBehaviour:
@@ -4297,7 +4300,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -4352,9 +4355,9 @@ RectTransform:
   m_Father: {fileID: 1158831708}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 18, y: -12}
-  m_SizeDelta: {x: 524, y: 42}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 22, y: -16}
+  m_SizeDelta: {x: -44, y: 42}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &123615246
 GameObject:
@@ -4676,6 +4679,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -4837,9 +4841,9 @@ RectTransform:
   m_Father: {fileID: 983928698}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -39}
-  m_SizeDelta: {x: 388, y: 23}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -50}
+  m_SizeDelta: {x: -40, y: 27}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &144019997
 MonoBehaviour:
@@ -4888,8 +4892,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
-  m_fontSizeBase: 18
+  m_fontSize: 20
+  m_fontSizeBase: 20
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -4901,7 +4905,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -7598,6 +7602,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -10936,9 +10941,9 @@ RectTransform:
   m_Father: {fileID: 710570193}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -39}
-  m_SizeDelta: {x: 388, y: 23}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -50}
+  m_SizeDelta: {x: -40, y: 27}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &329332116
 MonoBehaviour:
@@ -10987,8 +10992,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
-  m_fontSizeBase: 18
+  m_fontSize: 20
+  m_fontSizeBase: 20
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -11000,7 +11005,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -12831,6 +12836,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -13364,6 +13370,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -15107,6 +15114,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -15291,6 +15299,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -15579,8 +15588,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 24
-  m_fontSizeBase: 24
+  m_fontSize: 30
+  m_fontSizeBase: 30
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 0
@@ -16221,6 +16230,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -16541,6 +16551,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -16782,8 +16793,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 572, y: 0}
-  m_SizeDelta: {x: 420, y: 412}
+  m_AnchoredPosition: {x: 692, y: 0}
+  m_SizeDelta: {x: 500, y: 528}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &512018302
 MonoBehaviour:
@@ -16817,7 +16828,7 @@ MonoBehaviour:
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 0
-  m_Spacing: 8
+  m_Spacing: 12
   m_ChildForceExpandWidth: 0
   m_ChildForceExpandHeight: 0
   m_ChildControlWidth: 0
@@ -18369,9 +18380,9 @@ RectTransform:
   m_Father: {fileID: 98241051}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -9}
-  m_SizeDelta: {x: 388, y: 30}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -12}
+  m_SizeDelta: {x: -40, y: 36}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &570434577
 MonoBehaviour:
@@ -18420,8 +18431,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 23
-  m_fontSizeBase: 23
+  m_fontSize: 27
+  m_fontSizeBase: 27
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -18433,7 +18444,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -18932,9 +18943,9 @@ RectTransform:
   m_Father: {fileID: 710570193}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -9}
-  m_SizeDelta: {x: 388, y: 30}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -12}
+  m_SizeDelta: {x: -40, y: 36}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &577033177
 MonoBehaviour:
@@ -18983,8 +18994,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 23
-  m_fontSizeBase: 23
+  m_fontSize: 27
+  m_fontSizeBase: 27
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -18996,7 +19007,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -19948,6 +19959,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -20406,6 +20418,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -20880,6 +20893,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -22186,6 +22200,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -23378,6 +23393,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -23696,8 +23712,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 0, y: -280}
-  m_SizeDelta: {x: 420, y: 132}
+  m_AnchoredPosition: {x: 0, y: -360}
+  m_SizeDelta: {x: 500, y: 168}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &710570194
 MonoBehaviour:
@@ -24212,9 +24228,9 @@ RectTransform:
   m_Father: {fileID: 983928698}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -65}
-  m_SizeDelta: {x: 388, y: 59}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -82}
+  m_SizeDelta: {x: -40, y: 72}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &731315004
 MonoBehaviour:
@@ -24263,8 +24279,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 20
-  m_fontSizeBase: 20
+  m_fontSize: 22
+  m_fontSizeBase: 22
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -24276,7 +24292,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -25727,6 +25743,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -26785,9 +26802,9 @@ RectTransform:
   m_Father: {fileID: 98241051}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -65}
-  m_SizeDelta: {x: 388, y: 59}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -82}
+  m_SizeDelta: {x: -40, y: 72}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &810409390
 MonoBehaviour:
@@ -26836,8 +26853,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 20
-  m_fontSizeBase: 20
+  m_fontSize: 22
+  m_fontSizeBase: 22
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -26849,7 +26866,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -28758,9 +28775,9 @@ RectTransform:
   m_Father: {fileID: 98241051}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -39}
-  m_SizeDelta: {x: 388, y: 23}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -50}
+  m_SizeDelta: {x: -40, y: 27}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &875776539
 MonoBehaviour:
@@ -28809,8 +28826,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
-  m_fontSizeBase: 18
+  m_fontSize: 20
+  m_fontSizeBase: 20
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -28822,7 +28839,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -30948,6 +30965,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -31284,6 +31302,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -33091,7 +33110,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 420, y: 132}
+  m_SizeDelta: {x: 500, y: 168}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &983928699
 MonoBehaviour:
@@ -33972,6 +33991,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -37190,7 +37210,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 560, y: 350}
+  m_SizeDelta: {x: 680, y: 444}
   m_Pivot: {x: 0, y: 1}
 --- !u!225 &1158831709
 CanvasGroup:
@@ -39005,6 +39025,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -42422,11 +42443,11 @@ RectTransform:
   - {fileID: 485594198}
   m_Father: {fileID: 759527935}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 402, y: -24}
-  m_SizeDelta: {x: 188, y: 58}
-  m_Pivot: {x: 0, y: 1}
+  m_AnchorMin: {x: 0.5, y: 0}
+  m_AnchorMax: {x: 0.5, y: 0}
+  m_AnchoredPosition: {x: 318, y: 74}
+  m_SizeDelta: {x: 260, y: 84}
+  m_Pivot: {x: 0.5, y: 0}
 --- !u!1 &1321834178
 GameObject:
   m_ObjectHideFlags: 0
@@ -42734,9 +42755,9 @@ RectTransform:
   m_Father: {fileID: 710570193}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -65}
-  m_SizeDelta: {x: 388, y: 59}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -82}
+  m_SizeDelta: {x: -40, y: 72}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1341246642
 MonoBehaviour:
@@ -42785,8 +42806,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 20
-  m_fontSizeBase: 20
+  m_fontSize: 22
+  m_fontSizeBase: 22
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -42798,7 +42819,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -45042,7 +45063,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 4
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -45097,9 +45118,9 @@ RectTransform:
   m_Father: {fileID: 1158831708}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 18, y: -55}
-  m_SizeDelta: {x: 524, y: 40}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 22, y: -62}
+  m_SizeDelta: {x: -44, y: 44}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1424497666
 GameObject:
@@ -46490,6 +46511,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -47911,6 +47933,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -48226,7 +48249,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 142, y: 74}
+  m_AnchoredPosition: {x: 0, y: 74}
   m_SizeDelta: {x: 320, y: 84}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1546920733
@@ -49663,6 +49686,12 @@ MonoBehaviour:
   deployBuffListText: {fileID: 793821812}
   deployConfirmButton: {fileID: 257266537}
   deployExitButton: {fileID: 1341078758}
+  rosterCards: []
+  rosterDeployedBadges: []
+  rosterDropZoneRect: {fileID: 0}
+  deployDragGhostRoot: {fileID: 0}
+  deployDragGhostPortrait: {fileID: 0}
+  deployDragGhostLabel: {fileID: 0}
   panelStageRules: {fileID: 928678711}
   stageRulesTitleText: {fileID: 1792477281}
   stageRulesBodyText: {fileID: 2135154050}
@@ -49683,6 +49712,7 @@ MonoBehaviour:
   - {fileID: 498343144}
   - {fileID: 686072134}
   buffDraftCloseButton: {fileID: 2145791392}
+  skipBuffButton: {fileID: 0}
   allowSkipBuffChoice: 0
   panelResult: {fileID: 1180923492}
   resultTitleText: {fileID: 1841345653}
@@ -50179,7 +50209,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -50234,9 +50264,9 @@ RectTransform:
   m_Father: {fileID: 1158831708}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 18, y: -218}
-  m_SizeDelta: {x: 524, y: 120}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 22, y: -286}
+  m_SizeDelta: {x: -44, y: 142}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1598348943
 GameObject:
@@ -50610,9 +50640,9 @@ RectTransform:
   m_Father: {fileID: 1158831708}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 18, y: -137}
-  m_SizeDelta: {x: 524, y: 74}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 22, y: -158}
+  m_SizeDelta: {x: -44, y: 114}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1616006561
 MonoBehaviour:
@@ -50674,7 +50704,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -52702,6 +52732,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -54634,6 +54665,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -59117,9 +59149,9 @@ RectTransform:
   m_Father: {fileID: 1158831708}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 18, y: -103}
-  m_SizeDelta: {x: 524, y: 30}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 22, y: -114}
+  m_SizeDelta: {x: -44, y: 38}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1900582270
 MonoBehaviour:
@@ -59168,8 +59200,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 22
-  m_fontSizeBase: 22
+  m_fontSize: 26
+  m_fontSizeBase: 26
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -59181,7 +59213,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 4
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -60815,6 +60847,9 @@ MonoBehaviour:
   - {fileID: 983928699}
   - {fileID: 98241052}
   - {fileID: 710570194}
+  hideGraceDelay: 0.18
+  hoverRetentionMargin: 16
+  hoveredKeywordPopupCard: {fileID: 0}
   screenOffset: {x: 24, y: -24}
   edgePadding: 16
   keywordCardGap: 12
@@ -63474,6 +63509,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}
@@ -64452,9 +64488,9 @@ RectTransform:
   m_Father: {fileID: 983928698}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -9}
-  m_SizeDelta: {x: 388, y: 30}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 20, y: -12}
+  m_SizeDelta: {x: -40, y: 36}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2065740052
 MonoBehaviour:
@@ -64503,8 +64539,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 23
-  m_fontSizeBase: 23
+  m_fontSize: 27
+  m_fontSizeBase: 27
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -64516,7 +64552,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 3
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -64917,6 +64953,7 @@ MonoBehaviour:
   actingHighlightColor: {r: 0.992, g: 0.878, b: 0.278, a: 1}
   targetHighlightColor: {r: 0.976, g: 0.451, b: 0.086, a: 1}
   selectedHighlightColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
+  dropTargetHighlightColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 0.95}
   defeatedBackgroundColor: {r: 0.145, g: 0.165, b: 0.2, a: 0.6}
   defeatedBorderColor: {r: 0.392, g: 0.455, b: 0.545, a: 0.55}

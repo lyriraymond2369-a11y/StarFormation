@@ -11,7 +11,7 @@ namespace StarGrid.Tests.EditMode
 {
     /// <summary>
     /// T12 / T12.5 / T14.5 角色实例化与词条精确化 EditMode 单元测试：
-    /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；
+    /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；T15.7 起 17 份档案被动均为 1./2./3. 三层结构且每层带 【】 词条标记；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
     /// 3) KeywordCatalog：25 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 5 属性与护盾 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
     /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、动态数值说明渲染、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
@@ -270,6 +270,12 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(AllProfileFieldsNonEmpty(profile), "档案字段为空：" + unitId);
                 Assert.IsNotNull(profile.PassiveName, "PassiveName 不应为 null：" + unitId);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(profile.PassiveDescription), "PassiveDescription 空值回退缺失：" + unitId);
+                Assert.IsTrue(profile.HasStructuredPassive, "T15.7 档案应配置结构化三层被动：" + unitId);
+                StringAssert.StartsWith("1. ", profile.PassiveDescription, "被动描述应以第 1 层开头：" + unitId);
+                StringAssert.Contains("\n2. ", profile.PassiveDescription, "被动描述缺少第 2 层结构：" + unitId);
+                StringAssert.Contains("\n3. ", profile.PassiveDescription, "被动描述缺少第 3 层结构：" + unitId);
+                StringAssert.Contains("【", profile.PassiveDescription, "被动描述缺少 【】 词条标记：" + unitId);
+                StringAssert.Contains("】", profile.PassiveDescription, "被动描述缺少 【】 词条标记：" + unitId);
                 Assert.AreEqual(profile.DisplayName, profile.DisplayName.Trim(), "DisplayName 未去除首尾空白：" + unitId);
                 Assert.AreEqual(profile.Title, profile.Title.Trim(), "Title 未去除首尾空白：" + unitId);
                 Assert.AreEqual(profile.BasicAttackName, profile.BasicAttackName.Trim(), "BasicAttackName 未去除首尾空白：" + unitId);
@@ -324,6 +330,61 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(catalog.TryGetProfile(null, out _));
             Assert.IsFalse(catalog.TryGetProfile("   ", out _));
             Assert.IsFalse(catalog.TryGetProfile("不存在的单位", out _));
+        }
+
+        [Test]
+        public void CharacterProfileCatalog_T15_7_PassiveDescriptions_HaveThreeLayerStructureAndKeywordTokens()
+        {
+            CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
+            KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
+
+            Assert.AreEqual(17, catalog.ProfilesByUnitId.Count);
+            Assert.AreEqual(17, ExpectedProfileUnitIds.Length);
+
+            foreach (string unitId in ExpectedProfileUnitIds)
+            {
+                Assert.IsTrue(catalog.ProfilesByUnitId.TryGetValue(unitId, out CharacterProfile profile), "缺少档案：" + unitId);
+
+                // 三层数据完整
+                Assert.IsTrue(profile.HasStructuredPassive, "档案未配置结构化三层被动：" + unitId);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(profile.PassiveRoleLayer), "缺少第 1 层（共有职业层）：" + unitId);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(profile.PassivePersistentLayer), "缺少第 2 层（共有效果池长期层）：" + unitId);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(profile.PassiveTriggerLayer), "缺少第 3 层（短期/角色专属触发层）：" + unitId);
+
+                // PassiveDescription 必须等于按三层规范拼接的结果
+                string expected = CharacterProfile.FormatThreeLayerPassiveDescription(
+                    profile.PassiveRoleLayer,
+                    profile.PassivePersistentLayer,
+                    profile.PassiveTriggerLayer);
+                Assert.AreEqual(expected, profile.PassiveDescription, "三层被动拼接结果不一致：" + unitId);
+
+                string[] lines = profile.PassiveDescription.Split('\n');
+                Assert.AreEqual(3, lines.Length, "被动描述应为 1./2./3. 三行：" + unitId + " -> " + profile.PassiveDescription);
+                Assert.IsTrue(lines[0].StartsWith("1. ", StringComparison.Ordinal), "第 1 行缺少 1. 前缀：" + unitId);
+                Assert.IsTrue(lines[1].StartsWith("2. ", StringComparison.Ordinal), "第 2 行缺少 2. 前缀：" + unitId);
+                Assert.IsTrue(lines[2].StartsWith("3. ", StringComparison.Ordinal), "第 3 行缺少 3. 前缀：" + unitId);
+                Assert.AreEqual(profile.PassiveRoleLayer, lines[0].Substring(3), "第 1 层内容不匹配：" + unitId);
+                Assert.AreEqual(profile.PassivePersistentLayer, lines[1].Substring(3), "第 2 层内容不匹配：" + unitId);
+                Assert.AreEqual(profile.PassiveTriggerLayer, lines[2].Substring(3), "第 3 层内容不匹配：" + unitId);
+
+                // 第 1 层为职业层，必含对应职业被动令牌
+                StringAssert.Contains("【" + profile.PassiveName + "】", lines[0], "第 1 层应包含职业被动令牌：" + unitId);
+
+                // 每一层都必须含 【】 词条标记，且所有令牌均为已登记词条
+                foreach (string line in lines)
+                {
+                    int open = line.IndexOf('【');
+                    int close = line.IndexOf('】');
+                    Assert.IsTrue(open >= 0 && close > open + 1, "被动层缺少 【】 词条标记：" + unitId + " -> " + line);
+
+                    foreach (string bracketName in ExtractBracketNames(line))
+                    {
+                        Assert.IsTrue(
+                            IsRegisteredToken(keywordCatalog, bracketName),
+                            $"角色 {unitId} 被动引用了非保留词条 【{bracketName}】");
+                    }
+                }
+            }
         }
 
         [Test]
@@ -552,9 +613,54 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("星核余晖", passiveTrimmed.PassiveName);
             Assert.AreEqual("回合开始时获得[伤害提升]。", passiveTrimmed.PassiveDescription);
 
+            // T15.7 三层被动：仅传三层数据时自动拼接 1./2./3. 文案，显式 passiveDescription 优先，空白层被去空白
+            CharacterProfile layered = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: "坦克被动",
+                passiveRoleLayer: "  拥有【坦克被动】;  ",
+                passivePersistentLayer: " 拥有【受伤降低-20】; ",
+                passiveTriggerLayer: " 回合开始时获得【护盾-120】; ");
+            Assert.IsTrue(layered.HasStructuredPassive);
+            Assert.AreEqual("拥有【坦克被动】;", layered.PassiveRoleLayer);
+            Assert.AreEqual("拥有【受伤降低-20】;", layered.PassivePersistentLayer);
+            Assert.AreEqual("回合开始时获得【护盾-120】;", layered.PassiveTriggerLayer);
+            Assert.AreEqual(
+                "1. 拥有【坦克被动】;\n2. 拥有【受伤降低-20】;\n3. 回合开始时获得【护盾-120】;",
+                layered.PassiveDescription);
+
+            CharacterProfile missingMiddleLayer = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: "坦克被动",
+                passiveRoleLayer: "拥有【坦克被动】;",
+                passivePersistentLayer: "   ",
+                passiveTriggerLayer: "回合开始时获得【护盾-120】;");
+            Assert.IsTrue(missingMiddleLayer.HasStructuredPassive);
+            Assert.AreEqual(string.Empty, missingMiddleLayer.PassivePersistentLayer);
+            Assert.AreEqual(
+                "1. 拥有【坦克被动】;\n2. 回合开始时获得【护盾-120】;",
+                missingMiddleLayer.PassiveDescription);
+
+            CharacterProfile explicitWins = new CharacterProfile(
+                "名称", "称号", "普攻", "普攻描述", "大招", "大招描述",
+                passiveName: "坦克被动",
+                passiveDescription: "  自定义被动说明  ",
+                passiveRoleLayer: "拥有【坦克被动】;",
+                passivePersistentLayer: "拥有【受伤降低-20】;",
+                passiveTriggerLayer: "回合开始时获得【护盾-120】;");
+            Assert.AreEqual("自定义被动说明", explicitWins.PassiveDescription);
+            Assert.IsTrue(explicitWins.HasStructuredPassive);
+
+            Assert.AreEqual(
+                "待实装",
+                CharacterProfile.FormatThreeLayerPassiveDescription(null, "   ", null));
+
             // 被动字段只读：不暴露 public setter
             Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveName)).GetSetMethod(nonPublic: false));
             Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveDescription)).GetSetMethod(nonPublic: false));
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveRoleLayer)).GetSetMethod(nonPublic: false));
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassivePersistentLayer)).GetSetMethod(nonPublic: false));
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.PassiveTriggerLayer)).GetSetMethod(nonPublic: false));
+            Assert.IsNull(typeof(CharacterProfile).GetProperty(nameof(CharacterProfile.HasStructuredPassive)).GetSetMethod(nonPublic: false));
 
             Assert.Throws<ArgumentNullException>(() => new KeywordDefinition(null, "名", KeywordCategory.Attack, "描述"));
             Assert.Throws<ArgumentException>(() => new KeywordDefinition("  ", "名", KeywordCategory.Attack, "描述"));

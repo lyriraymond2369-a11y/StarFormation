@@ -31,6 +31,8 @@ namespace StarGrid.UI
     /// </summary>
     public sealed class CharacterInfoPageView : MonoBehaviour
     {
+        public const string PassiveSlotSimpleLabel = "被动";
+
         public enum LeftViewMode
         {
             Info = 0,
@@ -209,6 +211,7 @@ namespace StarGrid.UI
             BindSkillHoverSlot(basicAttackSlot, basicAttackSlotLabel, SkillSlotKind.BasicAttack);
             BindSkillHoverSlot(passiveSlot, passiveSlotLabel, SkillSlotKind.Passive);
             BindSkillHoverSlot(ultimateSlot, ultimateSlotLabel, SkillSlotKind.Ultimate);
+            ConfigurePassiveSlotMinimalDisplay();
 
             ApplyViewMode(LeftViewMode.Info);
         }
@@ -510,12 +513,54 @@ namespace StarGrid.UI
 
         private void HandleSkillSlotPointerEnter(SkillSlotKind kind, Vector2 screenPosition)
         {
+            if (hoverTooltipView != null && hoverTooltipView.IsHoverLocked(screenPosition))
+            {
+                return;
+            }
+
             ShowSkillSlotTooltip(kind, screenPosition);
         }
 
         private void HandleSkillSlotPointerExit(SkillSlotKind kind)
         {
             hoverTooltipView?.RequestHideFromTrigger();
+        }
+
+        private void ConfigurePassiveSlotMinimalDisplay()
+        {
+            if (passiveSlotLabel == null)
+            {
+                return;
+            }
+
+            bool hidSiblingHeader = false;
+            if (passiveSlot != null)
+            {
+                TMP_Text[] childTexts = passiveSlot.GetComponentsInChildren<TMP_Text>(true);
+                for (int i = 0; i < childTexts.Length; i++)
+                {
+                    TMP_Text childText = childTexts[i];
+                    if (childText == null || childText == passiveSlotLabel)
+                    {
+                        continue;
+                    }
+
+                    childText.gameObject.SetActive(false);
+                    hidSiblingHeader = true;
+                }
+            }
+
+            if (hidSiblingHeader)
+            {
+                RectTransform labelRect = passiveSlotLabel.rectTransform;
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.anchoredPosition = Vector2.zero;
+                labelRect.sizeDelta = new Vector2(-16f, -16f);
+                passiveSlotLabel.alignment = TextAlignmentOptions.Center;
+            }
+
+            passiveSlotLabel.text = PassiveSlotSimpleLabel;
         }
 
         private void BindSkillHoverSlot(RectTransform slotRect, TMP_Text fallbackLabel, SkillSlotKind kind)
@@ -637,7 +682,7 @@ namespace StarGrid.UI
 
             if (passiveSlotLabel != null)
             {
-                passiveSlotLabel.text = ResolvePassiveDisplayName(unit, profile);
+                passiveSlotLabel.text = PassiveSlotSimpleLabel;
             }
 
             if (ultimateSlotLabel != null)

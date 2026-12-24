@@ -15,11 +15,24 @@ namespace StarGrid.UI
     public sealed class KeywordTooltipCardView : MonoBehaviour
     {
         public const string KeywordLinkPrefix = "kw:";
+        public const string KeywordIdLinkPrefix = "kw_";
         public const string AttackColorHex = "#F87171";
         public const string DefenseColorHex = "#38BDF8";
         public const string ControlColorHex = "#C084FC";
         public const string SupportColorHex = "#34D399";
         public const string SpecialColorHex = "#FBBF24";
+
+        public const float DefaultCardWidth = 460f;
+        public const float DefaultMinCardHeight = 148f;
+        public const float DefaultTitleFontSize = 26f;
+        public const float DefaultBadgeFontSize = 20f;
+        public const float DefaultDescriptionFontSize = 23f;
+        public const float DefaultHorizontalPadding = 20f;
+        public const float DefaultTopPadding = 16f;
+        public const float DefaultBottomPadding = 18f;
+        public const float DefaultHeaderSpacing = 6f;
+        public const float DefaultBodySpacing = 10f;
+        public const float DefaultLineSpacing = 8f;
 
         [Header("Card UI References")]
         [SerializeField] private GameObject cardRoot;
@@ -43,6 +56,8 @@ namespace StarGrid.UI
             {
                 cardRoot = gameObject;
             }
+
+            ApplyReadabilityStyle();
 
             if (_boundKeyword == null)
             {
@@ -146,6 +161,9 @@ namespace StarGrid.UI
             {
                 cardRoot.SetActive(true);
             }
+
+            ApplyReadabilityStyle();
+            RefreshCardLayout();
         }
 
         /// <summary>
@@ -167,6 +185,119 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 应用 T15.6 可读性基线：放大默认/场景字号、取消省略号截断、开启射线命中与 CanvasGroup 交互。
+        /// </summary>
+        public void ApplyReadabilityStyle()
+        {
+            GameObject root = cardRoot != null ? cardRoot : gameObject;
+            if (root != null)
+            {
+                CanvasGroup cg = root.GetComponent<CanvasGroup>();
+                if (cg != null)
+                {
+                    cg.blocksRaycasts = true;
+                    cg.interactable = true;
+                }
+
+                Image bg = root.GetComponent<Image>();
+                if (bg != null)
+                {
+                    bg.raycastTarget = true;
+                }
+            }
+
+            ApplyTextReadability(keywordNameText, DefaultTitleFontSize, wrap: true, lineSpacingFloor: 4f);
+            ApplyTextReadability(categoryBadgeText, DefaultBadgeFontSize, wrap: false, lineSpacingFloor: 2f);
+            ApplyTextReadability(descriptionText, DefaultDescriptionFontSize, wrap: true, lineSpacingFloor: DefaultLineSpacing);
+        }
+
+        /// <summary>
+        /// 按实际绑定内容动态计算卡片尺寸与垂直排布，防止高字号下文字溢出或被省略号截断。
+        /// </summary>
+        public void RefreshCardLayout()
+        {
+            GameObject root = cardRoot != null ? cardRoot : gameObject;
+            if (root == null)
+            {
+                return;
+            }
+
+            RectTransform cardRect = root.transform as RectTransform;
+            if (cardRect == null)
+            {
+                return;
+            }
+
+            float targetWidth = Mathf.Max(cardRect.sizeDelta.x, DefaultCardWidth);
+            LayoutGroup existingLayout = root.GetComponent<LayoutGroup>();
+
+            if (existingLayout != null)
+            {
+                if (existingLayout is VerticalLayoutGroup vlg)
+                {
+                    int hPad = Mathf.RoundToInt(DefaultHorizontalPadding);
+                    int tPad = Mathf.RoundToInt(DefaultTopPadding);
+                    int bPad = Mathf.RoundToInt(DefaultBottomPadding);
+                    vlg.padding.left = Mathf.Max(vlg.padding.left, hPad);
+                    vlg.padding.right = Mathf.Max(vlg.padding.right, hPad);
+                    vlg.padding.top = Mathf.Max(vlg.padding.top, tPad);
+                    vlg.padding.bottom = Mathf.Max(vlg.padding.bottom, bPad);
+                    vlg.spacing = Mathf.Max(vlg.spacing, DefaultBodySpacing);
+                }
+
+                cardRect.sizeDelta = new Vector2(targetWidth, cardRect.sizeDelta.y);
+                if (root.activeInHierarchy)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(cardRect);
+                }
+            }
+            else
+            {
+                float innerWidth = Mathf.Max(160f, targetWidth - DefaultHorizontalPadding * 2f);
+                if (categoryAccentImage != null)
+                {
+                    RectTransform accentRect = categoryAccentImage.rectTransform;
+                    accentRect.anchorMin = new Vector2(0f, 1f);
+                    accentRect.anchorMax = new Vector2(0f, 1f);
+                    accentRect.pivot = new Vector2(0f, 1f);
+                    accentRect.anchoredPosition = Vector2.zero;
+                    accentRect.sizeDelta = new Vector2(targetWidth, Mathf.Max(accentRect.sizeDelta.y, 4f));
+                }
+
+                float cursorY = DefaultTopPadding;
+
+                if (keywordNameText != null && keywordNameText.gameObject.activeSelf)
+                {
+                    float h = MeasurePreferredHeight(keywordNameText, innerWidth, 34f);
+                    PlaceTopLeftChild(keywordNameText.rectTransform, DefaultHorizontalPadding, cursorY, innerWidth, h);
+                    cursorY += h + DefaultHeaderSpacing;
+                }
+
+                if (categoryBadgeText != null && categoryBadgeText.gameObject.activeSelf)
+                {
+                    float h = MeasurePreferredHeight(categoryBadgeText, innerWidth, 26f);
+                    PlaceTopLeftChild(categoryBadgeText.rectTransform, DefaultHorizontalPadding, cursorY, innerWidth, h);
+                    cursorY += h + DefaultBodySpacing;
+                }
+
+                if (descriptionText != null && descriptionText.gameObject.activeSelf)
+                {
+                    float h = MeasurePreferredHeight(descriptionText, innerWidth, 36f);
+                    PlaceTopLeftChild(descriptionText.rectTransform, DefaultHorizontalPadding, cursorY, innerWidth, h);
+                    cursorY += h;
+                }
+
+                float totalHeight = Mathf.Max(DefaultMinCardHeight, cursorY + DefaultBottomPadding);
+                cardRect.sizeDelta = new Vector2(targetWidth, totalHeight);
+            }
+
+            if (descriptionText != null && descriptionText.gameObject.activeInHierarchy)
+            {
+                descriptionText.ForceMeshUpdate();
+            }
+        }
+
+        /// <summary>
         /// 运行时动态配置内部引用（用于不改场景文件时的兜底浮卡创建）。
         /// </summary>
         internal void ConfigureRuntimeReferences(
@@ -181,10 +312,11 @@ namespace StarGrid.UI
             categoryBadgeText = badgeText;
             descriptionText = descText;
             categoryAccentImage = accentImage;
+            ApplyReadabilityStyle();
         }
 
         /// <summary>
-        /// 在未预连线场景节点时创建一个轻量深色发光词条说明卡作为运行时兜底。
+        /// 在未预连线场景节点时创建一个高可读性深色发光词条说明卡作为运行时兜底（适配 1920×1200 并列排布）。
         /// </summary>
         public static KeywordTooltipCardView CreateRuntimeFallbackCard(
             Transform parent,
@@ -195,22 +327,33 @@ namespace StarGrid.UI
                 objectName,
                 typeof(RectTransform),
                 typeof(Image),
+                typeof(Outline),
                 typeof(VerticalLayoutGroup),
                 typeof(ContentSizeFitter),
                 typeof(KeywordTooltipCardView));
             rootGo.transform.SetParent(parent, false);
 
             RectTransform rootRect = rootGo.GetComponent<RectTransform>();
+            rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRect.anchorMax = new Vector2(0.5f, 0.5f);
             rootRect.pivot = new Vector2(0f, 1f);
-            rootRect.sizeDelta = new Vector2(300f, 0f);
+            rootRect.sizeDelta = new Vector2(DefaultCardWidth, 0f);
 
             Image bg = rootGo.GetComponent<Image>();
-            bg.color = new Color(0.059f, 0.090f, 0.165f, 0.96f);
+            bg.color = new Color(0.059f, 0.090f, 0.165f, 0.97f);
             bg.raycastTarget = true;
 
+            Outline border = rootGo.GetComponent<Outline>();
+            border.effectColor = new Color(0.220f, 0.741f, 0.973f, 0.55f);
+            border.effectDistance = new Vector2(1.5f, -1.5f);
+
             VerticalLayoutGroup layout = rootGo.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(14, 14, 10, 12);
-            layout.spacing = 6f;
+            layout.padding = new RectOffset(
+                Mathf.RoundToInt(DefaultHorizontalPadding),
+                Mathf.RoundToInt(DefaultHorizontalPadding),
+                Mathf.RoundToInt(DefaultTopPadding),
+                Mathf.RoundToInt(DefaultBottomPadding));
+            layout.spacing = DefaultBodySpacing;
             layout.childAlignment = TextAnchor.UpperLeft;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
@@ -227,22 +370,40 @@ namespace StarGrid.UI
             accentImage.color = GetCategoryColor(KeywordCategory.Defense);
             accentImage.raycastTarget = false;
             LayoutElement accentLayout = accentGo.GetComponent<LayoutElement>();
-            accentLayout.minHeight = 3f;
-            accentLayout.preferredHeight = 3f;
+            accentLayout.minHeight = 4f;
+            accentLayout.preferredHeight = 4f;
 
             var headerGo = new GameObject("Header", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             headerGo.transform.SetParent(rootGo.transform, false);
             HorizontalLayoutGroup headerLayout = headerGo.GetComponent<HorizontalLayoutGroup>();
-            headerLayout.spacing = 8f;
+            headerLayout.spacing = 10f;
+            headerLayout.childAlignment = TextAnchor.MiddleLeft;
             headerLayout.childControlWidth = true;
             headerLayout.childControlHeight = true;
             headerLayout.childForceExpandWidth = false;
             headerLayout.childForceExpandHeight = false;
 
-            TextMeshProUGUI titleTmp = CreateRuntimeText("KeywordName", headerGo.transform, fontSource, 20f, Color.white);
-            TextMeshProUGUI badgeTmp = CreateRuntimeText("CategoryBadge", headerGo.transform, fontSource, 16f, GetCategoryColor(KeywordCategory.Defense));
-            TextMeshProUGUI descTmp = CreateRuntimeText("Description", rootGo.transform, fontSource, 17f, new Color(0.886f, 0.910f, 0.941f, 1f));
+            TextMeshProUGUI titleTmp = CreateRuntimeText(
+                "KeywordName",
+                headerGo.transform,
+                fontSource,
+                DefaultTitleFontSize,
+                Color.white);
+            TextMeshProUGUI badgeTmp = CreateRuntimeText(
+                "CategoryBadge",
+                headerGo.transform,
+                fontSource,
+                DefaultBadgeFontSize,
+                GetCategoryColor(KeywordCategory.Defense));
+            TextMeshProUGUI descTmp = CreateRuntimeText(
+                "Description",
+                rootGo.transform,
+                fontSource,
+                DefaultDescriptionFontSize,
+                new Color(0.886f, 0.910f, 0.941f, 1f));
             descTmp.textWrappingMode = TextWrappingModes.Normal;
+            descTmp.overflowMode = TextOverflowModes.Overflow;
+            descTmp.lineSpacing = DefaultLineSpacing;
 
             KeywordTooltipCardView card = rootGo.GetComponent<KeywordTooltipCardView>();
             card.ConfigureRuntimeReferences(rootGo, titleTmp, badgeTmp, descTmp, accentImage);
@@ -276,12 +437,122 @@ namespace StarGrid.UI
             tmp.fontSize = fontSize;
             tmp.color = color;
             tmp.alignment = TextAlignmentOptions.Left;
+            tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.raycastTarget = false;
             return tmp;
         }
 
+        private static void ApplyTextReadability(TMP_Text tmp, float minFontSize, bool wrap, float lineSpacingFloor)
+        {
+            if (tmp == null)
+            {
+                return;
+            }
+
+            if (tmp.fontSize < minFontSize)
+            {
+                tmp.fontSize = minFontSize;
+            }
+
+            if (tmp.enableAutoSizing)
+            {
+                if (tmp.fontSizeMax < minFontSize)
+                {
+                    tmp.fontSizeMax = minFontSize;
+                }
+
+                if (tmp.fontSizeMin < minFontSize * 0.85f)
+                {
+                    tmp.fontSizeMin = minFontSize * 0.85f;
+                }
+            }
+
+            tmp.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            if (tmp.lineSpacing < lineSpacingFloor)
+            {
+                tmp.lineSpacing = lineSpacingFloor;
+            }
+        }
+
+        private static float MeasurePreferredHeight(TMP_Text tmp, float width, float minHeight)
+        {
+            if (tmp == null)
+            {
+                return minHeight;
+            }
+
+            Vector2 preferred = tmp.GetPreferredValues(tmp.text ?? string.Empty, width, 0f);
+            float measured = Mathf.Ceil(preferred.y);
+            return Mathf.Max(minHeight, measured > 0f ? measured + 4f : minHeight);
+        }
+
+        private static void PlaceTopLeftChild(RectTransform rect, float x, float topOffset, float width, float height)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -topOffset);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
         /// <summary>
-        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（默认包裹 &lt;link="kw:..."&gt; 以支持悬停 【效果名-数值】 弹出动态说明）。
+        /// 判断词条是否为通用四大职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）。
+        /// 通用职业被动不自动展开为侧边专有词条卡。
+        /// </summary>
+        public static bool IsGenericRolePassiveKeyword(KeywordDefinition definition)
+        {
+            if (definition == null)
+            {
+                return false;
+            }
+
+            string id = definition.Id;
+            if (!string.IsNullOrEmpty(id)
+                && (StringComparer.Ordinal.Equals(id, "kw_passive_dps")
+                    || StringComparer.Ordinal.Equals(id, "kw_passive_tank")
+                    || StringComparer.Ordinal.Equals(id, "kw_passive_speedster")
+                    || StringComparer.Ordinal.Equals(id, "kw_passive_balanced")
+                    || id.StartsWith("kw_passive_", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+
+            string displayName = definition.DisplayName;
+            return StringComparer.Ordinal.Equals(displayName, "主攻被动")
+                || StringComparer.Ordinal.Equals(displayName, "坦克被动")
+                || StringComparer.Ordinal.Equals(displayName, "速攻被动")
+                || StringComparer.Ordinal.Equals(displayName, "均衡被动");
+        }
+
+        /// <summary>
+        /// 为已命中的词条令牌生成 TMP &lt;link&gt; 标识（如 "kw_dmg_taken_up:40" 或 "kw_shield"）。
+        /// </summary>
+        public static string BuildKeywordLinkId(KeywordTextToken token)
+        {
+            if (token == null || !token.IsKeyword)
+            {
+                return string.Empty;
+            }
+
+            string id = token.Keyword.Id;
+            if (!string.IsNullOrEmpty(id) && id.StartsWith(KeywordIdLinkPrefix, StringComparison.Ordinal))
+            {
+                return token.HasValueSuffix
+                    ? $"{id}:{token.RawValueSuffix}"
+                    : id;
+            }
+
+            return KeywordLinkPrefix + token.Text;
+        }
+
+        /// <summary>
+        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（默认对非通用职业被动词条包裹 &lt;link="kw_xxx"&gt; 以支持悬停弹出动态说明）。
         /// </summary>
         public static string FormatRichText(KeywordParseResult parseResult, bool includeLinks = true)
         {
@@ -295,21 +566,22 @@ namespace StarGrid.UI
                 return parseResult.OriginalText;
             }
 
-            var sb = new StringBuilder(parseResult.OriginalText.Length + 48);
+            var sb = new StringBuilder(parseResult.OriginalText.Length + 64);
             for (int i = 0; i < parseResult.Tokens.Count; i++)
             {
                 KeywordTextToken token = parseResult.Tokens[i];
                 if (token.IsKeyword)
                 {
                     string hex = GetCategoryColorHex(token.Keyword.Category);
-                    if (includeLinks)
+                    bool emitLink = includeLinks && !IsGenericRolePassiveKeyword(token.Keyword);
+                    if (emitLink)
                     {
-                        sb.Append("<link=\"").Append(KeywordLinkPrefix).Append(token.Text).Append("\">");
+                        sb.Append("<link=\"").Append(BuildKeywordLinkId(token)).Append("\">");
                     }
 
                     sb.Append("<color=").Append(hex).Append("><b>").Append(token.Text).Append("</b></color>");
 
-                    if (includeLinks)
+                    if (emitLink)
                     {
                         sb.Append("</link>");
                     }
@@ -324,19 +596,51 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 从 TMP &lt;link&gt; 的 linkId 解析出词条令牌文本（如 "kw:【受伤提升-40】" -> "【受伤提升-40】"）。
+        /// 从 TMP &lt;link&gt; 的 linkId 解析出词条令牌文本（支持 "kw_dmg_taken_up:40"、"kw_shield" 及兼容旧格式 "kw:【受伤提升-40】"）。
         /// </summary>
         public static bool TryParseKeywordLinkId(string linkId, out string tokenText)
         {
-            if (string.IsNullOrWhiteSpace(linkId)
-                || !linkId.StartsWith(KeywordLinkPrefix, StringComparison.Ordinal))
+            return TryParseKeywordLinkId(linkId, KeywordCatalog.Default, out tokenText);
+        }
+
+        /// <summary>
+        /// 从 TMP &lt;link&gt; 的 linkId 解析出词条令牌文本（支持自定义 KeywordCatalog）。
+        /// </summary>
+        public static bool TryParseKeywordLinkId(string linkId, KeywordCatalog catalog, out string tokenText)
+        {
+            tokenText = string.Empty;
+            if (string.IsNullOrWhiteSpace(linkId))
             {
-                tokenText = string.Empty;
                 return false;
             }
 
-            tokenText = linkId.Substring(KeywordLinkPrefix.Length).Trim();
-            return tokenText.Length > 0;
+            string trimmed = linkId.Trim();
+
+            if (trimmed.StartsWith(KeywordLinkPrefix, StringComparison.Ordinal))
+            {
+                tokenText = trimmed.Substring(KeywordLinkPrefix.Length).Trim();
+                return tokenText.Length > 0;
+            }
+
+            if (trimmed.StartsWith(KeywordIdLinkPrefix, StringComparison.Ordinal))
+            {
+                int colonIndex = trimmed.IndexOf(':');
+                string keywordId = colonIndex >= 0 ? trimmed.Substring(0, colonIndex).Trim() : trimmed;
+                string suffix = colonIndex >= 0 && colonIndex < trimmed.Length - 1
+                    ? trimmed.Substring(colonIndex + 1).Trim()
+                    : string.Empty;
+
+                KeywordCatalog effectiveCatalog = catalog ?? KeywordCatalog.Default;
+                if (effectiveCatalog.TryGetById(keywordId, out KeywordDefinition definition))
+                {
+                    tokenText = string.IsNullOrEmpty(suffix)
+                        ? $"【{definition.DisplayName}】"
+                        : $"【{definition.DisplayName}-{suffix}】";
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static string GetCategoryColorHex(KeywordCategory category)

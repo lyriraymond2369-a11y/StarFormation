@@ -121,6 +121,104 @@ namespace StarGrid.UI
             public bool IsActive => SourceKind != DeployDragSourceKind.None;
         }
 
+        private sealed class StageRulesLinkHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+        {
+            private TMP_Text _targetText;
+            private Func<KeywordCatalog> _catalogProvider;
+            private Action<string, Vector2> _onLinkHovered;
+            private Action _onLinkExited;
+            private string _activeTokenText;
+
+            public void Bind(
+                TMP_Text targetText,
+                Func<KeywordCatalog> catalogProvider,
+                Action<string, Vector2> onLinkHovered,
+                Action onLinkExited)
+            {
+                _targetText = targetText;
+                _catalogProvider = catalogProvider;
+                _onLinkHovered = onLinkHovered;
+                _onLinkExited = onLinkExited;
+            }
+
+            public void ResetState()
+            {
+                if (_activeTokenText != null)
+                {
+                    _activeTokenText = null;
+                    _onLinkExited?.Invoke();
+                }
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerMove(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                ResetState();
+            }
+
+            private void EvaluatePointer(PointerEventData eventData)
+            {
+                if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
+                {
+                    return;
+                }
+
+                string rawText = _targetText.text;
+                if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                {
+                    ResetState();
+                    return;
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    _targetText.ForceMeshUpdate();
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    ResetState();
+                    return;
+                }
+
+                Canvas canvas = _targetText.canvas;
+                Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? (eventData.enterEventCamera != null
+                        ? eventData.enterEventCamera
+                        : (eventData.pressEventCamera != null ? eventData.pressEventCamera : rootCanvas.worldCamera))
+                    : null;
+
+                int linkIndex = TMP_TextUtilities.FindIntersectingLink(_targetText, eventData.position, cam);
+                if (linkIndex >= 0 && linkIndex < _targetText.textInfo.linkCount)
+                {
+                    TMP_LinkInfo linkInfo = _targetText.textInfo.linkInfo[linkIndex];
+                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
+                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
+                    {
+                        if (!StringComparer.Ordinal.Equals(_activeTokenText, tokenText))
+                        {
+                            _activeTokenText = tokenText;
+                            _onLinkHovered?.Invoke(tokenText, eventData.position);
+                        }
+
+                        return;
+                    }
+                }
+
+                ResetState();
+            }
+        }
+
         private readonly Dictionary<int, UnitSlotView> _playerSlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly Dictionary<int, UnitSlotView> _enemySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
         private readonly Dictionary<int, UnitSlotView> _deploySlotByIndex = new Dictionary<int, UnitSlotView>(GridSlotMapping.SlotCount);
@@ -136,11 +234,18 @@ namespace StarGrid.UI
         private TMP_Text _runtimeDragGhostLabel;
         private Button _runtimeSkipBuffButton;
         private KeywordTooltipCardView _runtimeBuffKeywordPopup;
+        private StageRulesLinkHoverRelay _stageRulesLinkRelay;
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
 
         /// <summary>主战斗界面的悬停提示浮窗引用（供外部只读复用）。</summary>
         public UnitHoverTooltipView HoverTooltipView => hoverTooltipView;
+
+        /// <summary>当前关卡规则弹窗正文的富文本内容（只读）。</summary>
+        public string DisplayedStageRulesBody => stageRulesBodyText != null ? stageRulesBodyText.text : string.Empty;
+
+        /// <summary>当前规则/Buff 词条悬停说明浮卡是否可见。</summary>
+        public bool IsFloatingKeywordPopupVisible => _runtimeBuffKeywordPopup != null && _runtimeBuffKeywordPopup.IsVisible;
 
         /// <summary>当前生效的拒绝/跳过 Buff 按钮（优先返回 Inspector 配置项，未配置时返回运行时兜底创建的按钮）。</summary>
         public Button ResolvedSkipBuffButton => skipBuffButton != null ? skipBuffButton : _runtimeSkipBuffButton;
@@ -756,10 +861,14 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 打开关卡规则说明弹窗（levelrulepage）。
+        /// 打开关卡规则说明弹窗（levelrulepage，开启 Rich Text 并接入 【效果-数值】 词条悬停解析）。
         /// </summary>
         public void ShowStageRulesModal(string title, string body)
         {
+            InitializeIfNeeded();
+            HideBuffKeywordPopup();
+            EnsureStageRulesLinkHoverRelay();
+
             if (stageRulesTitleText != null)
             {
                 stageRulesTitleText.text = title ?? string.Empty;
@@ -767,20 +876,45 @@ namespace StarGrid.UI
 
             if (stageRulesBodyText != null)
             {
-                stageRulesBodyText.text = body ?? string.Empty;
+                stageRulesBodyText.richText = true;
+                stageRulesBodyText.raycastTarget = true;
+                stageRulesBodyText.textWrappingMode = TextWrappingModes.Normal;
+                stageRulesBodyText.overflowMode = TextOverflowModes.Overflow;
+                if (stageRulesBodyText.lineSpacing < 8f)
+                {
+                    stageRulesBodyText.lineSpacing = 8f;
+                }
+
+                KeywordParseResult parsed = _keywordParser.Parse(body ?? string.Empty, 0);
+                stageRulesBodyText.text = KeywordTooltipCardView.FormatRichText(parsed, includeLinks: true);
             }
 
             if (panelStageRules != null)
             {
+                CanvasGroup modalCg = panelStageRules.GetComponent<CanvasGroup>();
+                if (modalCg != null)
+                {
+                    modalCg.blocksRaycasts = true;
+                    modalCg.interactable = true;
+                }
+
                 panelStageRules.SetActive(true);
+            }
+
+            if (stageRulesBodyText != null && stageRulesBodyText.gameObject.activeInHierarchy)
+            {
+                stageRulesBodyText.ForceMeshUpdate();
             }
         }
 
         /// <summary>
-        /// 关闭关卡规则说明弹窗。
+        /// 关闭关卡规则说明弹窗并清理悬停词条浮卡。
         /// </summary>
         public void HideStageRulesModal()
         {
+            _stageRulesLinkRelay?.ResetState();
+            HideBuffKeywordPopup();
+
             if (panelStageRules != null)
             {
                 panelStageRules.SetActive(false);
@@ -950,6 +1084,7 @@ namespace StarGrid.UI
         /// </summary>
         public void HideAllModals()
         {
+            _stageRulesLinkRelay?.ResetState();
             HideBuffKeywordPopup();
 
             if (panelDeploy != null)
@@ -1499,11 +1634,37 @@ namespace StarGrid.UI
             }
         }
 
+        private void EnsureStageRulesLinkHoverRelay()
+        {
+            if (stageRulesBodyText == null)
+            {
+                return;
+            }
+
+            stageRulesBodyText.richText = true;
+            stageRulesBodyText.raycastTarget = true;
+
+            if (_stageRulesLinkRelay == null)
+            {
+                _stageRulesLinkRelay = stageRulesBodyText.GetComponent<StageRulesLinkHoverRelay>();
+                if (_stageRulesLinkRelay == null)
+                {
+                    _stageRulesLinkRelay = stageRulesBodyText.gameObject.AddComponent<StageRulesLinkHoverRelay>();
+                }
+            }
+
+            _stageRulesLinkRelay.Bind(
+                stageRulesBodyText,
+                () => _keywordParser.Catalog,
+                HandleBuffCardKeywordHovered,
+                HandleBuffCardKeywordHoverExited);
+        }
+
         private void HandleBuffCardKeywordHovered(string tokenText, Vector2 screenPosition)
         {
             if (!_keywordParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
                 || !token.IsKeyword
-                || !token.HasValueSuffix)
+                || KeywordTooltipCardView.IsGenericRolePassiveKeyword(token.Keyword))
             {
                 HideBuffKeywordPopup();
                 return;
@@ -1519,14 +1680,22 @@ namespace StarGrid.UI
                 Transform parent = _rootCanvas != null
                     ? _rootCanvas.transform
                     : (panelBuffDraft != null ? panelBuffDraft.transform : transform);
-                TMP_Text fontSource = buffDraftTitleText != null
-                    ? buffDraftTitleText
-                    : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null);
+                TMP_Text fontSource = stageRulesBodyText != null
+                    ? stageRulesBodyText
+                    : (buffDraftTitleText != null
+                        ? buffDraftTitleText
+                        : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null));
 
                 _runtimeBuffKeywordPopup = KeywordTooltipCardView.CreateRuntimeFallbackCard(
                     parent,
                     fontSource,
                     "BuffKeywordPopup_Runtime");
+
+                Image popupBg = _runtimeBuffKeywordPopup.GetComponent<Image>();
+                if (popupBg != null)
+                {
+                    popupBg.raycastTarget = false;
+                }
             }
 
             _runtimeBuffKeywordPopup.BindToken(token, _keywordParser);
