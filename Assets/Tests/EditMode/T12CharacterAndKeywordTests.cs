@@ -74,7 +74,8 @@ namespace StarGrid.Tests.EditMode
             "kw_passive_dps",
             "kw_passive_tank",
             "kw_passive_balanced",
-            "kw_passive_speedster"
+            "kw_passive_speedster",
+            "kw_element_attach"
         };
 
         private static readonly string[] ExpectedKeywordDisplayNames =
@@ -111,7 +112,8 @@ namespace StarGrid.Tests.EditMode
             "主攻被动",
             "坦克被动",
             "均衡被动",
-            "速攻被动"
+            "速攻被动",
+            "元素附着"
         };
 
         private static readonly string[] ForbiddenLegacyTerms =
@@ -708,9 +710,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(33, catalog.Count);
-            Assert.AreEqual(33, catalog.All.Count);
-            Assert.AreEqual(33, KeywordCatalog.Default.Count);
+            Assert.AreEqual(34, catalog.Count);
+            Assert.AreEqual(34, catalog.All.Count);
+            Assert.AreEqual(34, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -723,13 +725,14 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.ShortDescription));
                 bool isPassive = def.Id.StartsWith("kw_passive_", StringComparison.Ordinal);
                 bool isTurnConcept = def.Id.EndsWith("_turn", StringComparison.Ordinal);
+                bool isElementAttach = StringComparer.Ordinal.Equals(def.Id, "kw_element_attach");
                 if (!isTurnConcept)
                 {
                     Assert.IsTrue(def.ShortDescription.Contains("【") && def.ShortDescription.Contains("】"),
                         "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 }
 
-                Assert.AreEqual(!isPassive && !isTurnConcept, def.IsStackable, "仅 4 项职业被动与 4 项回合概念不可叠层：" + def.Id);
+                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach, def.IsStackable, "仅 4 项职业被动、4 项回合概念与元素附着不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -786,7 +789,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(33, catalog.Count);
+            Assert.AreEqual(34, catalog.Count);
 
             var expected = new[]
             {
@@ -821,7 +824,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(33, catalog.Count);
+            Assert.AreEqual(34, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

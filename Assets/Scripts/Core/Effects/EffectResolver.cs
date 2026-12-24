@@ -340,7 +340,8 @@ namespace StarGrid.Core.Effects
                 shieldAbsorbed: shieldAbsorbed,
                 pointGainAmount: context.PointGainAmount,
                 pointLossAmount: context.PointLossAmount,
-                pointDrainAmount: context.PointDrainAmount);
+                pointDrainAmount: context.PointDrainAmount,
+                attachedElement: context.AttachedElement);
         }
 
         /// <summary>
@@ -518,7 +519,8 @@ namespace StarGrid.Core.Effects
                 shieldAbsorbed: shieldAbsorbed,
                 pointGainAmount: modifierResult.PointGainAmount,
                 pointLossAmount: modifierResult.PointLossAmount,
-                pointDrainAmount: modifierResult.PointDrainAmount);
+                pointDrainAmount: modifierResult.PointDrainAmount,
+                attachedElement: modifierResult.AttachedElement);
         }
 
         /// <summary>

@@ -21,6 +21,7 @@ namespace StarGrid.Core.Character
         private readonly string _passivePersistentLayer;
         private readonly string _passiveTriggerLayer;
         private readonly RarityTier _rarity;
+        private readonly ElementType _element;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -64,6 +65,9 @@ namespace StarGrid.Core.Character
         /// <summary>角色星级（1星 / 2星 / 3星，默认 1星）。</summary>
         public RarityTier Rarity => _rarity;
 
+        /// <summary>角色元素属性（默认 ElementType.None）。</summary>
+        public ElementType Element => _element;
+
         public CharacterProfile(
             string displayName,
             string title,
@@ -76,7 +80,8 @@ namespace StarGrid.Core.Character
             string passiveRoleLayer = null,
             string passivePersistentLayer = null,
             string passiveTriggerLayer = null,
-            RarityTier rarity = RarityTier.OneStar)
+            RarityTier rarity = RarityTier.OneStar,
+            ElementType element = ElementType.None)
         {
             if (displayName == null)
             {
@@ -139,6 +144,7 @@ namespace StarGrid.Core.Character
             }
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
+            ElementTypeUtility.Validate(element, nameof(element));
 
             _displayName = displayName.Trim();
             _title = title.Trim();
@@ -151,6 +157,7 @@ namespace StarGrid.Core.Character
             _passivePersistentLayer = string.IsNullOrWhiteSpace(passivePersistentLayer) ? string.Empty : passivePersistentLayer.Trim();
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer) ? string.Empty : passiveTriggerLayer.Trim();
             _rarity = rarity;
+            _element = element;
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {

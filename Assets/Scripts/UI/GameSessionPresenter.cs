@@ -14,6 +14,7 @@ using StarGrid.Core.Map;
 using StarGrid.Core.Relic;
 using StarGrid.Core.Reward;
 using StarGrid.Core.Stage;
+using TMPro;
 using UnityEngine;
 
 namespace StarGrid.UI
@@ -44,6 +45,13 @@ namespace StarGrid.UI
 
         [Header("T17 Node Map Reference")]
         [SerializeField] private NodeMapPageView nodeMapPageView;
+
+        [Header("T20 Independent Page References (Optional)")]
+        [SerializeField] private NextNodeChoicePageView nextNodeChoicePageView;
+        [SerializeField] private RewardPageView rewardPageView;
+        [SerializeField] private EventPageView eventPageView;
+        [SerializeField] private ShopPageView shopPageView;
+        [SerializeField] private RestPageView restPageView;
 
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
@@ -83,12 +91,21 @@ namespace StarGrid.UI
         private GameSettingsStorage _settingsStorage;
         private GameSettings _currentSettings = GameSettings.Default;
         private RunMapController _runMapController;
+        private RunStepController _runStepController;
         private MapNodeData _activeMapNode;
         private MapBattleLaunchContext _activeMapBattleContext;
         private bool _isNodeMapMode;
+        private bool _isStepChoiceMode;
+        private SessionPageType _activePage = SessionPageType.Start;
         private int _lastSessionSeed;
         private int _lastAppliedBattleSeed;
         private bool _nodeMapEventsBound;
+        private bool _nextNodeChoiceEventsBound;
+        private bool _rewardPageEventsBound;
+        private bool _eventPageEventsBound;
+        private bool _shopPageEventsBound;
+        private bool _restPageEventsBound;
+        private int _shopPlaceholderCurrency = 120;
         private bool _combatFeedbackEnabled = true;
 
         /// <summary>当前生效的玩家设置（只读契约）。</summary>
@@ -116,6 +133,30 @@ namespace StarGrid.UI
 
         /// <summary>当前是否运行在 T17 Roguelike 节点地图流程模式下。</summary>
         public bool IsNodeMapMode => _isNodeMapMode;
+
+        /// <summary>当前是否运行在 T20 每层 2–3 选 1 选关卡片模式下。</summary>
+        public bool IsStepChoiceMode => _isStepChoiceMode;
+
+        /// <summary>当前激活的顶层互斥界面路由状态。</summary>
+        public SessionPageType ActivePage => _activePage;
+
+        /// <summary>当前局绑定的 T20 每层选关推进控制器（仅每层选关模式下非空）。</summary>
+        public IRunStepController RunStepController => _runStepController;
+
+        /// <summary>T20 下一关选关页视图引用（只读）。</summary>
+        public NextNodeChoicePageView NextNodeChoicePage => nextNodeChoicePageView;
+
+        /// <summary>T20 独立奖励页视图引用（只读）。</summary>
+        public RewardPageView RewardPage => rewardPageView;
+
+        /// <summary>T20 独立事件页视图引用（只读）。</summary>
+        public EventPageView EventPage => eventPageView;
+
+        /// <summary>T20 独立商店页视图引用（只读）。</summary>
+        public ShopPageView ShopPage => shopPageView;
+
+        /// <summary>T20 独立休整页视图引用（只读）。</summary>
+        public RestPageView RestPage => restPageView;
 
         /// <summary>当前局已持有的遗物只读列表（防重复获取）。</summary>
         public IReadOnlyList<RelicDefinition> OwnedRelics => _relicInventory != null
@@ -149,6 +190,12 @@ namespace StarGrid.UI
 
         /// <summary>选中 Reward 节点并打开直领奖励弹窗时触发（携带节点与已解析的奖励包）。</summary>
         public event Action<MapNodeData, NodeRewardBundle> MapRewardNodeEntered;
+
+        /// <summary>顶层互斥界面发生切换时触发：(previousPage, currentPage)。</summary>
+        public event Action<SessionPageType, SessionPageType> ActivePageChanged;
+
+        /// <summary>在 T20 每层选关模式下选中并进入某个节点时触发。</summary>
+        public event Action<MapNodeData> StepChoiceNodeEntered;
 
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
@@ -241,6 +288,7 @@ namespace StarGrid.UI
             }
 
             BindNodeMapViewEvents();
+            BindIndependentPageEvents();
         }
 
         private void Start()
@@ -261,23 +309,16 @@ namespace StarGrid.UI
             characterInfoPageView?.SetVisible(false);
             nodeMapPageView?.InitializeIfNeeded();
             nodeMapPageView?.SetVisible(false);
+            EnsureIndependentPagesIfNeeded();
+            HideAllIndependentPages();
 
             if (startPageView != null)
             {
                 EnterStartPage();
             }
-            else if (nodeMapPageView != null)
-            {
-                StartNodeMapRun();
-            }
             else
             {
-                if (mainPageRoot != null)
-                {
-                    mainPageRoot.SetActive(true);
-                }
-
-                StartNewRun();
+                StartStepChoiceRun();
             }
         }
 
@@ -329,6 +370,7 @@ namespace StarGrid.UI
             }
 
             UnbindNodeMapViewEvents();
+            UnbindIndependentPageEvents();
         }
 
         private void OnDestroy()
@@ -351,6 +393,8 @@ namespace StarGrid.UI
             _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
             _isNodeMapMode = false;
+            _isStepChoiceMode = false;
+            _runStepController = null;
             _activeMapNode = null;
             _activeMapBattleContext = null;
 
@@ -363,13 +407,8 @@ namespace StarGrid.UI
             characterInfoPageView?.Close();
             nodeMapPageView?.SetVisible(false);
 
-            if (mainPageRoot != null)
-            {
-                mainPageRoot.SetActive(false);
-            }
-
             startPageView?.HideGameRulesModal();
-            startPageView?.SetVisible(true);
+            SwitchActivePage(SessionPageType.Start);
         }
 
         /// <summary>
@@ -435,13 +474,261 @@ namespace StarGrid.UI
             InitializeSessionCoreServices(sessionSeed);
 
             _isNodeMapMode = false;
+            _isStepChoiceMode = false;
             _runMapController = null;
+            _runStepController = null;
             _activeMapNode = null;
             _activeMapBattleContext = null;
             _lastAppliedBattleSeed = 0;
 
             nodeMapPageView?.SetVisible(false);
+            SwitchActivePage(SessionPageType.Battle);
             _stageManager.StartRun();
+        }
+
+        /// <summary>
+        /// 动态绑定或替换 T20 独立页面视图（支持场景预绑定与测试注入）。
+        /// </summary>
+        public void SetNextNodeChoicePageView(NextNodeChoicePageView view)
+        {
+            if (ReferenceEquals(nextNodeChoicePageView, view))
+            {
+                return;
+            }
+
+            UnbindNextNodeChoiceEvents();
+            nextNodeChoicePageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindNextNodeChoiceEvents();
+            }
+        }
+
+        public void SetRewardPageView(RewardPageView view)
+        {
+            if (ReferenceEquals(rewardPageView, view))
+            {
+                return;
+            }
+
+            UnbindRewardPageEvents();
+            rewardPageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindRewardPageEvents();
+            }
+        }
+
+        public void SetEventPageView(EventPageView view)
+        {
+            if (ReferenceEquals(eventPageView, view))
+            {
+                return;
+            }
+
+            UnbindEventPageEvents();
+            eventPageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindEventPageEvents();
+            }
+        }
+
+        public void SetShopPageView(ShopPageView view)
+        {
+            if (ReferenceEquals(shopPageView, view))
+            {
+                return;
+            }
+
+            UnbindShopPageEvents();
+            shopPageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindShopPageEvents();
+            }
+        }
+
+        public void SetRestPageView(RestPageView view)
+        {
+            if (ReferenceEquals(restPageView, view))
+            {
+                return;
+            }
+
+            UnbindRestPageEvents();
+            restPageView = view;
+            if (isActiveAndEnabled)
+            {
+                BindRestPageEvents();
+            }
+        }
+
+        /// <summary>
+        /// 开启一轮全新的 T20 每层 2–3 选 1 闯关流程（主流程入口，取代原 DAG 路线图展示）。
+        /// 第 1 层固定单起点 Battle，中间层每次产出 2–3 个不重复类型候选并内置 Event/Reward 保底计数器，末层固定唯一 Boss。
+        /// </summary>
+        public void StartStepChoiceRun(NextNodeChoiceConfig stepConfig = null)
+        {
+            NextNodeChoiceConfig effectiveConfig = stepConfig
+                ?? NextNodeChoiceConfig.Default.WithSeed(Environment.TickCount ^ GetInstanceID());
+
+            InitializeSessionCoreServices(effectiveConfig.Seed);
+
+            _isNodeMapMode = false;
+            _runMapController = null;
+            _isStepChoiceMode = true;
+            _runStepController = new RunStepController(effectiveConfig);
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            _lastAppliedBattleSeed = 0;
+            _shopPlaceholderCurrency = 120;
+
+            nodeMapPageView?.SetVisible(false);
+            EnsureIndependentPagesIfNeeded();
+            RenderCurrentStepChoicesPage();
+            SwitchActivePage(SessionPageType.NextNodeChoice);
+        }
+
+        /// <summary>
+        /// 在 T20 每层选关模式下选中一个下一关候选节点并路由至对应的独立页面或战斗界面。
+        /// </summary>
+        public bool TrySelectNextNodeChoice(string nodeId)
+        {
+            if (!_isStepChoiceMode || _runStepController == null || _isBattlePlaying)
+            {
+                return false;
+            }
+
+            if (!_runStepController.TrySelectChoice(nodeId, out MapNodeData node))
+            {
+                return false;
+            }
+
+            _activeMapNode = node;
+            StepChoiceNodeEntered?.Invoke(node);
+
+            if (node.IsCombatNode)
+            {
+                MapBattleLaunchContext context = MapBattleLaunchContext.FromNode(node, _runStepController.TotalLayers);
+                _activeMapBattleContext = context;
+                _lastAppliedBattleSeed = context.BattleSeed;
+                _random = new SeededRandomSource(context.BattleSeed);
+
+                MapBattleLaunching?.Invoke(context);
+
+                SwitchActivePage(SessionPageType.Battle);
+                PrepareMapCombatEncounter(context);
+                return true;
+            }
+
+            _activeMapBattleContext = null;
+            _random = new SeededRandomSource(node.BattleSeed);
+            EnsureIndependentPagesIfNeeded();
+
+            int layerNumber = node.LayerIndex + 1;
+            int totalLayers = _runStepController.TotalLayers;
+
+            switch (node.NodeType)
+            {
+                case MapNodeType.Reward:
+                    OpenIndependentRewardPage(node.NodeType, layerNumber, totalLayers, "奖励节点", node);
+                    return true;
+
+                case MapNodeType.Event:
+                    eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    SwitchActivePage(SessionPageType.Event);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Shop:
+                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    SwitchActivePage(SessionPageType.Shop);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Rest:
+                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    SwitchActivePage(SessionPageType.Rest);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                default:
+                    CompleteActiveStepNodeAndShowNextChoices();
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// 完成当前 T20 每层选关节点并切换回独立选关页展示下一层 2–3 选 1 卡片。
+        /// </summary>
+        public bool CompleteActiveStepNodeAndShowNextChoices()
+        {
+            if (!_isStepChoiceMode || _runStepController == null || !_runStepController.IsNodeInProgress)
+            {
+                return false;
+            }
+
+            if (!_runStepController.CompleteCurrentNode())
+            {
+                return false;
+            }
+
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+
+            mainBattleView?.HideAllModals();
+            mainBattleView?.ResetAllCombatFeedback();
+            mainBattleView?.SetCombatHudVisible(false);
+            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.ClearAllActingHighlights();
+
+            EnsureIndependentPagesIfNeeded();
+            RenderCurrentStepChoicesPage();
+            SwitchActivePage(SessionPageType.NextNodeChoice);
+            return true;
+        }
+
+        /// <summary>
+        /// 顶层互斥页面路由：同一时刻仅激活 1 个主内容页，进入任何非战斗独立页面时强制隐藏 MainBattleView 战斗 HUD。
+        /// </summary>
+        public void SwitchActivePage(SessionPageType targetPage)
+        {
+            SessionPageType previous = _activePage;
+            _activePage = targetPage;
+
+            bool isBattleSceneVisible = targetPage == SessionPageType.Battle;
+            bool showMainPageRoot = targetPage == SessionPageType.Battle || targetPage == SessionPageType.Result;
+
+            if (targetPage != SessionPageType.Battle && targetPage != SessionPageType.Result)
+            {
+                mainBattleView?.HideAllModals();
+            }
+
+            mainBattleView?.SetBattleSceneHudVisible(isBattleSceneVisible);
+
+            if (mainPageRoot != null)
+            {
+                mainPageRoot.SetActive(showMainPageRoot);
+            }
+
+            startPageView?.SetVisible(targetPage == SessionPageType.Start);
+
+            if (!_isNodeMapMode)
+            {
+                nodeMapPageView?.SetVisible(false);
+            }
+
+            nextNodeChoicePageView?.SetVisible(targetPage == SessionPageType.NextNodeChoice);
+            rewardPageView?.SetVisible(targetPage == SessionPageType.Reward);
+            eventPageView?.SetVisible(targetPage == SessionPageType.Event);
+            shopPageView?.SetVisible(targetPage == SessionPageType.Shop);
+            restPageView?.SetVisible(targetPage == SessionPageType.Rest);
+
+            if (previous != targetPage)
+            {
+                ActivePageChanged?.Invoke(previous, targetPage);
+            }
         }
 
         /// <summary>
@@ -476,10 +763,14 @@ namespace StarGrid.UI
             RunMapData mapData = generator.Generate(effectiveConfig);
             _runMapController = new RunMapController(mapData);
             _isNodeMapMode = true;
+            _isStepChoiceMode = false;
+            _runStepController = null;
             _activeMapNode = null;
             _activeMapBattleContext = null;
             _lastAppliedBattleSeed = 0;
 
+            HideAllIndependentPages();
+            mainBattleView?.SetBattleSceneHudVisible(false);
             SetMainPageRootVisibleForMap(false);
             if (nodeMapPageView != null)
             {
@@ -522,6 +813,7 @@ namespace StarGrid.UI
 
                 nodeMapPageView?.SetVisible(false);
                 SetMainPageRootVisibleForMap(true);
+                mainBattleView?.SetBattleSceneHudVisible(true);
                 PrepareMapCombatEncounter(context);
                 return true;
             }
@@ -535,6 +827,7 @@ namespace StarGrid.UI
                 SetMainPageRootVisibleForMap(true);
                 mainBattleView?.HideAllModals();
                 mainBattleView?.SetCombatHudVisible(false);
+                mainBattleView?.SetBattleSceneHudVisible(false);
                 mainBattleView?.HideUnitHoverTooltip();
                 mainBattleView?.SetPrimaryButtonsInteractable(false, false);
 
@@ -1033,7 +1326,7 @@ namespace StarGrid.UI
             mainBattleView.SetPrimaryButtonsInteractable(false, false);
 
             _playerFormation.LockFormation();
-            if (_isNodeMapMode && _activeMapBattleContext != null)
+            if ((_isNodeMapMode || _isStepChoiceMode) && _activeMapBattleContext != null)
             {
                 _lastAppliedBattleSeed = _activeMapBattleContext.BattleSeed;
                 _random = new SeededRandomSource(_activeMapBattleContext.BattleSeed);
@@ -1095,6 +1388,12 @@ namespace StarGrid.UI
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isStepChoiceMode)
+            {
+                CompleteActiveStepNodeAndShowNextChoices();
+                return;
+            }
+
             if (_isNodeMapMode)
             {
                 CompleteActiveCombatNodeAndReturnToMap();
@@ -1124,6 +1423,12 @@ namespace StarGrid.UI
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isStepChoiceMode)
+            {
+                CompleteActiveStepNodeAndShowNextChoices();
+                return;
+            }
+
             if (_isNodeMapMode)
             {
                 CompleteActiveCombatNodeAndReturnToMap();
@@ -1144,7 +1449,23 @@ namespace StarGrid.UI
             {
                 _pendingNextStageAfterResultModal = false;
                 mainBattleView.HideAllModals();
+                if (_isStepChoiceMode)
+                {
+                    MapNodeType rewardTier = GetCurrentRewardNodeType();
+                    int layerNumber = _activeMapNode != null ? _activeMapNode.LayerIndex + 1 : 1;
+                    int totalLayers = _runStepController != null ? _runStepController.TotalLayers : NextNodeChoiceConfig.DefaultTotalLayers;
+                    string title = $"{FormatRewardNodeTierLabel(rewardTier)}奖励";
+                    OpenIndependentRewardPage(rewardTier, layerNumber, totalLayers, title, _activeMapNode);
+                    return;
+                }
+
                 OpenPostStageBuffChoice(GetCurrentEncounterStageIndex());
+                return;
+            }
+
+            if (_isStepChoiceMode)
+            {
+                StartStepChoiceRun();
                 return;
             }
 
@@ -1168,18 +1489,7 @@ namespace StarGrid.UI
             startPageView?.HideGameRulesModal();
             startPageView?.SetVisible(false);
 
-            if (nodeMapPageView != null)
-            {
-                StartNodeMapRun();
-                return;
-            }
-
-            if (mainPageRoot != null)
-            {
-                mainPageRoot.SetActive(true);
-            }
-
-            StartNewRun();
+            StartStepChoiceRun();
         }
 
         private void HandleGameRulesRequested()
@@ -1721,6 +2031,56 @@ namespace StarGrid.UI
         {
             mainBattleView.SetBattleToast(string.Empty);
 
+            if (_isStepChoiceMode)
+            {
+                if (result.Outcome == BattleOutcome.PlayerWin)
+                {
+                    if (_activeMapBattleContext != null && _activeMapBattleContext.IsBoss)
+                    {
+                        RelicDefinition bossRelic = ResolveAndGrantBossVictoryReward();
+                        string relicLine = bossRelic != null
+                            ? $"\n获得 Boss 遗物：{bossRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossRelic.Rarity)}（已持有 {OwnedRelics.Count} 件）"
+                            : $"\n已持有遗物：{OwnedRelics.Count} 件";
+
+                        _runStepController?.CompleteCurrentNode();
+                        _activeMapNode = null;
+                        _activeMapBattleContext = null;
+                        _pendingNextStageAfterResultModal = false;
+                        mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+                        mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                        SwitchActivePage(SessionPageType.Result);
+                        mainBattleView.ShowResultModal(
+                            true,
+                            $"已击破【九重齿轮主脑】并完成全部 {_runStepController?.TotalLayers ?? NextNodeChoiceConfig.DefaultTotalLayers} 层星阵闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
+                            "重新开始");
+                        return;
+                    }
+
+                    _pendingNextStageAfterResultModal = true;
+                    mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                    string stepTypeLabel = _activeMapNode != null
+                        ? IndependentPageUiHelper.FormatNodeDisplayName(_activeMapNode.NodeType)
+                        : "普通战斗";
+                    int layerNum = _activeMapNode != null ? _activeMapNode.LayerIndex + 1 : 1;
+                    int totalLayers = _runStepController != null ? _runStepController.TotalLayers : NextNodeChoiceConfig.DefaultTotalLayers;
+                    SwitchActivePage(SessionPageType.Result);
+                    mainBattleView.ShowResultModal(
+                        true,
+                        $"已通过第 {layerNum} / {totalLayers} 层（{stepTypeLabel}）。\n点击“下一关”前往独立奖励页领取强化。",
+                        "下一关");
+                    return;
+                }
+
+                _pendingNextStageAfterResultModal = false;
+                mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                SwitchActivePage(SessionPageType.Result);
+                mainBattleView.ShowResultModal(
+                    false,
+                    $"在节点 {_activeMapNode?.NodeId ?? string.Empty} 战败。\n点击“重新开始”再次挑战，或返回主界面。",
+                    "重新开始");
+                return;
+            }
+
             if (_isNodeMapMode)
             {
                 if (result.Outcome == BattleOutcome.PlayerWin)
@@ -1859,7 +2219,7 @@ namespace StarGrid.UI
 
         private int GetCurrentEncounterStageIndex()
         {
-            if (_isNodeMapMode && _activeMapBattleContext != null)
+            if ((_isNodeMapMode || _isStepChoiceMode) && _activeMapBattleContext != null)
             {
                 return _activeMapBattleContext.EncounterStageIndex;
             }
@@ -1924,9 +2284,419 @@ namespace StarGrid.UI
 
         private MapNodeType GetCurrentRewardNodeType()
         {
-            return _isNodeMapMode && _activeMapNode != null
+            return (_isNodeMapMode || _isStepChoiceMode) && _activeMapNode != null
                 ? _activeMapNode.NodeType
                 : MapNodeType.Battle;
+        }
+
+        private void EnsureIndependentPagesIfNeeded()
+        {
+            Transform parent = ResolveIndependentPageParent();
+            TMP_Text fontSource = mainBattleView != null ? mainBattleView.FontSourceText : null;
+
+            if (nextNodeChoicePageView == null)
+            {
+                nextNodeChoicePageView = CreateRuntimePage<NextNodeChoicePageView>("NextNodeChoicePage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                nextNodeChoicePageView.SetFontSource(fontSource);
+                nextNodeChoicePageView.InitializeIfNeeded();
+            }
+
+            if (rewardPageView == null)
+            {
+                rewardPageView = CreateRuntimePage<RewardPageView>("RewardPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                rewardPageView.SetFontSource(fontSource);
+                rewardPageView.InitializeIfNeeded();
+            }
+
+            if (eventPageView == null)
+            {
+                eventPageView = CreateRuntimePage<EventPageView>("EventPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                eventPageView.SetFontSource(fontSource);
+                eventPageView.InitializeIfNeeded();
+            }
+
+            if (shopPageView == null)
+            {
+                shopPageView = CreateRuntimePage<ShopPageView>("ShopPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                shopPageView.SetFontSource(fontSource);
+                shopPageView.InitializeIfNeeded();
+            }
+
+            if (restPageView == null)
+            {
+                restPageView = CreateRuntimePage<RestPageView>("RestPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                restPageView.SetFontSource(fontSource);
+                restPageView.InitializeIfNeeded();
+            }
+
+            BindIndependentPageEvents();
+        }
+
+        private T CreateRuntimePage<T>(string objectName, Transform parent, TMP_Text fontSource) where T : MonoBehaviour
+        {
+            var go = new GameObject(objectName, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+
+            // 若与 SettingsPanel 同级，则把独立页面放在 SettingsPanel 之前，确保设置弹窗始终盖在最顶层
+            if (settingsPanelView != null && settingsPanelView.transform.parent == parent)
+            {
+                go.transform.SetSiblingIndex(settingsPanelView.transform.GetSiblingIndex());
+            }
+
+            T view = go.AddComponent<T>();
+            if (view is NextNodeChoicePageView choiceView)
+            {
+                choiceView.SetFontSource(fontSource);
+                choiceView.InitializeIfNeeded();
+            }
+            else if (view is RewardPageView rewardView)
+            {
+                rewardView.SetFontSource(fontSource);
+                rewardView.InitializeIfNeeded();
+            }
+            else if (view is EventPageView eventView)
+            {
+                eventView.SetFontSource(fontSource);
+                eventView.InitializeIfNeeded();
+            }
+            else if (view is ShopPageView shopView)
+            {
+                shopView.SetFontSource(fontSource);
+                shopView.InitializeIfNeeded();
+            }
+            else if (view is RestPageView restView)
+            {
+                restView.SetFontSource(fontSource);
+                restView.InitializeIfNeeded();
+            }
+
+            go.SetActive(false);
+            return view;
+        }
+
+        private Transform ResolveIndependentPageParent()
+        {
+            if (mainPageRoot != null && mainPageRoot.transform.parent != null)
+            {
+                return mainPageRoot.transform.parent;
+            }
+
+            if (startPageView != null && startPageView.transform.parent != null)
+            {
+                return startPageView.transform.parent;
+            }
+
+            if (nodeMapPageView != null && nodeMapPageView.transform.parent != null)
+            {
+                return nodeMapPageView.transform.parent;
+            }
+
+            Canvas canvas = mainBattleView != null ? mainBattleView.GetComponentInParent<Canvas>() : GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                return canvas.transform;
+            }
+
+            return transform;
+        }
+
+        private void HideAllIndependentPages()
+        {
+            nextNodeChoicePageView?.SetVisible(false);
+            rewardPageView?.SetVisible(false);
+            eventPageView?.SetVisible(false);
+            shopPageView?.SetVisible(false);
+            restPageView?.SetVisible(false);
+        }
+
+        private void RenderCurrentStepChoicesPage()
+        {
+            if (_runStepController == null || nextNodeChoicePageView == null)
+            {
+                return;
+            }
+
+            int layerNumber = Mathf.Clamp(_runStepController.NextLayerIndex + 1, 1, _runStepController.TotalLayers);
+            nextNodeChoicePageView.RenderChoices(
+                layerNumber,
+                _runStepController.TotalLayers,
+                _runStepController.CurrentChoices);
+        }
+
+        private void OpenIndependentRewardPage(
+            MapNodeType rewardTier,
+            int layerNumber,
+            int totalLayers,
+            string pageTitle,
+            MapNodeData sourceNode)
+        {
+            EnsureIndependentPagesIfNeeded();
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    rewardTier,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                _pendingRewardBundle = new NodeRewardBundle(rewardTier, _buffSystem.RollChoices(3));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            rewardPageView?.RenderRewards(
+                layerNumber,
+                totalLayers,
+                pageTitle,
+                _pendingRewardBundle.BuffChoices,
+                _buffSystem.GetStackCount,
+                addedRelic ? grantedRelic : null);
+
+            SwitchActivePage(SessionPageType.Reward);
+
+            if (sourceNode != null && sourceNode.NodeType == MapNodeType.Reward)
+            {
+                MapRewardNodeEntered?.Invoke(sourceNode, _pendingRewardBundle);
+            }
+        }
+
+        private void BindIndependentPageEvents()
+        {
+            BindNextNodeChoiceEvents();
+            BindRewardPageEvents();
+            BindEventPageEvents();
+            BindShopPageEvents();
+            BindRestPageEvents();
+        }
+
+        private void UnbindIndependentPageEvents()
+        {
+            UnbindNextNodeChoiceEvents();
+            UnbindRewardPageEvents();
+            UnbindEventPageEvents();
+            UnbindShopPageEvents();
+            UnbindRestPageEvents();
+        }
+
+        private void BindNextNodeChoiceEvents()
+        {
+            if (nextNodeChoicePageView == null || _nextNodeChoiceEventsBound)
+            {
+                return;
+            }
+
+            nextNodeChoicePageView.ChoiceSelected += HandleNextNodeChoiceSelected;
+            nextNodeChoicePageView.SettingsRequested += HandleSettingsRequested;
+            nextNodeChoicePageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            _nextNodeChoiceEventsBound = true;
+        }
+
+        private void UnbindNextNodeChoiceEvents()
+        {
+            if (nextNodeChoicePageView == null || !_nextNodeChoiceEventsBound)
+            {
+                return;
+            }
+
+            nextNodeChoicePageView.ChoiceSelected -= HandleNextNodeChoiceSelected;
+            nextNodeChoicePageView.SettingsRequested -= HandleSettingsRequested;
+            nextNodeChoicePageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            _nextNodeChoiceEventsBound = false;
+        }
+
+        private void BindRewardPageEvents()
+        {
+            if (rewardPageView == null || _rewardPageEventsBound)
+            {
+                return;
+            }
+
+            rewardPageView.BuffSelected += HandleBuffChoiceSelected;
+            rewardPageView.SkipRequested += HandleSkipBuffRequested;
+            rewardPageView.SettingsRequested += HandleSettingsRequested;
+            rewardPageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            _rewardPageEventsBound = true;
+        }
+
+        private void UnbindRewardPageEvents()
+        {
+            if (rewardPageView == null || !_rewardPageEventsBound)
+            {
+                return;
+            }
+
+            rewardPageView.BuffSelected -= HandleBuffChoiceSelected;
+            rewardPageView.SkipRequested -= HandleSkipBuffRequested;
+            rewardPageView.SettingsRequested -= HandleSettingsRequested;
+            rewardPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            _rewardPageEventsBound = false;
+        }
+
+        private void BindEventPageEvents()
+        {
+            if (eventPageView == null || _eventPageEventsBound)
+            {
+                return;
+            }
+
+            eventPageView.OptionSelected += HandleEventOptionSelected;
+            eventPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
+            eventPageView.SettingsRequested += HandleSettingsRequested;
+            eventPageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            _eventPageEventsBound = true;
+        }
+
+        private void UnbindEventPageEvents()
+        {
+            if (eventPageView == null || !_eventPageEventsBound)
+            {
+                return;
+            }
+
+            eventPageView.OptionSelected -= HandleEventOptionSelected;
+            eventPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
+            eventPageView.SettingsRequested -= HandleSettingsRequested;
+            eventPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            _eventPageEventsBound = false;
+        }
+
+        private void BindShopPageEvents()
+        {
+            if (shopPageView == null || _shopPageEventsBound)
+            {
+                return;
+            }
+
+            shopPageView.ItemPurchaseRequested += HandleShopItemPurchaseRequested;
+            shopPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
+            shopPageView.SettingsRequested += HandleSettingsRequested;
+            shopPageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            _shopPageEventsBound = true;
+        }
+
+        private void UnbindShopPageEvents()
+        {
+            if (shopPageView == null || !_shopPageEventsBound)
+            {
+                return;
+            }
+
+            shopPageView.ItemPurchaseRequested -= HandleShopItemPurchaseRequested;
+            shopPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
+            shopPageView.SettingsRequested -= HandleSettingsRequested;
+            shopPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            _shopPageEventsBound = false;
+        }
+
+        private void BindRestPageEvents()
+        {
+            if (restPageView == null || _restPageEventsBound)
+            {
+                return;
+            }
+
+            restPageView.HealRequested += HandleRestHealRequested;
+            restPageView.EnhanceRequested += HandleRestEnhanceRequested;
+            restPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
+            restPageView.SettingsRequested += HandleSettingsRequested;
+            restPageView.ReturnToStartRequested += HandleReturnToStartRequested;
+            _restPageEventsBound = true;
+        }
+
+        private void UnbindRestPageEvents()
+        {
+            if (restPageView == null || !_restPageEventsBound)
+            {
+                return;
+            }
+
+            restPageView.HealRequested -= HandleRestHealRequested;
+            restPageView.EnhanceRequested -= HandleRestEnhanceRequested;
+            restPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
+            restPageView.SettingsRequested -= HandleSettingsRequested;
+            restPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
+            _restPageEventsBound = false;
+        }
+
+        private void HandleNextNodeChoiceSelected(string nodeId)
+        {
+            TrySelectNextNodeChoice(nodeId);
+        }
+
+        private void HandleEventOptionSelected(int optionIndex)
+        {
+            eventPageView?.SetOutcomeBody(
+                $"> 已选择事件分支 {optionIndex + 1}（事件结算基座占位已生效）。\n请点击下方“离开并继续”前往下一层选关页。",
+                disableOptions: true);
+        }
+
+        private void HandleShopItemPurchaseRequested(int slotIndex)
+        {
+            int price = slotIndex == 0 ? 50 : (slotIndex == 1 ? 90 : 40);
+            if (_shopPlaceholderCurrency < price)
+            {
+                shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                return;
+            }
+
+            _shopPlaceholderCurrency -= price;
+            shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+            shopPageView?.MarkItemPurchased(
+                slotIndex,
+                $"> 已选购商店槽位 {slotIndex + 1}（消耗 {price} 星尘占位），剩余 {_shopPlaceholderCurrency} 星尘。");
+        }
+
+        private void HandleRestHealRequested()
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (unit != null && unit.IsAlive)
+                {
+                    unit.Heal(unit.MaxHp);
+                }
+            }
+
+            restPageView?.SetRestFeedback(
+                "> 全队已完成休整恢复（状态已整备完毕），请点击“离开并继续”前往下一层。",
+                disableActionButtons: true);
+        }
+
+        private void HandleRestEnhanceRequested()
+        {
+            restPageView?.SetRestFeedback(
+                "> 战备强化已登记（强化基座占位生效），请点击“离开并继续”前往下一层。",
+                disableActionButtons: true);
+        }
+
+        private void HandleIndependentNonCombatContinueRequested()
+        {
+            CompleteActiveStepNodeAndShowNextChoices();
         }
 
         private RelicDefinition ResolveAndGrantBossVictoryReward()

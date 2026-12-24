@@ -27,6 +27,7 @@ namespace StarGrid.Core.Character
         private readonly string _passiveRoleLayer;
         private readonly string _passivePersistentLayer;
         private readonly string _passiveTriggerLayer;
+        private readonly ElementType _element;
 
         public string UnitId => _unitId;
         public string DisplayName => _displayName;
@@ -46,6 +47,9 @@ namespace StarGrid.Core.Character
         public string PassivePersistentLayer => _passivePersistentLayer;
         public string PassiveTriggerLayer => _passiveTriggerLayer;
 
+        /// <summary>角色元素属性（默认 ElementType.None）。</summary>
+        public ElementType Element => _element;
+
         public CharacterDefinition(
             string unitId,
             string displayName,
@@ -63,7 +67,8 @@ namespace StarGrid.Core.Character
             string passivePersistentLayer,
             string passiveTriggerLayer,
             string passiveName = null,
-            string passiveRoleLayer = null)
+            string passiveRoleLayer = null,
+            ElementType element = ElementType.None)
         {
             if (unitId == null)
             {
@@ -101,6 +106,7 @@ namespace StarGrid.Core.Character
             }
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
+            ElementTypeUtility.Validate(element, nameof(element));
 
             if (maxHp < 0)
             {
@@ -187,6 +193,7 @@ namespace StarGrid.Core.Character
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer)
                 ? string.Empty
                 : passiveTriggerLayer.Trim();
+            _element = element;
         }
 
         /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
@@ -227,7 +234,8 @@ namespace StarGrid.Core.Character
             string ultimateDescription,
             string passivePersistentLayer,
             string passiveTriggerLayer,
-            string passiveName = null)
+            string passiveName = null,
+            ElementType element = ElementType.None)
         {
             return new CharacterDefinition(
                 unitId,
@@ -245,7 +253,9 @@ namespace StarGrid.Core.Character
                 ultimateDescription,
                 passivePersistentLayer,
                 passiveTriggerLayer,
-                passiveName);
+                passiveName,
+                passiveRoleLayer: null,
+                element: element);
         }
 
         /// <summary>便捷构造：创建主攻职业角色定义（自动填充主攻被动第一层）。</summary>
@@ -264,7 +274,8 @@ namespace StarGrid.Core.Character
             string ultimateDescription,
             string passivePersistentLayer,
             string passiveTriggerLayer,
-            string passiveName = null)
+            string passiveName = null,
+            ElementType element = ElementType.None)
         {
             return new CharacterDefinition(
                 unitId,
@@ -282,7 +293,9 @@ namespace StarGrid.Core.Character
                 ultimateDescription,
                 passivePersistentLayer,
                 passiveTriggerLayer,
-                passiveName);
+                passiveName,
+                passiveRoleLayer: null,
+                element: element);
         }
 
         /// <summary>便捷构造：创建均衡职业角色定义（自动填充均衡被动第一层）。</summary>
@@ -301,7 +314,8 @@ namespace StarGrid.Core.Character
             string ultimateDescription,
             string passivePersistentLayer,
             string passiveTriggerLayer,
-            string passiveName = null)
+            string passiveName = null,
+            ElementType element = ElementType.None)
         {
             return new CharacterDefinition(
                 unitId,
@@ -319,7 +333,9 @@ namespace StarGrid.Core.Character
                 ultimateDescription,
                 passivePersistentLayer,
                 passiveTriggerLayer,
-                passiveName);
+                passiveName,
+                passiveRoleLayer: null,
+                element: element);
         }
 
         /// <summary>便捷构造：创建速攻职业角色定义（自动填充速攻被动第一层）。</summary>
@@ -338,7 +354,8 @@ namespace StarGrid.Core.Character
             string ultimateDescription,
             string passivePersistentLayer,
             string passiveTriggerLayer,
-            string passiveName = null)
+            string passiveName = null,
+            ElementType element = ElementType.None)
         {
             return new CharacterDefinition(
                 unitId,
@@ -356,7 +373,9 @@ namespace StarGrid.Core.Character
                 ultimateDescription,
                 passivePersistentLayer,
                 passiveTriggerLayer,
-                passiveName);
+                passiveName,
+                passiveRoleLayer: null,
+                element: element);
         }
 
         /// <summary>返回更新四维后的新不可变角色定义副本。</summary>
@@ -379,7 +398,8 @@ namespace StarGrid.Core.Character
                 _passivePersistentLayer,
                 _passiveTriggerLayer,
                 _passiveName,
-                _passiveRoleLayer);
+                _passiveRoleLayer,
+                _element);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -402,7 +422,32 @@ namespace StarGrid.Core.Character
                 _passivePersistentLayer,
                 _passiveTriggerLayer,
                 _passiveName,
-                _passiveRoleLayer);
+                _passiveRoleLayer,
+                _element);
+        }
+
+        /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
+        public CharacterDefinition WithElement(ElementType element)
+        {
+            return new CharacterDefinition(
+                _unitId,
+                _displayName,
+                _title,
+                _roleType,
+                _rarity,
+                _maxHp,
+                _attack,
+                _defense,
+                _speed,
+                _basicAttackName,
+                _basicAttackDescription,
+                _ultimateName,
+                _ultimateDescription,
+                _passivePersistentLayer,
+                _passiveTriggerLayer,
+                _passiveName,
+                _passiveRoleLayer,
+                element);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -415,7 +460,8 @@ namespace StarGrid.Core.Character
                 attack: _attack,
                 defense: _defense,
                 speed: _speed,
-                rarity: _rarity);
+                rarity: _rarity,
+                element: _element);
         }
 
         /// <summary>投影为只读 <see cref="CharacterProfile"/> 身份与技能档案。</summary>
@@ -433,7 +479,8 @@ namespace StarGrid.Core.Character
                 passiveRoleLayer: _passiveRoleLayer,
                 passivePersistentLayer: _passivePersistentLayer,
                 passiveTriggerLayer: _passiveTriggerLayer,
-                rarity: _rarity);
+                rarity: _rarity,
+                element: _element);
         }
     }
 }

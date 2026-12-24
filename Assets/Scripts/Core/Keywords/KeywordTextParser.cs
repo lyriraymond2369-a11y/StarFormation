@@ -13,6 +13,7 @@ namespace StarGrid.Core.Keywords
         private readonly KeywordDefinition _keyword;
         private readonly string _rawValueSuffix;
         private readonly int? _numericValue;
+        private readonly ElementType _elementValue;
 
         /// <summary>原始子串（拼接全部 Token.Text 可完整还原原文）。</summary>
         public string Text => _text;
@@ -23,13 +24,19 @@ namespace StarGrid.Core.Keywords
         /// <summary>当前片段是否为已收录词条。</summary>
         public bool IsKeyword => _keyword != null;
 
-        /// <summary>原始数值后缀字符串（如 "40"、"400"、"16%"；无后缀时为空串）。</summary>
+        /// <summary>原始数值后缀字符串（如 "40"、"400"、"16%"、"水"；无后缀时为空串）。</summary>
         public string RawValueSuffix => _rawValueSuffix;
 
         /// <summary>解析出的整数数值（如 【受伤提升-40】 为 40，【护盾-400】 为 400；无整数后缀时为 null）。</summary>
         public int? NumericValue => _numericValue;
 
-        /// <summary>当前令牌是否携带数值后缀（【效果名-数值】）。</summary>
+        /// <summary>解析出的元素参数（如 【元素附着-水】 为 ElementType.Hydro；无元素后缀时为 ElementType.None）。</summary>
+        public ElementType ElementValue => _elementValue;
+
+        /// <summary>当前令牌是否携带有效七元素参数。</summary>
+        public bool HasElementValue => _elementValue != ElementType.None;
+
+        /// <summary>当前令牌是否携带参数后缀（【效果名-数值】 或 【元素附着-水】）。</summary>
         public bool HasValueSuffix => !string.IsNullOrEmpty(_rawValueSuffix);
 
         /// <summary>
@@ -58,12 +65,15 @@ namespace StarGrid.Core.Keywords
             string text,
             KeywordDefinition keyword = null,
             string rawValueSuffix = null,
-            int? numericValue = null)
+            int? numericValue = null,
+            ElementType elementValue = ElementType.None)
         {
+            ElementTypeUtility.Validate(elementValue, nameof(elementValue));
             _text = text ?? string.Empty;
             _keyword = keyword;
             _rawValueSuffix = string.IsNullOrWhiteSpace(rawValueSuffix) ? string.Empty : rawValueSuffix.Trim();
             _numericValue = numericValue;
+            _elementValue = elementValue;
         }
     }
 
@@ -176,7 +186,8 @@ namespace StarGrid.Core.Keywords
                         candidateName,
                         out KeywordDefinition matched,
                         out string rawValueSuffix,
-                        out int? numericValue))
+                        out int? numericValue,
+                        out ElementType elementValue))
                     {
                         if (index > plainStart)
                         {
@@ -187,7 +198,8 @@ namespace StarGrid.Core.Keywords
                             source.Substring(index, closeIndex - index + 1),
                             matched,
                             rawValueSuffix,
-                            numericValue));
+                            numericValue,
+                            elementValue));
 
                         if (directSeen.Add(matched.Id))
                         {
@@ -389,10 +401,10 @@ namespace StarGrid.Core.Keywords
                 inner = trimmed.Substring(1, trimmed.Length - 2);
             }
 
-            if (TryResolveKeyword(inner, out KeywordDefinition def, out string rawSuffix, out int? numericValue))
+            if (TryResolveKeyword(inner, out KeywordDefinition def, out string rawSuffix, out int? numericValue, out ElementType elementValue))
             {
                 string canonicalText = $"{TokenOpenBracket}{inner}{TokenCloseBracket}";
-                token = new KeywordTextToken(canonicalText, def, rawSuffix, numericValue);
+                token = new KeywordTextToken(canonicalText, def, rawSuffix, numericValue, elementValue);
                 return true;
             }
 
@@ -400,14 +412,43 @@ namespace StarGrid.Core.Keywords
             return false;
         }
 
+        /// <summary>
+        /// 尝试从技能/效果描述文本中提取首个有效的 【元素附着-水/火/风/雷/冰/草/岩】 附着元素。
+        /// </summary>
+        public bool TryExtractElementAttachment(string text, out ElementType element)
+        {
+            element = ElementType.None;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            KeywordParseResult parsed = Parse(text, maxExpandDepth: 0);
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_element_attach")
+                    && token.HasElementValue)
+                {
+                    element = token.ElementValue;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool TryResolveKeyword(
             string candidateName,
             out KeywordDefinition definition,
             out string rawValueSuffix,
-            out int? numericValue)
+            out int? numericValue,
+            out ElementType elementValue)
         {
             rawValueSuffix = string.Empty;
             numericValue = null;
+            elementValue = ElementType.None;
 
             if (string.IsNullOrWhiteSpace(candidateName))
             {
@@ -420,7 +461,7 @@ namespace StarGrid.Core.Keywords
                 return true;
             }
 
-            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 的带数值后缀令牌解析
+            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 / 【元素附着-水】 的带参数后缀令牌解析
             int dashIndex = candidateName.IndexOf('-');
             if (dashIndex > 0 && dashIndex < candidateName.Length - 1)
             {
@@ -430,6 +471,19 @@ namespace StarGrid.Core.Keywords
                     && !string.IsNullOrEmpty(suffix)
                     && _catalog.TryGetByDisplayName(baseName, out definition))
                 {
+                    if (StringComparer.Ordinal.Equals(definition.Id, "kw_element_attach"))
+                    {
+                        if (ElementTypeUtility.TryParseChinese(suffix, out ElementType parsedElement))
+                        {
+                            rawValueSuffix = suffix;
+                            elementValue = parsedElement;
+                            return true;
+                        }
+
+                        definition = null;
+                        return false;
+                    }
+
                     rawValueSuffix = suffix;
                     if (int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
                     {
@@ -442,6 +496,10 @@ namespace StarGrid.Core.Keywords
                         {
                             numericValue = pctParsed;
                         }
+                    }
+                    else if (ElementTypeUtility.TryParseChinese(suffix, out ElementType extraElement))
+                    {
+                        elementValue = extraElement;
                     }
 
                     return true;
@@ -484,7 +542,7 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = description.Substring(index + 1, innerLength);
-                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded, out _, out _)
+                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded, out _, out _, out _)
                         && visited.Add(embedded.Id))
                     {
                         ordered.Add(embedded);

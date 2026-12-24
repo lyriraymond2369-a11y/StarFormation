@@ -247,6 +247,7 @@ namespace StarGrid.UI
         private StageRulesLinkHoverRelay _stageRulesLinkRelay;
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
+        private bool _battleSceneHudVisible = true;
         private readonly UiMicroShake _boardMicroShake = new UiMicroShake();
         private FloatingCombatTextPool _sharedFloatingTextPool;
         private RectTransform _runtimeFloatingTextLayerRoot;
@@ -254,6 +255,12 @@ namespace StarGrid.UI
 
         /// <summary>主战斗界面的悬停提示浮窗引用（供外部只读复用）。</summary>
         public UnitHoverTooltipView HoverTooltipView => hoverTooltipView;
+
+        /// <summary>提供给独立页面基座复用的默认 TMP 字体来源（优先取主标题或提示文本）。</summary>
+        public TMP_Text FontSourceText => headerStatusText != null ? headerStatusText : battleToastText;
+
+        /// <summary>当前战斗主界面 HUD（标题、速度栏、先手方、底部按钮、棋盘格）是否处于显示态。</summary>
+        public bool IsBattleSceneHudVisible => _battleSceneHudVisible;
 
         /// <summary>T19 战斗打击感反馈总开关状态（只读）。</summary>
         public bool IsCombatFeedbackEnabled => combatFeedbackEnabled;
@@ -457,34 +464,103 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 切换整个战斗主界面的 HUD 与棋盘显隐（进入 Reward / Event / Shop / Rest / NextNodeChoice 等独立页面时设为 false，
+        /// 确保顶部不再残留“第 X 关 | R6”、速度栏、先手方、底部按钮或棋盘格）。
+        /// </summary>
+        public void SetBattleSceneHudVisible(bool visible)
+        {
+            _battleSceneHudVisible = visible;
+
+            if (!visible)
+            {
+                HideUnitHoverTooltip();
+                ClearAllActingHighlights();
+                if (combatHudRoot != null)
+                {
+                    SetObjectActiveSafely(combatHudRoot, false);
+                }
+
+                if (skipBattleButton != null)
+                {
+                    SetObjectActiveSafely(skipBattleButton.gameObject, false);
+                }
+            }
+
+            SetComponentObjectActiveSafely(headerStatusText, visible);
+            SetComponentObjectActiveSafely(playerSpeedText, visible);
+            SetComponentObjectActiveSafely(enemySpeedText, visible);
+            SetComponentObjectActiveSafely(firstMoverText, visible);
+            SetComponentObjectActiveSafely(playerBuffListText, visible);
+            SetComponentObjectActiveSafely(playerRelicListText, visible);
+            SetComponentObjectActiveSafely(enemyBuffListText, visible);
+            if (!visible)
+            {
+                SetComponentObjectActiveSafely(battleToastText, false);
+            }
+
+            SetComponentObjectActiveSafely(playerGridRoot, visible);
+            SetComponentObjectActiveSafely(enemyGridRoot, visible);
+            SetComponentObjectActiveSafely(deployButton, visible);
+            SetComponentObjectActiveSafely(startBattleButton, visible);
+            SetComponentObjectActiveSafely(stageRulesButton, visible);
+            SetComponentObjectActiveSafely(characterInfoButton, visible);
+            SetComponentObjectActiveSafely(returnToStartButton, visible);
+            SetComponentObjectActiveSafely(settingsButton, visible);
+
+            if (mainPageOnlyObjects != null)
+            {
+                bool showMainPageObjects = visible && (combatHudRoot == null || !combatHudRoot.activeSelf);
+                foreach (GameObject mainPageObject in mainPageOnlyObjects)
+                {
+                    SetObjectActiveSafely(mainPageObject, showMainPageObjects);
+                }
+            }
+        }
+
+        private void SetComponentObjectActiveSafely(Component component, bool active)
+        {
+            if (component != null)
+            {
+                SetObjectActiveSafely(component.gameObject, active);
+            }
+        }
+
+        private void SetObjectActiveSafely(GameObject target, bool active)
+        {
+            if (target != null && target != gameObject)
+            {
+                target.SetActive(active);
+            }
+        }
+
+        /// <summary>
         /// 切换 combatpage 专属 HUD（顶部攻击队列、跳过按钮等）显隐。
         /// </summary>
         public void SetCombatHudVisible(bool visible)
         {
+            bool effectiveVisible = visible && _battleSceneHudVisible;
             if (combatHudRoot != null)
             {
-                combatHudRoot.SetActive(visible);
+                SetObjectActiveSafely(combatHudRoot, effectiveVisible);
             }
 
             if (skipBattleButton != null)
             {
-                skipBattleButton.gameObject.SetActive(visible);
-                skipBattleButton.interactable = visible;
+                SetObjectActiveSafely(skipBattleButton.gameObject, effectiveVisible);
+                skipBattleButton.interactable = effectiveVisible;
             }
 
-            if (!visible)
+            if (!effectiveVisible)
             {
                 HideUnitHoverTooltip();
             }
 
             if (mainPageOnlyObjects != null)
             {
+                bool showMainPageObjects = _battleSceneHudVisible && !visible;
                 foreach (GameObject mainPageObject in mainPageOnlyObjects)
                 {
-                    if (mainPageObject != null)
-                    {
-                        mainPageObject.SetActive(!visible);
-                    }
+                    SetObjectActiveSafely(mainPageObject, showMainPageObjects);
                 }
             }
         }

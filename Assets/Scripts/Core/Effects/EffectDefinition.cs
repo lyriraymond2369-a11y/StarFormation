@@ -92,6 +92,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>速攻职业被动词条 ID。</summary>
         public const string PassiveSpeedster = "kw_passive_speedster";
+
+        /// <summary>元素附着：给当前攻击附着指定元素，命中目标时给予对方对应元素附着（T20 地基，暂不结算元素反应）。</summary>
+        public const string ElementAttach = "kw_element_attach";
     }
 
     /// <summary>

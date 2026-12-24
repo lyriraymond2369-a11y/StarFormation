@@ -17,6 +17,7 @@ namespace StarGrid.Core.Draft
         private readonly int _defense;
         private readonly int _speed;
         private readonly RarityTier _rarity;
+        private readonly ElementType _element;
 
         public string UnitId => _unitId;
         public RoleType RoleType => _roleType;
@@ -28,6 +29,9 @@ namespace StarGrid.Core.Draft
         /// <summary>角色模板星级（1星 / 2星 / 3星，默认 1星）。</summary>
         public RarityTier Rarity => _rarity;
 
+        /// <summary>角色模板元素属性（默认 ElementType.None）。</summary>
+        public ElementType Element => _element;
+
         public UnitTemplate(
             string unitId,
             RoleType roleType,
@@ -35,7 +39,8 @@ namespace StarGrid.Core.Draft
             int attack,
             int defense,
             int speed,
-            RarityTier rarity = RarityTier.OneStar)
+            RarityTier rarity = RarityTier.OneStar,
+            ElementType element = ElementType.None)
         {
             if (unitId == null)
             {
@@ -68,6 +73,7 @@ namespace StarGrid.Core.Draft
             }
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
+            ElementTypeUtility.Validate(element, nameof(element));
 
             _unitId = unitId;
             _roleType = roleType;
@@ -76,6 +82,7 @@ namespace StarGrid.Core.Draft
             _defense = defense;
             _speed = speed;
             _rarity = rarity;
+            _element = element;
         }
     }
 

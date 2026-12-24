@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 = 33 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 1 项元素附着 = 34 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -396,7 +396,16 @@ namespace StarGrid.Core.Keywords
                     category: KeywordCategory.Special,
                     shortDescription: "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，大招上限 4 点；擅长借助 【破击提升-20】 触发破击额外回能并抢占先手节奏。",
                     isStackable: false,
-                    isCharacterExclusive: true)
+                    isCharacterExclusive: true),
+
+                // ---- 元素附着地基（T20 新增 1 项，支持 7 元素中文后缀解析，暂不触发元素反应） ----
+                new KeywordDefinition(
+                    id: "kw_element_attach",
+                    displayName: "元素附着",
+                    category: KeywordCategory.Special,
+                    shortDescription: "给当前攻击附着指定元素，命中敌人时给予对方对应元素附着（如 【元素附着-水】 代表给当前攻击附着水元素，命中敌人时给予对方水元素附着）。",
+                    isStackable: false,
+                    valueDescriptionTemplate: "给当前攻击附着 {0} 元素，命中敌人时给予对方 {0} 元素附着")
             };
 
             return new KeywordCatalog(definitions);

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using StarGrid.Core.Character;
 using StarGrid.Core.Config;
 using StarGrid.Core.Effects;
+using StarGrid.Core.Keywords;
 
 namespace StarGrid.Core.Combat
 {
@@ -33,6 +35,8 @@ namespace StarGrid.Core.Combat
         private readonly ReadOnlyCollection<BattleActionRecord> _readOnlyActionLog;
         private readonly List<BattleCombatEvent> _combatEvents = new List<BattleCombatEvent>();
         private readonly ReadOnlyCollection<BattleCombatEvent> _readOnlyCombatEvents;
+        private readonly Dictionary<string, ElementType> _unitAttackElements = new Dictionary<string, ElementType>(StringComparer.Ordinal);
+        private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
 
         private bool _isInitialized;
         private bool _battleEndedRaised;
@@ -70,6 +74,35 @@ namespace StarGrid.Core.Combat
         public void SetAutoUltimateEnabled(bool enabled)
         {
             _enableAutoUltimate = enabled;
+        }
+
+        /// <summary>
+        /// 为指定单位设置本次战斗的临时攻击附着元素标记（传入 None 则移除该单位的临时标记）。
+        /// 命中目标时将调用目标的 ApplyElementAttachment（T20 仅附着，不结算元素反应）。
+        /// </summary>
+        public void SetUnitAttackElement(string unitInstanceId, ElementType element)
+        {
+            if (string.IsNullOrWhiteSpace(unitInstanceId))
+            {
+                throw new ArgumentException("UnitInstanceId cannot be null or whitespace.", nameof(unitInstanceId));
+            }
+
+            ElementTypeUtility.Validate(element, nameof(element));
+            string normalizedId = unitInstanceId.Trim();
+            if (element == ElementType.None)
+            {
+                _unitAttackElements.Remove(normalizedId);
+            }
+            else
+            {
+                _unitAttackElements[normalizedId] = element;
+            }
+        }
+
+        /// <summary>清空所有通过 SetUnitAttackElement 注册的临时攻击附着元素标记。</summary>
+        public void ClearUnitAttackElements()
+        {
+            _unitAttackElements.Clear();
         }
 
         /// <summary>每次单位完成攻击结算并记录战报后触发。</summary>
@@ -543,6 +576,23 @@ namespace StarGrid.Core.Combat
             // 结算本次出手命中的大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
             EffectResolver.ApplyUltimatePointEffects(actor, target, finalResolution);
 
+            // T20 元素附着最小透传：本次攻击携带非 None 附着元素命中目标时，更新目标 AttachedElement（暂不结算元素反应）。
+            ElementType attackElement = ResolveAttackElement(actor, isUltimate, finalResolution);
+            if (attackElement != ElementType.None)
+            {
+                if (target.IsAlive)
+                {
+                    target.ApplyElementAttachment(attackElement);
+                }
+
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string>(1);
+                }
+
+                AddUniqueTag(triggerTags, $"元素附着-{ElementTypeUtility.FormatDisplayName(attackElement)}");
+            }
+
             var record = new BattleActionRecord(
                 _currentRound,
                 turnSequenceInRound,
@@ -566,7 +616,8 @@ namespace StarGrid.Core.Combat
                 isUltimate,
                 targetRemainingShield,
                 totalShieldAbsorbed,
-                targetMaxShield);
+                targetMaxShield,
+                attackElement);
 
             _actionLog.Add(record);
 
@@ -592,7 +643,8 @@ namespace StarGrid.Core.Combat
                 isUltimate: isUltimate,
                 shieldAmount: targetRemainingShield,
                 shieldAbsorbed: totalShieldAbsorbed,
-                shieldMax: targetMaxShield));
+                shieldMax: targetMaxShield,
+                attachedElement: attackElement));
 
             _buffHook?.OnAttackResolved(
                 actor,
@@ -640,6 +692,43 @@ namespace StarGrid.Core.Combat
             actor.OnTurnEnd();
 
             EvaluateWipeoutOutcome();
+        }
+
+        private ElementType ResolveAttackElement(
+            ICharacterBase actor,
+            bool isUltimate,
+            DamageResolutionResult resolution)
+        {
+            if (resolution != null && resolution.AttachedElement != ElementType.None)
+            {
+                return resolution.AttachedElement;
+            }
+
+            if (actor != null
+                && !string.IsNullOrWhiteSpace(actor.InstanceId)
+                && _unitAttackElements.TryGetValue(actor.InstanceId, out ElementType overrideElement)
+                && overrideElement != ElementType.None)
+            {
+                return overrideElement;
+            }
+
+            if (actor is CharacterBase characterBase && characterBase.Profile != null)
+            {
+                string skillDesc = isUltimate
+                    ? characterBase.Profile.UltimateDescription
+                    : characterBase.Profile.BasicAttackDescription;
+                if (_keywordParser.TryExtractElementAttachment(skillDesc, out ElementType skillElement))
+                {
+                    return skillElement;
+                }
+            }
+
+            if (actor != null && actor.Element != ElementType.None)
+            {
+                return actor.Element;
+            }
+
+            return ElementType.None;
         }
 
         private void EmitCombatEvent(BattleCombatEvent combatEvent)

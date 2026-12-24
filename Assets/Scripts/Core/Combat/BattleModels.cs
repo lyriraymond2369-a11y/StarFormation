@@ -59,6 +59,7 @@ namespace StarGrid.Core.Combat
         public int ShieldAmount { get; }
         public int ShieldAbsorbed { get; }
         public int ShieldMax { get; }
+        public ElementType AttachedElement { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -84,8 +85,10 @@ namespace StarGrid.Core.Combat
             bool isUltimate = false,
             int shieldAmount = 0,
             int shieldAbsorbed = 0,
-            int shieldMax = 0)
+            int shieldMax = 0,
+            ElementType attachedElement = ElementType.None)
         {
+            ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             RoundIndex = roundIndex;
             TurnIndex = turnIndex;
             FirstMover = firstMover;
@@ -110,6 +113,7 @@ namespace StarGrid.Core.Combat
             ShieldAmount = Math.Max(0, shieldAmount);
             ShieldAbsorbed = Math.Max(0, shieldAbsorbed);
             ShieldMax = Math.Max(ShieldAmount, Math.Max(0, shieldMax));
+            AttachedElement = attachedElement;
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)
@@ -162,6 +166,7 @@ namespace StarGrid.Core.Combat
         public int TargetRemainingShield { get; }
         public int TargetShieldAbsorbed { get; }
         public int TargetMaxShield { get; }
+        public ElementType AttachedElement { get; }
 
         /// <summary>
         /// T04 向后兼容 11 参构造函数。
@@ -272,8 +277,10 @@ namespace StarGrid.Core.Combat
             bool isUltimate = false,
             int targetRemainingShield = 0,
             int targetShieldAbsorbed = 0,
-            int targetMaxShield = 0)
+            int targetMaxShield = 0,
+            ElementType attachedElement = ElementType.None)
         {
+            ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             RoundIndex = roundIndex;
             TurnSequenceInRound = turnSequenceInRound;
             FirstMover = firstMover;
@@ -296,6 +303,7 @@ namespace StarGrid.Core.Combat
             TargetRemainingShield = Math.Max(0, targetRemainingShield);
             TargetShieldAbsorbed = Math.Max(0, targetShieldAbsorbed);
             TargetMaxShield = Math.Max(TargetRemainingShield, Math.Max(0, targetMaxShield));
+            AttachedElement = attachedElement;
 
             if (triggerTags == null || triggerTags.Count == 0)
             {

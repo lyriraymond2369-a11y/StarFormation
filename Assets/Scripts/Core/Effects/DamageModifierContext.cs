@@ -42,6 +42,7 @@ namespace StarGrid.Core.Effects
         private int _pointGainAmount;
         private int _pointLossAmount;
         private int _pointDrainAmount;
+        private ElementType _attachedElement;
         private bool _hasAnyModifierApplied;
 
         /// <summary>攻击方单位。</summary>
@@ -118,6 +119,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>攻击方对目标施加的累计「点数汲取」大招点数总和。</summary>
         public int PointDrainAmount => _pointDrainAmount;
+
+        /// <summary>本次攻击通过修饰器附加的附着元素（默认 ElementType.None）。</summary>
+        public ElementType AttachedElement => _attachedElement;
 
         /// <summary>应用攻击/防御固定值修饰后的有效基础伤害（下限 0；无攻防固定修饰时与 BaseDamage 严格一致）。</summary>
         public int EffectiveBaseDamage
@@ -359,6 +363,20 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>设置本次攻击携带的附着元素（非 None 时生效；T20 地基暂不触发元素反应）。</summary>
+        public void SetAttachedElement(ElementType element, string tag = null)
+        {
+            ElementTypeUtility.Validate(element, nameof(element));
+            if (element == ElementType.None)
+            {
+                return;
+            }
+
+            _attachedElement = element;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>追加去重后的触发标签。</summary>
         public void AddTag(string tag)
         {
@@ -434,6 +452,7 @@ namespace StarGrid.Core.Effects
         private readonly int _pointGainAmount;
         private readonly int _pointLossAmount;
         private readonly int _pointDrainAmount;
+        private readonly ElementType _attachedElement;
         private readonly bool _isCrit;
         private readonly bool _isBlocked;
         private readonly bool _isPierced;
@@ -469,6 +488,7 @@ namespace StarGrid.Core.Effects
         public int PointGainAmount => _pointGainAmount;
         public int PointLossAmount => _pointLossAmount;
         public int PointDrainAmount => _pointDrainAmount;
+        public ElementType AttachedElement => _attachedElement;
         public bool IsCrit => _isCrit;
         public bool IsBlocked => _isBlocked;
         public bool IsPierced => _isPierced;
@@ -511,8 +531,10 @@ namespace StarGrid.Core.Effects
             int shieldAbsorbed = 0,
             int pointGainAmount = 0,
             int pointLossAmount = 0,
-            int pointDrainAmount = 0)
+            int pointDrainAmount = 0,
+            ElementType attachedElement = ElementType.None)
         {
+            ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             _baseDamage = Math.Max(0, baseDamage);
             _effectiveBaseDamage = effectiveBaseDamage.HasValue ? Math.Max(0, effectiveBaseDamage.Value) : _baseDamage;
             _finalDamage = Math.Max(0, finalDamage);
@@ -540,6 +562,7 @@ namespace StarGrid.Core.Effects
             _pointGainAmount = Math.Max(0, pointGainAmount);
             _pointLossAmount = Math.Max(0, pointLossAmount);
             _pointDrainAmount = Math.Max(0, pointDrainAmount);
+            _attachedElement = attachedElement;
             _isCrit = isCrit;
             _isBlocked = isBlocked;
             _isPierced = isPierced;

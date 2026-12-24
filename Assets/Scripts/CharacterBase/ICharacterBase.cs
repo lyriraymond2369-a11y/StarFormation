@@ -70,6 +70,28 @@ namespace StarGrid.Core
         /// <summary>清空当前护盾值与护盾峰值。</summary>
         void ClearShield() { }
 
+        /// <summary>角色天生元素属性（默认 ElementType.None）。</summary>
+        ElementType Element => ElementType.None;
+
+        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None）。</summary>
+        ElementType AttachedElement => ElementType.None;
+
+        /// <summary>
+        /// 受控施加元素附着：ElementType.None 不覆盖已有附着（需清空时请调用 ClearElementAttachment）；
+        /// T20 仅更新附着状态，暂不触发元素反应。
+        /// </summary>
+        void ApplyElementAttachment(ElementType element) { }
+
+        /// <summary>清空当前单位身上的元素附着状态。</summary>
+        void ClearElementAttachment() { }
+
+        /// <summary>单位元素附着状态发生实际变更时触发：(self, previousElement, currentElement)。</summary>
+        event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged
+        {
+            add { }
+            remove { }
+        }
+
         /// <summary>增加大招点数（上限钳制至 MaxUltimatePoints），返回实际增加的点数。</summary>
         int GainUltimatePoints(int amount) => 0;
 

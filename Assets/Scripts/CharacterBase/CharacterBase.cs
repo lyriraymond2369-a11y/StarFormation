@@ -43,6 +43,7 @@ namespace StarGrid.Core
         private int _currentUltimatePoints;
         private int _currentShield;
         private int _maxShield;
+        private ElementType _attachedElement;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -106,6 +107,12 @@ namespace StarGrid.Core
         /// <summary>当前护盾峰值/上限（无盾时为 0）。</summary>
         public int MaxShield => _maxShield;
 
+        /// <summary>角色天生元素属性（来源于只读档案，默认 ElementType.None）。</summary>
+        public ElementType Element => _profile != null ? _profile.Element : ElementType.None;
+
+        /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None）。</summary>
+        public ElementType AttachedElement => _attachedElement;
+
         /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，均衡 Balanced=5，坦克 Tank=5，速攻 Speedster=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
         {
@@ -159,6 +166,9 @@ namespace StarGrid.Core
 
         /// <summary>护盾值发生变化时触发：(self, previousShield, currentShield)。</summary>
         public event Action<ICharacterBase, int, int> ShieldChanged;
+
+        /// <summary>单位实时元素附着状态发生变化时触发：(self, previousElement, currentElement)。</summary>
+        public event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged;
 
         /// <summary>
         /// 构造并初始化角色属性。
@@ -238,6 +248,7 @@ namespace StarGrid.Core
             _currentUltimatePoints = 0;
             _currentShield = 0;
             _maxShield = 0;
+            _attachedElement = ElementType.None;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -596,6 +607,47 @@ namespace StarGrid.Core
         }
 
         /// <summary>
+        /// 受控施加元素附着（零元素反应地基）：
+        /// 1) 传入非法枚举值抛出 ArgumentOutOfRangeException；
+        /// 2) 传入 ElementType.None 或单位已阵亡时不覆盖/不清空已有附着（如需主动清除请调用 ClearElementAttachment）；
+        /// 3) 附着元素发生实际变更时更新 AttachedElement 并触发 ElementAttachmentChanged 事件。
+        /// </summary>
+        public void ApplyElementAttachment(ElementType element)
+        {
+            ElementTypeUtility.Validate(element, nameof(element));
+
+            if (!IsAlive || element == ElementType.None)
+            {
+                return;
+            }
+
+            // T21 扩展入口：当 _attachedElement != ElementType.None 且 _attachedElement != element 时，
+            // 可在此接入元素反应判定、反应伤害/效果结算与附着消耗逻辑。
+            ElementType previous = _attachedElement;
+            _attachedElement = element;
+
+            if (previous != _attachedElement)
+            {
+                ElementAttachmentChanged?.Invoke(this, previous, _attachedElement);
+            }
+        }
+
+        /// <summary>
+        /// 显式清空当前单位身上的元素附着状态；若原本非 None 则触发 ElementAttachmentChanged 事件。
+        /// </summary>
+        public void ClearElementAttachment()
+        {
+            if (_attachedElement == ElementType.None)
+            {
+                return;
+            }
+
+            ElementType previous = _attachedElement;
+            _attachedElement = ElementType.None;
+            ElementAttachmentChanged?.Invoke(this, previous, ElementType.None);
+        }
+
+        /// <summary>
         /// 清理所有外部事件订阅，防止战斗结束或销毁后的引用残留。
         /// </summary>
         public virtual void Cleanup()
@@ -608,6 +660,7 @@ namespace StarGrid.Core
             SlotChanged = null;
             UltimatePointsChanged = null;
             ShieldChanged = null;
+            ElementAttachmentChanged = null;
         }
 
         private void ClampHpValue()
@@ -627,6 +680,7 @@ namespace StarGrid.Core
             if (_currentHp == 0 && !_deathRaised)
             {
                 ClearShield();
+                ClearElementAttachment();
                 _deathRaised = true;
                 Died?.Invoke(this);
             }
