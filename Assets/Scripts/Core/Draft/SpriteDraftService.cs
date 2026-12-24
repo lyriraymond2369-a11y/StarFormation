@@ -18,6 +18,11 @@ namespace StarGrid.Core.Draft
         private readonly int _speed;
         private readonly RarityTier _rarity;
         private readonly ElementType _element;
+        private readonly double? _critRate;
+        private readonly double? _critResist;
+        private readonly double? _blockRate;
+        private readonly double? _pierceRate;
+        private readonly int? _maxUltimatePoints;
 
         public string UnitId => _unitId;
         public RoleType RoleType => _roleType;
@@ -32,6 +37,21 @@ namespace StarGrid.Core.Draft
         /// <summary>角色模板元素属性（默认 ElementType.None）。</summary>
         public ElementType Element => _element;
 
+        /// <summary>暴击率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? CritRate => _critRate;
+
+        /// <summary>防暴率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? CritResist => _critResist;
+
+        /// <summary>格挡率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? BlockRate => _blockRate;
+
+        /// <summary>破击率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? PierceRate => _pierceRate;
+
+        /// <summary>大招点数上限显式覆写（>= 1；null 表示回退到职业默认值）。</summary>
+        public int? MaxUltimatePoints => _maxUltimatePoints;
+
         public UnitTemplate(
             string unitId,
             RoleType roleType,
@@ -40,7 +60,12 @@ namespace StarGrid.Core.Draft
             int defense,
             int speed,
             RarityTier rarity = RarityTier.OneStar,
-            ElementType element = ElementType.None)
+            ElementType element = ElementType.None,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             if (unitId == null)
             {
@@ -74,6 +99,11 @@ namespace StarGrid.Core.Draft
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            ValidateOptionalProbabilityRate(critRate, nameof(critRate));
+            ValidateOptionalProbabilityRate(critResist, nameof(critResist));
+            ValidateOptionalProbabilityRate(blockRate, nameof(blockRate));
+            ValidateOptionalProbabilityRate(pierceRate, nameof(pierceRate));
+            ValidateOptionalMaxUltimatePoints(maxUltimatePoints, nameof(maxUltimatePoints));
 
             _unitId = unitId;
             _roleType = roleType;
@@ -83,6 +113,39 @@ namespace StarGrid.Core.Draft
             _speed = speed;
             _rarity = rarity;
             _element = element;
+            _critRate = critRate;
+            _critResist = critResist;
+            _blockRate = blockRate;
+            _pierceRate = pierceRate;
+            _maxUltimatePoints = maxUltimatePoints;
+        }
+
+        private static void ValidateOptionalProbabilityRate(double? rate, string paramName)
+        {
+            if (!rate.HasValue)
+            {
+                return;
+            }
+
+            double value = rate.Value;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 || value > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    $"{paramName} must be a finite probability within [0.0, 1.0].");
+            }
+        }
+
+        private static void ValidateOptionalMaxUltimatePoints(int? maxUltimatePoints, string paramName)
+        {
+            if (maxUltimatePoints.HasValue && maxUltimatePoints.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    maxUltimatePoints.Value,
+                    $"{paramName} must be at least 1.");
+            }
         }
     }
 

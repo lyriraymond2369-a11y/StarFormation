@@ -455,11 +455,16 @@ namespace StarGrid.UI
                 ?? CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
             RarityTier effectiveRarity = ResolveEffectiveRarity(unit, effectiveProfile);
             string roleName = UnitSlotView.FormatRoleShortName(unit.RoleType);
-            string critRate = FormatRatePercent(CharacterBase.GetDefaultCritRate(unit.RoleType));
-            string critResist = FormatRatePercent(CharacterBase.GetDefaultCritResist(unit.RoleType));
-            string blockRate = FormatRatePercent(CharacterBase.GetDefaultBlockRate(unit.RoleType));
-            string pierceRate = FormatRatePercent(CharacterBase.GetDefaultPierceRate(unit.RoleType));
-            int maxUltimatePoints = CharacterBase.GetDefaultMaxUltimatePoints(unit.RoleType);
+            double resolvedCritRate = unit.CritRate ?? CharacterBase.GetDefaultCritRate(unit.RoleType);
+            double resolvedCritResist = unit.CritResist ?? CharacterBase.GetDefaultCritResist(unit.RoleType);
+            double resolvedBlockRate = unit.BlockRate ?? CharacterBase.GetDefaultBlockRate(unit.RoleType);
+            double resolvedPierceRate = unit.PierceRate ?? CharacterBase.GetDefaultPierceRate(unit.RoleType);
+            int maxUltimatePoints = unit.MaxUltimatePoints ?? CharacterBase.GetDefaultMaxUltimatePoints(unit.RoleType);
+
+            string critRate = FormatRatePercent(resolvedCritRate);
+            string critResist = FormatRatePercent(resolvedCritResist);
+            string blockRate = FormatRatePercent(resolvedBlockRate);
+            string pierceRate = FormatRatePercent(resolvedPierceRate);
 
             return $"定位：{effectiveProfile.Title} ({roleName})\n"
                 + $"星级：{RarityTierUtility.FormatLabel(effectiveRarity)}\n"

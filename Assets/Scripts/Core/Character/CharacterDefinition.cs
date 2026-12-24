@@ -30,6 +30,11 @@ namespace StarGrid.Core.Character
         private readonly ElementType _element;
         private readonly double _basicAttackMultiplier;
         private readonly double _ultimateMultiplier;
+        private readonly double? _critRate;
+        private readonly double? _critResist;
+        private readonly double? _blockRate;
+        private readonly double? _pierceRate;
+        private readonly int? _maxUltimatePoints;
 
         public string UnitId => _unitId;
         public string DisplayName => _displayName;
@@ -58,6 +63,21 @@ namespace StarGrid.Core.Character
         /// <summary>大招伤害倍率（默认 1.0，即 100% 攻击力）。</summary>
         public double UltimateMultiplier => _ultimateMultiplier;
 
+        /// <summary>暴击率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? CritRate => _critRate;
+
+        /// <summary>防暴率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? CritResist => _critResist;
+
+        /// <summary>格挡率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? BlockRate => _blockRate;
+
+        /// <summary>破击率显式覆写（[0.0, 1.0]；null 表示回退到职业默认值）。</summary>
+        public double? PierceRate => _pierceRate;
+
+        /// <summary>大招点数上限显式覆写（>= 1；null 表示回退到职业默认值）。</summary>
+        public int? MaxUltimatePoints => _maxUltimatePoints;
+
         public CharacterDefinition(
             string unitId,
             string displayName,
@@ -78,7 +98,12 @@ namespace StarGrid.Core.Character
             string passiveRoleLayer = null,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             if (unitId == null)
             {
@@ -119,6 +144,11 @@ namespace StarGrid.Core.Character
             ElementTypeUtility.Validate(element, nameof(element));
             ValidateMultiplier(basicAttackMultiplier, nameof(basicAttackMultiplier));
             ValidateMultiplier(ultimateMultiplier, nameof(ultimateMultiplier));
+            ValidateOptionalProbabilityRate(critRate, nameof(critRate));
+            ValidateOptionalProbabilityRate(critResist, nameof(critResist));
+            ValidateOptionalProbabilityRate(blockRate, nameof(blockRate));
+            ValidateOptionalProbabilityRate(pierceRate, nameof(pierceRate));
+            ValidateOptionalMaxUltimatePoints(maxUltimatePoints, nameof(maxUltimatePoints));
 
             if (maxHp < 0)
             {
@@ -208,6 +238,11 @@ namespace StarGrid.Core.Character
             _element = element;
             _basicAttackMultiplier = basicAttackMultiplier;
             _ultimateMultiplier = ultimateMultiplier;
+            _critRate = critRate;
+            _critResist = critResist;
+            _blockRate = blockRate;
+            _pierceRate = pierceRate;
+            _maxUltimatePoints = maxUltimatePoints;
         }
 
         /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
@@ -251,7 +286,12 @@ namespace StarGrid.Core.Character
             string passiveName = null,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -273,7 +313,12 @@ namespace StarGrid.Core.Character
                 passiveRoleLayer: null,
                 element: element,
                 basicAttackMultiplier: basicAttackMultiplier,
-                ultimateMultiplier: ultimateMultiplier);
+                ultimateMultiplier: ultimateMultiplier,
+                critRate: critRate,
+                critResist: critResist,
+                blockRate: blockRate,
+                pierceRate: pierceRate,
+                maxUltimatePoints: maxUltimatePoints);
         }
 
         /// <summary>便捷构造：创建主攻职业角色定义（自动填充主攻被动第一层）。</summary>
@@ -295,7 +340,12 @@ namespace StarGrid.Core.Character
             string passiveName = null,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -317,7 +367,12 @@ namespace StarGrid.Core.Character
                 passiveRoleLayer: null,
                 element: element,
                 basicAttackMultiplier: basicAttackMultiplier,
-                ultimateMultiplier: ultimateMultiplier);
+                ultimateMultiplier: ultimateMultiplier,
+                critRate: critRate,
+                critResist: critResist,
+                blockRate: blockRate,
+                pierceRate: pierceRate,
+                maxUltimatePoints: maxUltimatePoints);
         }
 
         /// <summary>便捷构造：创建均衡职业角色定义（自动填充均衡被动第一层）。</summary>
@@ -339,7 +394,12 @@ namespace StarGrid.Core.Character
             string passiveName = null,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -361,7 +421,12 @@ namespace StarGrid.Core.Character
                 passiveRoleLayer: null,
                 element: element,
                 basicAttackMultiplier: basicAttackMultiplier,
-                ultimateMultiplier: ultimateMultiplier);
+                ultimateMultiplier: ultimateMultiplier,
+                critRate: critRate,
+                critResist: critResist,
+                blockRate: blockRate,
+                pierceRate: pierceRate,
+                maxUltimatePoints: maxUltimatePoints);
         }
 
         /// <summary>便捷构造：创建速攻职业角色定义（自动填充速攻被动第一层）。</summary>
@@ -383,7 +448,12 @@ namespace StarGrid.Core.Character
             string passiveName = null,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -405,7 +475,12 @@ namespace StarGrid.Core.Character
                 passiveRoleLayer: null,
                 element: element,
                 basicAttackMultiplier: basicAttackMultiplier,
-                ultimateMultiplier: ultimateMultiplier);
+                ultimateMultiplier: ultimateMultiplier,
+                critRate: critRate,
+                critResist: critResist,
+                blockRate: blockRate,
+                pierceRate: pierceRate,
+                maxUltimatePoints: maxUltimatePoints);
         }
 
         /// <summary>返回更新四维后的新不可变角色定义副本。</summary>
@@ -431,7 +506,12 @@ namespace StarGrid.Core.Character
                 _passiveRoleLayer,
                 _element,
                 _basicAttackMultiplier,
-                _ultimateMultiplier);
+                _ultimateMultiplier,
+                _critRate,
+                _critResist,
+                _blockRate,
+                _pierceRate,
+                _maxUltimatePoints);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -457,7 +537,12 @@ namespace StarGrid.Core.Character
                 _passiveRoleLayer,
                 _element,
                 _basicAttackMultiplier,
-                _ultimateMultiplier);
+                _ultimateMultiplier,
+                _critRate,
+                _critResist,
+                _blockRate,
+                _pierceRate,
+                _maxUltimatePoints);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -483,7 +568,12 @@ namespace StarGrid.Core.Character
                 _passiveRoleLayer,
                 element,
                 _basicAttackMultiplier,
-                _ultimateMultiplier);
+                _ultimateMultiplier,
+                _critRate,
+                _critResist,
+                _blockRate,
+                _pierceRate,
+                _maxUltimatePoints);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -497,7 +587,12 @@ namespace StarGrid.Core.Character
                 defense: _defense,
                 speed: _speed,
                 rarity: _rarity,
-                element: _element);
+                element: _element,
+                critRate: _critRate,
+                critResist: _critResist,
+                blockRate: _blockRate,
+                pierceRate: _pierceRate,
+                maxUltimatePoints: _maxUltimatePoints);
         }
 
         /// <summary>投影为只读 <see cref="CharacterProfile"/> 身份与技能档案。</summary>
@@ -529,6 +624,34 @@ namespace StarGrid.Core.Character
                     paramName,
                     multiplier,
                     $"{paramName} must be a non-negative finite number.");
+            }
+        }
+
+        private static void ValidateOptionalProbabilityRate(double? rate, string paramName)
+        {
+            if (!rate.HasValue)
+            {
+                return;
+            }
+
+            double value = rate.Value;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 || value > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    $"{paramName} must be a finite probability within [0.0, 1.0].");
+            }
+        }
+
+        private static void ValidateOptionalMaxUltimatePoints(int? maxUltimatePoints, string paramName)
+        {
+            if (maxUltimatePoints.HasValue && maxUltimatePoints.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    maxUltimatePoints.Value,
+                    $"{paramName} must be at least 1.");
             }
         }
     }

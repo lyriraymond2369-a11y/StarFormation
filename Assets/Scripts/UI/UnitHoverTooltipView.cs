@@ -274,6 +274,29 @@ namespace StarGrid.UI
             return KeywordTooltipCardView.IsGenericRolePassiveKeyword(definition);
         }
 
+        /// <summary>
+        /// 构建战斗内角色悬停浮窗的属性行（读取运行时单位最终生效值，包含四维与暴击/防暴/格挡/破击/大招点数）。
+        /// </summary>
+        public static string BuildUnitStatsLine(
+            ICharacterBase unit,
+            int displayHp,
+            int displayMaxHp,
+            int displayShield = 0)
+        {
+            if (unit == null)
+            {
+                return string.Empty;
+            }
+
+            string shieldPart = displayShield > 0 ? $"  |  护盾 {displayShield}" : string.Empty;
+            string critRate = CharacterInfoPageView.FormatRatePercent(unit.CritRate);
+            string critResist = CharacterInfoPageView.FormatRatePercent(unit.CritResist);
+            string blockRate = CharacterInfoPageView.FormatRatePercent(unit.BlockRate);
+            string pierceRate = CharacterInfoPageView.FormatRatePercent(unit.PierceRate);
+            return $"HP {displayHp}/{displayMaxHp}{shieldPart}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}\n"
+                + $"暴击 {critRate}  |  防暴 {critResist}  |  格挡 {blockRate}  |  破击 {pierceRate}  |  大招 {unit.CurrentUltimatePoints}/{unit.MaxUltimatePoints}";
+        }
+
         private static string AppendProfileRarityIfMissing(string title, CharacterProfile profile)
         {
             if (profile == null || string.IsNullOrWhiteSpace(title))

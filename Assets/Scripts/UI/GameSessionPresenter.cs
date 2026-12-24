@@ -1541,8 +1541,11 @@ namespace StarGrid.UI
             string rowName = FormatColumnName(unit.Col);
             string rarityTag = RarityTierUtility.FormatBracketTag(profile.Rarity);
             string title = $"{profile.DisplayName} {rarityTag} · {profile.Title} ({rowName} #{unit.SlotIndex})";
-            string shieldPart = slotView.DisplayShield > 0 ? $"  |  护盾 {slotView.DisplayShield}" : string.Empty;
-            string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}{shieldPart}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
+            string statsLine = UnitHoverTooltipView.BuildUnitStatsLine(
+                unit,
+                slotView.DisplayHp,
+                slotView.DisplayMaxHp,
+                slotView.DisplayShield);
 
             var buffLines = new List<string>();
             if (unit.TeamSide == TeamSide.Player && _buffSystem != null)
@@ -2900,12 +2903,11 @@ namespace StarGrid.UI
                         + buffBonus.SpeedFlat
                         + relicBonus.SpeedFlat);
 
-                ICharacterBase unit = new CharacterBase(
-                    roleType: template.RoleType,
+                ICharacterBase unit = CharacterBase.FromTemplate(
+                    template: template,
                     teamSide: TeamSide.Player,
                     slotIndex: entry.Key,
                     randomSource: _random,
-                    instanceId: template.UnitId,
                     maxHpOverride: maxHp,
                     attackOverride: attack,
                     defenseOverride: defense,

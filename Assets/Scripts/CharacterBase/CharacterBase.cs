@@ -1,5 +1,6 @@
 using System;
 using StarGrid.Core.Character;
+using StarGrid.Core.Draft;
 using StarGrid.Core.Keywords;
 
 namespace StarGrid.Core
@@ -248,10 +249,10 @@ namespace StarGrid.Core
             double resolvedBlockRate = blockRate ?? template.BaseBlockRate;
             double resolvedPierceRate = pierceRate ?? template.BasePierceRate;
 
-            ValidateNonNegativeFiniteRate(resolvedCritRate, nameof(critRate));
-            ValidateNonNegativeFiniteRate(resolvedCritResist, nameof(critResist));
-            ValidateNonNegativeFiniteRate(resolvedBlockRate, nameof(blockRate));
-            ValidateNonNegativeFiniteRate(resolvedPierceRate, nameof(pierceRate));
+            ValidateProbabilityRate(resolvedCritRate, nameof(critRate));
+            ValidateProbabilityRate(resolvedCritResist, nameof(critResist));
+            ValidateProbabilityRate(resolvedBlockRate, nameof(blockRate));
+            ValidateProbabilityRate(resolvedPierceRate, nameof(pierceRate));
             ValidateNonNegativeFiniteRate(critDamageBonus, nameof(critDamageBonus));
 
             if (maxUltimatePointsOverride.HasValue && maxUltimatePointsOverride.Value <= 0)
@@ -294,6 +295,47 @@ namespace StarGrid.Core
             _parasiteEffect = ParasiteEffect.None;
             _currentHp = _maxHp;
             _deathRaised = false;
+        }
+
+        /// <summary>
+        /// 从只读 <see cref="UnitTemplate"/> 实例化战斗角色：
+        /// 模板携带的非 null 覆写值（暴击率/防暴率/格挡率/破击率/大招点数上限）直接覆盖生效；
+        /// 为 null 时回退到职业默认模板值；四维默认采用模板固定值（亦允许调用方传入加成后覆写值）。
+        /// </summary>
+        public static CharacterBase FromTemplate(
+            UnitTemplate template,
+            TeamSide teamSide,
+            int slotIndex,
+            IRandomSource randomSource = null,
+            int? maxHpOverride = null,
+            int? attackOverride = null,
+            int? defenseOverride = null,
+            int? speedOverride = null,
+            CharacterProfile profile = null,
+            double critDamageBonus = 0.0)
+        {
+            if (template == null)
+            {
+                throw new ArgumentNullException(nameof(template));
+            }
+
+            return new CharacterBase(
+                roleType: template.RoleType,
+                teamSide: teamSide,
+                slotIndex: slotIndex,
+                randomSource: randomSource,
+                instanceId: template.UnitId,
+                maxHpOverride: maxHpOverride ?? template.MaxHp,
+                attackOverride: attackOverride ?? template.Attack,
+                defenseOverride: defenseOverride ?? template.Defense,
+                speedOverride: speedOverride ?? template.Speed,
+                profile: profile,
+                critRate: template.CritRate,
+                critResist: template.CritResist,
+                blockRate: template.BlockRate,
+                pierceRate: template.PierceRate,
+                critDamageBonus: critDamageBonus,
+                maxUltimatePointsOverride: template.MaxUltimatePoints);
         }
 
         /// <summary>
@@ -1034,6 +1076,17 @@ namespace StarGrid.Core
                     nameof(slotIndex),
                     slotIndex,
                     $"SlotIndex must be between {MinSlotIndex} and {MaxSlotIndex}.");
+            }
+        }
+
+        private static void ValidateProbabilityRate(double value, string paramName)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 || value > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    $"{paramName} must be a finite probability within [0.0, 1.0].");
             }
         }
 
