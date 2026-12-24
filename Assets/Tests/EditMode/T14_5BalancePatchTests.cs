@@ -326,9 +326,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(25, catalog.Count);
-            Assert.AreEqual(25, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
-            Assert.AreEqual(25, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(30, catalog.Count);
+            Assert.AreEqual(30, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(30, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
 
             foreach (string id in NewCombatEffectIds)
             {
@@ -357,7 +357,7 @@ namespace StarGrid.Tests.EditMode
                 StringAssert.Contains("大招上限", def.ShortDescription);
             }
 
-            // 4 核心乘区 + 12 新效果 + 5 属性与护盾效果 + 4 职业被动 = 25 项，全部可被 【效果名】 令牌精确解析
+            // 4 核心乘区 + 12 新效果 + 6 属性与护盾效果 + 4 回合概念 + 4 职业被动 = 30 项，全部可被 【效果名】 令牌精确解析
             var parser = new KeywordTextParser(catalog);
             foreach (KeywordDefinition def in catalog.All)
             {

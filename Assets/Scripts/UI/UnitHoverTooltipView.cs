@@ -11,12 +11,12 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// 悬停角色/技能单格浮动窗（Hover Tooltip，T15.5 / T15.6 交互与可读性重构）：
+    /// 悬停角色/技能单格浮动窗（Hover Tooltip，T15.5 / T15.6 / T15.8 交互与可读性重构）：
     /// 1) 出现时定位一次，取消跟随鼠标移动；
     /// 2) 扩大主弹窗与侧边词条卡的射线命中范围并开启 CanvasGroup 交互，鼠标移入任意弹窗区域后锁定保留当前弹窗，
     ///    不被底层其他可悬停项切换，直到完全移出所有弹窗区域后经宽限延迟隐藏；
     /// 3) 过滤通用四大职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）的自动侧边卡；
-    ///    仅角色专属词条自动侧边展示，技能描述内被鼠标悬停命中的效果词条（【效果名-数值】等）在右侧并列弹出解释卡。
+    ///    仅角色专属词条自动侧边展示，而所有富文本内被鼠标悬停或点击命中的词条链接（含四大职业被动、回合概念与【效果名-数值】）均在右侧并列弹出解释卡。
     /// </summary>
     public sealed class UnitHoverTooltipView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
@@ -58,7 +58,7 @@ namespace StarGrid.UI
             }
         }
 
-        private sealed class KeywordLinkHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+        private sealed class KeywordLinkHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler, IPointerClickHandler
         {
             private TMP_Text _targetText;
             private Func<KeywordCatalog> _catalogProvider;
@@ -85,12 +85,17 @@ namespace StarGrid.UI
 
             public void OnPointerEnter(PointerEventData eventData)
             {
-                EvaluatePointer(eventData);
+                EvaluatePointer(eventData, forceInvoke: false);
             }
 
             public void OnPointerMove(PointerEventData eventData)
             {
-                EvaluatePointer(eventData);
+                EvaluatePointer(eventData, forceInvoke: false);
+            }
+
+            public void OnPointerClick(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData, forceInvoke: true);
             }
 
             public void OnPointerExit(PointerEventData eventData)
@@ -102,7 +107,7 @@ namespace StarGrid.UI
                 }
             }
 
-            private void EvaluatePointer(PointerEventData eventData)
+            private void EvaluatePointer(PointerEventData eventData, bool forceInvoke)
             {
                 if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
                 {
@@ -116,7 +121,7 @@ namespace StarGrid.UI
                     return;
                 }
 
-                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0 || _targetText.havePropertiesChanged)
                 {
                     _targetText.ForceMeshUpdate();
                 }
@@ -143,7 +148,7 @@ namespace StarGrid.UI
                     KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
                     if (KeywordTooltipCardView.TryParseKeywordLinkId(linkId, catalog, out string tokenText))
                     {
-                        if (!StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
+                        if (forceInvoke || !StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
                         {
                             _currentTokenText = tokenText;
                             _onLinkHovered?.Invoke(tokenText, eventData.position);
@@ -466,8 +471,12 @@ namespace StarGrid.UI
                     onExit: HandleHoveredKeywordPopupPointerExit);
             }
 
+            AttachKeywordLinkHoverRelay(titleText);
+            AttachKeywordLinkHoverRelay(skillNameText);
             AttachKeywordLinkHoverRelay(skillDescriptionText);
+            AttachKeywordLinkHoverRelay(passiveNameText);
             AttachKeywordLinkHoverRelay(passiveDescriptionText);
+            AttachKeywordLinkHoverRelay(ultimateNameText);
             AttachKeywordLinkHoverRelay(ultimateDescriptionText);
             AttachKeywordLinkHoverRelay(statsText);
             AttachKeywordLinkHoverRelay(buffListText);
@@ -528,18 +537,21 @@ namespace StarGrid.UI
 
             if (titleText != null)
             {
+                string resolvedTitle;
                 if (!string.IsNullOrWhiteSpace(title))
                 {
-                    titleText.text = title;
+                    resolvedTitle = title;
                 }
                 else if (profile != null)
                 {
-                    titleText.text = $"{profile.DisplayName} · {profile.Title}";
+                    resolvedTitle = $"{profile.DisplayName} · {profile.Title}";
                 }
                 else
                 {
-                    titleText.text = string.Empty;
+                    resolvedTitle = string.Empty;
                 }
+
+                titleText.text = FormatTextWithKeywordLinks(resolvedTitle, parser);
             }
 
             KeywordParseResult basicParseResult = profile != null
@@ -576,9 +588,10 @@ namespace StarGrid.UI
                 if (passiveNameText != null)
                 {
                     passiveNameText.gameObject.SetActive(hasPassive);
-                    passiveNameText.text = hasPassive
+                    string rawPassiveHeader = hasPassive
                         ? $"> 被动：{(string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName)}"
                         : string.Empty;
+                    passiveNameText.text = FormatTextWithKeywordLinks(rawPassiveHeader, parser);
                 }
 
                 if (passiveDescriptionText != null)
@@ -595,7 +608,9 @@ namespace StarGrid.UI
                 {
                     bool hasBasic = profile != null && !string.IsNullOrWhiteSpace(profile.BasicAttackName);
                     skillNameText.gameObject.SetActive(hasBasic);
-                    skillNameText.text = hasBasic ? $"> 普攻：{profile.BasicAttackName}" : string.Empty;
+                    skillNameText.text = hasBasic
+                        ? FormatTextWithKeywordLinks($"> 普攻：{profile.BasicAttackName}", parser)
+                        : string.Empty;
                 }
 
                 if (skillDescriptionText != null)
@@ -603,7 +618,9 @@ namespace StarGrid.UI
                     string combinedBasicAndPassive = highlightedBasicDesc;
                     if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                     {
-                        string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                        string passiveLabel = FormatTextWithKeywordLinks(
+                            string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName,
+                            parser);
                         combinedBasicAndPassive = string.IsNullOrWhiteSpace(combinedBasicAndPassive)
                             ? $"> 被动（{passiveLabel}）：{highlightedPassiveDesc}"
                             : $"{combinedBasicAndPassive}\n> 被动（{passiveLabel}）：{highlightedPassiveDesc}";
@@ -618,7 +635,9 @@ namespace StarGrid.UI
                 {
                     bool hasUltimate = profile != null && !string.IsNullOrWhiteSpace(profile.UltimateName);
                     ultimateNameText.gameObject.SetActive(hasUltimate);
-                    ultimateNameText.text = hasUltimate ? $"> 大招：{profile.UltimateName}（大招·待实装）" : string.Empty;
+                    ultimateNameText.text = hasUltimate
+                        ? FormatTextWithKeywordLinks($"> 大招：{profile.UltimateName}（大招·待实装）", parser)
+                        : string.Empty;
                 }
 
                 if (ultimateDescriptionText != null)
@@ -635,7 +654,7 @@ namespace StarGrid.UI
                     bool hasProfile = profile != null;
                     skillNameText.gameObject.SetActive(hasProfile);
                     skillNameText.text = hasProfile
-                        ? $"> 普攻：{profile.BasicAttackName} | > 大招：{profile.UltimateName}"
+                        ? FormatTextWithKeywordLinks($"> 普攻：{profile.BasicAttackName} | > 大招：{profile.UltimateName}", parser)
                         : string.Empty;
                 }
 
@@ -650,7 +669,9 @@ namespace StarGrid.UI
                             .AppendLine(highlightedBasicDesc);
                         if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                         {
-                            string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                            string passiveLabel = FormatTextWithKeywordLinks(
+                                string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName,
+                                parser);
                             mergedSkillSb.Append("> 被动（").Append(passiveLabel).Append("）：")
                                 .AppendLine(highlightedPassiveDesc);
                         }
@@ -674,14 +695,16 @@ namespace StarGrid.UI
                     var statsSb = new StringBuilder();
                     if (!string.IsNullOrWhiteSpace(statsLine))
                     {
-                        statsSb.AppendLine(statsLine);
+                        statsSb.AppendLine(FormatTextWithKeywordLinks(statsLine, parser));
                     }
 
                     statsSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
                         .AppendLine(highlightedBasicDesc);
                     if (hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                     {
-                        string passiveLabel = string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName;
+                        string passiveLabel = FormatTextWithKeywordLinks(
+                            string.IsNullOrWhiteSpace(profile.PassiveName) ? "职业被动" : profile.PassiveName,
+                            parser);
                         statsSb.Append("> 被动（").Append(passiveLabel).Append("）：")
                             .AppendLine(highlightedPassiveDesc);
                     }
@@ -692,7 +715,7 @@ namespace StarGrid.UI
                 }
                 else
                 {
-                    statsText.text = statsLine ?? string.Empty;
+                    statsText.text = FormatTextWithKeywordLinks(statsLine ?? string.Empty, parser);
                 }
             }
 
@@ -781,7 +804,9 @@ namespace StarGrid.UI
 
             if (titleText != null)
             {
-                titleText.text = rawTitle;
+                titleText.text = titleParseResult != null
+                    ? KeywordTooltipCardView.FormatRichText(titleParseResult)
+                    : rawTitle;
             }
 
             string rawDescription = skillDescription ?? string.Empty;
@@ -873,7 +898,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 悬停到文本中的效果词条令牌（如 【受伤提升-40】、【护盾-400】 等非通用职业被动效果）时，
+        /// 悬停或点击文本中的已收录词条令牌（含 【坦克被动】/【主攻被动】/【速攻被动】/【均衡被动】、回合概念及 【效果名-数值】 等）时，
         /// 在主弹窗右侧（空间不足时左侧）并列弹出对应的 KeywordTooltipCardView 解释卡片。
         /// </summary>
         public bool ShowHoveredKeywordToken(
@@ -885,8 +910,7 @@ namespace StarGrid.UI
             KeywordTextParser parser = keywordParser ?? _activeKeywordParser ?? _defaultKeywordParser;
 
             if (!parser.TryParseSingleToken(tokenText, out KeywordTextToken token)
-                || !token.IsKeyword
-                || IsGenericRolePassiveKeyword(token.Keyword))
+                || !token.IsKeyword)
             {
                 return false;
             }
@@ -1445,6 +1469,22 @@ namespace StarGrid.UI
 
             Canvas rootCanvas = canvas.rootCanvas != null ? canvas.rootCanvas : canvas;
             return rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+        }
+
+        private static string FormatTextWithKeywordLinks(string text, KeywordTextParser parser)
+        {
+            if (string.IsNullOrEmpty(text) || parser == null)
+            {
+                return text ?? string.Empty;
+            }
+
+            if (text.IndexOf(KeywordTextParser.TokenOpenBracket) < 0)
+            {
+                return text;
+            }
+
+            KeywordParseResult parsed = parser.Parse(text, 0);
+            return KeywordTooltipCardView.FormatRichText(parsed);
         }
 
         private static string FormatUltimateDescription(

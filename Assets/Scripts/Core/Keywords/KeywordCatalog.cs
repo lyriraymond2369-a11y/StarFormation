@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// 只读词条精确目录：覆盖核心伤害乘区、常驻/单次暴击格挡破击效果与四大职业被动。
+    /// 只读词条精确目录：覆盖核心伤害乘区、常驻/单次暴击格挡破击效果、属性与护盾、回合概念与四大职业被动。
     /// </summary>
     public sealed class KeywordCatalog
     {
@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 5 项属性与护盾效果 + 4 项职业被动 = 25 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 4 项回合概念 + 4 项职业被动 = 30 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -262,7 +262,7 @@ namespace StarGrid.Core.Keywords
                     isStackable: true,
                     valueDescriptionTemplate: "下次出手破击率降低 {0}%（单次效果，出手后移除）"),
 
-                // ---- 属性与护盾效果（T15.5 新增 5 项） ----
+                // ---- 属性与护盾效果（6 项） ----
                 new KeywordDefinition(
                     id: "kw_atk_up",
                     displayName: "攻击提升",
@@ -302,6 +302,43 @@ namespace StarGrid.Core.Keywords
                     shortDescription: "获得可吸收等量伤害的护盾值（如 【护盾-400】 代表获得 400 点护盾）。",
                     isStackable: true,
                     valueDescriptionTemplate: "获得 {0} 点护盾"),
+
+                new KeywordDefinition(
+                    id: "kw_spirit_shield",
+                    displayName: "灵盾",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "获得按自身最大生命值百分比计算的护盾（如 【灵盾-30】 代表获得最大生命值 30% 的护盾）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "获得最大生命值 {0}% 的护盾"),
+
+                // ---- 回合概念关键词（T15.8 新增 4 项） ----
+                new KeywordDefinition(
+                    id: "kw_ally_major_turn",
+                    displayName: "己方大回合",
+                    category: KeywordCategory.Special,
+                    shortDescription: "轮次判定范围：以己方阵营为单位的完整轮次；从本轮己方首位单位出手开始，直至己方所有可行动单位均完成本轮出手后结束（仅计己方出手进度）。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_ally_minor_turn",
+                    displayName: "己方小回合",
+                    category: KeywordCategory.Special,
+                    shortDescription: "轮次判定范围：单名己方单位的 1 次出手轮次；从任意 1 名己方单位行动开始至本次出手结算结束计为 1 个己方小回合（不计敌方出手）。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_full_major_turn",
+                    displayName: "完整大回合",
+                    category: KeywordCategory.Special,
+                    shortDescription: "轮次判定范围：涵盖敌我双方全体的完整战斗轮次；从本轮首位行动者出手开始，直至敌我双方所有可行动单位均完成本轮出手后结束。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_full_minor_turn",
+                    displayName: "完整小回合",
+                    category: KeywordCategory.Special,
+                    shortDescription: "轮次判定范围：涵盖敌我双方任意单位的单次出手轮次；每当场上任一己方或敌方单位从行动开始至出手结算结束，即计为经过 1 个完整小回合。",
+                    isStackable: false),
 
                 // ---- 四大职业被动（4 项，角色/职业专有效果） ----
                 new KeywordDefinition(

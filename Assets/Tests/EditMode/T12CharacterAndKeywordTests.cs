@@ -13,7 +13,7 @@ namespace StarGrid.Tests.EditMode
     /// T12 / T12.5 / T14.5 角色实例化与词条精确化 EditMode 单元测试：
     /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；T15.7 起 17 份档案被动均为 1./2./3. 三层结构且每层带 【】 词条标记；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
-    /// 3) KeywordCatalog：25 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 5 属性与护盾 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
+    /// 3) KeywordCatalog：30 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 6 属性与护盾 + 4 回合概念 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
     /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、动态数值说明渲染、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
     /// </summary>
     [TestFixture]
@@ -63,6 +63,11 @@ namespace StarGrid.Tests.EditMode
             "kw_def_up",
             "kw_def_down",
             "kw_shield",
+            "kw_spirit_shield",
+            "kw_ally_major_turn",
+            "kw_ally_minor_turn",
+            "kw_full_major_turn",
+            "kw_full_minor_turn",
             "kw_passive_dps",
             "kw_passive_tank",
             "kw_passive_balanced",
@@ -92,6 +97,11 @@ namespace StarGrid.Tests.EditMode
             "防御提升",
             "防御降低",
             "护盾",
+            "灵盾",
+            "己方大回合",
+            "己方小回合",
+            "完整大回合",
+            "完整小回合",
             "主攻被动",
             "坦克被动",
             "均衡被动",
@@ -102,7 +112,7 @@ namespace StarGrid.Tests.EditMode
         {
             "固伤",
             "无视防御",
-            "灵盾",
+            // T15.8：灵盾已重新作为正式词条（kw_spirit_shield）引入，不再属于禁用旧词
             "复生",
             "连击",
             "群攻",
@@ -688,13 +698,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_Default_Has25KeywordsWithUniqueIdsAndNames()
+        public void KeywordCatalog_Default_Has30KeywordsWithUniqueIdsAndNames()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(25, catalog.Count);
-            Assert.AreEqual(25, catalog.All.Count);
-            Assert.AreEqual(25, KeywordCatalog.Default.Count);
+            Assert.AreEqual(30, catalog.Count);
+            Assert.AreEqual(30, catalog.All.Count);
+            Assert.AreEqual(30, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -705,10 +715,15 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.Id));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.DisplayName));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.ShortDescription));
-                Assert.IsTrue(def.ShortDescription.Contains("【") && def.ShortDescription.Contains("】"),
-                    "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 bool isPassive = def.Id.StartsWith("kw_passive_", StringComparison.Ordinal);
-                Assert.AreEqual(!isPassive, def.IsStackable, "仅 4 项职业被动不可叠层：" + def.Id);
+                bool isTurnConcept = def.Id.EndsWith("_turn", StringComparison.Ordinal);
+                if (!isTurnConcept)
+                {
+                    Assert.IsTrue(def.ShortDescription.Contains("【") && def.ShortDescription.Contains("】"),
+                        "词条说明应包含明确 【效果名】 示例：" + def.Id);
+                }
+
+                Assert.AreEqual(!isPassive && !isTurnConcept, def.IsStackable, "仅 4 项职业被动与 4 项回合概念不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -765,7 +780,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(25, catalog.Count);
+            Assert.AreEqual(30, catalog.Count);
 
             var expected = new[]
             {
@@ -792,6 +807,84 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("获得 400 点护盾", shield.FormatDescription(400));
             Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_up", out KeywordDefinition takenUp));
             Assert.AreEqual("受到的伤害提升 40%", takenUp.FormatDescription(40));
+        }
+
+        [Test]
+        public void KeywordCatalog_T15_8_IncludesSpiritShieldAndTurnKeywords()
+        {
+            KeywordCatalog catalog = KeywordCatalog.CreateDefault();
+            KeywordTextParser parser = DefaultParser();
+
+            Assert.AreEqual(30, catalog.Count);
+
+            // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
+            Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));
+            Assert.AreEqual("灵盾", spiritShield.DisplayName);
+            Assert.AreEqual(KeywordCategory.Defense, spiritShield.Category);
+            Assert.IsTrue(spiritShield.IsStackable, "灵盾应可叠层。");
+            Assert.IsFalse(spiritShield.IsCharacterExclusive, "灵盾应为通用效果。");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(spiritShield.ShortDescription));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(spiritShield.ValueDescriptionTemplate), "灵盾缺少动态数值模板。");
+            StringAssert.Contains("{0}", spiritShield.ValueDescriptionTemplate);
+            Assert.AreEqual("获得最大生命值 30% 的护盾", spiritShield.FormatDescription(30));
+
+            // 【灵盾-30】 动态解释：渲染结果包含 30% 与“最大生命值”
+            KeywordParseResult spiritResult = parser.Parse("【灵盾-30】");
+            Assert.AreEqual(1, spiritResult.Keywords.Count);
+            Assert.AreEqual(1, spiritResult.Tokens.Count(t => t.IsKeyword));
+            KeywordTextToken spiritToken = spiritResult.Tokens.Single(t => t.IsKeyword);
+            Assert.AreEqual("【灵盾-30】", spiritToken.Text);
+            Assert.AreEqual("kw_spirit_shield", spiritToken.Keyword.Id);
+            Assert.AreEqual(30, spiritToken.NumericValue);
+            Assert.IsTrue(spiritToken.HasValueSuffix);
+            StringAssert.Contains("30%", spiritToken.FormattedDescription);
+            StringAssert.Contains("最大生命值", spiritToken.FormattedDescription);
+            StringAssert.Contains("护盾", spiritToken.FormattedDescription);
+
+            Assert.AreEqual(spiritToken.FormattedDescription, parser.FormatTokenDescription("【灵盾-30】"));
+            Assert.IsTrue(parser.TryFormatTokenDescription(
+                "【灵盾-30】",
+                out string formatted,
+                out KeywordDefinition formattedDefinition,
+                out string rawSuffix,
+                out int? numericValue));
+            Assert.AreEqual("kw_spirit_shield", formattedDefinition.Id);
+            Assert.AreEqual("30", rawSuffix);
+            Assert.AreEqual(30, numericValue);
+            StringAssert.Contains("30%", formatted);
+            StringAssert.Contains("最大生命值", formatted);
+
+            // 不带数值后缀时回退为静态说明
+            Assert.AreEqual(spiritShield.ShortDescription, parser.FormatTokenDescription("【灵盾】"));
+
+            // T15.8 新增 4 个回合词条：均已登记、说明非空、归属特殊分类且不可叠层
+            var expectedTurnKeywords = new[]
+            {
+                ("kw_ally_major_turn", "己方大回合"),
+                ("kw_ally_minor_turn", "己方小回合"),
+                ("kw_full_major_turn", "完整大回合"),
+                ("kw_full_minor_turn", "完整小回合")
+            };
+
+            foreach ((string id, string displayName) in expectedTurnKeywords)
+            {
+                Assert.IsTrue(catalog.TryGetById(id, out KeywordDefinition turn), "T15.8 缺少回合词条：" + id);
+                Assert.AreEqual(displayName, turn.DisplayName, "回合词条显示名不匹配：" + id);
+                Assert.AreEqual(KeywordCategory.Special, turn.Category, "回合词条应归入特殊分类：" + id);
+                Assert.IsFalse(turn.IsStackable, "回合概念词条不可叠层：" + id);
+                Assert.IsFalse(turn.IsCharacterExclusive, "回合概念词条应为通用概念：" + id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(turn.ShortDescription), "回合词条说明不得为空：" + id);
+                StringAssert.Contains("轮次", turn.ShortDescription, "回合词条说明应描述轮次判定范围：" + id);
+                Assert.AreEqual(string.Empty, turn.ValueDescriptionTemplate, "回合概念词条不应配置数值模板：" + id);
+
+                Assert.IsTrue(catalog.TryGetByDisplayName(displayName, out KeywordDefinition byName));
+                Assert.AreSame(turn, byName);
+
+                KeywordParseResult parsedTurn = parser.Parse("【" + displayName + "】");
+                Assert.AreEqual(1, parsedTurn.Keywords.Count, "回合词条令牌未被解析：" + displayName);
+                Assert.AreEqual(id, parsedTurn.Keywords[0].Id);
+                Assert.AreEqual("【" + displayName + "】", parsedTurn.Tokens.Single().Text);
+            }
         }
 
         [Test]

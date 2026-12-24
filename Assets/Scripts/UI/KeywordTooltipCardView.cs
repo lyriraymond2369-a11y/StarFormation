@@ -552,7 +552,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（默认对非通用职业被动词条包裹 &lt;link="kw_xxx"&gt; 以支持悬停弹出动态说明）。
+        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本（默认对所有已收录词条包裹 &lt;link="kw_xxx"&gt; 以支持悬停/点击弹出动态说明）。
         /// </summary>
         public static string FormatRichText(KeywordParseResult parseResult, bool includeLinks = true)
         {
@@ -573,7 +573,7 @@ namespace StarGrid.UI
                 if (token.IsKeyword)
                 {
                     string hex = GetCategoryColorHex(token.Keyword.Category);
-                    bool emitLink = includeLinks && !IsGenericRolePassiveKeyword(token.Keyword);
+                    bool emitLink = includeLinks;
                     if (emitLink)
                     {
                         sb.Append("<link=\"").Append(BuildKeywordLinkId(token)).Append("\">");

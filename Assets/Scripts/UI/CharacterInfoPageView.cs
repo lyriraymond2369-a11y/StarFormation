@@ -464,8 +464,10 @@ namespace StarGrid.UI
                 + $"ATK：{unit.Attack}\n"
                 + $"DEF：{unit.Defense}\n"
                 + $"SPD：{unit.Speed}\n"
-                + $"暴击率：{critRate}  |  防暴率：{critResist}\n"
-                + $"格挡率：{blockRate}  |  破击率：{pierceRate}\n"
+                + $"暴击率：{critRate}\n"
+                + $"防暴率：{critResist}\n"
+                + $"格挡率：{blockRate}\n"
+                + $"破击率：{pierceRate}\n"
                 + $"大招点数上限：{maxUltimatePoints}";
         }
 
