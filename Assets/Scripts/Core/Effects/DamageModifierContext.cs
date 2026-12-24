@@ -34,6 +34,11 @@ namespace StarGrid.Core.Effects
         private double _blockRateReductionPercent;
         private double _pierceRateBonusPercent;
         private double _pierceRateReductionPercent;
+        private int _attackFlatBonus;
+        private int _attackFlatReduction;
+        private int _defenseFlatBonus;
+        private int _defenseFlatReduction;
+        private int _shieldAmount;
         private bool _hasAnyModifierApplied;
 
         /// <summary>攻击方单位。</summary>
@@ -86,6 +91,42 @@ namespace StarGrid.Core.Effects
 
         /// <summary>攻击方累计破击率减益总和（含常驻「破击降低」与单次「破击乏力」）。</summary>
         public double PierceRateReductionPercent => _pierceRateReductionPercent;
+
+        /// <summary>攻击方累计「攻击提升」固定值总和。</summary>
+        public int AttackFlatBonus => _attackFlatBonus;
+
+        /// <summary>攻击方累计「攻击降低」固定值总和。</summary>
+        public int AttackFlatReduction => _attackFlatReduction;
+
+        /// <summary>受击方累计「防御提升」固定值总和。</summary>
+        public int DefenseFlatBonus => _defenseFlatBonus;
+
+        /// <summary>受击方累计「防御降低」固定值总和。</summary>
+        public int DefenseFlatReduction => _defenseFlatReduction;
+
+        /// <summary>受击方累计「护盾」吸收值总和。</summary>
+        public int ShieldAmount => _shieldAmount;
+
+        /// <summary>应用攻击/防御固定值修饰后的有效基础伤害（下限 0；无攻防固定修饰时与 BaseDamage 严格一致）。</summary>
+        public int EffectiveBaseDamage
+        {
+            get
+            {
+                if (_attackFlatBonus == 0
+                    && _attackFlatReduction == 0
+                    && _defenseFlatBonus == 0
+                    && _defenseFlatReduction == 0)
+                {
+                    return _baseDamage;
+                }
+
+                int effectiveAttack = Math.Max(0, _attacker.Attack + _attackFlatBonus - _attackFlatReduction);
+                int effectiveDefense = Math.Max(0, _defender.Defense + _defenseFlatBonus - _defenseFlatReduction);
+                int attackDelta = effectiveAttack - _attacker.Attack;
+                int defenseDelta = effectiveDefense - _defender.Defense;
+                return Math.Max(0, _baseDamage + attackDelta - defenseDelta);
+            }
+        }
 
         /// <summary>是否至少有一个修饰器参与了本次上下文结算。</summary>
         public bool HasAnyModifierApplied => _hasAnyModifierApplied;
@@ -234,6 +275,51 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>累加攻击方「攻击提升」固定值（非负整数）。</summary>
+        public void AddAttackFlatBonus(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _attackFlatBonus = checked(_attackFlatBonus + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加攻击方「攻击降低」固定值（非负整数）。</summary>
+        public void AddAttackFlatReduction(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _attackFlatReduction = checked(_attackFlatReduction + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加受击方「防御提升」固定值（非负整数）。</summary>
+        public void AddDefenseFlatBonus(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _defenseFlatBonus = checked(_defenseFlatBonus + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加受击方「防御降低」固定值（非负整数）。</summary>
+        public void AddDefenseFlatReduction(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _defenseFlatReduction = checked(_defenseFlatReduction + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加受击方「护盾」吸收值（非负整数，如 【护盾-400】 = 400 点护盾）。</summary>
+        public void AddShieldAmount(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _shieldAmount = checked(_shieldAmount + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>追加去重后的触发标签。</summary>
         public void AddTag(string tag)
         {
@@ -264,6 +350,17 @@ namespace StarGrid.Core.Effects
                     "Modifier percent must be a non-negative finite number.");
             }
         }
+
+        private static void ValidateNonNegativeInt(int value, string paramName)
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    "Modifier amount must be a non-negative integer.");
+            }
+        }
     }
 
     /// <summary>
@@ -288,6 +385,13 @@ namespace StarGrid.Core.Effects
         private readonly double _blockRateReductionPercent;
         private readonly double _pierceRateBonusPercent;
         private readonly double _pierceRateReductionPercent;
+        private readonly int _effectiveBaseDamage;
+        private readonly int _attackFlatBonus;
+        private readonly int _attackFlatReduction;
+        private readonly int _defenseFlatBonus;
+        private readonly int _defenseFlatReduction;
+        private readonly int _shieldAmount;
+        private readonly int _shieldAbsorbed;
         private readonly bool _isCrit;
         private readonly bool _isBlocked;
         private readonly bool _isPierced;
@@ -313,6 +417,13 @@ namespace StarGrid.Core.Effects
         public double BlockRateReductionPercent => _blockRateReductionPercent;
         public double PierceRateBonusPercent => _pierceRateBonusPercent;
         public double PierceRateReductionPercent => _pierceRateReductionPercent;
+        public int EffectiveBaseDamage => _effectiveBaseDamage;
+        public int AttackFlatBonus => _attackFlatBonus;
+        public int AttackFlatReduction => _attackFlatReduction;
+        public int DefenseFlatBonus => _defenseFlatBonus;
+        public int DefenseFlatReduction => _defenseFlatReduction;
+        public int ShieldAmount => _shieldAmount;
+        public int ShieldAbsorbed => _shieldAbsorbed;
         public bool IsCrit => _isCrit;
         public bool IsBlocked => _isBlocked;
         public bool IsPierced => _isPierced;
@@ -345,9 +456,17 @@ namespace StarGrid.Core.Effects
             double blockRateBonusPercent = 0.0,
             double blockRateReductionPercent = 0.0,
             double pierceRateBonusPercent = 0.0,
-            double pierceRateReductionPercent = 0.0)
+            double pierceRateReductionPercent = 0.0,
+            int? effectiveBaseDamage = null,
+            int attackFlatBonus = 0,
+            int attackFlatReduction = 0,
+            int defenseFlatBonus = 0,
+            int defenseFlatReduction = 0,
+            int shieldAmount = 0,
+            int shieldAbsorbed = 0)
         {
             _baseDamage = Math.Max(0, baseDamage);
+            _effectiveBaseDamage = effectiveBaseDamage.HasValue ? Math.Max(0, effectiveBaseDamage.Value) : _baseDamage;
             _finalDamage = Math.Max(0, finalDamage);
             _outgoingMultiplier = Math.Max(DamageModifierContext.MinMultiplier, outgoingMultiplier);
             _incomingMultiplier = Math.Max(DamageModifierContext.MinMultiplier, incomingMultiplier);
@@ -364,6 +483,12 @@ namespace StarGrid.Core.Effects
             _blockRateReductionPercent = Math.Max(0.0, blockRateReductionPercent);
             _pierceRateBonusPercent = Math.Max(0.0, pierceRateBonusPercent);
             _pierceRateReductionPercent = Math.Max(0.0, pierceRateReductionPercent);
+            _attackFlatBonus = Math.Max(0, attackFlatBonus);
+            _attackFlatReduction = Math.Max(0, attackFlatReduction);
+            _defenseFlatBonus = Math.Max(0, defenseFlatBonus);
+            _defenseFlatReduction = Math.Max(0, defenseFlatReduction);
+            _shieldAmount = Math.Max(0, shieldAmount);
+            _shieldAbsorbed = Math.Max(0, shieldAbsorbed);
             _isCrit = isCrit;
             _isBlocked = isBlocked;
             _isPierced = isPierced;

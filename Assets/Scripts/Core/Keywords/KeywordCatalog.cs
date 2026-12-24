@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 4 项职业被动 = 20 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 5 项属性与护盾效果 + 4 项职业被动 = 25 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -137,28 +137,32 @@ namespace StarGrid.Core.Keywords
                     displayName: "伤害提升",
                     category: KeywordCategory.Attack,
                     shortDescription: "造成的伤害提高对应百分比（如 【伤害提升-80】 代表造成的伤害提升 80%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "造成的伤害提升 {0}%"),
 
                 new KeywordDefinition(
                     id: "kw_dmg_down",
                     displayName: "伤害降低",
                     category: KeywordCategory.Control,
                     shortDescription: "造成的伤害降低对应百分比（如 【伤害降低-30】 代表造成的伤害降低 30%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "造成的伤害降低 {0}%"),
 
                 new KeywordDefinition(
                     id: "kw_dmg_taken_up",
                     displayName: "受伤提升",
                     category: KeywordCategory.Control,
                     shortDescription: "受到的伤害提高对应百分比（如 【受伤提升-80】 代表受到的伤害提升 80%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "受到的伤害提升 {0}%"),
 
                 new KeywordDefinition(
                     id: "kw_dmg_taken_down",
                     displayName: "受伤降低",
                     category: KeywordCategory.Defense,
                     shortDescription: "受到的伤害降低对应百分比（如 【受伤降低-30】 代表受到的伤害降低 30%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "受到的伤害降低 {0}%"),
 
                 // ---- 常驻/持续战斗效果（8 项） ----
                 new KeywordDefinition(
@@ -166,56 +170,64 @@ namespace StarGrid.Core.Keywords
                     displayName: "暴伤提升",
                     category: KeywordCategory.Attack,
                     shortDescription: "触发暴击时的伤害倍率直接叠加对应百分比（基础暴击倍率为 200%，如 【暴伤提升-50】 代表暴击倍率提升至 250%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "暴击伤害倍率提升 {0}%（基础暴击倍率为 200%）"),
 
                 new KeywordDefinition(
                     id: "kw_crit_dmg_down",
                     displayName: "暴伤降低",
                     category: KeywordCategory.Control,
                     shortDescription: "触发暴击时的伤害倍率直接扣除对应百分比（基础暴击倍率为 200%，如 【暴伤降低-50】 代表暴击倍率降至 150%，最低不低于 0%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "暴击伤害倍率降低 {0}%（基础暴击倍率为 200%，最低不低于 0%）"),
 
                 new KeywordDefinition(
                     id: "kw_block_up",
                     displayName: "格挡强化",
                     category: KeywordCategory.Defense,
                     shortDescription: "常驻提高自身格挡率对应百分比（如 【格挡强化-30】 代表格挡率提升 30%，格挡命中时受击伤害 ×50%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "格挡率提升 {0}%（格挡命中时受击伤害 ×50%）"),
 
                 new KeywordDefinition(
                     id: "kw_block_down",
                     displayName: "格挡削弱",
                     category: KeywordCategory.Control,
                     shortDescription: "常驻降低自身格挡率对应百分比（如 【格挡削弱-30】 代表格挡率降低 30%，最低降至 0%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "格挡率降低 {0}%（最低降至 0%）"),
 
                 new KeywordDefinition(
                     id: "kw_crit_rate_up",
                     displayName: "暴击提升",
                     category: KeywordCategory.Attack,
                     shortDescription: "常驻提高自身暴击率对应百分比（如 【暴击提升-30】 代表暴击率提升 30%，实际暴击率 = Max(0, 暴击率 - 目标防暴率)）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "暴击率提升 {0}%"),
 
                 new KeywordDefinition(
                     id: "kw_crit_rate_down",
                     displayName: "暴击降低",
                     category: KeywordCategory.Control,
                     shortDescription: "常驻降低自身暴击率对应百分比（如 【暴击降低-30】 代表暴击率降低 30%，实际暴击率最低降至 0%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "暴击率降低 {0}%（最低降至 0%）"),
 
                 new KeywordDefinition(
                     id: "kw_pierce_rate_up",
                     displayName: "破击提升",
                     category: KeywordCategory.Attack,
                     shortDescription: "常驻提高自身破击率对应百分比（如 【破击提升-30】 代表破击率提升 30%，破击命中时伤害 ×110% 且额外 +1 大招点数）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "破击率提升 {0}%（破击命中时伤害 ×110% 且额外 +1 大招点数）"),
 
                 new KeywordDefinition(
                     id: "kw_pierce_rate_down",
                     displayName: "破击降低",
                     category: KeywordCategory.Control,
                     shortDescription: "常驻降低自身破击率对应百分比（如 【破击降低-30】 代表破击率降低 30%，最低降至 0%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "破击率降低 {0}%（最低降至 0%）"),
 
                 // ---- 单次战斗效果（4 项：出手前注入判定，本次出手结束后自动移除） ----
                 new KeywordDefinition(
@@ -223,57 +235,106 @@ namespace StarGrid.Core.Keywords
                     displayName: "暴击蓄力",
                     category: KeywordCategory.Attack,
                     shortDescription: "单次效果：下次出手前临时提高暴击率对应百分比，本次出手结束后自动移除（如 【暴击蓄力-100】 代表本次出手暴击率提升 100%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "下次出手暴击率提升 {0}%（单次效果，出手后移除）"),
 
                 new KeywordDefinition(
                     id: "kw_crit_fatigue",
                     displayName: "暴击乏力",
                     category: KeywordCategory.Control,
                     shortDescription: "单次效果：下次出手前临时降低暴击率对应百分比，本次出手结束后自动移除（如 【暴击乏力-100】 代表本次出手暴击率降低 100%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "下次出手暴击率降低 {0}%（单次效果，出手后移除）"),
 
                 new KeywordDefinition(
                     id: "kw_pierce_charge",
                     displayName: "破击蓄力",
                     category: KeywordCategory.Attack,
                     shortDescription: "单次效果：下次出手前临时提高破击率对应百分比，本次出手结束后自动移除（如 【破击蓄力-100】 代表本次出手破击率提升 100%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "下次出手破击率提升 {0}%（单次效果，出手后移除）"),
 
                 new KeywordDefinition(
                     id: "kw_pierce_fatigue",
                     displayName: "破击乏力",
                     category: KeywordCategory.Control,
                     shortDescription: "单次效果：下次出手前临时降低破击率对应百分比，本次出手结束后自动移除（如 【破击乏力-100】 代表本次出手破击率降低 100%）。",
-                    isStackable: true),
+                    isStackable: true,
+                    valueDescriptionTemplate: "下次出手破击率降低 {0}%（单次效果，出手后移除）"),
 
-                // ---- 四大职业被动（4 项） ----
+                // ---- 属性与护盾效果（T15.5 新增 5 项） ----
+                new KeywordDefinition(
+                    id: "kw_atk_up",
+                    displayName: "攻击提升",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "提高攻击力对应数值（如 【攻击提升-8】 代表攻击力提升 8 点）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "攻击力提升 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_atk_down",
+                    displayName: "攻击降低",
+                    category: KeywordCategory.Control,
+                    shortDescription: "降低攻击力对应数值（如 【攻击降低-8】 代表攻击力降低 8 点，最低降至 0）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "攻击力降低 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_def_up",
+                    displayName: "防御提升",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "提高防御力对应数值（如 【防御提升-6】 代表防御力提升 6 点）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "防御力提升 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_def_down",
+                    displayName: "防御降低",
+                    category: KeywordCategory.Control,
+                    shortDescription: "降低防御力对应数值（如 【防御降低-6】 代表防御力降低 6 点，最低降至 0）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "防御力降低 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_shield",
+                    displayName: "护盾",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "获得可吸收等量伤害的护盾值（如 【护盾-400】 代表获得 400 点护盾）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "获得 {0} 点护盾"),
+
+                // ---- 四大职业被动（4 项，角色/职业专有效果） ----
                 new KeywordDefinition(
                     id: "kw_passive_dps",
                     displayName: "主攻被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "主攻职业固有特性：默认暴击 20%、防暴 5%、格挡 5%、破击 20%，大招上限 6 点；擅长借助 【暴击提升】 与 【暴伤提升】 倾泻爆发。",
-                    isStackable: false),
+                    shortDescription: "主攻职业固有特性：默认暴击 20%、防暴 5%、格挡 5%、破击 20%，大招上限 6 点；擅长借助 【暴击提升-15】 与 【暴伤提升-30】 倾泻爆发。",
+                    isStackable: false,
+                    isCharacterExclusive: true),
 
                 new KeywordDefinition(
                     id: "kw_passive_tank",
                     displayName: "坦克被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，大招上限 4 点；擅长借助 【格挡强化】 与 【受伤降低】 稳固防线。",
-                    isStackable: false),
+                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，大招上限 4 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
+                    isStackable: false,
+                    isCharacterExclusive: true),
 
                 new KeywordDefinition(
                     id: "kw_passive_balanced",
                     displayName: "均衡被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，大招上限 4 点；攻守均衡，适配 【伤害提升】 与 【受伤降低】 双向收益。",
-                    isStackable: false),
+                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，大招上限 4 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
+                    isStackable: false,
+                    isCharacterExclusive: true),
 
                 new KeywordDefinition(
                     id: "kw_passive_speedster",
                     displayName: "速攻被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，大招上限 4 点；擅长借助 【破击提升】 触发破击额外回能并抢占先手节奏。",
-                    isStackable: false)
+                    shortDescription: "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，大招上限 4 点；擅长借助 【破击提升-20】 触发破击额外回能并抢占先手节奏。",
+                    isStackable: false,
+                    isCharacterExclusive: true)
             };
 
             return new KeywordCatalog(definitions);

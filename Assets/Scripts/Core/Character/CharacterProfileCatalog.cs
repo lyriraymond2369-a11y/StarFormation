@@ -145,19 +145,19 @@ namespace StarGrid.Core.Character
             }
         }
 
-        /// <summary>按职业获取对应的默认职业被动精确说明（内嵌 【效果名】 令牌）。</summary>
+        /// <summary>按职业获取对应的默认职业被动精确说明（内嵌 【效果名-数值】 令牌）。</summary>
         public static string GetRolePassiveDescription(RoleType roleType)
         {
             switch (roleType)
             {
                 case RoleType.DPS:
-                    return "【主攻被动】：默认暴击 20% / 防暴 5% / 格挡 5% / 破击 20%（大招上限 6 点），擅长叠加 【暴击提升】 与 【暴伤提升】 倾泻爆发。";
+                    return "【主攻被动】：默认暴击 20% / 防暴 5% / 格挡 5% / 破击 20%（大招上限 6 点），擅长叠加 【暴击提升-15】 与 【暴伤提升-30】 倾泻爆发。";
                 case RoleType.Tank:
-                    return "【坦克被动】：默认暴击 5% / 防暴 20% / 格挡 25% / 破击 5%（大招上限 4 点），前排驻守时依托 【格挡强化】 与 【受伤降低】 吸收火力。";
+                    return "【坦克被动】：默认暴击 5% / 防暴 20% / 格挡 25% / 破击 5%（大招上限 4 点），前排驻守时依托 【格挡强化-20】 与 【受伤降低-20】 吸收火力。";
                 case RoleType.Speedster:
-                    return "【速攻被动】：默认暴击 15% / 防暴 10% / 格挡 8% / 破击 25%（大招上限 4 点），高频触发破击额外回能并擅长借 【破击提升】 抢占节奏。";
+                    return "【速攻被动】：默认暴击 15% / 防暴 10% / 格挡 8% / 破击 25%（大招上限 4 点），高频触发破击额外回能并擅长借 【破击提升-20】 抢占节奏。";
                 default:
-                    return "【均衡被动】：默认暴击 12% / 防暴 12% / 格挡 12% / 破击 12%（大招上限 4 点），攻守兼备并灵活衔接 【伤害提升】 与 【受伤降低】。";
+                    return "【均衡被动】：默认暴击 12% / 防暴 12% / 格挡 12% / 破击 12%（大招上限 4 点），攻守兼备并灵活衔接 【伤害提升-15】 与 【受伤降低-15】。";
             }
         }
 
@@ -171,9 +171,9 @@ namespace StarGrid.Core.Character
                     displayName: "铁壁·岳",
                     title: "前排护卫",
                     basicAttackName: "玄岩重击",
-                    basicAttackDescription: "立足前排（1/2/3）攻击同排敌方前锋，稳固防线并寻求【受伤降低】以分担正面火力。",
+                    basicAttackDescription: "立足前排（1/2/3）攻击同排敌方前锋，稳固防线并寻求【受伤降低-20】以分担正面火力。",
                     ultimateName: "玄岩壁垒",
-                    ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【受伤降低】并压制目标攻势（大招·待实装）。",
+                    ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【护盾-400】与【受伤降低-30】以稳固防线（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -181,9 +181,9 @@ namespace StarGrid.Core.Character
                     displayName: "星辉·凛",
                     title: "中排策应",
                     basicAttackName: "星轨光矢",
-                    basicAttackDescription: "在中排（4/5/6）稳定打击敌方同排目标，配合【伤害提升】持续推进战局。",
+                    basicAttackDescription: "在中排（4/5/6）稳定打击敌方同排目标，配合【伤害提升-20】持续推进战局。",
                     ultimateName: "星轨协奏",
-                    ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升】与【受伤降低】（大招·待实装）。",
+                    ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升-25】与【受伤降低-20】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
                     passiveDescription: GetRolePassiveDescription(RoleType.Balanced)),
 
@@ -191,9 +191,9 @@ namespace StarGrid.Core.Character
                     displayName: "破军·炎",
                     title: "后排重炮",
                     basicAttackName: "炎炮直击",
-                    basicAttackDescription: "从后排（7/8/9）轰击同排敌方目标，依托高攻击与【伤害提升】撕开前排防线。",
+                    basicAttackDescription: "从后排（7/8/9）轰击同排敌方目标，依托高攻击与【伤害提升-25】撕开前排防线。",
                     ultimateName: "裂穹贯星",
-                    ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升】并倾泻重炮火力（大招·待实装）。",
+                    ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升-40】并倾泻重炮火力（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
                     passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
 
@@ -201,9 +201,9 @@ namespace StarGrid.Core.Character
                     displayName: "疾风·羽",
                     title: "高速游侠",
                     basicAttackName: "疾风穿刺",
-                    basicAttackDescription: "凭借高速度抢占先手，快速打击同排前锋并借【伤害提升】压低敌方血线。",
+                    basicAttackDescription: "凭借高速度抢占先手，快速打击同排前锋并借【伤害提升-20】压低敌方血线。",
                     ultimateName: "流光瞬影",
-                    ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低】与【受伤提升】（大招·待实装）。",
+                    ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低-25】与【受伤提升-30】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
                     passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
 
@@ -211,9 +211,9 @@ namespace StarGrid.Core.Character
                     displayName: "重盾·磐",
                     title: "铁卫堡垒",
                     basicAttackName: "铁壁冲撞",
-                    basicAttackDescription: "以高防御驻守前排（1/2/3）迎击敌方主力，凭借【受伤降低】稳固阵线。",
+                    basicAttackDescription: "以高防御驻守前排（1/2/3）迎击敌方主力，凭借【受伤降低-20】稳固阵线。",
                     ultimateName: "星穹守护",
-                    ultimateDescription: "构筑重型防线，大幅强化自身【受伤降低】并削弱正面敌军【伤害降低】（大招·待实装）。",
+                    ultimateDescription: "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -222,9 +222,9 @@ namespace StarGrid.Core.Character
                     displayName: "赤霄·曜",
                     title: "破阵射手",
                     basicAttackName: "赤霄贯射",
-                    basicAttackDescription: "于中后排锁定敌方同排目标，凭借高攻击与【伤害提升】打出稳定压制。",
+                    basicAttackDescription: "于中后排锁定敌方同排目标，凭借高攻击与【伤害提升-25】打出稳定压制。",
                     ultimateName: "曜炎齐射",
-                    ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升】并对目标施加【受伤提升】（大招·待实装）。",
+                    ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
                     passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
 
@@ -232,9 +232,9 @@ namespace StarGrid.Core.Character
                     displayName: "灵枢·澜",
                     title: "灵枢奇袭",
                     basicAttackName: "灵枢快斩",
-                    basicAttackDescription: "高速切入打击同排敌方单位，配合【伤害提升】加快团队推进节奏。",
+                    basicAttackDescription: "高速切入打击同排敌方单位，配合【伤害提升-20】加快团队推进节奏。",
                     ultimateName: "星芒破袭",
-                    ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升】与【伤害降低】（大招·待实装）。",
+                    ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升-35】与【伤害降低-25】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
                     passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
 
@@ -243,9 +243,9 @@ namespace StarGrid.Core.Character
                     displayName: "铁盾哨兵·甲",
                     title: "前哨重卫",
                     basicAttackName: "哨盾撞击",
-                    basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低】承受正面冲击。",
+                    basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
                     ultimateName: "哨塔盾墙",
-                    ultimateDescription: "架起前哨重盾，为自身施加【受伤降低】以拖延推进（大招·待实装）。",
+                    ultimateDescription: "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -253,9 +253,9 @@ namespace StarGrid.Core.Character
                     displayName: "齿轮步兵·贰",
                     title: "巡逻构装",
                     basicAttackName: "齿轮突刺",
-                    basicAttackDescription: "按标准战阵向前推进，攻击同排目标并借【伤害提升】持续施压。",
+                    basicAttackDescription: "按标准战阵向前推进，攻击同排目标并借【伤害提升-15】持续施压。",
                     ultimateName: "发条强袭",
-                    ultimateDescription: "加速驱动齿轮，获得【伤害提升】并猛击我方前排（大招·待实装）。",
+                    ultimateDescription: "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
                     passiveDescription: GetRolePassiveDescription(RoleType.Balanced)),
 
@@ -263,9 +263,9 @@ namespace StarGrid.Core.Character
                     displayName: "星火射手·烬",
                     title: "中排狙击",
                     basicAttackName: "星火点射",
-                    basicAttackDescription: "依托中排（4/5/6）掩护持续射击，配合【伤害提升】威胁我方前排。",
+                    basicAttackDescription: "依托中排（4/5/6）掩护持续射击，配合【伤害提升-20】威胁我方前排。",
                     ultimateName: "余烬齐射",
-                    ultimateDescription: "集中火力狙击目标，附加【受伤提升】放大后续伤害（大招·待实装）。",
+                    ultimateDescription: "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
                     passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
 
@@ -274,9 +274,9 @@ namespace StarGrid.Core.Character
                     displayName: "重甲卫士·左翼",
                     title: "重甲前卫",
                     basicAttackName: "重钢挥击",
-                    basicAttackDescription: "镇守前排上路（1号位），以高额防御与【受伤降低】拖慢我方推进。",
+                    basicAttackDescription: "镇守前排上路（1号位），以高额防御与【受伤降低-20】拖慢我方推进。",
                     ultimateName: "重钢镇守",
-                    ultimateDescription: "强化左翼装甲，进入【受伤降低】状态稳固防线（大招·待实装）。",
+                    ultimateDescription: "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -284,9 +284,9 @@ namespace StarGrid.Core.Character
                     displayName: "重甲卫士·右翼",
                     title: "重甲前卫",
                     basicAttackName: "重钢压制",
-                    basicAttackDescription: "镇守前排下路（3号位），稳固阵线并掩护中后排输出单位。",
+                    basicAttackDescription: "镇守前排下路（3号位），依托【防御提升-6】稳固阵线并掩护中后排输出单位。",
                     ultimateName: "重钢反震",
-                    ultimateDescription: "震慑正面来敌，对目标施加【伤害降低】以减缓我方攻势（大招·待实装）。",
+                    ultimateDescription: "震慑正面来敌，对目标施加【伤害降低-25】以减缓我方攻势（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -294,9 +294,9 @@ namespace StarGrid.Core.Character
                     displayName: "裂隙炮手·轰",
                     title: "中排重火",
                     basicAttackName: "裂隙炮击",
-                    basicAttackDescription: "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升】压制我方前排。",
+                    basicAttackDescription: "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升-25】压制我方前排。",
                     ultimateName: "裂隙轰鸣",
-                    ultimateDescription: "轰出高能震荡炮，令目标陷入【受伤提升】状态（大招·待实装）。",
+                    ultimateDescription: "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.DPS),
                     passiveDescription: GetRolePassiveDescription(RoleType.DPS)),
 
@@ -304,9 +304,9 @@ namespace StarGrid.Core.Character
                     displayName: "脉冲斥候·闪",
                     title: "后排高速",
                     basicAttackName: "脉冲点袭",
-                    basicAttackDescription: "潜伏后排（8号位）大幅拉高敌方总速度，优先出手压低我方血量。",
+                    basicAttackDescription: "潜伏后排（8号位）大幅拉高敌方总速度，借【攻击提升-8】优先出手压低我方血量。",
                     ultimateName: "脉冲干扰",
-                    ultimateDescription: "释放高频脉冲，对目标施加【伤害降低】打乱我方节奏（大招·待实装）。",
+                    ultimateDescription: "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Speedster),
                     passiveDescription: GetRolePassiveDescription(RoleType.Speedster)),
 
@@ -315,9 +315,9 @@ namespace StarGrid.Core.Character
                     displayName: "核心护盾·乾",
                     title: "主脑近卫",
                     basicAttackName: "近卫撞击",
-                    basicAttackDescription: "拱卫主脑左翼前排（1号位），依托高防御与【受伤降低】吸收正面攻势。",
+                    basicAttackDescription: "拱卫主脑左翼前排（1号位），依托高防御与【受伤降低-25】吸收正面攻势。",
                     ultimateName: "核心护幕",
-                    ultimateDescription: "展开左翼屏障，强化自身【受伤降低】掩护主脑核心（大招·待实装）。",
+                    ultimateDescription: "展开左翼屏障，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -325,9 +325,9 @@ namespace StarGrid.Core.Character
                     displayName: "核心护盾·坤",
                     title: "主脑近卫",
                     basicAttackName: "矩阵截击",
-                    basicAttackDescription: "拱卫主脑右翼前排（3号位），稳守防线以延长主脑核心存活时间。",
+                    basicAttackDescription: "拱卫主脑右翼前排（3号位），借【防御提升-8】稳守防线以延长主脑核心存活时间。",
                     ultimateName: "矩阵援护",
-                    ultimateDescription: "协同干扰我方前排，施加【伤害降低】并强化自身【受伤降低】（大招·待实装）。",
+                    ultimateDescription: "协同干扰我方前排，施加【伤害降低-25】并强化自身【受伤降低-25】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Tank),
                     passiveDescription: GetRolePassiveDescription(RoleType.Tank)),
 
@@ -335,9 +335,9 @@ namespace StarGrid.Core.Character
                     displayName: "九重齿轮主脑",
                     title: "终局主宰 · 三阶段 Boss",
                     basicAttackName: "主脑射线",
-                    basicAttackDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发【伤害提升】。",
+                    basicAttackDescription: "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发【伤害提升-30】。",
                     ultimateName: "九重星枢过载",
-                    ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升】并对敌方施加【受伤提升】（大招·待实装）。",
+                    ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
                     passiveName: GetRolePassiveName(RoleType.Balanced),
                     passiveDescription: GetRolePassiveDescription(RoleType.Balanced))
             };
@@ -373,9 +373,9 @@ namespace StarGrid.Core.Character
                         displayName: fallbackName,
                         title: "前排护卫",
                         basicAttackName: "星盾重击",
-                        basicAttackDescription: "坚守前排（1/2/3）承受火力，依托【受伤降低】守护后方队友。",
+                        basicAttackDescription: "坚守前排（1/2/3）承受火力，依托【受伤降低-20】守护后方队友。",
                         ultimateName: "星盾固守",
-                        ultimateDescription: "稳固前排防线，为自身施加【受伤降低】（大招·待实装）。",
+                        ultimateDescription: "稳固前排防线，为自身施加【护盾-300】与【受伤降低-25】（大招·待实装）。",
                         passiveName: passiveName,
                         passiveDescription: passiveDescription);
 
@@ -384,9 +384,9 @@ namespace StarGrid.Core.Character
                         displayName: fallbackName,
                         title: "主力输出",
                         basicAttackName: "星焰直击",
-                        basicAttackDescription: "集中火力打击同排前锋，借助【伤害提升】突破防线。",
+                        basicAttackDescription: "集中火力打击同排前锋，借助【伤害提升-25】突破防线。",
                         ultimateName: "星焰强袭",
-                        ultimateDescription: "全力轰击目标，附加【受伤提升】扩大战果（大招·待实装）。",
+                        ultimateDescription: "全力轰击目标，附加【受伤提升-40】扩大战果（大招·待实装）。",
                         passiveName: passiveName,
                         passiveDescription: passiveDescription);
 
@@ -395,9 +395,9 @@ namespace StarGrid.Core.Character
                         displayName: fallbackName,
                         title: "高速奇袭",
                         basicAttackName: "瞬影快袭",
-                        basicAttackDescription: "依托高速度争夺先手，持续压制同排对手。",
+                        basicAttackDescription: "依托高速度争夺先手，借【攻击提升-8】持续压制同排对手。",
                         ultimateName: "瞬影扰阵",
-                        ultimateDescription: "高速切入打乱敌势，对目标施加【伤害降低】（大招·待实装）。",
+                        ultimateDescription: "高速切入打乱敌势，对目标施加【伤害降低-25】（大招·待实装）。",
                         passiveName: passiveName,
                         passiveDescription: passiveDescription);
 
@@ -406,9 +406,9 @@ namespace StarGrid.Core.Character
                         displayName: fallbackName,
                         title: "均衡策应",
                         basicAttackName: "星阵突击",
-                        basicAttackDescription: "灵活适配前中后排站位，兼顾稳定输出与阵线防御。",
+                        basicAttackDescription: "灵活适配前中后排站位，配合【伤害提升-15】兼顾稳定输出与阵线防御。",
                         ultimateName: "星阵协同",
-                        ultimateDescription: "统筹攻防节奏，获得【伤害提升】与【受伤降低】（大招·待实装）。",
+                        ultimateDescription: "统筹攻防节奏，获得【伤害提升-20】与【受伤降低-20】（大招·待实装）。",
                         passiveName: passiveName,
                         passiveDescription: passiveDescription);
             }

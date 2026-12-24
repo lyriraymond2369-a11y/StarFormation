@@ -57,6 +57,21 @@ namespace StarGrid.Core.Effects
         /// <summary>破击乏力（单次）：下次出手前临时降低破击率，本次出手结束后自动移除。</summary>
         public const string PierceFatigue = "kw_pierce_fatigue";
 
+        /// <summary>攻击提升：提高攻击力对应数值，支持叠层累加。</summary>
+        public const string AttackUp = "kw_atk_up";
+
+        /// <summary>攻击降低：降低攻击力对应数值，支持叠层累加。</summary>
+        public const string AttackDown = "kw_atk_down";
+
+        /// <summary>防御提升：提高防御力对应数值，支持叠层累加。</summary>
+        public const string DefenseUp = "kw_def_up";
+
+        /// <summary>防御降低：降低防御力对应数值，支持叠层累加。</summary>
+        public const string DefenseDown = "kw_def_down";
+
+        /// <summary>护盾：获得可吸收等量伤害的护盾值，支持叠层累加。</summary>
+        public const string Shield = "kw_shield";
+
         /// <summary>主攻职业被动词条 ID。</summary>
         public const string PassiveDps = "kw_passive_dps";
 
@@ -201,13 +216,13 @@ namespace StarGrid.Core.Effects
         }
 
         /// <summary>
-        /// 基于 KeywordCatalog 创建全部 16 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果）的只读效果定义表。
+        /// 基于 KeywordCatalog 创建全部 21 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果）的只读效果定义表。
         /// </summary>
         public static IReadOnlyDictionary<string, EffectDefinition> CreateAllEffectDefinitions(KeywordCatalog catalog = null)
         {
             KeywordCatalog source = catalog ?? KeywordCatalog.Default;
 
-            var dict = new Dictionary<string, EffectDefinition>(16, StringComparer.Ordinal)
+            var dict = new Dictionary<string, EffectDefinition>(21, StringComparer.Ordinal)
             {
                 { KeywordEffectIds.DamageUp, BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DamageDown, BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage) },
@@ -224,7 +239,12 @@ namespace StarGrid.Core.Effects
                 { KeywordEffectIds.CritCharge, BuildFromKeyword(source, KeywordEffectIds.CritCharge, "暴击蓄力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
                 { KeywordEffectIds.CritFatigue, BuildFromKeyword(source, KeywordEffectIds.CritFatigue, "暴击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
                 { KeywordEffectIds.PierceCharge, BuildFromKeyword(source, KeywordEffectIds.PierceCharge, "破击蓄力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
-                { KeywordEffectIds.PierceFatigue, BuildFromKeyword(source, KeywordEffectIds.PierceFatigue, "破击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) }
+                { KeywordEffectIds.PierceFatigue, BuildFromKeyword(source, KeywordEffectIds.PierceFatigue, "破击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
+                { KeywordEffectIds.AttackUp, BuildFromKeyword(source, KeywordEffectIds.AttackUp, "攻击提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.AttackDown, BuildFromKeyword(source, KeywordEffectIds.AttackDown, "攻击降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.DefenseUp, BuildFromKeyword(source, KeywordEffectIds.DefenseUp, "防御提升", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.DefenseDown, BuildFromKeyword(source, KeywordEffectIds.DefenseDown, "防御降低", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.Shield, BuildFromKeyword(source, KeywordEffectIds.Shield, "护盾", DamageModifierChannel.IncomingDamage) }
             };
 
             return dict;

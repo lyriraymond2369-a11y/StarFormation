@@ -1061,6 +1061,46 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
+        public void SkipCurrentChoices_ClearsChoices_KeepsActiveBuffs_AndAllowsNextSelection()
+        {
+            BuffSystem system = CreateBuffSystem(seed: 21);
+
+            system.RollChoices(3);
+            string firstAppliedId = system.CurrentChoices[0].BuffId;
+            Assert.IsTrue(system.ApplyChoice(firstAppliedId));
+
+            system.RollChoices(3);
+            string skippedId = system.CurrentChoices[0].BuffId;
+            int stacksBeforeSkip = system.GetStackCount(firstAppliedId);
+
+            system.SkipCurrentChoices();
+
+            Assert.AreEqual(0, system.CurrentChoices.Count, "跳过/拒绝后本轮候选必须清空。");
+            Assert.AreEqual(1, system.ActiveBuffs.Count, "跳过/拒绝不得修改已生效 Buff 集合。");
+            Assert.AreEqual(firstAppliedId, system.ActiveBuffs[0].BuffId);
+            Assert.AreEqual(stacksBeforeSkip, system.GetStackCount(firstAppliedId), "已生效 Buff 层数不得变化。");
+            Assert.AreEqual(0, system.GetStackCount(skippedId), "被跳过的候选不得写入 Buff 集合。");
+            Assert.IsFalse(system.ApplyChoice(skippedId), "跳过后不得再领取被丢弃的候选。");
+            Assert.AreEqual(1, system.ActiveBuffs.Count);
+
+            // 跳过不阻塞流程：下一轮仍可正常抽取并领取
+            Assert.AreEqual(3, system.RollChoices(3).Count);
+            Assert.IsTrue(system.ApplyChoice(system.CurrentChoices[0].BuffId));
+            Assert.AreEqual(2, system.ActiveBuffs.Count);
+        }
+
+        [Test]
+        public void SkipCurrentChoices_WithoutRolling_IsSafeAndNoOp()
+        {
+            BuffSystem system = CreateBuffSystem(seed: 3);
+
+            system.SkipCurrentChoices();
+
+            Assert.AreEqual(0, system.CurrentChoices.Count);
+            Assert.AreEqual(0, system.ActiveBuffs.Count);
+        }
+
+        [Test]
         public void ActiveBuffs_IsReadOnlySnapshot_NotChangedByLaterApply()
         {
             BuffSystem system = CreateBuffSystem(seed: 22);

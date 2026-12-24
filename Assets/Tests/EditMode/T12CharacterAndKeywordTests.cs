@@ -13,8 +13,8 @@ namespace StarGrid.Tests.EditMode
     /// T12 / T12.5 / T14.5 角色实例化与词条精确化 EditMode 单元测试：
     /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
-    /// 3) KeywordCatalog：20 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
-    /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
+    /// 3) KeywordCatalog：25 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 5 属性与护盾 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
+    /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、动态数值说明渲染、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
     /// </summary>
     [TestFixture]
     public class T12CharacterAndKeywordTests
@@ -58,6 +58,11 @@ namespace StarGrid.Tests.EditMode
             "kw_crit_fatigue",
             "kw_pierce_charge",
             "kw_pierce_fatigue",
+            "kw_atk_up",
+            "kw_atk_down",
+            "kw_def_up",
+            "kw_def_down",
+            "kw_shield",
             "kw_passive_dps",
             "kw_passive_tank",
             "kw_passive_balanced",
@@ -82,6 +87,11 @@ namespace StarGrid.Tests.EditMode
             "暴击乏力",
             "破击蓄力",
             "破击乏力",
+            "攻击提升",
+            "攻击降低",
+            "防御提升",
+            "防御降低",
+            "护盾",
             "主攻被动",
             "坦克被动",
             "均衡被动",
@@ -302,12 +312,12 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(catalog.ProfilesByUnitId.ContainsKey(rosterId), "Roster 单位缺少档案：" + rosterId);
             }
 
-            // 关键角色可定位
+            // 关键角色可定位（T15.5：效果令牌均带具体数值后缀）
             Assert.AreEqual("铁壁·岳", catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName);
             Assert.AreEqual("九重齿轮主脑", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].DisplayName);
             StringAssert.Contains("Boss", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].Title);
-            StringAssert.Contains("【伤害提升】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].BasicAttackDescription);
-            StringAssert.Contains("【受伤提升】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].UltimateDescription);
+            StringAssert.Contains("【伤害提升-30】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].BasicAttackDescription);
+            StringAssert.Contains("【受伤提升-40】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].UltimateDescription);
 
             Assert.IsTrue(catalog.TryGetProfile("  星灵_铁壁  ", out CharacterProfile trimmedHit));
             Assert.AreEqual("铁壁·岳", trimmedHit.DisplayName);
@@ -431,8 +441,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("前排护卫", first.Profile.Title);
             Assert.AreEqual("玄岩重击", first.Profile.BasicAttackName);
             Assert.AreEqual("玄岩壁垒", first.Profile.UltimateName);
-            StringAssert.Contains("【受伤降低】", first.Profile.BasicAttackDescription);
-            StringAssert.Contains("【受伤降低】", first.Profile.UltimateDescription);
+            StringAssert.Contains("【受伤降低-20】", first.Profile.BasicAttackDescription);
+            StringAssert.Contains("【受伤降低-30】", first.Profile.UltimateDescription);
 
             // 覆盖我方初始 Roster / 关间援军 / Stage 1–3 敌方与 Boss 的已知 UnitId
             foreach (string unitId in ExpectedProfileUnitIds)
@@ -572,13 +582,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_Default_Has20KeywordsWithUniqueIdsAndNames()
+        public void KeywordCatalog_Default_Has25KeywordsWithUniqueIdsAndNames()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(20, catalog.Count);
-            Assert.AreEqual(20, catalog.All.Count);
-            Assert.AreEqual(20, KeywordCatalog.Default.Count);
+            Assert.AreEqual(25, catalog.Count);
+            Assert.AreEqual(25, catalog.All.Count);
+            Assert.AreEqual(25, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -642,6 +652,40 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(catalog.TryGetByDisplayName("不存在词条", out _));
 
             Assert.Throws<ArgumentOutOfRangeException>(() => catalog.GetByCategory((KeywordCategory)99));
+        }
+
+        [Test]
+        public void KeywordCatalog_T15_5_IncludesAttributeAndShieldKeywords_WithValueTemplates()
+        {
+            KeywordCatalog catalog = KeywordCatalog.CreateDefault();
+
+            Assert.AreEqual(25, catalog.Count);
+
+            var expected = new[]
+            {
+                ("kw_atk_up", "攻击提升", KeywordCategory.Attack, "攻击力提升"),
+                ("kw_atk_down", "攻击降低", KeywordCategory.Control, "攻击力降低"),
+                ("kw_def_up", "防御提升", KeywordCategory.Defense, "防御力提升"),
+                ("kw_def_down", "防御降低", KeywordCategory.Control, "防御力降低"),
+                ("kw_shield", "护盾", KeywordCategory.Defense, "护盾")
+            };
+
+            foreach ((string id, string displayName, KeywordCategory category, string descriptionFragment) in expected)
+            {
+                Assert.IsTrue(catalog.TryGetById(id, out KeywordDefinition def), "T15.5 缺少新增词条：" + id);
+                Assert.AreEqual(displayName, def.DisplayName);
+                Assert.AreEqual(category, def.Category);
+                Assert.IsTrue(def.IsStackable, "属性与护盾效果应可叠层：" + id);
+                Assert.IsFalse(def.IsCharacterExclusive, "属性与护盾效果应为通用效果：" + id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.ValueDescriptionTemplate), "缺少动态数值模板：" + id);
+                StringAssert.Contains("{0}", def.ValueDescriptionTemplate, "动态模板应包含 {0} 占位符：" + id);
+                StringAssert.Contains(descriptionFragment, def.FormatDescription(10), "动态说明文案不正确：" + id);
+            }
+
+            Assert.IsTrue(catalog.TryGetById("kw_shield", out KeywordDefinition shield));
+            Assert.AreEqual("获得 400 点护盾", shield.FormatDescription(400));
+            Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_up", out KeywordDefinition takenUp));
+            Assert.AreEqual("受到的伤害提升 40%", takenUp.FormatDescription(40));
         }
 
         [Test]
@@ -796,6 +840,47 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(noKeyword, plainResult.Tokens[0].Text);
             Assert.IsFalse(plainResult.Tokens[0].IsKeyword);
             Assert.AreEqual(0, plainResult.Keywords.Count);
+        }
+
+        [Test]
+        public void KeywordTextParser_T15_5_DynamicValueDescriptions_RenderDamageTakenAndShield()
+        {
+            KeywordTextParser parser = DefaultParser();
+            KeywordParseResult result = parser.Parse("【受伤提升-40】与【护盾-400】");
+
+            Assert.AreEqual(2, result.Keywords.Count);
+            KeywordTextToken[] keywordTokens = result.Tokens.Where(t => t.IsKeyword).ToArray();
+            Assert.AreEqual(2, keywordTokens.Length);
+
+            KeywordTextToken takenUpToken = keywordTokens[0];
+            Assert.AreEqual("【受伤提升-40】", takenUpToken.Text);
+            Assert.AreEqual("kw_dmg_taken_up", takenUpToken.Keyword.Id);
+            Assert.AreEqual(40, takenUpToken.NumericValue);
+            Assert.IsTrue(takenUpToken.HasValueSuffix);
+            StringAssert.Contains("40%", takenUpToken.FormattedDescription);
+            StringAssert.Contains("受到的伤害提升", takenUpToken.FormattedDescription);
+
+            KeywordTextToken shieldToken = keywordTokens[1];
+            Assert.AreEqual("【护盾-400】", shieldToken.Text);
+            Assert.AreEqual("kw_shield", shieldToken.Keyword.Id);
+            Assert.AreEqual(400, shieldToken.NumericValue);
+            Assert.IsTrue(shieldToken.HasValueSuffix);
+            StringAssert.Contains("400", shieldToken.FormattedDescription);
+            StringAssert.Contains("护盾", shieldToken.FormattedDescription);
+
+            Assert.AreEqual(takenUpToken.FormattedDescription, parser.FormatTokenDescription("【受伤提升-40】"));
+            Assert.AreEqual(shieldToken.FormattedDescription, parser.FormatTokenDescription("【护盾-400】"));
+            Assert.IsTrue(parser.TryFormatTokenDescription("【护盾-400】", out string formatted, out KeywordDefinition definition, out string rawSuffix, out int? numeric));
+            Assert.AreEqual("kw_shield", definition.Id);
+            Assert.AreEqual("400", rawSuffix);
+            Assert.AreEqual(400, numeric);
+            StringAssert.Contains("400", formatted);
+
+            // 不带数值后缀时回退为静态说明；未知令牌返回空串
+            KeywordCatalog defaultCatalog = KeywordCatalog.Default;
+            Assert.IsTrue(defaultCatalog.TryGetById("kw_dmg_taken_up", out KeywordDefinition staticTakenUp));
+            Assert.AreEqual(staticTakenUp.ShortDescription, parser.FormatTokenDescription("【受伤提升】"));
+            Assert.AreEqual(string.Empty, parser.FormatTokenDescription("【未知词条XYZ-40】"));
         }
 
         [Test]

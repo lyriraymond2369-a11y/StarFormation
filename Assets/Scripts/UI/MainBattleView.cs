@@ -6,6 +6,7 @@ using StarGrid.Core.Buff;
 using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
+using StarGrid.Core.Keywords;
 using StarGrid.Core.Stage;
 using TMPro;
 using UnityEngine;
@@ -92,6 +93,7 @@ namespace StarGrid.UI
         [SerializeField] private Button[] buffChoiceButtons;
         [SerializeField] private TMP_Text[] buffChoiceLabels;
         [SerializeField] private Button buffDraftCloseButton;
+        [SerializeField] private Button skipBuffButton;
         [SerializeField] private bool allowSkipBuffChoice;
 
         [Header("Modal: Panel_Result (combatoverpage)")]
@@ -126,16 +128,22 @@ namespace StarGrid.UI
         private readonly List<DeployRosterCardView> _resolvedRosterCards = new List<DeployRosterCardView>();
         private readonly List<string> _buffChoiceIds = new List<string>();
         private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+        private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
 
         private Canvas _rootCanvas;
         private RectTransform _runtimeDragGhostRoot;
         private Image _runtimeDragGhostPortrait;
         private TMP_Text _runtimeDragGhostLabel;
+        private Button _runtimeSkipBuffButton;
+        private KeywordTooltipCardView _runtimeBuffKeywordPopup;
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
 
         /// <summary>主战斗界面的悬停提示浮窗引用（供外部只读复用）。</summary>
         public UnitHoverTooltipView HoverTooltipView => hoverTooltipView;
+
+        /// <summary>当前生效的拒绝/跳过 Buff 按钮（优先返回 Inspector 配置项，未配置时返回运行时兜底创建的按钮）。</summary>
+        public Button ResolvedSkipBuffButton => skipBuffButton != null ? skipBuffButton : _runtimeSkipBuffButton;
 
         public event Action DeployRequested;
         public event Action StartBattleRequested;
@@ -153,6 +161,7 @@ namespace StarGrid.UI
         public event Action<int> DeploySlotDraggedOutToRoster;
         public event Action<string> BuffChoiceSelected;
         public event Action BuffDraftCloseRequested;
+        public event Action SkipBuffRequested;
         public event Action RestartRequested;
         public event Action ResultPrimaryActionRequested;
         public event Action ResultReturnMainRequested;
@@ -186,6 +195,35 @@ namespace StarGrid.UI
                 }
 
                 _runtimeDragGhostRoot = null;
+            }
+
+            if (_runtimeSkipBuffButton != null)
+            {
+                _runtimeSkipBuffButton.onClick.RemoveListener(OnSkipBuffClicked);
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeSkipBuffButton.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeSkipBuffButton.gameObject);
+                }
+
+                _runtimeSkipBuffButton = null;
+            }
+
+            if (_runtimeBuffKeywordPopup != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeBuffKeywordPopup.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeBuffKeywordPopup.gameObject);
+                }
+
+                _runtimeBuffKeywordPopup = null;
             }
         }
 
@@ -364,7 +402,18 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 隐藏悬停角色浮动窗。
+        /// 触发源指针移出时请求延迟隐藏悬停角色浮动窗（移入主浮窗或侧边卡时保持显示）。
+        /// </summary>
+        public void RequestHideUnitHoverTooltip()
+        {
+            if (hoverTooltipView != null)
+            {
+                hoverTooltipView.RequestHideFromTrigger();
+            }
+        }
+
+        /// <summary>
+        /// 立即隐藏悬停角色浮动窗。
         /// </summary>
         public void HideUnitHoverTooltip()
         {
@@ -739,14 +788,16 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示战后 3 选 1 永久 Buff 弹窗（choosebuffpage，支持 BuffChoiceCardView 或旧版按钮标签）。
+        /// 显示战后 3 选 1 永久 Buff 弹窗（choosebuffpage，支持 BuffChoiceCardView 或旧版按钮标签，以及可选拒绝/跳过按钮）。
         /// </summary>
         public void ShowBuffDraftModal(
             int clearedStageIndex,
             IReadOnlyList<BuffDefinition> choices,
             Func<string, int> stackCountProvider = null)
         {
+            InitializeIfNeeded();
             _buffChoiceIds.Clear();
+            HideBuffKeywordPopup();
 
             if (buffDraftTitleText != null)
             {
@@ -756,6 +807,13 @@ namespace StarGrid.UI
             if (buffDraftCloseButton != null)
             {
                 buffDraftCloseButton.gameObject.SetActive(allowSkipBuffChoice);
+            }
+
+            Button effectiveSkipButton = EnsureSkipBuffButton();
+            if (effectiveSkipButton != null)
+            {
+                effectiveSkipButton.gameObject.SetActive(true);
+                effectiveSkipButton.interactable = true;
             }
 
             int choiceCount = choices != null ? choices.Count : 0;
@@ -779,11 +837,11 @@ namespace StarGrid.UI
                     {
                         BuffDefinition buff = choices[i];
                         int currentStacks = stackCountProvider != null ? stackCountProvider(buff.Id) : 0;
-                        card.Bind(buff, currentStacks);
+                        card.Bind(buff, currentStacks, _keywordParser);
                     }
                     else
                     {
-                        card.Bind(null, 0);
+                        card.Bind(null, 0, _keywordParser);
                     }
                 }
             }
@@ -817,8 +875,11 @@ namespace StarGrid.UI
                                 ? $"{currentStacks}/{buff.MaxStacks}"
                                 : $"{currentStacks}/不限";
                             string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
+                            string formattedDesc = KeywordTooltipCardView.FormatRichText(
+                                _keywordParser.Parse(buff.Description, 0),
+                                includeLinks: false);
                             buffChoiceLabels[i].text =
-                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{buff.Description}";
+                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{formattedDesc}";
                         }
                     }
                     else
@@ -836,10 +897,20 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 拒绝/跳过本轮 Buff 选择回调（供 Inspector 按钮 OnClick、运行时兜底跳过按钮或外部直接调用）。
+        /// </summary>
+        public void OnSkipBuffClicked()
+        {
+            HideBuffKeywordPopup();
+            SkipBuffRequested?.Invoke();
+        }
+
+        /// <summary>
         /// 隐藏战后 3 选 1 永久 Buff 弹窗。
         /// </summary>
         public void HideBuffDraftModal()
         {
+            HideBuffKeywordPopup();
             if (panelBuffDraft != null)
             {
                 panelBuffDraft.SetActive(false);
@@ -879,6 +950,8 @@ namespace StarGrid.UI
         /// </summary>
         public void HideAllModals()
         {
+            HideBuffKeywordPopup();
+
             if (panelDeploy != null)
             {
                 panelDeploy.SetActive(false);
@@ -1160,6 +1233,11 @@ namespace StarGrid.UI
                 buffDraftCloseButton.onClick.AddListener(HandleBuffDraftCloseClicked);
             }
 
+            if (skipBuffButton != null)
+            {
+                skipBuffButton.onClick.AddListener(OnSkipBuffClicked);
+            }
+
             if (buffChoiceCards != null)
             {
                 for (int i = 0; i < buffChoiceCards.Length; i++)
@@ -1167,6 +1245,8 @@ namespace StarGrid.UI
                     if (buffChoiceCards[i] != null)
                     {
                         buffChoiceCards[i].Selected += HandleBuffCardSelected;
+                        buffChoiceCards[i].KeywordTokenHovered += HandleBuffCardKeywordHovered;
+                        buffChoiceCards[i].KeywordTokenHoverExited += HandleBuffCardKeywordHoverExited;
                     }
                 }
             }
@@ -1263,6 +1343,11 @@ namespace StarGrid.UI
                 buffDraftCloseButton.onClick.RemoveListener(HandleBuffDraftCloseClicked);
             }
 
+            if (skipBuffButton != null)
+            {
+                skipBuffButton.onClick.RemoveListener(OnSkipBuffClicked);
+            }
+
             if (buffChoiceCards != null)
             {
                 for (int i = 0; i < buffChoiceCards.Length; i++)
@@ -1270,6 +1355,8 @@ namespace StarGrid.UI
                     if (buffChoiceCards[i] != null)
                     {
                         buffChoiceCards[i].Selected -= HandleBuffCardSelected;
+                        buffChoiceCards[i].KeywordTokenHovered -= HandleBuffCardKeywordHovered;
+                        buffChoiceCards[i].KeywordTokenHoverExited -= HandleBuffCardKeywordHoverExited;
                     }
                 }
             }
@@ -1405,10 +1492,181 @@ namespace StarGrid.UI
 
         private void HandleBuffCardSelected(string buffId)
         {
+            HideBuffKeywordPopup();
             if (!string.IsNullOrEmpty(buffId))
             {
                 BuffChoiceSelected?.Invoke(buffId);
             }
+        }
+
+        private void HandleBuffCardKeywordHovered(string tokenText, Vector2 screenPosition)
+        {
+            if (!_keywordParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
+                || !token.IsKeyword
+                || !token.HasValueSuffix)
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            if (_runtimeBuffKeywordPopup == null)
+            {
+                if (_rootCanvas == null)
+                {
+                    _rootCanvas = GetComponentInParent<Canvas>();
+                }
+
+                Transform parent = _rootCanvas != null
+                    ? _rootCanvas.transform
+                    : (panelBuffDraft != null ? panelBuffDraft.transform : transform);
+                TMP_Text fontSource = buffDraftTitleText != null
+                    ? buffDraftTitleText
+                    : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null);
+
+                _runtimeBuffKeywordPopup = KeywordTooltipCardView.CreateRuntimeFallbackCard(
+                    parent,
+                    fontSource,
+                    "BuffKeywordPopup_Runtime");
+            }
+
+            _runtimeBuffKeywordPopup.BindToken(token, _keywordParser);
+            RectTransform popupRect = _runtimeBuffKeywordPopup.transform as RectTransform;
+            if (popupRect != null)
+            {
+                popupRect.SetAsLastSibling();
+                if (popupRect.gameObject.activeInHierarchy)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(popupRect);
+                }
+
+                PositionBuffKeywordPopup(popupRect, screenPosition);
+            }
+        }
+
+        private void HandleBuffCardKeywordHoverExited()
+        {
+            HideBuffKeywordPopup();
+        }
+
+        private void HideBuffKeywordPopup()
+        {
+            if (_runtimeBuffKeywordPopup != null)
+            {
+                _runtimeBuffKeywordPopup.Hide();
+            }
+        }
+
+        private void PositionBuffKeywordPopup(RectTransform popupRect, Vector2 screenPosition)
+        {
+            if (popupRect == null)
+            {
+                return;
+            }
+
+            Vector2 targetPos = screenPosition + new Vector2(18f, -18f);
+            RectTransform parentRect = popupRect.parent as RectTransform;
+            if (parentRect == null)
+            {
+                popupRect.position = targetPos;
+                return;
+            }
+
+            Camera cam = _rootCanvas != null && _rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _rootCanvas.worldCamera
+                : null;
+
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, targetPos, cam, out Vector2 localPoint))
+            {
+                const float padding = 16f;
+                Vector2 halfParent = parentRect.rect.size * 0.5f;
+                Vector2 size = popupRect.rect.size;
+                Vector2 pivot = popupRect.pivot;
+
+                float minX = -halfParent.x + padding + size.x * pivot.x;
+                float maxX = halfParent.x - padding - size.x * (1f - pivot.x);
+                float minY = -halfParent.y + padding + size.y * pivot.y;
+                float maxY = halfParent.y - padding - size.y * (1f - pivot.y);
+
+                if (maxX >= minX)
+                {
+                    localPoint.x = Mathf.Clamp(localPoint.x, minX, maxX);
+                }
+
+                if (maxY >= minY)
+                {
+                    localPoint.y = Mathf.Clamp(localPoint.y, minY, maxY);
+                }
+
+                popupRect.anchoredPosition = localPoint;
+            }
+        }
+
+        private Button EnsureSkipBuffButton()
+        {
+            if (skipBuffButton != null)
+            {
+                return skipBuffButton;
+            }
+
+            if (_runtimeSkipBuffButton != null || panelBuffDraft == null)
+            {
+                return _runtimeSkipBuffButton;
+            }
+
+            var btnGo = new GameObject(
+                "Btn_SkipBuff_Runtime",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Button));
+            btnGo.transform.SetParent(panelBuffDraft.transform, false);
+
+            RectTransform rect = btnGo.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 36f);
+            rect.sizeDelta = new Vector2(240f, 52f);
+
+            Image bg = btnGo.GetComponent<Image>();
+            bg.color = new Color(0.180f, 0.235f, 0.333f, 0.94f);
+
+            Button btn = btnGo.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(OnSkipBuffClicked);
+
+            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(btnGo.transform, false);
+            RectTransform labelRect = labelGo.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(12f, 6f);
+            labelRect.offsetMax = new Vector2(-12f, -6f);
+
+            TextMeshProUGUI tmp = labelGo.GetComponent<TextMeshProUGUI>();
+            TMP_Text fontSource = buffDraftTitleText != null
+                ? buffDraftTitleText
+                : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null);
+            if (fontSource != null)
+            {
+                if (fontSource.font != null)
+                {
+                    tmp.font = fontSource.font;
+                }
+
+                if (fontSource.fontSharedMaterial != null)
+                {
+                    tmp.fontSharedMaterial = fontSource.fontSharedMaterial;
+                }
+            }
+
+            tmp.text = "> 拒绝 / 跳过";
+            tmp.fontSize = 22f;
+            tmp.color = new Color(0.886f, 0.910f, 0.941f, 1f);
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+
+            _runtimeSkipBuffButton = btn;
+            return _runtimeSkipBuffButton;
         }
 
         private void HandleSlotHovered(UnitSlotView slotView, Vector2 screenPosition)

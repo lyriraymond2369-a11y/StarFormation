@@ -54,7 +54,22 @@ namespace StarGrid.Core.Effects
         PierceCharge = 14,
 
         /// <summary>kw_pierce_fatigue（单次）：下次出手前临时降低破击率，本次出手结束后自动移除。</summary>
-        PierceFatigue = 15
+        PierceFatigue = 15,
+
+        /// <summary>kw_atk_up：提高攻击方攻击力固定值（如 【攻击提升-8】）。</summary>
+        AttackUp = 16,
+
+        /// <summary>kw_atk_down：降低攻击方攻击力固定值（如 【攻击降低-8】）。</summary>
+        AttackDown = 17,
+
+        /// <summary>kw_def_up：提高受击方防御力固定值（如 【防御提升-6】）。</summary>
+        DefenseUp = 18,
+
+        /// <summary>kw_def_down：降低受击方防御力固定值（如 【防御降低-6】）。</summary>
+        DefenseDown = 19,
+
+        /// <summary>kw_shield：为受击方提供可吸收等量伤害的护盾值（如 【护盾-400】）。</summary>
+        Shield = 20
     }
 
     /// <summary>
@@ -290,6 +305,21 @@ namespace StarGrid.Core.Effects
                 case KeywordDamageModifierKind.PierceFatigue:
                     context.AddPierceRateDownPercent(contribution, _displayName);
                     break;
+                case KeywordDamageModifierKind.AttackUp:
+                    context.AddAttackFlatBonus(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.AttackDown:
+                    context.AddAttackFlatReduction(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.DefenseUp:
+                    context.AddDefenseFlatBonus(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.DefenseDown:
+                    context.AddDefenseFlatReduction(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.Shield:
+                    context.AddShieldAmount(ToFlatInt(contribution), _displayName);
+                    break;
             }
         }
 
@@ -389,6 +419,36 @@ namespace StarGrid.Core.Effects
             return new KeywordDamageModifier(KeywordDamageModifierKind.PierceFatigue, unitInstanceId, percentPerStack, stacks, priority);
         }
 
+        /// <summary>创建单体「攻击提升」(kw_atk_up) 固定值修饰器。</summary>
+        public static KeywordDamageModifier AttackUp(string unitInstanceId, int flatAmountPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.AttackUp, unitInstanceId, flatAmountPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「攻击降低」(kw_atk_down) 固定值修饰器。</summary>
+        public static KeywordDamageModifier AttackDown(string unitInstanceId, int flatAmountPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.AttackDown, unitInstanceId, flatAmountPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「防御提升」(kw_def_up) 固定值修饰器。</summary>
+        public static KeywordDamageModifier DefenseUp(string unitInstanceId, int flatAmountPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DefenseUp, unitInstanceId, flatAmountPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「防御降低」(kw_def_down) 固定值修饰器。</summary>
+        public static KeywordDamageModifier DefenseDown(string unitInstanceId, int flatAmountPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.DefenseDown, unitInstanceId, flatAmountPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「护盾」(kw_shield) 吸收值修饰器（如 【护盾-400】 = 400 点护盾）。</summary>
+        public static KeywordDamageModifier Shield(string unitInstanceId, int shieldAmountPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.Shield, unitInstanceId, shieldAmountPerStack, stacks, priority);
+        }
+
         /// <summary>判断指定效果类型是否为单次出手效果（出手结束后自动移除）。</summary>
         public static bool IsOneShotKind(KeywordDamageModifierKind kind)
         {
@@ -479,6 +539,21 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.PierceFatigue:
                     kind = KeywordDamageModifierKind.PierceFatigue;
                     return true;
+                case KeywordEffectIds.AttackUp:
+                    kind = KeywordDamageModifierKind.AttackUp;
+                    return true;
+                case KeywordEffectIds.AttackDown:
+                    kind = KeywordDamageModifierKind.AttackDown;
+                    return true;
+                case KeywordEffectIds.DefenseUp:
+                    kind = KeywordDamageModifierKind.DefenseUp;
+                    return true;
+                case KeywordEffectIds.DefenseDown:
+                    kind = KeywordDamageModifierKind.DefenseDown;
+                    return true;
+                case KeywordEffectIds.Shield:
+                    kind = KeywordDamageModifierKind.Shield;
+                    return true;
                 default:
                     kind = default;
                     return false;
@@ -522,9 +597,34 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.PierceCharge;
                 case KeywordDamageModifierKind.PierceFatigue:
                     return KeywordEffectIds.PierceFatigue;
+                case KeywordDamageModifierKind.AttackUp:
+                    return KeywordEffectIds.AttackUp;
+                case KeywordDamageModifierKind.AttackDown:
+                    return KeywordEffectIds.AttackDown;
+                case KeywordDamageModifierKind.DefenseUp:
+                    return KeywordEffectIds.DefenseUp;
+                case KeywordDamageModifierKind.DefenseDown:
+                    return KeywordEffectIds.DefenseDown;
+                case KeywordDamageModifierKind.Shield:
+                    return KeywordEffectIds.Shield;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
+        }
+
+        private static int ToFlatInt(double value)
+        {
+            if (double.IsNaN(value) || value <= 0.0)
+            {
+                return 0;
+            }
+
+            if (value >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return Math.Max(0, (int)Math.Round(value, MidpointRounding.AwayFromZero));
         }
 
         private static bool IsOutgoingKind(KeywordDamageModifierKind kind)
@@ -532,7 +632,10 @@ namespace StarGrid.Core.Effects
             return kind != KeywordDamageModifierKind.DamageTakenUp
                 && kind != KeywordDamageModifierKind.DamageTakenDown
                 && kind != KeywordDamageModifierKind.BlockRateUp
-                && kind != KeywordDamageModifierKind.BlockRateDown;
+                && kind != KeywordDamageModifierKind.BlockRateDown
+                && kind != KeywordDamageModifierKind.DefenseUp
+                && kind != KeywordDamageModifierKind.DefenseDown
+                && kind != KeywordDamageModifierKind.Shield;
         }
 
         private static string ResolveDisplayName(string keywordId, KeywordDamageModifierKind kind, KeywordCatalog catalog)
@@ -576,6 +679,16 @@ namespace StarGrid.Core.Effects
                     return "破击蓄力";
                 case KeywordDamageModifierKind.PierceFatigue:
                     return "破击乏力";
+                case KeywordDamageModifierKind.AttackUp:
+                    return "攻击提升";
+                case KeywordDamageModifierKind.AttackDown:
+                    return "攻击降低";
+                case KeywordDamageModifierKind.DefenseUp:
+                    return "防御提升";
+                case KeywordDamageModifierKind.DefenseDown:
+                    return "防御降低";
+                case KeywordDamageModifierKind.Shield:
+                    return "护盾";
                 default:
                     return keywordId;
             }

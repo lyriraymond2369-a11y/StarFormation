@@ -326,9 +326,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(20, catalog.Count);
-            Assert.AreEqual(20, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
-            Assert.AreEqual(20, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(25, catalog.Count);
+            Assert.AreEqual(25, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(25, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
 
             foreach (string id in NewCombatEffectIds)
             {
@@ -357,7 +357,7 @@ namespace StarGrid.Tests.EditMode
                 StringAssert.Contains("大招上限", def.ShortDescription);
             }
 
-            // 4 核心乘区 + 12 新效果 + 4 职业被动 = 20 项，全部可被 【效果名】 令牌精确解析
+            // 4 核心乘区 + 12 新效果 + 5 属性与护盾效果 + 4 职业被动 = 25 项，全部可被 【效果名】 令牌精确解析
             var parser = new KeywordTextParser(catalog);
             foreach (KeywordDefinition def in catalog.All)
             {
@@ -467,10 +467,10 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void EffectDefinitions_ExposeAll16CombatEffects_WithOneShotFlagsAndNoPassives()
+        public void EffectDefinitions_ExposeAll21CombatEffects_WithOneShotFlagsAndNoPassives()
         {
             IReadOnlyDictionary<string, EffectDefinition> defs = EffectDefinition.CreateAllEffectDefinitions();
-            Assert.AreEqual(16, defs.Count);
+            Assert.AreEqual(21, defs.Count);
             Assert.AreEqual(4, EffectDefinition.CreateCoreDamageDefinitions().Count);
 
             foreach (string id in NewCombatEffectIds)

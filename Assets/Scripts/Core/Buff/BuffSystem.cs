@@ -482,6 +482,14 @@ namespace StarGrid.Core.Buff
         }
 
         /// <summary>
+        /// 拒绝/跳过当前尚未选择的 Buff 候选（仅清空 CurrentChoices，不修改已生效的永久 ActiveBuffs）。
+        /// </summary>
+        public void SkipCurrentChoices()
+        {
+            _currentChoices.Clear();
+        }
+
+        /// <summary>
         /// 计算指定槽位单位当前享有的所有永久 Buff 叠加加成（每次实时按列主序坐标重算，不缓存旧槽位）。
         /// 列主序约定：Col == 0 为前排（1/2/3），Col == 1 为中排（4/5/6），Col == 2 为后排（7/8/9）。
         /// AdjacentDefenseFlat 按 GridCoord 曼哈顿距离 == 1 统计相邻友军（斜角不计入）。

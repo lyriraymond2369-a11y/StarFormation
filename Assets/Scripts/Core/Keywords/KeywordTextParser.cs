@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// 文本词条解析后的单个片段（普通文本或已命中的 【效果名】 令牌）。
+    /// 文本词条解析后的单个片段（普通文本或已命中的 【效果名】 / 【效果名-数值】 令牌）。
     /// </summary>
     public sealed class KeywordTextToken
     {
         private readonly string _text;
         private readonly KeywordDefinition _keyword;
+        private readonly string _rawValueSuffix;
+        private readonly int? _numericValue;
 
         /// <summary>原始子串（拼接全部 Token.Text 可完整还原原文）。</summary>
         public string Text => _text;
@@ -20,10 +23,47 @@ namespace StarGrid.Core.Keywords
         /// <summary>当前片段是否为已收录词条。</summary>
         public bool IsKeyword => _keyword != null;
 
-        public KeywordTextToken(string text, KeywordDefinition keyword = null)
+        /// <summary>原始数值后缀字符串（如 "40"、"400"、"16%"；无后缀时为空串）。</summary>
+        public string RawValueSuffix => _rawValueSuffix;
+
+        /// <summary>解析出的整数数值（如 【受伤提升-40】 为 40，【护盾-400】 为 400；无整数后缀时为 null）。</summary>
+        public int? NumericValue => _numericValue;
+
+        /// <summary>当前令牌是否携带数值后缀（【效果名-数值】）。</summary>
+        public bool HasValueSuffix => !string.IsNullOrEmpty(_rawValueSuffix);
+
+        /// <summary>
+        /// 按令牌所带数值动态渲染的精确说明（如 【受伤提升-40】 -> "受到的伤害提升 40%"，【护盾-400】 -> "获得 400 点护盾"）。
+        /// 非词条片段返回空串；不带数值后缀的词条返回 ShortDescription。
+        /// </summary>
+        public string FormattedDescription
+        {
+            get
+            {
+                if (_keyword == null)
+                {
+                    return string.Empty;
+                }
+
+                if (HasValueSuffix)
+                {
+                    return _keyword.FormatDescription(_rawValueSuffix);
+                }
+
+                return _keyword.ShortDescription;
+            }
+        }
+
+        public KeywordTextToken(
+            string text,
+            KeywordDefinition keyword = null,
+            string rawValueSuffix = null,
+            int? numericValue = null)
         {
             _text = text ?? string.Empty;
             _keyword = keyword;
+            _rawValueSuffix = string.IsNullOrWhiteSpace(rawValueSuffix) ? string.Empty : rawValueSuffix.Trim();
+            _numericValue = numericValue;
         }
     }
 
@@ -132,7 +172,11 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = source.Substring(index + 1, innerLength);
-                    if (TryResolveKeyword(candidateName, out KeywordDefinition matched))
+                    if (TryResolveKeyword(
+                        candidateName,
+                        out KeywordDefinition matched,
+                        out string rawValueSuffix,
+                        out int? numericValue))
                     {
                         if (index > plainStart)
                         {
@@ -141,7 +185,9 @@ namespace StarGrid.Core.Keywords
 
                         tokens.Add(new KeywordTextToken(
                             source.Substring(index, closeIndex - index + 1),
-                            matched));
+                            matched,
+                            rawValueSuffix,
+                            numericValue));
 
                         if (directSeen.Add(matched.Id))
                         {
@@ -243,8 +289,126 @@ namespace StarGrid.Core.Keywords
             return ordered.Count == 0 ? Array.Empty<KeywordDefinition>() : Array.AsReadOnly(ordered.ToArray());
         }
 
-        private bool TryResolveKeyword(string candidateName, out KeywordDefinition definition)
+        /// <summary>
+        /// 按词条定义与整数数值动态渲染说明（如 【受伤提升-40】 -> "受到的伤害提升 40%"，【护盾-400】 -> "获得 400 点护盾"）。
+        /// </summary>
+        public string FormatDescription(KeywordDefinition definition, int value)
         {
+            if (definition == null)
+            {
+                return string.Empty;
+            }
+
+            return definition.FormatDescription(value);
+        }
+
+        /// <summary>
+        /// 按词条 Id 或中文显示名与整数数值动态渲染说明；未命中目录时返回空串。
+        /// </summary>
+        public string FormatDescription(string keywordIdOrDisplayName, int value)
+        {
+            if (string.IsNullOrWhiteSpace(keywordIdOrDisplayName))
+            {
+                return string.Empty;
+            }
+
+            if (_catalog.TryGetById(keywordIdOrDisplayName, out KeywordDefinition byId))
+            {
+                return byId.FormatDescription(value);
+            }
+
+            if (_catalog.TryGetByDisplayName(keywordIdOrDisplayName, out KeywordDefinition byName))
+            {
+                return byName.FormatDescription(value);
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// 直接渲染已解析令牌的说明文本。
+        /// </summary>
+        public string FormatTokenDescription(KeywordTextToken token)
+        {
+            return token != null ? token.FormattedDescription : string.Empty;
+        }
+
+        /// <summary>
+        /// 解析单个 【效果名-数值】 / 效果名-数值 令牌并输出对应动态说明（如 "【受伤提升-40】" -> "受到的伤害提升 40%"，"【护盾-400】" -> "获得 400 点护盾"）。
+        /// </summary>
+        public string FormatTokenDescription(string tokenText)
+        {
+            return TryFormatTokenDescription(tokenText, out string formatted, out _, out _, out _)
+                ? formatted
+                : string.Empty;
+        }
+
+        /// <summary>
+        /// 尝试解析单个令牌（支持带或不带 【】 括号）并输出动态渲染说明、词条定义、原始数值后缀与整数值。
+        /// </summary>
+        public bool TryFormatTokenDescription(
+            string tokenText,
+            out string formattedDescription,
+            out KeywordDefinition definition,
+            out string rawValueSuffix,
+            out int? numericValue)
+        {
+            if (!TryParseSingleToken(tokenText, out KeywordTextToken token) || !token.IsKeyword)
+            {
+                formattedDescription = string.Empty;
+                definition = null;
+                rawValueSuffix = string.Empty;
+                numericValue = null;
+                return false;
+            }
+
+            formattedDescription = token.FormattedDescription;
+            definition = token.Keyword;
+            rawValueSuffix = token.RawValueSuffix;
+            numericValue = token.NumericValue;
+            return true;
+        }
+
+        /// <summary>
+        /// 尝试将单个令牌字符串（如 "【受伤提升-40】" 或 "受伤提升-40"）解析为 KeywordTextToken。
+        /// </summary>
+        public bool TryParseSingleToken(string tokenText, out KeywordTextToken token)
+        {
+            if (string.IsNullOrWhiteSpace(tokenText))
+            {
+                token = null;
+                return false;
+            }
+
+            string trimmed = tokenText.Trim();
+            string inner = trimmed;
+            if (trimmed.Length >= 2
+                && trimmed[0] == TokenOpenBracket
+                && trimmed[trimmed.Length - 1] == TokenCloseBracket)
+            {
+                inner = trimmed.Substring(1, trimmed.Length - 2);
+            }
+
+            if (TryResolveKeyword(inner, out KeywordDefinition def, out string rawSuffix, out int? numericValue))
+            {
+                string canonicalText = $"{TokenOpenBracket}{inner}{TokenCloseBracket}";
+                token = new KeywordTextToken(canonicalText, def, rawSuffix, numericValue);
+                return true;
+            }
+
+            token = null;
+            return false;
+        }
+
+        private bool TryResolveKeyword(
+            string candidateName,
+            out KeywordDefinition definition,
+            out string rawValueSuffix,
+            out int? numericValue)
+        {
+            rawValueSuffix = string.Empty;
+            numericValue = null;
+
             if (string.IsNullOrWhiteSpace(candidateName))
             {
                 definition = null;
@@ -256,7 +420,7 @@ namespace StarGrid.Core.Keywords
                 return true;
             }
 
-            // 支持形如 【暴击蓄力-100】 的带数值后缀令牌解析
+            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 的带数值后缀令牌解析
             int dashIndex = candidateName.IndexOf('-');
             if (dashIndex > 0 && dashIndex < candidateName.Length - 1)
             {
@@ -266,6 +430,20 @@ namespace StarGrid.Core.Keywords
                     && !string.IsNullOrEmpty(suffix)
                     && _catalog.TryGetByDisplayName(baseName, out definition))
                 {
+                    rawValueSuffix = suffix;
+                    if (int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                    {
+                        numericValue = parsed;
+                    }
+                    else if (suffix.EndsWith("%", StringComparison.Ordinal))
+                    {
+                        string numPart = suffix.Substring(0, suffix.Length - 1).Trim();
+                        if (int.TryParse(numPart, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pctParsed))
+                        {
+                            numericValue = pctParsed;
+                        }
+                    }
+
                     return true;
                 }
             }
@@ -306,7 +484,7 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = description.Substring(index + 1, innerLength);
-                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded)
+                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded, out _, out _)
                         && visited.Add(embedded.Id))
                     {
                         ordered.Add(embedded);

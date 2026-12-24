@@ -135,6 +135,7 @@ namespace StarGrid.UI
                 mainBattleView.DeploySlotDraggedOutToRoster += HandleDeploySlotDraggedOutToRoster;
                 mainBattleView.BuffChoiceSelected += HandleBuffChoiceSelected;
                 mainBattleView.BuffDraftCloseRequested += HandleBuffDraftCloseRequested;
+                mainBattleView.SkipBuffRequested += HandleSkipBuffRequested;
                 mainBattleView.ResultPrimaryActionRequested += HandleResultPrimaryActionRequested;
                 mainBattleView.ResultReturnMainRequested += HandleResultReturnMainRequested;
                 mainBattleView.SkipBattleRequested += HandleSkipBattleRequested;
@@ -211,6 +212,7 @@ namespace StarGrid.UI
                 mainBattleView.DeploySlotDraggedOutToRoster -= HandleDeploySlotDraggedOutToRoster;
                 mainBattleView.BuffChoiceSelected -= HandleBuffChoiceSelected;
                 mainBattleView.BuffDraftCloseRequested -= HandleBuffDraftCloseRequested;
+                mainBattleView.SkipBuffRequested -= HandleSkipBuffRequested;
                 mainBattleView.ResultPrimaryActionRequested -= HandleResultPrimaryActionRequested;
                 mainBattleView.ResultReturnMainRequested -= HandleResultReturnMainRequested;
                 mainBattleView.SkipBattleRequested -= HandleSkipBattleRequested;
@@ -785,11 +787,32 @@ namespace StarGrid.UI
             _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
         }
 
-        private void HandleBuffDraftCloseRequested()
+        /// <summary>
+        /// 拒绝/跳过本轮 Buff 选择并正常进入下一阶段（供按钮回调或外部直接调用）。
+        /// </summary>
+        public void OnSkipBuffClicked()
         {
-            mainBattleView.HideBuffDraftModal();
+            HandleSkipBuffRequested();
+        }
+
+        private void HandleSkipBuffRequested()
+        {
+            if (_stageManager == null || _isBattlePlaying)
+            {
+                return;
+            }
+
+            _buffSystem?.SkipCurrentChoices();
+            mainBattleView?.HideBuffDraftModal();
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs);
+
             TryRecruitNewRosterUnit(_stageManager.CurrentStageIndex);
             _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+        }
+
+        private void HandleBuffDraftCloseRequested()
+        {
+            HandleSkipBuffRequested();
         }
 
         private void HandleResultPrimaryActionRequested()
@@ -911,7 +934,7 @@ namespace StarGrid.UI
 
         private void HandleSlotHoverExited(UnitSlotView slotView)
         {
-            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.RequestHideUnitHoverTooltip();
         }
 
         private BattleResult SimulateCurrentStageBattle()

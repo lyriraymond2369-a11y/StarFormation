@@ -44,22 +44,19 @@ namespace StarGrid.UI
             Ultimate = 2
         }
 
-        private sealed class SkillSlotHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+        private sealed class SkillSlotHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
             private SkillSlotKind _kind;
             private Action<SkillSlotKind, Vector2> _onEnter;
-            private Action<SkillSlotKind, Vector2> _onMove;
             private Action<SkillSlotKind> _onExit;
 
             public void Bind(
                 SkillSlotKind kind,
                 Action<SkillSlotKind, Vector2> onEnter,
-                Action<SkillSlotKind, Vector2> onMove,
                 Action<SkillSlotKind> onExit)
             {
                 _kind = kind;
                 _onEnter = onEnter;
-                _onMove = onMove;
                 _onExit = onExit;
             }
 
@@ -67,14 +64,6 @@ namespace StarGrid.UI
             {
                 Vector2 position = eventData != null ? eventData.position : Vector2.zero;
                 _onEnter?.Invoke(_kind, position);
-            }
-
-            public void OnPointerMove(PointerEventData eventData)
-            {
-                if (eventData != null)
-                {
-                    _onMove?.Invoke(_kind, eventData.position);
-                }
             }
 
             public void OnPointerExit(PointerEventData eventData)
@@ -524,17 +513,9 @@ namespace StarGrid.UI
             ShowSkillSlotTooltip(kind, screenPosition);
         }
 
-        private void HandleSkillSlotPointerMove(SkillSlotKind kind, Vector2 screenPosition)
-        {
-            if (hoverTooltipView != null && hoverTooltipView.IsVisible)
-            {
-                hoverTooltipView.UpdatePosition(screenPosition);
-            }
-        }
-
         private void HandleSkillSlotPointerExit(SkillSlotKind kind)
         {
-            HideSkillSlotTooltip();
+            hoverTooltipView?.RequestHideFromTrigger();
         }
 
         private void BindSkillHoverSlot(RectTransform slotRect, TMP_Text fallbackLabel, SkillSlotKind kind)
@@ -556,7 +537,7 @@ namespace StarGrid.UI
                 relay = targetRect.gameObject.AddComponent<SkillSlotHoverRelay>();
             }
 
-            relay.Bind(kind, HandleSkillSlotPointerEnter, HandleSkillSlotPointerMove, HandleSkillSlotPointerExit);
+            relay.Bind(kind, HandleSkillSlotPointerEnter, HandleSkillSlotPointerExit);
         }
 
         private static void EnsureRaycastableSlot(RectTransform slotRect, TMP_Text fallbackLabel)

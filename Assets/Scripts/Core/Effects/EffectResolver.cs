@@ -286,7 +286,10 @@ namespace StarGrid.Core.Effects
             double incomingMult = context.NetIncomingMultiplier;
             double netMult = context.NetTotalMultiplier;
 
-            int finalDamage = ComputeFinalDamage(safeBase, netMult);
+            int effectiveBase = context.EffectiveBaseDamage;
+            int preShieldDamage = ComputeFinalDamage(effectiveBase, netMult);
+            int shieldAbsorbed = Math.Min(preShieldDamage, context.ShieldAmount);
+            int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
             return new DamageResolutionResult(
                 baseDamage: safeBase,
@@ -307,7 +310,14 @@ namespace StarGrid.Core.Effects
                 blockRateBonusPercent: context.BlockRateBonusPercent,
                 blockRateReductionPercent: context.BlockRateReductionPercent,
                 pierceRateBonusPercent: context.PierceRateBonusPercent,
-                pierceRateReductionPercent: context.PierceRateReductionPercent);
+                pierceRateReductionPercent: context.PierceRateReductionPercent,
+                effectiveBaseDamage: effectiveBase,
+                attackFlatBonus: context.AttackFlatBonus,
+                attackFlatReduction: context.AttackFlatReduction,
+                defenseFlatBonus: context.DefenseFlatBonus,
+                defenseFlatReduction: context.DefenseFlatReduction,
+                shieldAmount: context.ShieldAmount,
+                shieldAbsorbed: shieldAbsorbed);
         }
 
         /// <summary>
@@ -427,7 +437,9 @@ namespace StarGrid.Core.Effects
                 DamageModifierContext.MinMultiplier,
                 modifierResult.NetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
 
-            int finalDamage = ComputeFinalDamage(modifierResult.BaseDamage, totalMultiplier);
+            int preShieldDamage = ComputeFinalDamage(modifierResult.EffectiveBaseDamage, totalMultiplier);
+            int shieldAbsorbed = Math.Min(preShieldDamage, modifierResult.ShieldAmount);
+            int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
             var tags = new List<string>(modifierResult.AppliedTags.Count + 3);
             for (int i = 0; i < modifierResult.AppliedTags.Count; i++)
@@ -473,7 +485,14 @@ namespace StarGrid.Core.Effects
                 blockRateBonusPercent: modifierResult.BlockRateBonusPercent,
                 blockRateReductionPercent: modifierResult.BlockRateReductionPercent,
                 pierceRateBonusPercent: modifierResult.PierceRateBonusPercent,
-                pierceRateReductionPercent: modifierResult.PierceRateReductionPercent);
+                pierceRateReductionPercent: modifierResult.PierceRateReductionPercent,
+                effectiveBaseDamage: modifierResult.EffectiveBaseDamage,
+                attackFlatBonus: modifierResult.AttackFlatBonus,
+                attackFlatReduction: modifierResult.AttackFlatReduction,
+                defenseFlatBonus: modifierResult.DefenseFlatBonus,
+                defenseFlatReduction: modifierResult.DefenseFlatReduction,
+                shieldAmount: modifierResult.ShieldAmount,
+                shieldAbsorbed: shieldAbsorbed);
         }
 
         /// <summary>
