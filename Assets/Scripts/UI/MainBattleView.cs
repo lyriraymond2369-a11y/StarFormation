@@ -106,6 +106,14 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text restartButtonLabel;
         [SerializeField] private Button resultReturnMainButton;
 
+        [Header("T19 Combat Feedback (Optional)")]
+        [SerializeField] private RectTransform boardShakeTargetRect;
+        [SerializeField] private RectTransform floatingTextLayerRoot;
+        [SerializeField] private bool combatFeedbackEnabled = true;
+        [SerializeField, Range(0f, 20f)] private float boardShakeAmplitude = 8f;
+        [SerializeField, Range(0.05f, 0.40f)] private float boardShakeDuration = 0.18f;
+        [SerializeField, Range(4, 64)] private int floatingTextPoolCapacity = 32;
+
         private enum DeployDragSourceKind
         {
             None = 0,
@@ -239,9 +247,25 @@ namespace StarGrid.UI
         private StageRulesLinkHoverRelay _stageRulesLinkRelay;
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
+        private readonly UiMicroShake _boardMicroShake = new UiMicroShake();
+        private FloatingCombatTextPool _sharedFloatingTextPool;
+        private RectTransform _runtimeFloatingTextLayerRoot;
+        private float _feedbackSpeedMultiplier = 1f;
 
         /// <summary>主战斗界面的悬停提示浮窗引用（供外部只读复用）。</summary>
         public UnitHoverTooltipView HoverTooltipView => hoverTooltipView;
+
+        /// <summary>T19 战斗打击感反馈总开关状态（只读）。</summary>
+        public bool IsCombatFeedbackEnabled => combatFeedbackEnabled;
+
+        /// <summary>当前棋盘容器是否处于微震状态（只读）。</summary>
+        public bool IsBoardShaking => _boardMicroShake.IsActive;
+
+        /// <summary>共享飘字池当前活跃飘字数量（只读）。</summary>
+        public int ActiveFloatingTextCount => _sharedFloatingTextPool != null ? _sharedFloatingTextPool.ActiveCount : 0;
+
+        /// <summary>共享飘字池累计分配节点总数（用于对象池复用验证）。</summary>
+        public int PooledFloatingTextCount => _sharedFloatingTextPool != null ? _sharedFloatingTextPool.TotalAllocatedCount : 0;
 
         /// <summary>当前关卡规则弹窗正文的富文本内容（只读）。</summary>
         public string DisplayedStageRulesBody => stageRulesBodyText != null ? stageRulesBodyText.text : string.Empty;
@@ -281,14 +305,42 @@ namespace StarGrid.UI
             InitializeIfNeeded();
         }
 
+        private void Update()
+        {
+            StepCombatFeedback(Time.deltaTime);
+        }
+
+        private void OnDisable()
+        {
+            ResetAllCombatFeedback();
+        }
+
         private void OnDestroy()
         {
+            ResetAllCombatFeedback();
             CancelActiveDeployDrag();
             UnbindButtonListeners();
             UnbindRosterCardListeners();
             UnbindSlotListeners(_playerSlotByIndex.Values);
             UnbindSlotListeners(_enemySlotByIndex.Values);
             UnbindSlotListeners(_deploySlotByIndex.Values);
+
+            _sharedFloatingTextPool?.Dispose();
+            _sharedFloatingTextPool = null;
+
+            if (_runtimeFloatingTextLayerRoot != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeFloatingTextLayerRoot.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeFloatingTextLayerRoot.gameObject);
+                }
+
+                _runtimeFloatingTextLayerRoot = null;
+            }
 
             if (_runtimeDragGhostRoot != null)
             {
@@ -352,6 +404,8 @@ namespace StarGrid.UI
             ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
             ResolveAndConfigureRosterCards();
+            EnsureSharedFloatingTextPool();
+            AttachFeedbackStateToMainSlots();
 
             BindButtonListeners();
             HideDeployDragGhost();
@@ -558,6 +612,114 @@ namespace StarGrid.UI
             {
                 slot.SetActingHighlight(false);
                 slot.SetTargetHighlight(false);
+            }
+        }
+
+        /// <summary>
+        /// 统一开启或关闭棋盘与全部 18 格的 T19 战斗打击感反馈（关闭时立即干净复位）。
+        /// </summary>
+        public void SetFeedbackEnabled(bool enabled)
+        {
+            combatFeedbackEnabled = enabled;
+
+            foreach (UnitSlotView slot in _playerSlotByIndex.Values)
+            {
+                slot?.SetFeedbackEnabled(enabled);
+            }
+
+            foreach (UnitSlotView slot in _enemySlotByIndex.Values)
+            {
+                slot?.SetFeedbackEnabled(enabled);
+            }
+
+            foreach (UnitSlotView slot in _deploySlotByIndex.Values)
+            {
+                slot?.SetFeedbackEnabled(enabled);
+            }
+
+            if (!enabled)
+            {
+                ResetAllCombatFeedback();
+            }
+        }
+
+        /// <summary>
+        /// 同步当前战斗演出倍速（1 / 2 / 4）至棋盘震动、共享飘字池及全部 18 个主战斗槽位。
+        /// </summary>
+        public void SetFeedbackSpeedMultiplier(float speedMultiplier)
+        {
+            _feedbackSpeedMultiplier = Mathf.Max(1f, speedMultiplier);
+
+            foreach (UnitSlotView slot in _playerSlotByIndex.Values)
+            {
+                slot?.SetFeedbackSpeedMultiplier(_feedbackSpeedMultiplier);
+            }
+
+            foreach (UnitSlotView slot in _enemySlotByIndex.Values)
+            {
+                slot?.SetFeedbackSpeedMultiplier(_feedbackSpeedMultiplier);
+            }
+        }
+
+        /// <summary>
+        /// 触发暴击 / 破击 / 大招 / Boss 阶段切换时的轻微棋盘容器震动（基于基准 anchoredPosition 绝对偏移复位）。
+        /// </summary>
+        public void PlayBoardShake(float amplitudeOverride = -1f, float durationOverride = -1f)
+        {
+            if (!combatFeedbackEnabled)
+            {
+                return;
+            }
+
+            if (boardShakeTargetRect != null)
+            {
+                _boardMicroShake.SetTarget(boardShakeTargetRect);
+            }
+            else
+            {
+                _boardMicroShake.SetTargets(
+                    playerGridRoot as RectTransform,
+                    enemyGridRoot as RectTransform);
+            }
+
+            float amplitude = amplitudeOverride > 0f ? amplitudeOverride : boardShakeAmplitude;
+            float duration = durationOverride > 0f ? durationOverride : boardShakeDuration;
+            _boardMicroShake.Trigger(amplitude, duration);
+        }
+
+        /// <summary>
+        /// 推进棋盘微震与共享飘字对象池动画（由 Update 驱动，亦供 EditMode 单测确定性步进）。
+        /// </summary>
+        public void StepCombatFeedback(float deltaTime)
+        {
+            float safeDt = Mathf.Max(0f, deltaTime);
+            float speed = Mathf.Max(1f, _feedbackSpeedMultiplier);
+
+            if (_boardMicroShake.IsActive)
+            {
+                _boardMicroShake.Tick(safeDt, speed);
+            }
+
+            _sharedFloatingTextPool?.Tick(safeDt, speed);
+        }
+
+        /// <summary>
+        /// 统一复位棋盘微震、回收隐藏全部共享飘字，并复位 18 个主槽位的闪白、微震与掉血残影条。
+        /// 用于 Skip、战斗结束、开局重置、切关与页面失活。
+        /// </summary>
+        public void ResetAllCombatFeedback()
+        {
+            _boardMicroShake.ResetImmediate();
+            _sharedFloatingTextPool?.ClearAll();
+
+            foreach (UnitSlotView slot in _playerSlotByIndex.Values)
+            {
+                slot?.ResetCombatFeedback();
+            }
+
+            foreach (UnitSlotView slot in _enemySlotByIndex.Values)
+            {
+                slot?.ResetCombatFeedback();
             }
         }
 
@@ -2395,6 +2557,144 @@ namespace StarGrid.UI
             {
                 BuffChoiceSelected?.Invoke(_buffChoiceIds[index]);
             }
+        }
+
+        private void EnsureSharedFloatingTextPool()
+        {
+            RectTransform container = ResolveOrCreateFloatingTextLayerRoot();
+            if (container == null)
+            {
+                return;
+            }
+
+            TMP_Text fontTemplate = ResolveFloatingTextFontTemplate();
+            if (_sharedFloatingTextPool == null)
+            {
+                _sharedFloatingTextPool = new FloatingCombatTextPool(
+                    container,
+                    fontTemplate,
+                    Mathf.Max(4, floatingTextPoolCapacity));
+            }
+            else
+            {
+                _sharedFloatingTextPool.SetContainer(container, fontTemplate);
+            }
+        }
+
+        private void AttachFeedbackStateToMainSlots()
+        {
+            foreach (UnitSlotView slot in _playerSlotByIndex.Values)
+            {
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                slot.AttachSharedFloatingTextPool(_sharedFloatingTextPool);
+                slot.SetFeedbackEnabled(combatFeedbackEnabled);
+                slot.SetFeedbackSpeedMultiplier(_feedbackSpeedMultiplier);
+            }
+
+            foreach (UnitSlotView slot in _enemySlotByIndex.Values)
+            {
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                slot.AttachSharedFloatingTextPool(_sharedFloatingTextPool);
+                slot.SetFeedbackEnabled(combatFeedbackEnabled);
+                slot.SetFeedbackSpeedMultiplier(_feedbackSpeedMultiplier);
+            }
+        }
+
+        private RectTransform ResolveOrCreateFloatingTextLayerRoot()
+        {
+            if (floatingTextLayerRoot != null)
+            {
+                return floatingTextLayerRoot;
+            }
+
+            if (_runtimeFloatingTextLayerRoot != null)
+            {
+                return _runtimeFloatingTextLayerRoot;
+            }
+
+            Transform parent = null;
+            int siblingIndex = -1;
+
+            if (playerGridRoot != null && enemyGridRoot != null && playerGridRoot.parent == enemyGridRoot.parent && playerGridRoot.parent != null)
+            {
+                parent = playerGridRoot.parent;
+                siblingIndex = Mathf.Max(playerGridRoot.GetSiblingIndex(), enemyGridRoot.GetSiblingIndex()) + 1;
+            }
+            else if (playerGridRoot != null && playerGridRoot.parent != null)
+            {
+                parent = playerGridRoot.parent;
+                siblingIndex = playerGridRoot.GetSiblingIndex() + 1;
+            }
+            else if (enemyGridRoot != null && enemyGridRoot.parent != null)
+            {
+                parent = enemyGridRoot.parent;
+                siblingIndex = enemyGridRoot.GetSiblingIndex() + 1;
+            }
+            else if (transform is RectTransform)
+            {
+                parent = transform;
+            }
+
+            if (parent == null)
+            {
+                return null;
+            }
+
+            var layerGo = new GameObject("FloatingCombatTextLayer_Runtime", typeof(RectTransform));
+            layerGo.transform.SetParent(parent, false);
+            if (siblingIndex >= 0 && siblingIndex < parent.childCount)
+            {
+                layerGo.transform.SetSiblingIndex(siblingIndex);
+            }
+
+            RectTransform rect = layerGo.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+
+            _runtimeFloatingTextLayerRoot = rect;
+            return _runtimeFloatingTextLayerRoot;
+        }
+
+        private TMP_Text ResolveFloatingTextFontTemplate()
+        {
+            foreach (UnitSlotView slot in _playerSlotByIndex.Values)
+            {
+                if (slot != null && slot.FloatingFeedbackTemplate != null)
+                {
+                    return slot.FloatingFeedbackTemplate;
+                }
+            }
+
+            foreach (UnitSlotView slot in _enemySlotByIndex.Values)
+            {
+                if (slot != null && slot.FloatingFeedbackTemplate != null)
+                {
+                    return slot.FloatingFeedbackTemplate;
+                }
+            }
+
+            if (battleToastText != null)
+            {
+                return battleToastText;
+            }
+
+            if (headerStatusText != null)
+            {
+                return headerStatusText;
+            }
+
+            return playerSpeedText;
         }
 
         private static string FormatBossPhase(BossPhase phase)

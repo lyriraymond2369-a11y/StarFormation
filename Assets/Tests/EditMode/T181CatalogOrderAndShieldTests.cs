@@ -267,7 +267,13 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(30, player.CurrentShield);
             Assert.AreEqual(30, player.MaxShield);
 
-            var pipeline = new BattlePipeline();
+            var pipeline = new BattlePipeline(
+                config: null,
+                targetSelector: null,
+                damageCalculator: null,
+                buffHook: null,
+                effectResolver: null,
+                randomSource: new NoProcRandomSource());
             pipeline.Initialize(new ICharacterBase[] { player }, new ICharacterBase[] { enemy });
             Assert.IsTrue(pipeline.StepRound());
 
@@ -358,6 +364,18 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
         // 辅助
         // ==================================================================
+
+        /// <summary>
+        /// 永不触发暴击/格挡/破击判定的确定性随机源：固定返回上界，
+        /// 避免默认 Guid 种子在护盾数值用例中随机触发格挡导致伤害断言抖动。
+        /// </summary>
+        private sealed class NoProcRandomSource : IRandomSource
+        {
+            public int NextInclusive(int min, int max)
+            {
+                return max;
+            }
+        }
 
         private static CharacterBase CreateUnit(
             string instanceId,

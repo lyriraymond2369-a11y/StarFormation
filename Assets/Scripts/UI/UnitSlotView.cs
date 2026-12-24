@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using StarGrid.Core;
 using StarGrid.Core.Character;
 using TMPro;
@@ -10,7 +9,7 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// 飘字分类（普通伤害 / 0 伤格挡 / 治疗 / Buff 短标签 / Boss 阶段与过载）。
+    /// 飘字分类（普通伤害 / 0 伤格挡 / 治疗 / Buff 短标签 / Boss 阶段与过载 / 暴击 / 格挡 / 破击 / 护盾吸收）。
     /// </summary>
     public enum FloatingFeedbackKind
     {
@@ -18,7 +17,11 @@ namespace StarGrid.UI
         ZeroDamage = 1,
         Heal = 2,
         BuffTag = 3,
-        BossPhaseOrOverload = 4
+        BossPhaseOrOverload = 4,
+        CritDamage = 5,
+        BlockDamage = 6,
+        PierceDamage = 7,
+        ShieldAbsorb = 8
     }
 
     /// <summary>
@@ -44,7 +47,10 @@ namespace StarGrid.UI
         [SerializeField] private Image borderImage;
         [SerializeField] private Image portraitImage;
         [SerializeField] private Image hpBarBackgroundImage;
+        [SerializeField] private Image hpDelayFillImage;
         [SerializeField] private Image hpFillImage;
+        [SerializeField] private Image hitFlashOverlayImage;
+        [SerializeField] private RectTransform shakeTargetRect;
         [SerializeField] private GameObject shieldBarRoot;
         [SerializeField] private Image shieldBarBackgroundImage;
         [SerializeField] private Image shieldFillImage;
@@ -79,10 +85,28 @@ namespace StarGrid.UI
 
         [Header("Floating Feedback Palette")]
         [SerializeField] private Color floatingDamageColor = new Color(0.973f, 0.443f, 0.443f, 1.0f); // #F87171
+        [SerializeField] private Color floatingCritColor = new Color(1.0f, 0.690f, 0.125f, 1.0f); // #FFB020 金橙暴击
+        [SerializeField] private Color floatingBlockColor = new Color(0.220f, 0.741f, 0.973f, 1.0f); // #38BDF8 青蓝格挡
+        [SerializeField] private Color floatingPierceColor = new Color(0.910f, 0.475f, 0.976f, 1.0f); // #E879F9 品红破击
+        [SerializeField] private Color floatingShieldAbsorbColor = new Color(0.404f, 0.910f, 0.976f, 1.0f); // #67E8F9 护盾吸收
         [SerializeField] private Color floatingZeroDamageColor = new Color(0.886f, 0.910f, 0.941f, 1.0f); // #E2E8F0
         [SerializeField] private Color floatingHealColor = new Color(0.204f, 0.827f, 0.600f, 1.0f); // #34D399
         [SerializeField] private Color floatingBuffTagColor = new Color(0.984f, 0.749f, 0.141f, 1.0f); // #FBBF24
         [SerializeField] private Color floatingOverloadColor = new Color(0.753f, 0.518f, 0.988f, 1.0f); // #C084FC
+
+        [Header("T19 Combat Feedback Settings")]
+        [SerializeField] private bool feedbackEnabled = true;
+        [SerializeField] private Color hpDelayFillColor = new Color(1.0f, 0.953f, 0.769f, 0.90f); // #FFF3C4 柔和浅黄白残影
+        [SerializeField, Min(0f)] private float hpDelayHoldDuration = 0.15f;
+        [SerializeField, Min(0.1f)] private float hpDelayCatchUpSpeed = 1.5f;
+        [SerializeField, Range(0.05f, 0.25f)] private float hitFlashDuration = 0.10f;
+        [SerializeField, Range(0f, 1f)] private float hitFlashOverlayAlpha = 0.55f;
+        [SerializeField, Range(0f, 20f)] private float hitShakeAmplitude = 6f;
+        [SerializeField, Range(0f, 20f)] private float heavyHitShakeAmplitude = 8f;
+        [SerializeField, Range(0.04f, 0.30f)] private float hitShakeDuration = 0.12f;
+        [SerializeField, Min(0.15f)] private float floatingTextDuration = 0.78f;
+        [SerializeField, Min(12f)] private float floatingTextRiseDistance = 46f;
+        [SerializeField, Range(1.0f, 1.8f)] private float floatingCritScale = 1.32f;
 
         private ICharacterBase _boundUnit;
         private string _displayTitleOverride;
@@ -104,8 +128,20 @@ namespace StarGrid.UI
         private float _displayShieldRatio;
         private int _displaySpeed;
         private GameObject _runtimeShieldBarRoot;
-        private Coroutine _hitFlashRoutine;
-        private Coroutine _floatingTextRoutine;
+        private GameObject _runtimeHpDelayFillObject;
+        private GameObject _runtimeHitFlashOverlayObject;
+        private float _feedbackSpeedMultiplier = 1f;
+        private float _hpDelayRatio;
+        private float _hpDelayHoldTimer;
+        private bool _hpDelayAnimating;
+        private bool _hasInitializedHpDelay;
+        private bool _isHitFlashing;
+        private float _hitFlashRemaining;
+        private Color _backgroundBaselineColor;
+        private bool _hasBackgroundBaselineColor;
+        private readonly UiMicroShake _microShake = new UiMicroShake();
+        private FloatingCombatTextPool _sharedFloatingTextPool;
+        private FloatingCombatTextPool _localFloatingTextPool;
 
         public TeamSide TeamSide => teamSide;
         public int SlotIndex => slotIndex;
@@ -119,9 +155,19 @@ namespace StarGrid.UI
         public int DisplayShield => _displayShield;
         public int DisplayMaxShield => _displayMaxShield;
         public float DisplayHpRatio => _displayHpRatio;
+        public float DisplayHpDelayRatio => _hpDelayRatio;
         public float DisplayShieldRatio => _displayShieldRatio;
         public bool IsShieldBarVisible => ResolveShieldBarRoot() != null && ResolveShieldBarRoot().activeSelf;
         public bool DisplayAlive => _displayAlive;
+        public bool IsFeedbackEnabled => feedbackEnabled;
+        public bool IsHpDelayAnimating => _hpDelayAnimating;
+        public bool IsHitFlashing => _isHitFlashing;
+        public bool IsMicroShaking => _microShake.IsActive;
+        public int LocalActiveFloatingTextCount => _localFloatingTextPool != null ? _localFloatingTextPool.ActiveCount : 0;
+        public Image ResolvedHpDelayFillImage => hpDelayFillImage;
+        public TMP_Text FloatingFeedbackTemplate => floatingFeedbackText != null
+            ? floatingFeedbackText
+            : (roleLabelText != null ? roleLabelText : hpText);
 
         public event Action<UnitSlotView> Clicked;
         public event Action<UnitSlotView, Vector2> Hovered;
@@ -145,11 +191,24 @@ namespace StarGrid.UI
                 floatingFeedbackText.gameObject.SetActive(false);
             }
 
+            if (hitFlashOverlayImage != null)
+            {
+                hitFlashOverlayImage.raycastTarget = false;
+                hitFlashOverlayImage.gameObject.SetActive(false);
+            }
+
             RefreshSlotNumberLabel();
+        }
+
+        private void Update()
+        {
+            StepFeedback(Time.deltaTime);
         }
 
         private void OnDisable()
         {
+            ResetCombatFeedback();
+
             if (_isDragging)
             {
                 _isDragging = false;
@@ -173,19 +232,13 @@ namespace StarGrid.UI
 
             UnbindUnit();
 
-            if (_runtimeShieldBarRoot != null)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(_runtimeShieldBarRoot);
-                }
-                else
-                {
-                    DestroyImmediate(_runtimeShieldBarRoot);
-                }
+            _localFloatingTextPool?.Dispose();
+            _localFloatingTextPool = null;
+            _sharedFloatingTextPool = null;
 
-                _runtimeShieldBarRoot = null;
-            }
+            DestroyRuntimeObject(ref _runtimeShieldBarRoot);
+            DestroyRuntimeObject(ref _runtimeHpDelayFillObject);
+            DestroyRuntimeObject(ref _runtimeHitFlashOverlayObject);
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -281,6 +334,117 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 开启或关闭 T19 战斗打击感表现反馈（掉血残影、受击闪白、微震与飘字动画）。
+        /// 关闭时立即干净复位所有进行中的表现态。
+        /// </summary>
+        public void SetFeedbackEnabled(bool enabled)
+        {
+            feedbackEnabled = enabled;
+            if (!enabled)
+            {
+                ResetCombatFeedback();
+            }
+        }
+
+        /// <summary>
+        /// 同步当前战斗回放倍速（1 / 2 / 4），驱动残影追赶、闪白、微震与飘字同步加速。
+        /// </summary>
+        public void SetFeedbackSpeedMultiplier(float speedMultiplier)
+        {
+            _feedbackSpeedMultiplier = Mathf.Max(1f, speedMultiplier);
+        }
+
+        /// <summary>
+        /// 注入由 MainBattleView 统一管理的顶层飘字对象池（未注入时槽位自动回退使用本地对象池）。
+        /// </summary>
+        public void AttachSharedFloatingTextPool(FloatingCombatTextPool sharedPool)
+        {
+            _sharedFloatingTextPool = sharedPool;
+        }
+
+        /// <summary>
+        /// 推进一帧本槽位的表现反馈（掉血残影条追赶、受击闪白还原、局部微震复位及本地飘字池）。
+        /// 由 Update(Time.deltaTime) 驱动，也支持 EditMode 单元测试确定性步进。
+        /// </summary>
+        public void StepFeedback(float deltaTime)
+        {
+            float safeDt = Mathf.Max(0f, deltaTime);
+            float speed = Mathf.Max(1f, _feedbackSpeedMultiplier);
+
+            if (_isHitFlashing)
+            {
+                _hitFlashRemaining -= safeDt * speed;
+                if (_hitFlashRemaining <= 0f)
+                {
+                    CancelHitFlash(applyBaseline: true);
+                }
+            }
+
+            if (_microShake.IsActive)
+            {
+                _microShake.Tick(safeDt, speed);
+            }
+
+            if (_hpDelayAnimating)
+            {
+                float remainingDt = safeDt * speed;
+                if (_hpDelayHoldTimer > 0f)
+                {
+                    if (remainingDt <= _hpDelayHoldTimer)
+                    {
+                        _hpDelayHoldTimer -= remainingDt;
+                        remainingDt = 0f;
+                    }
+                    else
+                    {
+                        remainingDt -= _hpDelayHoldTimer;
+                        _hpDelayHoldTimer = 0f;
+                    }
+                }
+
+                if (remainingDt > 0f)
+                {
+                    float diff = _hpDelayRatio - _displayHpRatio;
+                    if (diff <= 0.0005f)
+                    {
+                        _hpDelayRatio = _displayHpRatio;
+                        _hpDelayAnimating = false;
+                    }
+                    else
+                    {
+                        float rate = Mathf.Max(hpDelayCatchUpSpeed * 0.4f, diff * hpDelayCatchUpSpeed * 3.0f);
+                        _hpDelayRatio = Mathf.MoveTowards(_hpDelayRatio, _displayHpRatio, rate * remainingDt);
+                        if (_hpDelayRatio <= _displayHpRatio + 0.0005f)
+                        {
+                            _hpDelayRatio = _displayHpRatio;
+                            _hpDelayAnimating = false;
+                        }
+                    }
+
+                    ApplyBarFill(hpDelayFillImage, _hpDelayRatio, hpDelayFillColor);
+                }
+            }
+
+            _localFloatingTextPool?.Tick(safeDt, speed);
+        }
+
+        /// <summary>
+        /// 立即干净复位本槽位的全部战斗表现反馈（闪白还原、震动回基准、残影对齐主血条、回收本地飘字）。
+        /// </summary>
+        public void ResetCombatFeedback()
+        {
+            CancelHitFlash(applyBaseline: true);
+            _microShake.ResetImmediate();
+            SnapHpDelayToCurrent();
+            _localFloatingTextPool?.ClearAll();
+
+            if (floatingFeedbackText != null)
+            {
+                floatingFeedbackText.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
         /// 绑定角色接口实例并订阅生命周期与血量事件（支持可选角色立绘，无图自动回退 DisplayName）。
         /// </summary>
         public void BindUnit(ICharacterBase unit, string displayTitleOverride = null, Sprite portraitSprite = null)
@@ -342,19 +506,20 @@ namespace StarGrid.UI
             _displayHpRatio = 0f;
             _displayShieldRatio = 0f;
             _displaySpeed = 0;
+            _hasInitializedHpDelay = false;
 
-            StopFeedbackCoroutines();
-            RefreshVisualState();
+            ResetCombatFeedback();
+            RefreshVisualState(snapHpDelay: true);
         }
 
         /// <summary>
-        /// 立即从已绑定单位的只读属性同步显示快照。
+        /// 立即从已绑定单位的只读属性同步显示快照（残影条直接对齐主血条，严禁残留）。
         /// </summary>
         public void SyncFromBoundUnit()
         {
             if (_boundUnit == null)
             {
-                RefreshVisualState();
+                RefreshVisualState(snapHpDelay: true);
                 return;
             }
 
@@ -366,7 +531,7 @@ namespace StarGrid.UI
             _displayMaxShield = _displayShield > 0
                 ? Mathf.Max(_displayShield, _boundUnit.MaxShield)
                 : 0;
-            RefreshVisualState();
+            RefreshVisualState(snapHpDelay: true);
         }
 
         /// <summary>
@@ -394,7 +559,7 @@ namespace StarGrid.UI
             _displayMaxShield = _displayShield > 0
                 ? Mathf.Max(_displayShield, maxShield)
                 : 0;
-            RefreshVisualState();
+            RefreshVisualState(snapHpDelay: false);
         }
 
         /// <summary>
@@ -461,7 +626,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 播放受击闪白、分类伤害飘字并更新血量、实时护盾与阵亡态。
+        /// 播放受击闪白、微震、掉血缓冲残影与分类伤害飘字，并更新血量、实时护盾与阵亡态。
         /// </summary>
         public void PlayHitFeedback(
             int actualDamage,
@@ -470,7 +635,9 @@ namespace StarGrid.UI
             string customLabel = null,
             FloatingFeedbackKind? feedbackKindOverride = null,
             int? remainingShield = null,
-            int maxShield = 0)
+            int maxShield = 0,
+            int shieldAbsorbed = 0,
+            bool isHeavyHit = false)
         {
             if (_boundUnit == null)
             {
@@ -492,7 +659,9 @@ namespace StarGrid.UI
                 nextMaxShield);
 
             FloatingFeedbackKind kind = feedbackKindOverride ??
-                (actualDamage > 0 ? FloatingFeedbackKind.NormalDamage : FloatingFeedbackKind.ZeroDamage);
+                (actualDamage > 0
+                    ? FloatingFeedbackKind.NormalDamage
+                    : (shieldAbsorbed > 0 ? FloatingFeedbackKind.ShieldAbsorb : FloatingFeedbackKind.ZeroDamage));
 
             string label;
             if (!string.IsNullOrEmpty(customLabel))
@@ -501,7 +670,7 @@ namespace StarGrid.UI
             }
             else if (actualDamage <= 0)
             {
-                label = "0 格挡";
+                label = shieldAbsorbed > 0 ? $"护盾吸收 -{shieldAbsorbed}" : "0 格挡";
             }
             else
             {
@@ -510,19 +679,87 @@ namespace StarGrid.UI
 
             PlayCategorizedFloatingText(label, kind);
 
-            if (isActiveAndEnabled && backgroundImage != null)
-            {
-                if (_hitFlashRoutine != null)
-                {
-                    StopCoroutine(_hitFlashRoutine);
-                }
+            bool hasEffectiveImpact = actualDamage > 0
+                || shieldAbsorbed > 0
+                || kind == FloatingFeedbackKind.ShieldAbsorb;
 
-                _hitFlashRoutine = StartCoroutine(HitFlashCoroutine());
+            if (feedbackEnabled && hasEffectiveImpact)
+            {
+                bool heavy = isHeavyHit
+                    || kind == FloatingFeedbackKind.CritDamage
+                    || kind == FloatingFeedbackKind.PierceDamage;
+                TriggerMicroShake(heavy);
+
+                // 单位阵亡时立即保持阵亡底色，绝不残留闪白态
+                if (!defeated && _displayAlive)
+                {
+                    TriggerHitFlash();
+                }
             }
         }
 
         /// <summary>
-        /// 播放回合续航等青绿治疗飘字并更新血量与护盾快照。
+        /// 触发一次受击短促闪白（连续受击仅刷新计时器，绝不将闪白态误存为原始底色）。
+        /// </summary>
+        public void TriggerHitFlash()
+        {
+            if (!feedbackEnabled || !_displayAlive)
+            {
+                return;
+            }
+
+            if (backgroundImage == null && portraitImage == null && hitFlashOverlayImage == null)
+            {
+                return;
+            }
+
+            if (!_isHitFlashing && backgroundImage != null)
+            {
+                _backgroundBaselineColor = backgroundImage.color;
+                _hasBackgroundBaselineColor = true;
+            }
+
+            _isHitFlashing = true;
+            _hitFlashRemaining = Mathf.Max(0.04f, hitFlashDuration);
+
+            if (backgroundImage != null)
+            {
+                backgroundImage.color = hitFlashColor;
+            }
+
+            EnsureHitFlashOverlayIfNeeded();
+            if (hitFlashOverlayImage != null)
+            {
+                Color overlayColor = hitFlashColor;
+                overlayColor.a = hitFlashOverlayAlpha;
+                hitFlashOverlayImage.color = overlayColor;
+                hitFlashOverlayImage.gameObject.SetActive(true);
+            }
+        }
+
+        /// <summary>
+        /// 触发一次本槽位的局部短促微震（基于静止态缓存的 anchoredPosition 绝对偏移，绝不漂移）。
+        /// </summary>
+        public void TriggerMicroShake(bool isHeavyHit = false)
+        {
+            if (!feedbackEnabled)
+            {
+                return;
+            }
+
+            RectTransform targetRect = ResolveShakeTargetRect();
+            if (targetRect == null)
+            {
+                return;
+            }
+
+            _microShake.SetTarget(targetRect);
+            float amplitude = isHeavyHit ? heavyHitShakeAmplitude : hitShakeAmplitude;
+            _microShake.Trigger(amplitude, hitShakeDuration);
+        }
+
+        /// <summary>
+        /// 播放回合续航等青绿治疗飘字并更新血量与护盾快照（残影条立即对齐主血条）。
         /// </summary>
         public void PlayHealFeedback(
             int healAmount,
@@ -545,6 +782,8 @@ namespace StarGrid.UI
                 true,
                 nextShield,
                 nextMaxShield);
+            SnapHpDelayToCurrent();
+
             string label = string.IsNullOrWhiteSpace(tagLabel)
                 ? $"+{healAmount}"
                 : $"{tagLabel} +{healAmount}";
@@ -552,36 +791,84 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 按分类颜色播放飘字（伤害 / 0 伤 / 治疗 / Buff 标签 / Boss 过载）。
+        /// 按分类颜色与缩放倍率播放对象池飘字（普通伤害 / 暴击 / 格挡 / 破击 / 护盾吸收 / 治疗 / Buff / Boss）。
         /// </summary>
         public void PlayCategorizedFloatingText(string message, FloatingFeedbackKind kind)
         {
-            ShowFloatingText(message, ResolveFloatingColor(kind));
+            ShowFloatingText(
+                message,
+                ResolveFloatingColor(kind),
+                ResolveFloatingScale(kind),
+                ResolveFloatingRiseDistance(kind));
         }
 
         /// <summary>
-        /// 显示简短的状态飘字（如闪避、过载等）。
+        /// 显示简短的状态飘字（对象池复用上浮淡出，兼容旧 2 参调用签名）。
         /// </summary>
         public void ShowFloatingText(string message, Color color)
         {
-            if (floatingFeedbackText == null || string.IsNullOrEmpty(message))
+            ShowFloatingText(message, color, 1f, floatingTextRiseDistance);
+        }
+
+        /// <summary>
+        /// 显示支持缩放与上浮距离的战斗飘字（优先写入共享顶层池，无共享池时自动回退本地池）。
+        /// </summary>
+        public void ShowFloatingText(string message, Color color, float scale, float riseDistance)
+        {
+            if (!feedbackEnabled || string.IsNullOrEmpty(message))
             {
                 return;
             }
 
-            floatingFeedbackText.text = message;
-            floatingFeedbackText.color = color;
-            floatingFeedbackText.gameObject.SetActive(true);
-
-            if (isActiveAndEnabled)
+            TMP_Text styleSource = FloatingFeedbackTemplate;
+            if (floatingFeedbackText != null && floatingFeedbackText.gameObject.activeSelf)
             {
-                if (_floatingTextRoutine != null)
-                {
-                    StopCoroutine(_floatingTextRoutine);
-                }
-
-                _floatingTextRoutine = StartCoroutine(HideFloatingTextCoroutine());
+                floatingFeedbackText.gameObject.SetActive(false);
             }
+
+            int anchorKey = GetInstanceID();
+            float duration = Mathf.Max(0.15f, floatingTextDuration);
+
+            if (_sharedFloatingTextPool != null)
+            {
+                Vector3 worldAnchor = ResolveFloatingWorldAnchor();
+                _sharedFloatingTextPool.SpawnAtWorldPosition(
+                    message,
+                    color,
+                    worldAnchor,
+                    anchorKey,
+                    scale,
+                    riseDistance,
+                    duration,
+                    styleSource);
+                return;
+            }
+
+            RectTransform localContainer = ResolveLocalFloatingContainer();
+            if (localContainer == null)
+            {
+                return;
+            }
+
+            if (_localFloatingTextPool == null)
+            {
+                _localFloatingTextPool = new FloatingCombatTextPool(localContainer, styleSource, maxPoolCapacity: 12);
+            }
+            else
+            {
+                _localFloatingTextPool.SetContainer(localContainer, styleSource);
+            }
+
+            Vector2 localAnchor = ResolveFloatingLocalAnchor(localContainer);
+            _localFloatingTextPool.Spawn(
+                message,
+                color,
+                localAnchor,
+                anchorKey,
+                scale,
+                riseDistance,
+                duration,
+                styleSource);
         }
 
         public static string FormatRoleShortName(RoleType roleType)
@@ -607,6 +894,14 @@ namespace StarGrid.UI
             {
                 case FloatingFeedbackKind.NormalDamage:
                     return floatingDamageColor;
+                case FloatingFeedbackKind.CritDamage:
+                    return floatingCritColor;
+                case FloatingFeedbackKind.BlockDamage:
+                    return floatingBlockColor;
+                case FloatingFeedbackKind.PierceDamage:
+                    return floatingPierceColor;
+                case FloatingFeedbackKind.ShieldAbsorb:
+                    return floatingShieldAbsorbColor;
                 case FloatingFeedbackKind.ZeroDamage:
                     return floatingZeroDamageColor;
                 case FloatingFeedbackKind.Heal:
@@ -618,6 +913,33 @@ namespace StarGrid.UI
                 default:
                     return Color.white;
             }
+        }
+
+        private float ResolveFloatingScale(FloatingFeedbackKind kind)
+        {
+            switch (kind)
+            {
+                case FloatingFeedbackKind.CritDamage:
+                    return floatingCritScale;
+                case FloatingFeedbackKind.PierceDamage:
+                    return 1.12f;
+                case FloatingFeedbackKind.BossPhaseOrOverload:
+                    return 1.15f;
+                case FloatingFeedbackKind.Heal:
+                    return 1.04f;
+                case FloatingFeedbackKind.BlockDamage:
+                case FloatingFeedbackKind.ZeroDamage:
+                    return 0.95f;
+                default:
+                    return 1.0f;
+            }
+        }
+
+        private float ResolveFloatingRiseDistance(FloatingFeedbackKind kind)
+        {
+            return kind == FloatingFeedbackKind.CritDamage
+                ? floatingTextRiseDistance * 1.2f
+                : floatingTextRiseDistance;
         }
 
         private void HandleSlotClicked()
@@ -711,7 +1033,7 @@ namespace StarGrid.UI
             }
         }
 
-        private void RefreshVisualState()
+        private void RefreshVisualState(bool snapHpDelay = false)
         {
             RefreshSlotNumberLabel();
 
@@ -753,10 +1075,19 @@ namespace StarGrid.UI
 
                 _displayHpRatio = 0f;
                 _displayShieldRatio = 0f;
+                _hpDelayRatio = 0f;
+                _hpDelayHoldTimer = 0f;
+                _hpDelayAnimating = false;
+                _hasInitializedHpDelay = false;
+
+                ApplyBarFill(hpDelayFillImage, 0f, hpDelayFillColor);
                 ApplyBarFill(hpFillImage, 0f, hpHealthyColor);
                 ApplyBarFill(shieldFillImage, 0f, shieldFillColor);
                 SetShieldBarVisible(false);
 
+                CancelHitFlash(applyBaseline: false);
+                _backgroundBaselineColor = emptyBackgroundColor;
+                _hasBackgroundBaselineColor = true;
                 if (backgroundImage != null)
                 {
                     backgroundImage.color = emptyBackgroundColor;
@@ -799,17 +1130,22 @@ namespace StarGrid.UI
                 roleLabelText.gameObject.SetActive(!hasPortrait);
             }
 
+            EnsureHpDelayBarFallbackIfNeeded();
             EnsureShieldBarFallbackIfNeeded();
 
             int safeMaxHp = Mathf.Max(1, _displayMaxHp);
+            float previousHpRatio = _displayHpRatio;
             float hpRatio = Mathf.Clamp01((float)_displayHp / safeMaxHp);
             _displayHpRatio = hpRatio;
+
+            UpdateHpDelayState(previousHpRatio, hpRatio, snapHpDelay);
 
             if (hpBarBackgroundImage != null)
             {
                 hpBarBackgroundImage.color = barTrackBackgroundColor;
             }
 
+            ApplyBarFill(hpDelayFillImage, _hpDelayRatio, hpDelayFillColor);
             ApplyBarFill(hpFillImage, hpRatio, ResolveHpColor(hpRatio));
 
             bool hasShield = _displayAlive && _displayShield > 0;
@@ -833,18 +1169,21 @@ namespace StarGrid.UI
                     : $"{_displayHp}/{safeMaxHp}";
             }
 
-            if (backgroundImage != null)
+            Color desiredBackgroundColor = !_displayAlive
+                ? defeatedBackgroundColor
+                : (teamSide == TeamSide.Player ? playerBackgroundColor : enemyBackgroundColor);
+
+            _backgroundBaselineColor = desiredBackgroundColor;
+            _hasBackgroundBaselineColor = true;
+
+            if (!_displayAlive && _isHitFlashing)
             {
-                if (!_displayAlive)
-                {
-                    backgroundImage.color = defeatedBackgroundColor;
-                }
-                else
-                {
-                    backgroundImage.color = teamSide == TeamSide.Player
-                        ? playerBackgroundColor
-                        : enemyBackgroundColor;
-                }
+                CancelHitFlash(applyBaseline: false);
+            }
+
+            if (backgroundImage != null && !_isHitFlashing)
+            {
+                backgroundImage.color = desiredBackgroundColor;
             }
 
             if (borderImage != null)
@@ -1020,49 +1359,202 @@ namespace StarGrid.UI
             }
         }
 
-        private IEnumerator HitFlashCoroutine()
+        private void UpdateHpDelayState(float previousRatio, float currentRatio, bool forceSnap)
         {
-            if (backgroundImage != null)
+            if (forceSnap || !_hasInitializedHpDelay || !feedbackEnabled)
             {
-                backgroundImage.color = hitFlashColor;
+                _hpDelayRatio = currentRatio;
+                _hpDelayHoldTimer = 0f;
+                _hpDelayAnimating = false;
+                _hasInitializedHpDelay = true;
+                return;
             }
 
-            yield return new WaitForSeconds(0.12f);
+            if (currentRatio < previousRatio - 0.0001f)
+            {
+                // 扣血：主血条立即下降，残影条保留旧比例短暂停留后平滑追赶
+                _hpDelayRatio = Mathf.Max(_hpDelayRatio, previousRatio);
+                _hpDelayHoldTimer = hpDelayHoldDuration;
+                _hpDelayAnimating = _hpDelayRatio > currentRatio + 0.0005f;
+                return;
+            }
 
-            _hitFlashRoutine = null;
-            RefreshVisualState();
+            if (currentRatio > previousRatio + 0.0001f)
+            {
+                // 治疗/回血：残影条直接对齐主血条，严禁倒退残留
+                _hpDelayRatio = currentRatio;
+                _hpDelayHoldTimer = 0f;
+                _hpDelayAnimating = false;
+            }
         }
 
-        private IEnumerator HideFloatingTextCoroutine()
+        private void SnapHpDelayToCurrent()
         {
-            yield return new WaitForSeconds(0.75f);
-
-            if (floatingFeedbackText != null)
-            {
-                floatingFeedbackText.gameObject.SetActive(false);
-            }
-
-            _floatingTextRoutine = null;
+            _hpDelayRatio = _displayHpRatio;
+            _hpDelayHoldTimer = 0f;
+            _hpDelayAnimating = false;
+            ApplyBarFill(hpDelayFillImage, _hpDelayRatio, hpDelayFillColor);
         }
 
-        private void StopFeedbackCoroutines()
+        private void EnsureHpDelayBarFallbackIfNeeded()
         {
-            if (_hitFlashRoutine != null)
+            if (hpDelayFillImage != null || hpFillImage == null)
             {
-                StopCoroutine(_hitFlashRoutine);
-                _hitFlashRoutine = null;
+                return;
             }
 
-            if (_floatingTextRoutine != null)
+            Transform hpParent = hpFillImage.transform.parent;
+            if (hpParent == null)
             {
-                StopCoroutine(_floatingTextRoutine);
-                _floatingTextRoutine = null;
+                return;
             }
 
+            var delayObj = new GameObject("HpDelayFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            delayObj.transform.SetParent(hpParent, false);
+            delayObj.transform.SetSiblingIndex(hpFillImage.transform.GetSiblingIndex());
+
+            RectTransform delayRect = delayObj.GetComponent<RectTransform>();
+            RectTransform mainRect = hpFillImage.rectTransform;
+            delayRect.anchorMin = mainRect.anchorMin;
+            delayRect.anchorMax = mainRect.anchorMax;
+            delayRect.offsetMin = mainRect.offsetMin;
+            delayRect.offsetMax = mainRect.offsetMax;
+            delayRect.pivot = mainRect.pivot;
+
+            Image delayImg = delayObj.GetComponent<Image>();
+            delayImg.sprite = hpFillImage.sprite;
+            delayImg.type = hpFillImage.type;
+            delayImg.fillMethod = hpFillImage.fillMethod;
+            delayImg.fillOrigin = hpFillImage.fillOrigin;
+            delayImg.color = hpDelayFillColor;
+            delayImg.raycastTarget = false;
+
+            _runtimeHpDelayFillObject = delayObj;
+            hpDelayFillImage = delayImg;
+        }
+
+        private void EnsureHitFlashOverlayIfNeeded()
+        {
+            if (hitFlashOverlayImage != null || portraitImage == null)
+            {
+                return;
+            }
+
+            Transform parent = portraitImage.transform.parent;
+            if (parent == null)
+            {
+                return;
+            }
+
+            var overlayObj = new GameObject("HitFlashOverlay_Runtime", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            overlayObj.transform.SetParent(parent, false);
+            overlayObj.transform.SetSiblingIndex(portraitImage.transform.GetSiblingIndex() + 1);
+
+            RectTransform overlayRect = overlayObj.GetComponent<RectTransform>();
+            RectTransform portraitRect = portraitImage.rectTransform;
+            overlayRect.anchorMin = portraitRect.anchorMin;
+            overlayRect.anchorMax = portraitRect.anchorMax;
+            overlayRect.offsetMin = portraitRect.offsetMin;
+            overlayRect.offsetMax = portraitRect.offsetMax;
+            overlayRect.pivot = portraitRect.pivot;
+
+            Image overlayImg = overlayObj.GetComponent<Image>();
+            overlayImg.color = new Color(hitFlashColor.r, hitFlashColor.g, hitFlashColor.b, 0f);
+            overlayImg.raycastTarget = false;
+            overlayObj.SetActive(false);
+
+            _runtimeHitFlashOverlayObject = overlayObj;
+            hitFlashOverlayImage = overlayImg;
+        }
+
+        private void CancelHitFlash(bool applyBaseline)
+        {
+            bool wasFlashing = _isHitFlashing;
+            _isHitFlashing = false;
+            _hitFlashRemaining = 0f;
+
+            if (applyBaseline && wasFlashing && backgroundImage != null && _hasBackgroundBaselineColor)
+            {
+                backgroundImage.color = _backgroundBaselineColor;
+            }
+
+            if (hitFlashOverlayImage != null)
+            {
+                Color c = hitFlashOverlayImage.color;
+                c.a = 0f;
+                hitFlashOverlayImage.color = c;
+                hitFlashOverlayImage.gameObject.SetActive(false);
+            }
+        }
+
+        private RectTransform ResolveShakeTargetRect()
+        {
+            if (shakeTargetRect != null)
+            {
+                return shakeTargetRect;
+            }
+
+            return transform as RectTransform;
+        }
+
+        private RectTransform ResolveLocalFloatingContainer()
+        {
+            if (floatingFeedbackText != null && floatingFeedbackText.transform.parent is RectTransform templateParent)
+            {
+                return templateParent;
+            }
+
+            return transform as RectTransform;
+        }
+
+        private Vector3 ResolveFloatingWorldAnchor()
+        {
             if (floatingFeedbackText != null)
             {
-                floatingFeedbackText.gameObject.SetActive(false);
+                RectTransform templateRect = floatingFeedbackText.rectTransform;
+                return templateRect.TransformPoint(templateRect.rect.center);
             }
+
+            if (transform is RectTransform slotRect)
+            {
+                return slotRect.TransformPoint(new Vector3(0f, slotRect.rect.height * 0.34f, 0f));
+            }
+
+            return transform.position;
+        }
+
+        private Vector2 ResolveFloatingLocalAnchor(RectTransform localContainer)
+        {
+            if (floatingFeedbackText != null && floatingFeedbackText.transform.parent == localContainer)
+            {
+                return floatingFeedbackText.rectTransform.anchoredPosition;
+            }
+
+            if (transform is RectTransform slotRect)
+            {
+                return new Vector2(0f, slotRect.rect.height * 0.34f);
+            }
+
+            return Vector2.zero;
+        }
+
+        private static void DestroyRuntimeObject(ref GameObject runtimeObj)
+        {
+            if (runtimeObj == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(runtimeObj);
+            }
+            else
+            {
+                DestroyImmediate(runtimeObj);
+            }
+
+            runtimeObj = null;
         }
     }
 }

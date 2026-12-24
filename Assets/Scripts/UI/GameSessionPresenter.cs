@@ -89,9 +89,13 @@ namespace StarGrid.UI
         private int _lastSessionSeed;
         private int _lastAppliedBattleSeed;
         private bool _nodeMapEventsBound;
+        private bool _combatFeedbackEnabled = true;
 
         /// <summary>当前生效的玩家设置（只读契约）。</summary>
         public IGameSettings CurrentSettings => _currentSettings;
+
+        /// <summary>T19 战斗打击感反馈总开关状态（只读）。</summary>
+        public bool IsCombatFeedbackEnabled => _combatFeedbackEnabled;
 
         /// <summary>当前战斗演出倍速（1 / 2 / 4），仅影响表现层等待时长。</summary>
         public int BattleSpeedMultiplier => _currentSettings != null
@@ -248,6 +252,8 @@ namespace StarGrid.UI
             }
 
             mainBattleView.InitializeIfNeeded();
+            mainBattleView.SetFeedbackEnabled(_combatFeedbackEnabled);
+            mainBattleView.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
             startPageView?.InitializeIfNeeded();
             settingsPanelView?.InitializeIfNeeded();
             settingsPanelView?.SetVisible(false);
@@ -349,6 +355,7 @@ namespace StarGrid.UI
             _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
+            mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
             mainBattleView?.ClearAllActingHighlights();
@@ -387,12 +394,22 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 开启或关闭 T19 基础战斗表现反馈（掉血残影、战斗飘字、受击闪白、轻度微震）。
+        /// </summary>
+        public void SetFeedbackEnabled(bool enabled)
+        {
+            _combatFeedbackEnabled = enabled;
+            mainBattleView?.SetFeedbackEnabled(enabled);
+        }
+
+        /// <summary>
         /// 校验、应用并持久化玩家设置。
         /// </summary>
         public bool ApplyAndSaveSettings(IGameSettings settings)
         {
             _currentSettings = GameSettingsValidator.Sanitize(settings);
             GameSettingsStorage.ApplyToUnity(_currentSettings);
+            mainBattleView?.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
 
             if (_settingsStorage == null)
             {
@@ -604,6 +621,7 @@ namespace StarGrid.UI
             DeployInitialStarterFormation();
 
             mainBattleView?.HideAllModals();
+            mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -657,6 +675,7 @@ namespace StarGrid.UI
             _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
 
             mainBattleView.SetBattleReplayMode(false);
+            mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearAllActingHighlights();
@@ -1032,6 +1051,9 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
+            mainBattleView.ResetAllCombatFeedback();
+            mainBattleView.SetFeedbackEnabled(_combatFeedbackEnabled);
+            mainBattleView.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
             mainBattleView.SetBattleReplayMode(true);
             mainBattleView.SetCombatHudVisible(true);
 
@@ -1057,6 +1079,7 @@ namespace StarGrid.UI
             if (_isBattlePlaying)
             {
                 _skipRequested = true;
+                mainBattleView?.ResetAllCombatFeedback();
             }
         }
 
@@ -1420,6 +1443,8 @@ namespace StarGrid.UI
             _displayedBossPhase = _currentBoss != null ? (BossPhase?)BossPhase.Phase1 : null;
             _displayedOverloadStacks = 0;
 
+            mainBattleView.SetFeedbackEnabled(_combatFeedbackEnabled);
+            mainBattleView.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
             mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
             mainBattleView.UpdateCombatTurnQueue(0, result.FirstMover, alivePlayerQueue, aliveEnemyQueue);
             mainBattleView.SetBattleToast(result.FirstMover == TeamSide.Player
@@ -1428,7 +1453,7 @@ namespace StarGrid.UI
 
             if (!_skipRequested)
             {
-                yield return new WaitForSeconds(GetScaledPlaybackDuration(actionIntervalDuration));
+                yield return WaitForPlaybackOrSkip(actionIntervalDuration);
             }
 
             IReadOnlyList<BattleCombatEvent> events = result.CombatEvents;
@@ -1442,6 +1467,7 @@ namespace StarGrid.UI
                     continue;
                 }
 
+                mainBattleView.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
                 mainBattleView.UpdateHeaderStatus(stageIndex, e.RoundIndex, _displayedBossPhase);
 
                 switch (e.EventKind)
@@ -1455,7 +1481,7 @@ namespace StarGrid.UI
                             targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag, e.ShieldAmount, e.ShieldMax);
                         }
 
-                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.8f));
+                        yield return WaitForPlaybackOrSkip(actionHighlightDuration * 0.8f);
                         break;
                     }
 
@@ -1484,9 +1510,9 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(true);
                         }
 
-                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration));
+                        yield return WaitForPlaybackOrSkip(actionHighlightDuration);
 
-                        if (targetSlot != null)
+                        if (!_skipRequested && targetSlot != null)
                         {
                             bool isBossPhaseDodge = e.EventKind == CombatEventKind.ZeroDamage
                                 && _displayedBossPhase == BossPhase.Phase2
@@ -1495,40 +1521,39 @@ namespace StarGrid.UI
                                 && e.TargetSlot == _currentBoss.SlotIndex
                                 && e.RoundIndex % 2 == 0;
 
-                            string customLabel = isBossPhaseDodge ? "相位偏移" : null;
-                            if (customLabel == null && e.ShieldAbsorbed > 0)
-                            {
-                                if (e.FinalAmount <= 0)
-                                {
-                                    customLabel = e.ShieldAmount <= 0
-                                        ? $"破盾 -{e.ShieldAbsorbed}"
-                                        : $"护盾 -{e.ShieldAbsorbed}";
-                                }
-                                else
-                                {
-                                    customLabel = $"-{e.FinalAmount} (盾-{e.ShieldAbsorbed})";
-                                }
-                            }
-                            else if (customLabel == null && e.TriggerTags.Count > 0)
-                            {
-                                string tagPrefix = string.Join("/", e.TriggerTags);
-                                customLabel = e.FinalAmount > 0
-                                    ? $"-{e.FinalAmount} [{tagPrefix}]"
-                                    : $"0 格挡 [{tagPrefix}]";
-                            }
+                            ResolveAttackFloatingFeedback(
+                                e,
+                                isBossPhaseDodge,
+                                out string primaryLabel,
+                                out FloatingFeedbackKind primaryKind,
+                                out string secondaryShieldLabel);
 
-                            FloatingFeedbackKind kind = e.EventKind == CombatEventKind.ZeroDamage
-                                ? FloatingFeedbackKind.ZeroDamage
-                                : FloatingFeedbackKind.NormalDamage;
+                            bool isHeavyImpact = !isBossPhaseDodge
+                                && (e.FinalAmount > 0 || e.ShieldAbsorbed > 0)
+                                && (e.IsCrit || e.IsPierced || e.IsUltimate);
 
                             targetSlot.PlayHitFeedback(
                                 e.FinalAmount,
                                 e.RemainingHp,
                                 e.RemainingHp <= 0,
-                                customLabel,
-                                kind,
+                                primaryLabel,
+                                primaryKind,
                                 e.ShieldAmount,
-                                e.ShieldMax);
+                                e.ShieldMax,
+                                e.ShieldAbsorbed,
+                                isHeavyImpact);
+
+                            if (!string.IsNullOrEmpty(secondaryShieldLabel))
+                            {
+                                targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
+                            }
+
+                            if (isHeavyImpact)
+                            {
+                                float shakeAmp = e.IsUltimate ? 9f : (e.IsCrit ? 8f : 7f);
+                                float shakeDur = e.IsUltimate ? 0.20f : 0.17f;
+                                mainBattleView.PlayBoardShake(shakeAmp, shakeDur);
+                            }
                         }
 
                         if (actorSlot != null)
@@ -1541,7 +1566,7 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(false);
                         }
 
-                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionIntervalDuration));
+                        yield return WaitForPlaybackOrSkip(actionIntervalDuration);
                         break;
                     }
 
@@ -1573,6 +1598,7 @@ namespace StarGrid.UI
                         mainBattleView.UpdateHeaderStatus(stageIndex, e.RoundIndex, _displayedBossPhase);
                         mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, _displayedOverloadStacks));
                         mainBattleView.SetBattleToast(e.DetailText);
+                        mainBattleView.PlayBoardShake(9.5f, 0.22f);
 
                         if (_currentBoss != null)
                         {
@@ -1580,7 +1606,7 @@ namespace StarGrid.UI
                             bossSlot?.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
                         }
 
-                        yield return new WaitForSeconds(GetScaledPlaybackDuration(phaseToastDuration));
+                        yield return WaitForPlaybackOrSkip(phaseToastDuration);
                         break;
                     }
 
@@ -1596,20 +1622,31 @@ namespace StarGrid.UI
                         UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
                         if (targetSlot != null)
                         {
-                            string overloadLabel = e.ShieldAbsorbed > 0 && e.FinalAmount <= 0
-                                ? $"过载 x{e.OverloadStacks} 盾-{e.ShieldAbsorbed}"
+                            bool fullyAbsorbed = e.ShieldAbsorbed > 0 && e.FinalAmount <= 0;
+                            string overloadLabel = fullyAbsorbed
+                                ? $"护盾吸收 -{e.ShieldAbsorbed}"
                                 : $"过载 x{e.OverloadStacks} -{e.FinalAmount}";
+                            FloatingFeedbackKind overloadKind = fullyAbsorbed
+                                ? FloatingFeedbackKind.ShieldAbsorb
+                                : FloatingFeedbackKind.BossPhaseOrOverload;
+
                             targetSlot.PlayHitFeedback(
                                 e.FinalAmount,
                                 e.RemainingHp,
                                 e.RemainingHp <= 0,
                                 overloadLabel,
-                                FloatingFeedbackKind.BossPhaseOrOverload,
+                                overloadKind,
                                 e.ShieldAmount,
-                                e.ShieldMax);
+                                e.ShieldMax,
+                                e.ShieldAbsorbed);
+
+                            if (!fullyAbsorbed && e.ShieldAbsorbed > 0)
+                            {
+                                targetSlot.PlayCategorizedFloatingText($"护盾 -{e.ShieldAbsorbed}", FloatingFeedbackKind.ShieldAbsorb);
+                            }
                         }
 
-                        yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.6f));
+                        yield return WaitForPlaybackOrSkip(actionHighlightDuration * 0.6f);
                         break;
                     }
 
@@ -1648,8 +1685,9 @@ namespace StarGrid.UI
                 }
             }
 
-            // 同步所有单位最终状态（兼容跳过按钮）
+            // 同步所有单位最终状态并彻底复位全部战斗表现反馈（兼容跳过按钮）
             SyncAllSlotsToFinalState();
+            mainBattleView.ResetAllCombatFeedback();
             mainBattleView.ClearAllActingHighlights();
             mainBattleView.SetBattleReplayMode(false);
             mainBattleView.SetCombatHudVisible(false);
@@ -1764,6 +1802,7 @@ namespace StarGrid.UI
             }
 
             mainBattleView.SetBattleReplayMode(false);
+            mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearAllActingHighlights();
@@ -1786,6 +1825,7 @@ namespace StarGrid.UI
             _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
+            mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
             mainBattleView?.ClearAllActingHighlights();
@@ -2377,10 +2417,111 @@ namespace StarGrid.UI
             return 0;
         }
 
-        private float GetScaledPlaybackDuration(float baseDuration)
+        /// <summary>
+        /// 按攻击战报事件解析主飘字文案、分类着色与可选副飘字（护盾部分吸收时独立错位弹出）。
+        /// 统一使用纯中文与 ASCII 符号，严禁引入字体未收录特殊符号。
+        /// </summary>
+        public static void ResolveAttackFloatingFeedback(
+            BattleCombatEvent e,
+            bool isBossPhaseDodge,
+            out string primaryLabel,
+            out FloatingFeedbackKind primaryKind,
+            out string secondaryShieldLabel)
         {
-            int multiplier = Mathf.Max(1, BattleSpeedMultiplier);
-            return Mathf.Max(0.01f, baseDuration / multiplier);
+            secondaryShieldLabel = null;
+
+            if (e == null)
+            {
+                primaryLabel = string.Empty;
+                primaryKind = FloatingFeedbackKind.NormalDamage;
+                return;
+            }
+
+            if (isBossPhaseDodge)
+            {
+                primaryLabel = "相位偏移";
+                primaryKind = FloatingFeedbackKind.ZeroDamage;
+                return;
+            }
+
+            if (e.FinalAmount <= 0)
+            {
+                if (e.ShieldAbsorbed > 0)
+                {
+                    primaryLabel = $"护盾吸收 -{e.ShieldAbsorbed}";
+                    primaryKind = FloatingFeedbackKind.ShieldAbsorb;
+                    return;
+                }
+
+                if (e.IsBlocked)
+                {
+                    primaryLabel = "格挡 -0";
+                    primaryKind = FloatingFeedbackKind.BlockDamage;
+                    return;
+                }
+
+                primaryLabel = "0 格挡";
+                primaryKind = FloatingFeedbackKind.ZeroDamage;
+                return;
+            }
+
+            if (e.ShieldAbsorbed > 0)
+            {
+                secondaryShieldLabel = $"护盾 -{e.ShieldAbsorbed}";
+            }
+
+            if (e.IsCrit)
+            {
+                primaryKind = FloatingFeedbackKind.CritDamage;
+                if (e.IsUltimate)
+                {
+                    primaryLabel = $"大招暴击 -{e.FinalAmount}";
+                }
+                else if (e.IsPierced)
+                {
+                    primaryLabel = $"暴击破击 -{e.FinalAmount}";
+                }
+                else
+                {
+                    primaryLabel = $"暴击 -{e.FinalAmount}";
+                }
+
+                return;
+            }
+
+            if (e.IsPierced)
+            {
+                primaryKind = FloatingFeedbackKind.PierceDamage;
+                primaryLabel = e.IsUltimate
+                    ? $"大招破击 -{e.FinalAmount}"
+                    : $"破击 -{e.FinalAmount}";
+                return;
+            }
+
+            if (e.IsBlocked)
+            {
+                primaryKind = FloatingFeedbackKind.BlockDamage;
+                primaryLabel = $"格挡 -{e.FinalAmount}";
+                return;
+            }
+
+            primaryKind = FloatingFeedbackKind.NormalDamage;
+            primaryLabel = e.IsUltimate
+                ? $"大招 -{e.FinalAmount}"
+                : $"-{e.FinalAmount}";
+        }
+
+        private IEnumerator WaitForPlaybackOrSkip(float baseDuration)
+        {
+            float elapsed = 0f;
+            float targetDuration = Mathf.Max(0.01f, baseDuration);
+            while (!_skipRequested && elapsed < targetDuration)
+            {
+                float speed = Mathf.Max(1, BattleSpeedMultiplier);
+                mainBattleView?.SetFeedbackSpeedMultiplier(speed);
+                elapsed += Time.deltaTime * speed;
+                yield return null;
+            }
         }
 
         private void StopPlaybackIfRunning()
@@ -2390,6 +2531,8 @@ namespace StarGrid.UI
                 StopCoroutine(_playbackRoutine);
                 _playbackRoutine = null;
             }
+
+            mainBattleView?.ResetAllCombatFeedback();
         }
 
         private void DetachStageManagerEvents()
