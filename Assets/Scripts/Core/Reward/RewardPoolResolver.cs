@@ -269,12 +269,18 @@ namespace StarGrid.Core.Reward
             return new ReadOnlyDictionary<MapNodeType, NodeRewardTierProfile>(map);
         }
 
-        /// <summary>获取指定节点类型对应的奖励档位配置（非战斗节点回退至 Battle 档位）。</summary>
+        /// <summary>获取指定节点类型对应的奖励档位配置（Reward 复用 Elite 档位，其余非战斗节点回退至 Battle 档位）。</summary>
         public NodeRewardTierProfile GetTierProfile(MapNodeType nodeType)
         {
             if (_profiles.TryGetValue(nodeType, out NodeRewardTierProfile profile))
             {
                 return profile;
+            }
+
+            if (nodeType == MapNodeType.Reward
+                && _profiles.TryGetValue(MapNodeType.Elite, out NodeRewardTierProfile eliteProfile))
+            {
+                return eliteProfile;
             }
 
             return _profiles[MapNodeType.Battle];
@@ -319,7 +325,7 @@ namespace StarGrid.Core.Reward
                 : null;
 
             return new NodeRewardBundle(
-                nodeType: profile.NodeType,
+                nodeType: nodeType,
                 buffChoices: buffChoices,
                 relicChoices: relicChoices,
                 guaranteedRelic: guaranteedRelic,

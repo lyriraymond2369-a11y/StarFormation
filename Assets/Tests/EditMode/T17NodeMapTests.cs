@@ -40,6 +40,7 @@ namespace StarGrid.Tests.EditMode
             public int EventWeight { get; set; } = 20;
             public int RestWeight { get; set; } = 10;
             public int ShopWeight { get; set; } = 10;
+            public int RewardWeight { get; set; } = 15;
             public IReadOnlyDictionary<MapNodeType, int> TypeWeights { get; set; } =
                 new Dictionary<MapNodeType, int>
                 {
@@ -47,12 +48,14 @@ namespace StarGrid.Tests.EditMode
                     { MapNodeType.Elite, 15 },
                     { MapNodeType.Event, 20 },
                     { MapNodeType.Rest, 10 },
-                    { MapNodeType.Shop, 10 }
+                    { MapNodeType.Shop, 10 },
+                    { MapNodeType.Reward, 15 }
                 };
             public bool ForceFirstLayerBattle { get; set; } = true;
             public bool GuaranteeRestBeforeBoss { get; set; } = true;
             public bool ForbidConsecutiveElite { get; set; } = true;
             public bool ForbidConsecutiveShop { get; set; } = true;
+            public bool GuaranteeEventAndRewardOnEveryPath { get; set; } = true;
         }
 
         // ==================================================================
@@ -135,11 +138,16 @@ namespace StarGrid.Tests.EditMode
                 Assert.GreaterOrEqual(node.BattleSeed, 1, $"BattleSeed of {node.NodeId} must be >= 1.");
             }
 
-            // 分层数量约束：非终层在 [min, max]，终层仅 1 个 Boss。
+            // 分层数量约束：首层固定单一起点、中间层在 [min, max]、终层仅 1 个 Boss。
             for (int layer = 0; layer < map.LayerCount; layer++)
             {
                 IReadOnlyList<MapNodeData> layerNodes = map.GetLayerNodes(layer);
-                if (layer == map.LayerCount - 1)
+                if (layer == 0)
+                {
+                    Assert.AreEqual(1, layerNodes.Count, "Start layer (Layer 0) must contain exactly one node.");
+                    Assert.AreEqual("L0_N0", layerNodes[0].NodeId);
+                }
+                else if (layer == map.LayerCount - 1)
                 {
                     Assert.AreEqual(1, layerNodes.Count, "Final layer must contain exactly one Boss node.");
                     Assert.AreEqual(MapNodeType.Boss, layerNodes[0].NodeType);
@@ -345,7 +353,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
         }
 
         private static MapConfig CreateSingleTypeLayerConfig(MapNodeType type, int seed)
@@ -363,7 +373,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: type == MapNodeType.Reward ? 100 : 0,
+                guaranteeEventAndRewardOnEveryPath: false);
         }
 
         private static void SetPrivateField(object target, string fieldName, object value)
@@ -594,7 +606,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
 
             RunMapData forbiddenMap = Generate(forbidCfg);
             AssertMapTopologyValid(forbiddenMap, forbidCfg);
@@ -618,7 +632,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: false,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
 
             RunMapData allowedMap = Generate(allowCfg);
             AssertMapTopologyValid(allowedMap, allowCfg);
@@ -647,7 +663,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
 
             RunMapData forbiddenMap = Generate(forbidCfg);
             AssertMapTopologyValid(forbiddenMap, forbidCfg);
@@ -669,7 +687,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: false);
+                forbidConsecutiveShop: false,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
 
             RunMapData allowedMap = Generate(allowCfg);
             AssertMapTopologyValid(allowedMap, allowCfg);
@@ -764,7 +784,9 @@ namespace StarGrid.Tests.EditMode
                 restWeight: 0,
                 shopWeight: 0,
                 forceFirstLayerBattle: false,
-                guaranteeRestBeforeBoss: true);
+                guaranteeRestBeforeBoss: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
 
             RunMapData guardMap = Generate(guardCfg);
             AssertMapTopologyValid(guardMap, guardCfg);
@@ -783,6 +805,7 @@ namespace StarGrid.Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => { new MapConfig(eventWeight: -1); });
             Assert.Throws<ArgumentOutOfRangeException>(() => { new MapConfig(restWeight: -1); });
             Assert.Throws<ArgumentOutOfRangeException>(() => { new MapConfig(shopWeight: -1); });
+            Assert.Throws<ArgumentOutOfRangeException>(() => { new MapConfig(rewardWeight: -1); });
             Assert.Throws<ArgumentException>(() =>
             {
                 new MapConfig(
@@ -790,7 +813,8 @@ namespace StarGrid.Tests.EditMode
                     eliteWeight: 0,
                     eventWeight: 0,
                     restWeight: 0,
-                    shopWeight: 0);
+                    shopWeight: 0,
+                    rewardWeight: 0);
             });
 
             var generator = new RunMapGenerator();
@@ -813,7 +837,8 @@ namespace StarGrid.Tests.EditMode
                 EliteWeight = 0,
                 EventWeight = 0,
                 RestWeight = 0,
-                ShopWeight = 0
+                ShopWeight = 0,
+                RewardWeight = 0
             };
             Assert.Throws<ArgumentException>(() => generator.Generate(zeroWeights));
         }
@@ -836,13 +861,16 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(baseline.EventWeight, reseeded.EventWeight);
             Assert.AreEqual(baseline.RestWeight, reseeded.RestWeight);
             Assert.AreEqual(baseline.ShopWeight, reseeded.ShopWeight);
+            Assert.AreEqual(baseline.RewardWeight, reseeded.RewardWeight);
             Assert.AreEqual(baseline.ForceFirstLayerBattle, reseeded.ForceFirstLayerBattle);
             Assert.AreEqual(baseline.GuaranteeRestBeforeBoss, reseeded.GuaranteeRestBeforeBoss);
             Assert.AreEqual(baseline.ForbidConsecutiveElite, reseeded.ForbidConsecutiveElite);
             Assert.AreEqual(baseline.ForbidConsecutiveShop, reseeded.ForbidConsecutiveShop);
+            Assert.AreEqual(baseline.GuaranteeEventAndRewardOnEveryPath, reseeded.GuaranteeEventAndRewardOnEveryPath);
 
-            Assert.AreEqual(5, baseline.TypeWeights.Count);
+            Assert.AreEqual(6, baseline.TypeWeights.Count);
             Assert.AreEqual(MapConfig.DefaultBattleWeight, baseline.TypeWeights[MapNodeType.Battle]);
+            Assert.AreEqual(MapConfig.DefaultRewardWeight, baseline.TypeWeights[MapNodeType.Reward]);
             Assert.Throws<NotSupportedException>(() =>
             {
                 ((IDictionary<MapNodeType, int>)baseline.TypeWeights)[MapNodeType.Battle] = 999;

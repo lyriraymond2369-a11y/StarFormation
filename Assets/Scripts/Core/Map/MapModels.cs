@@ -164,6 +164,7 @@ namespace StarGrid.Core.Map
         int EventWeight { get; }
         int RestWeight { get; }
         int ShopWeight { get; }
+        int RewardWeight { get; }
         IReadOnlyDictionary<MapNodeType, int> TypeWeights { get; }
 
         /// <summary>首层（Layer 0）是否固定全部为 Battle。</summary>
@@ -177,6 +178,9 @@ namespace StarGrid.Core.Map
 
         /// <summary>是否禁止相邻两层通过边出现连续 Shop 节点。</summary>
         bool ForbidConsecutiveShop { get; }
+
+        /// <summary>是否在中间可替换层数 >= 2 时保证从起点到 Boss 的每条路径均至少经过 1 个 Event 与 1 个 Reward 节点。</summary>
+        bool GuaranteeEventAndRewardOnEveryPath { get; }
     }
 
     /// <summary>
@@ -195,6 +199,7 @@ namespace StarGrid.Core.Map
         public const int DefaultEventWeight = 20;
         public const int DefaultRestWeight = 10;
         public const int DefaultShopWeight = 10;
+        public const int DefaultRewardWeight = 15;
 
         public static MapConfig Default { get; } = new MapConfig();
 
@@ -209,11 +214,13 @@ namespace StarGrid.Core.Map
         public int EventWeight { get; }
         public int RestWeight { get; }
         public int ShopWeight { get; }
+        public int RewardWeight { get; }
         public IReadOnlyDictionary<MapNodeType, int> TypeWeights => _typeWeights;
         public bool ForceFirstLayerBattle { get; }
         public bool GuaranteeRestBeforeBoss { get; }
         public bool ForbidConsecutiveElite { get; }
         public bool ForbidConsecutiveShop { get; }
+        public bool GuaranteeEventAndRewardOnEveryPath { get; }
 
         public MapConfig(
             int layerCount = DefaultLayerCount,
@@ -228,7 +235,9 @@ namespace StarGrid.Core.Map
             bool forceFirstLayerBattle = true,
             bool guaranteeRestBeforeBoss = true,
             bool forbidConsecutiveElite = true,
-            bool forbidConsecutiveShop = true)
+            bool forbidConsecutiveShop = true,
+            int rewardWeight = DefaultRewardWeight,
+            bool guaranteeEventAndRewardOnEveryPath = true)
         {
             if (layerCount < MinSupportedLayerCount)
             {
@@ -259,8 +268,14 @@ namespace StarGrid.Core.Map
             ValidateWeight(eventWeight, nameof(eventWeight));
             ValidateWeight(restWeight, nameof(restWeight));
             ValidateWeight(shopWeight, nameof(shopWeight));
+            ValidateWeight(rewardWeight, nameof(rewardWeight));
 
-            long totalWeight = (long)battleWeight + eliteWeight + eventWeight + restWeight + shopWeight;
+            long totalWeight = (long)battleWeight
+                + eliteWeight
+                + eventWeight
+                + restWeight
+                + shopWeight
+                + rewardWeight;
             if (totalWeight <= 0)
             {
                 throw new ArgumentException("At least one node type weight must be positive.");
@@ -275,18 +290,21 @@ namespace StarGrid.Core.Map
             EventWeight = eventWeight;
             RestWeight = restWeight;
             ShopWeight = shopWeight;
+            RewardWeight = rewardWeight;
             ForceFirstLayerBattle = forceFirstLayerBattle;
             GuaranteeRestBeforeBoss = guaranteeRestBeforeBoss;
             ForbidConsecutiveElite = forbidConsecutiveElite;
             ForbidConsecutiveShop = forbidConsecutiveShop;
+            GuaranteeEventAndRewardOnEveryPath = guaranteeEventAndRewardOnEveryPath;
 
-            var weights = new Dictionary<MapNodeType, int>(5)
+            var weights = new Dictionary<MapNodeType, int>(6)
             {
                 [MapNodeType.Battle] = battleWeight,
                 [MapNodeType.Elite] = eliteWeight,
                 [MapNodeType.Event] = eventWeight,
                 [MapNodeType.Rest] = restWeight,
-                [MapNodeType.Shop] = shopWeight
+                [MapNodeType.Shop] = shopWeight,
+                [MapNodeType.Reward] = rewardWeight
             };
             _typeWeights = new ReadOnlyDictionary<MapNodeType, int>(weights);
         }
@@ -309,7 +327,9 @@ namespace StarGrid.Core.Map
                 forceFirstLayerBattle: ForceFirstLayerBattle,
                 guaranteeRestBeforeBoss: GuaranteeRestBeforeBoss,
                 forbidConsecutiveElite: ForbidConsecutiveElite,
-                forbidConsecutiveShop: ForbidConsecutiveShop);
+                forbidConsecutiveShop: ForbidConsecutiveShop,
+                rewardWeight: RewardWeight,
+                guaranteeEventAndRewardOnEveryPath: GuaranteeEventAndRewardOnEveryPath);
         }
 
         private static void ValidateWeight(int weight, string paramName)

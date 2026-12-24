@@ -165,7 +165,9 @@ namespace StarGrid.Tests.EditMode
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: false,
                 forbidConsecutiveElite: true,
-                forbidConsecutiveShop: true);
+                forbidConsecutiveShop: true,
+                rewardWeight: 0,
+                guaranteeEventAndRewardOnEveryPath: false);
         }
 
         private static BattleResult CreateWinResult()

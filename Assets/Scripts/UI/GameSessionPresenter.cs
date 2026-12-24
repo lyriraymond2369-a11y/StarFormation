@@ -143,6 +143,9 @@ namespace StarGrid.UI
         /// <summary>选中 Event / Rest / Shop 节点时触发占位回调（为 T18 留口）。</summary>
         public event Action<MapNodeData> MapPlaceholderNodeEntered;
 
+        /// <summary>选中 Reward 节点并打开直领奖励弹窗时触发（携带节点与已解析的奖励包）。</summary>
+        public event Action<MapNodeData, NodeRewardBundle> MapRewardNodeEntered;
+
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
             private readonly DefaultDamageCalculator _inner = new DefaultDamageCalculator();
@@ -473,7 +476,8 @@ namespace StarGrid.UI
         /// <summary>
         /// 尝试进入节点地图中的目标节点：
         /// Battle / Elite / Boss 节点传递对应 battleSeed 并进入战斗准备界面；
-        /// Event / Rest / Shop 节点触发占位回调并弹出占位视图（为 T18 留口）。
+        /// Reward 节点无需战斗，直接走 RewardPoolResolver 弹出 Buff 3 选 1 / 遗物奖励弹窗；
+        /// Event / Rest / Shop 节点触发占位回调并弹出占位视图。
         /// </summary>
         public bool TrySelectMapNode(string nodeId)
         {
@@ -505,6 +509,22 @@ namespace StarGrid.UI
                 return true;
             }
 
+            if (node.NodeType == MapNodeType.Reward)
+            {
+                _activeMapBattleContext = null;
+                _random = new SeededRandomSource(node.BattleSeed);
+
+                nodeMapPageView?.SetVisible(false);
+                SetMainPageRootVisibleForMap(true);
+                mainBattleView?.HideAllModals();
+                mainBattleView?.SetCombatHudVisible(false);
+                mainBattleView?.HideUnitHoverTooltip();
+                mainBattleView?.SetPrimaryButtonsInteractable(false, false);
+
+                OpenRewardNodeDraft(node);
+                return true;
+            }
+
             _activeMapBattleContext = null;
             nodeMapPageView?.RenderMap(_runMapController);
             MapPlaceholderNodeEntered?.Invoke(node);
@@ -521,6 +541,7 @@ namespace StarGrid.UI
                 || _runMapController == null
                 || _activeMapNode == null
                 || _activeMapNode.IsCombatNode
+                || _activeMapNode.NodeType == MapNodeType.Reward
                 || !_runMapController.IsCurrentNodeInProgress)
             {
                 return false;
@@ -1047,8 +1068,8 @@ namespace StarGrid.UI
             }
 
             _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
-            mainBattleView.HideBuffDraftModal();
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            mainBattleView?.HideBuffDraftModal();
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
             if (_isNodeMapMode)
@@ -1894,6 +1915,39 @@ namespace StarGrid.UI
             return grantedRelic;
         }
 
+        private void OpenRewardNodeDraft(MapNodeData node)
+        {
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    MapNodeType.Reward,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, _buffSystem.RollChoices(3));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            string toast = addedRelic
+                ? $"> 奖励节点 {node.NodeId}：获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
+                : $"> 奖励节点 {node.NodeId}：请选择 1 项永久强化 Buff";
+            mainBattleView?.SetBattleToast(toast);
+            mainBattleView?.ShowBuffDraftModal(node.LayerIndex + 1, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
+            MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
+        }
+
         private void OpenPostStageBuffChoice(int clearedStageIndex)
         {
             MapNodeType nodeType = GetCurrentRewardNodeType();
@@ -2234,6 +2288,8 @@ namespace StarGrid.UI
                     return "精英节点";
                 case MapNodeType.Boss:
                     return "Boss 节点";
+                case MapNodeType.Reward:
+                    return "奖励节点";
                 default:
                     return "普通战斗";
             }

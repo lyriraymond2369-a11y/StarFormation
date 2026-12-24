@@ -10,7 +10,8 @@ namespace StarGrid.Core.Map
         Event = 2,
         Rest = 3,
         Shop = 4,
-        Boss = 5
+        Boss = 5,
+        Reward = 6
     }
 
     /// <summary>

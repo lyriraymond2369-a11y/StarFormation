@@ -65,8 +65,10 @@ namespace StarGrid.UI
         [Header("State Visual Palette")]
         [SerializeField] private Color availableFillColor = new Color(0.098f, 0.290f, 0.447f, 0.96f);
         [SerializeField] private Color availableEliteFillColor = new Color(0.376f, 0.212f, 0.086f, 0.96f);
+        [SerializeField] private Color availableRewardFillColor = new Color(0.110f, 0.365f, 0.267f, 0.96f);
         [SerializeField] private Color availableBossFillColor = new Color(0.459f, 0.114f, 0.161f, 0.98f);
         [SerializeField] private Color availableBorderColor = new Color(0.220f, 0.741f, 0.973f, 1.0f);
+        [SerializeField] private Color availableRewardBorderColor = new Color(0.984f, 0.827f, 0.255f, 1.0f);
         [SerializeField] private Color currentFillColor = new Color(0.439f, 0.314f, 0.082f, 0.98f);
         [SerializeField] private Color currentBorderColor = new Color(0.984f, 0.749f, 0.141f, 1.0f);
         [SerializeField] private Color clearedFillColor = new Color(0.227f, 0.255f, 0.298f, 0.85f);
@@ -454,6 +456,8 @@ namespace StarGrid.UI
                     return "[商] 商店";
                 case MapNodeType.Boss:
                     return "[首] BOSS";
+                case MapNodeType.Reward:
+                    return "[奖] 奖励";
                 default:
                     return "[?] 未知";
             }
@@ -637,7 +641,7 @@ namespace StarGrid.UI
                 legendRect.pivot = new Vector2(0.5f, 0.5f);
                 legendRect.anchoredPosition = new Vector2(0f, -22f);
                 legendRect.sizeDelta = new Vector2(-96f, 30f);
-                legendTmp.text = $"{PathMarkerGlyph} 可选路径   |   [战] 战斗   [精] 精英   [奇] 事件   [休] 休整   [商] 商店   [首] BOSS";
+                legendTmp.text = $"{PathMarkerGlyph} 可选路径   |   [战] 战斗   [精] 精英   [奇] 事件   [奖] 奖励   [休] 休整   [商] 商店   [首] BOSS";
 
                 if (statusText == null)
                 {
@@ -919,10 +923,10 @@ namespace StarGrid.UI
             switch (state)
             {
                 case MapNodeState.Available:
-                    fillColor = node.NodeType == MapNodeType.Boss
-                        ? availableBossFillColor
-                        : (node.NodeType == MapNodeType.Elite ? availableEliteFillColor : availableFillColor);
-                    borderColor = availableBorderColor;
+                    fillColor = ResolveAvailableFillColor(node.NodeType);
+                    borderColor = node.NodeType == MapNodeType.Reward
+                        ? availableRewardBorderColor
+                        : availableBorderColor;
                     textColor = new Color(0.980f, 0.992f, 1.0f, 1.0f);
                     interactable = true;
                     break;
@@ -1095,16 +1099,33 @@ namespace StarGrid.UI
             _layerHeaders.Clear();
         }
 
+        private Color ResolveAvailableFillColor(MapNodeType nodeType)
+        {
+            switch (nodeType)
+            {
+                case MapNodeType.Boss:
+                    return availableBossFillColor;
+                case MapNodeType.Elite:
+                    return availableEliteFillColor;
+                case MapNodeType.Reward:
+                    return availableRewardFillColor;
+                default:
+                    return availableFillColor;
+            }
+        }
+
         private static string BuildDefaultPlaceholderDescription(MapNodeData node)
         {
             switch (node.NodeType)
             {
                 case MapNodeType.Event:
-                    return $"已抵达随机事件节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n事件系统将在 T18 接入，当前可直接继续推进航图。";
+                    return $"已抵达随机事件节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n事件系统将在后续接入，当前可直接继续推进航图。";
                 case MapNodeType.Rest:
-                    return $"已抵达休整营地节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n休整与强化功能将在 T18 接入，当前可直接继续推进航图。";
+                    return $"已抵达休整营地节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n休整与强化功能将在后续接入，当前可直接继续推进航图。";
                 case MapNodeType.Shop:
-                    return $"已抵达星际商店节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n商店与交易功能将在 T18 接入，当前可直接继续推进航图。";
+                    return $"已抵达星际商店节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n商店与交易功能将在后续接入，当前可直接继续推进航图。";
+                case MapNodeType.Reward:
+                    return $"已抵达星阵奖励节点 {node.NodeId}（Seed: {node.BattleSeed}）。\n可直接领取 Buff 3 选 1 与遗物奖励，无需战斗。";
                 default:
                     return $"已抵达节点 {node.NodeId}，点击继续推进航图。";
             }
