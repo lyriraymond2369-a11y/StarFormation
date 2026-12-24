@@ -1561,7 +1561,10 @@ namespace StarGrid.Tests.EditMode
                 var playerUnits = GetPrivateField<List<ICharacterBase>>(presenter, "_playerUnits");
                 Assert.AreEqual(3, enemyUnits.Count);
                 Assert.IsTrue(enemyUnits.All(u => u.InstanceId.StartsWith("S1_", StringComparison.Ordinal)));
-                Assert.Greater(playerUnits.Count, 0);
+                // T18.1：开局保持空阵型，玩家需手动布阵后才可开战；备战池仍随机化并含前排候选。
+                Assert.AreEqual(0, playerUnits.Count);
+                Assert.AreEqual(0, presenter.PlayerDeployedSnapshot.Count);
+                Assert.Greater(presenter.PlayerRoster.Count, 0);
             }
             finally
             {
@@ -1865,7 +1868,10 @@ namespace StarGrid.Tests.EditMode
                 var playerUnits = GetPrivateField<List<ICharacterBase>>(presenter, "_playerUnits");
                 Assert.AreEqual(3, enemyUnits.Count);
                 Assert.IsTrue(enemyUnits.All(u => u.InstanceId.StartsWith("S1_", StringComparison.Ordinal)));
-                Assert.Greater(playerUnits.Count, 0);
+                // T18.1：开局保持空阵型，玩家需手动布阵后才可开战；备战池仍随机化并含前排候选。
+                Assert.AreEqual(0, playerUnits.Count);
+                Assert.AreEqual(0, presenter.PlayerDeployedSnapshot.Count);
+                Assert.Greater(presenter.PlayerRoster.Count, 0);
 
                 // 原 3 关流程的关卡状态不受节点地图 API 干扰。
                 Assert.IsFalse(presenter.IsNodeMapMode);

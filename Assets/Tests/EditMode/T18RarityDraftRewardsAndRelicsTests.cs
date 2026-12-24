@@ -11,13 +11,16 @@ using StarGrid.Core.Buff;
 using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Config;
+using StarGrid.Core.Stage;
 using StarGrid.Core.Draft;
+using StarGrid.Core.Grid;
 using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
 using StarGrid.Core.Relic;
 using StarGrid.Core.Reward;
 using StarGrid.UI;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StarGrid.Tests.EditMode
 {
@@ -532,71 +535,81 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void Presenter_StartNewRun_SameSeedDeterministic_AndFrontlineAtFrontSlots()
+        public void Presenter_StartNewRun_EmptyFormation_RandomPoolWithFrontline_AndStageCarryOver()
         {
             GameObject host = null;
             try
             {
                 GameSessionPresenter presenter = CreatePresenter(out host);
+                MainBattleView mainView = host.GetComponent<MainBattleView>();
+                Button deployButton = new GameObject("DeployButton").AddComponent<Button>();
+                Button startButton = new GameObject("StartBattleButton").AddComponent<Button>();
+                SetPrivateField(mainView, "deployButton", deployButton);
+                SetPrivateField(mainView, "startBattleButton", startButton);
 
+                // T18.1：第 1 关开局阵型为空，备战池随机化且含前排候选，同 seed 复现。
                 presenter.StartNewRun(98765);
-                string[] rosterFirst = presenter.PlayerRoster.Select(t => t.UnitId).ToArray();
-                var snapshotFirst = presenter.PlayerDeployedSnapshot
-                    .OrderBy(kvp => kvp.Key)
-                    .Select(kvp => kvp.Key + ":" + kvp.Value)
-                    .ToArray();
+                Assert.AreEqual(0, presenter.PlayerDeployedSnapshot.Count, "Stage 1 starts with an empty formation.");
+                Assert.IsTrue(deployButton.interactable, "Deploy button must stay enabled on empty formation.");
+                Assert.IsFalse(startButton.interactable, "Start battle must be disabled while formation is empty.");
 
+                // 未上阵时不可开战（点击开始战斗不会进入战斗播放态）。
+                InvokePrivate(presenter, "HandleStartBattleRequested");
+                Assert.IsFalse((bool)typeof(GameSessionPresenter)
+                    .GetField("_isBattlePlaying", PrivateInstance)
+                    .GetValue(presenter), "Battle must not start with zero deployed units.");
+
+                string[] rosterFirst = presenter.PlayerRoster.Select(t => t.UnitId).ToArray();
                 Assert.AreEqual(GameSessionPresenter.StarterTeamSize, rosterFirst.Length);
-                Assert.AreEqual(GameSessionPresenter.StarterTeamSize, snapshotFirst.Length);
-                CollectionAssert.AreEquivalent(new[] { 1, 2, 5, 8 }, presenter.PlayerDeployedSnapshot.Keys.ToArray());
+                Assert.AreEqual(rosterFirst.Length, rosterFirst.Distinct(StringComparer.Ordinal).Count(),
+                    "Starter pool must not contain duplicate UnitIds.");
+                Assert.IsTrue(presenter.PlayerRoster.Any(t => IsFrontline(t.RoleType)),
+                    "Starter pool must include at least one Tank/Balanced frontline candidate.");
 
                 presenter.StartNewRun(98765);
                 CollectionAssert.AreEqual(rosterFirst, presenter.PlayerRoster.Select(t => t.UnitId).ToArray());
-                CollectionAssert.AreEqual(
-                    snapshotFirst,
-                    presenter.PlayerDeployedSnapshot
-                        .OrderBy(kvp => kvp.Key)
-                        .Select(kvp => kvp.Key + ":" + kvp.Value)
-                        .ToArray());
+                Assert.AreEqual(0, presenter.PlayerDeployedSnapshot.Count);
 
-                // 前排保底：槽位 1 或 2（列主序前排 1/2/3）至少有一名 Tank/Balanced。
-                IReadOnlyList<UnitTemplate> roster = presenter.PlayerRoster;
-                IReadOnlyDictionary<int, string> deployed = presenter.PlayerDeployedSnapshot;
-                bool frontlineInFrontSlots = false;
-                foreach (KeyValuePair<int, string> entry in deployed)
-                {
-                    if (entry.Key > 3)
-                    {
-                        continue;
-                    }
-
-                    UnitTemplate template = FindTemplate(roster, entry.Value);
-                    Assert.IsNotNull(template, "Deployed unit must exist in roster: " + entry.Value);
-                    if (IsFrontline(template.RoleType))
-                    {
-                        frontlineInFrontSlots = true;
-                    }
-                }
-
-                Assert.IsTrue(frontlineInFrontSlots, "At least one Tank/Balanced must be deployed to front slots 1/2.");
-                Assert.IsTrue(
-                    deployed.ContainsKey(1) || deployed.ContainsKey(2),
-                    "Frontline unit must be deployed into slot 1 or 2.");
-
-                // 多 seed 走完整 Presenter 初始化仍能产出不同开局阵容。
-                var lineupSignatures = new HashSet<string>(StringComparer.Ordinal);
+                // 多 seed 走完整 Presenter 初始化仍能产出不同开局备战池，且每次都含前排候选。
+                var poolSignatures = new HashSet<string>(StringComparer.Ordinal);
                 for (int seed = 5000; seed < 5020; seed++)
                 {
                     presenter.StartNewRun(seed);
-                    string signature = string.Join(",", presenter.PlayerDeployedSnapshot
-                        .OrderBy(kvp => kvp.Key)
-                        .Select(kvp => kvp.Key + ":" + kvp.Value)
-                        .ToArray());
-                    lineupSignatures.Add(signature);
-                    Assert.AreEqual(GameSessionPresenter.StarterTeamSize, presenter.PlayerRoster.Count);
+                    IReadOnlyList<UnitTemplate> roster = presenter.PlayerRoster;
+                    Assert.AreEqual(GameSessionPresenter.StarterTeamSize, roster.Count);
+                    Assert.AreEqual(0, presenter.PlayerDeployedSnapshot.Count);
+                    Assert.IsTrue(roster.Any(t => IsFrontline(t.RoleType)),
+                        "Every seed's starter pool must include a frontline candidate.");
+                    poolSignatures.Add(string.Join(",", roster.Select(t => t.UnitId).ToArray()));
                 }
 
-                Assert.GreaterOrEqual(lineupSignatures.Count, 2, "Different session seeds must vary deployed starter lineups.");
+                Assert.GreaterOrEqual(poolSignatures.Count, 2, "Different session seeds must vary starter pools.");
+
+                // 手动上阵 1 名角色后解锁开战；第 2 / 3 关沿用同一阵型。
+                presenter.StartNewRun(98765);
+                string chosenUnitId = presenter.PlayerRoster[0].UnitId;
+                IGridFormation formation = (IGridFormation)typeof(GameSessionPresenter)
+                    .GetField("_playerFormation", PrivateInstance)
+                    .GetValue(presenter);
+                Assert.IsTrue(formation.TryDeploy(chosenUnitId, 1));
+                InvokePrivate(presenter, "PrepareStage", 1);
+                Assert.IsTrue(startButton.interactable, "Start battle unlocks once at least one unit is deployed.");
+
+                StageManager stageManager = (StageManager)typeof(GameSessionPresenter)
+                    .GetField("_stageManager", PrivateInstance)
+                    .GetValue(presenter);
+
+                stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+                Assert.AreEqual(2, stageManager.CurrentStageIndex);
+                CollectionAssert.AreEquivalent(new[] { 1 }, presenter.PlayerDeployedSnapshot.Keys.ToArray());
+                Assert.AreEqual(chosenUnitId, presenter.PlayerDeployedSnapshot[1]);
+                Assert.IsTrue(startButton.interactable, "Stage 2 must carry over the formation and keep battle available.");
+
+                stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+                Assert.AreEqual(3, stageManager.CurrentStageIndex);
+                CollectionAssert.AreEquivalent(new[] { 1 }, presenter.PlayerDeployedSnapshot.Keys.ToArray());
+                Assert.AreEqual(chosenUnitId, presenter.PlayerDeployedSnapshot[1]);
+                Assert.IsTrue(startButton.interactable, "Stage 3 must carry over the formation and keep battle available.");
             }
             finally
             {

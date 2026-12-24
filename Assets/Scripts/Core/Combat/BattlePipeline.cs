@@ -485,7 +485,29 @@ namespace StarGrid.Core.Combat
                 }
             }
 
-            int actualDamage = target.TakeDamage(rawDamage);
+            int unitShieldPeakBeforeHit = target.MaxShield;
+            int unitShieldAbsorbed = target.AbsorbDamageWithShield(rawDamage);
+            int hpDamage = Math.Max(0, rawDamage - unitShieldAbsorbed);
+            int actualDamage = target.TakeDamage(hpDamage);
+
+            int totalShieldAbsorbed = finalResolution.ShieldAbsorbed + unitShieldAbsorbed;
+            int modifierRemainingShield = Math.Max(0, finalResolution.ShieldAmount - finalResolution.ShieldAbsorbed);
+            int targetRemainingShield = target.CurrentShield + modifierRemainingShield;
+            int targetMaxShield = targetRemainingShield > 0
+                ? Math.Max(targetRemainingShield, Math.Max(unitShieldPeakBeforeHit, target.MaxShield) + finalResolution.ShieldAmount)
+                : 0;
+
+            if (unitShieldAbsorbed > 0)
+            {
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string> { "护盾" };
+                }
+                else
+                {
+                    AddUniqueTag(triggerTags, "护盾");
+                }
+            }
 
             // 单次效果（暴击蓄力 / 暴击乏力 / 破击蓄力 / 破击乏力）在本次出手判定完成后自动移除，
             // 避免影响后续出手，也不误伤 OnAttackResolved / OnUltimateResolved 新附加的单次效果。
@@ -541,7 +563,10 @@ namespace StarGrid.Core.Combat
                 finalResolution.IsCrit,
                 finalResolution.IsBlocked,
                 finalResolution.IsPierced,
-                isUltimate);
+                isUltimate,
+                targetRemainingShield,
+                totalShieldAbsorbed,
+                targetMaxShield);
 
             _actionLog.Add(record);
 
@@ -564,7 +589,10 @@ namespace StarGrid.Core.Combat
                 isCrit: finalResolution.IsCrit,
                 isBlocked: finalResolution.IsBlocked,
                 isPierced: finalResolution.IsPierced,
-                isUltimate: isUltimate));
+                isUltimate: isUltimate,
+                shieldAmount: targetRemainingShield,
+                shieldAbsorbed: totalShieldAbsorbed,
+                shieldMax: targetMaxShield));
 
             _buffHook?.OnAttackResolved(
                 actor,

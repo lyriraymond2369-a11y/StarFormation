@@ -55,6 +55,21 @@ namespace StarGrid.Core
         /// <summary>大招是否已积满就绪。</summary>
         bool IsUltimateReady => MaxUltimatePoints > 0 && CurrentUltimatePoints >= MaxUltimatePoints;
 
+        /// <summary>当前剩余护盾值（运行时状态，>= 0，默认 0）。</summary>
+        int CurrentShield => 0;
+
+        /// <summary>当前护盾峰值/上限（用于按比例显示护盾条；无盾时为 0，默认 0）。</summary>
+        int MaxShield => 0;
+
+        /// <summary>增加护盾值（仅存活单位生效），返回实际增加的护盾量。</summary>
+        int GainShield(int amount) => 0;
+
+        /// <summary>使用当前护盾吸收即将到来的伤害，返回实际吸收量并扣减剩余护盾。</summary>
+        int AbsorbDamageWithShield(int incomingDamage) => 0;
+
+        /// <summary>清空当前护盾值与护盾峰值。</summary>
+        void ClearShield() { }
+
         /// <summary>增加大招点数（上限钳制至 MaxUltimatePoints），返回实际增加的点数。</summary>
         int GainUltimatePoints(int amount) => 0;
 

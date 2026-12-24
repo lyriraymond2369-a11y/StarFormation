@@ -12,13 +12,14 @@ namespace StarGrid.Core.Character
     /// </summary>
     public sealed class CharacterTemplateCatalog
     {
-        private static readonly CharacterTemplateCatalog DefaultInstance = CreateDefault();
+        private static readonly Lazy<CharacterTemplateCatalog> DefaultInstance =
+            new Lazy<CharacterTemplateCatalog>(CreateDefault);
 
         private readonly IReadOnlyList<CharacterDefinition> _definitions;
         private readonly IReadOnlyDictionary<string, CharacterDefinition> _byUnitId;
 
         /// <summary>默认只读我方角色目录单例。</summary>
-        public static CharacterTemplateCatalog Default => DefaultInstance;
+        public static CharacterTemplateCatalog Default => DefaultInstance.Value;
 
         /// <summary>全部已登记我方角色定义（只读）。</summary>
         public IReadOnlyList<CharacterDefinition> All => _definitions;

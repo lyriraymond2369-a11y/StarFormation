@@ -10,13 +10,14 @@ namespace StarGrid.Core.Character
     /// </summary>
     public sealed class CharacterProfileCatalog
     {
-        private static readonly CharacterProfileCatalog DefaultInstance = CreateDefault();
+        private static readonly Lazy<CharacterProfileCatalog> DefaultInstance =
+            new Lazy<CharacterProfileCatalog>(CreateDefault);
 
         private readonly IReadOnlyDictionary<string, CharacterProfile> _profilesByUnitId;
         private readonly IReadOnlyList<string> _playerRosterUnitIds;
 
         /// <summary>默认只读角色档案目录单例。</summary>
-        public static CharacterProfileCatalog Default => DefaultInstance;
+        public static CharacterProfileCatalog Default => DefaultInstance.Value;
 
         /// <summary>全部已登记 UnitId 到档案的只读映射。</summary>
         public IReadOnlyDictionary<string, CharacterProfile> ProfilesByUnitId => _profilesByUnitId;
@@ -110,7 +111,7 @@ namespace StarGrid.Core.Character
                 return characterBase.Profile;
             }
 
-            return DefaultInstance.Resolve(unit.InstanceId, unit.RoleType, unit.TeamSide);
+            return Default.Resolve(unit.InstanceId, unit.RoleType, unit.TeamSide);
         }
 
         /// <summary>按职业获取对应的默认职业被动词条 ID。</summary>
@@ -132,23 +133,13 @@ namespace StarGrid.Core.Character
         /// <summary>按职业获取对应的默认职业被动名称。</summary>
         public static string GetRolePassiveName(RoleType roleType)
         {
-            switch (roleType)
-            {
-                case RoleType.DPS:
-                    return "主攻被动";
-                case RoleType.Tank:
-                    return "坦克被动";
-                case RoleType.Speedster:
-                    return "速攻被动";
-                default:
-                    return "均衡被动";
-            }
+            return CharacterDefinition.GetDefaultRolePassiveName(roleType);
         }
 
         /// <summary>按职业获取对应的被动第一层（共有职业层）文案。</summary>
         public static string GetRolePassiveLayerText(RoleType roleType)
         {
-            return $"拥有【{GetRolePassiveName(roleType)}】;";
+            return CharacterDefinition.GetDefaultRolePassiveLayerText(roleType);
         }
 
         /// <summary>按职业获取对应的默认三层职业被动精确说明（内嵌 【效果名-数值】 令牌）。</summary>

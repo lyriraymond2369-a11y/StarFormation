@@ -176,10 +176,10 @@ namespace StarGrid.Core.Character
             _ultimateName = ultimateName.Trim();
             _ultimateDescription = ultimateDescription.Trim();
             _passiveName = string.IsNullOrWhiteSpace(passiveName)
-                ? CharacterProfileCatalog.GetRolePassiveName(roleType)
+                ? GetDefaultRolePassiveName(roleType)
                 : passiveName.Trim();
             _passiveRoleLayer = string.IsNullOrWhiteSpace(passiveRoleLayer)
-                ? CharacterProfileCatalog.GetRolePassiveLayerText(roleType)
+                ? GetDefaultRolePassiveLayerText(roleType)
                 : passiveRoleLayer.Trim();
             _passivePersistentLayer = string.IsNullOrWhiteSpace(passivePersistentLayer)
                 ? string.Empty
@@ -187,6 +187,28 @@ namespace StarGrid.Core.Character
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer)
                 ? string.Empty
                 : passiveTriggerLayer.Trim();
+        }
+
+        /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
+        public static string GetDefaultRolePassiveName(RoleType roleType)
+        {
+            switch (roleType)
+            {
+                case RoleType.DPS:
+                    return "主攻被动";
+                case RoleType.Tank:
+                    return "坦克被动";
+                case RoleType.Speedster:
+                    return "速攻被动";
+                default:
+                    return "均衡被动";
+            }
+        }
+
+        /// <summary>按职业获取对应的默认被动第一层（共有职业层）文案。</summary>
+        public static string GetDefaultRolePassiveLayerText(RoleType roleType)
+        {
+            return $"拥有【{GetDefaultRolePassiveName(roleType)}】;";
         }
 
         /// <summary>便捷构造：创建坦克职业角色定义（自动填充坦克被动第一层）。</summary>

@@ -43,7 +43,11 @@ namespace StarGrid.UI
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Image borderImage;
         [SerializeField] private Image portraitImage;
+        [SerializeField] private Image hpBarBackgroundImage;
         [SerializeField] private Image hpFillImage;
+        [SerializeField] private GameObject shieldBarRoot;
+        [SerializeField] private Image shieldBarBackgroundImage;
+        [SerializeField] private Image shieldFillImage;
         [SerializeField] private GameObject unitContentRoot;
         [SerializeField] private TMP_Text slotNumberText;
         [SerializeField] private TMP_Text roleLabelText;
@@ -69,6 +73,9 @@ namespace StarGrid.UI
         [SerializeField] private Color hpHealthyColor = new Color(0.133f, 0.773f, 0.369f, 1.0f);
         [SerializeField] private Color hpWarningColor = new Color(0.961f, 0.620f, 0.043f, 1.0f);
         [SerializeField] private Color hpCriticalColor = new Color(0.937f, 0.267f, 0.267f, 1.0f);
+        [SerializeField] private Color barTrackBackgroundColor = new Color(0.055f, 0.082f, 0.145f, 0.92f); // 深色背景槽 #0E1525
+        [SerializeField] private Color shieldFillColor = new Color(0.220f, 0.882f, 0.973f, 1.0f); // 青蓝护盾条 #38E1F8
+        [SerializeField] private bool hideShieldBarWhenEmpty = true;
 
         [Header("Floating Feedback Palette")]
         [SerializeField] private Color floatingDamageColor = new Color(0.973f, 0.443f, 0.443f, 1.0f); // #F87171
@@ -91,7 +98,12 @@ namespace StarGrid.UI
         private bool _displayAlive;
         private int _displayHp;
         private int _displayMaxHp;
+        private int _displayShield;
+        private int _displayMaxShield;
+        private float _displayHpRatio;
+        private float _displayShieldRatio;
         private int _displaySpeed;
+        private GameObject _runtimeShieldBarRoot;
         private Coroutine _hitFlashRoutine;
         private Coroutine _floatingTextRoutine;
 
@@ -104,6 +116,11 @@ namespace StarGrid.UI
         public bool IsDragging => _isDragging;
         public int DisplayHp => _displayHp;
         public int DisplayMaxHp => _displayMaxHp;
+        public int DisplayShield => _displayShield;
+        public int DisplayMaxShield => _displayMaxShield;
+        public float DisplayHpRatio => _displayHpRatio;
+        public float DisplayShieldRatio => _displayShieldRatio;
+        public bool IsShieldBarVisible => ResolveShieldBarRoot() != null && ResolveShieldBarRoot().activeSelf;
         public bool DisplayAlive => _displayAlive;
 
         public event Action<UnitSlotView> Clicked;
@@ -155,6 +172,20 @@ namespace StarGrid.UI
             }
 
             UnbindUnit();
+
+            if (_runtimeShieldBarRoot != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeShieldBarRoot);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeShieldBarRoot);
+                }
+
+                _runtimeShieldBarRoot = null;
+            }
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -271,6 +302,10 @@ namespace StarGrid.UI
             _boundUnit.TurnStarted += HandleUnitTurnStarted;
             _boundUnit.TurnEnded += HandleUnitTurnEnded;
             _boundUnit.SlotChanged += HandleUnitSlotChanged;
+            if (_boundUnit is CharacterBase characterBase)
+            {
+                characterBase.ShieldChanged += HandleUnitShieldChanged;
+            }
 
             SyncFromBoundUnit();
         }
@@ -287,6 +322,11 @@ namespace StarGrid.UI
                 _boundUnit.TurnStarted -= HandleUnitTurnStarted;
                 _boundUnit.TurnEnded -= HandleUnitTurnEnded;
                 _boundUnit.SlotChanged -= HandleUnitSlotChanged;
+                if (_boundUnit is CharacterBase characterBase)
+                {
+                    characterBase.ShieldChanged -= HandleUnitShieldChanged;
+                }
+
                 _boundUnit = null;
             }
 
@@ -297,6 +337,10 @@ namespace StarGrid.UI
             _displayAlive = false;
             _displayHp = 0;
             _displayMaxHp = 0;
+            _displayShield = 0;
+            _displayMaxShield = 0;
+            _displayHpRatio = 0f;
+            _displayShieldRatio = 0f;
             _displaySpeed = 0;
 
             StopFeedbackCoroutines();
@@ -318,17 +362,38 @@ namespace StarGrid.UI
             _displayMaxHp = _boundUnit.MaxHp;
             _displaySpeed = _boundUnit.Speed;
             _displayAlive = _boundUnit.IsAlive && _boundUnit.CurrentHp > 0;
+            _displayShield = _displayAlive ? Mathf.Max(0, _boundUnit.CurrentShield) : 0;
+            _displayMaxShield = _displayShield > 0
+                ? Mathf.Max(_displayShield, _boundUnit.MaxShield)
+                : 0;
             RefreshVisualState();
         }
 
         /// <summary>
-        /// 在战斗回放期按战报记录更新本槽位的血量与存活展示。
+        /// 在战斗回放期按战报记录更新本槽位的血量与存活展示（兼容旧 3 参签名，护盾值归零）。
         /// </summary>
         public void ApplyReplaySnapshot(int currentHp, int maxHp, bool isAlive)
+        {
+            ApplyReplaySnapshot(currentHp, maxHp, isAlive, 0, 0);
+        }
+
+        /// <summary>
+        /// 在战斗回放期按战报记录更新本槽位的血量、实时护盾值与存活展示。
+        /// </summary>
+        public void ApplyReplaySnapshot(
+            int currentHp,
+            int maxHp,
+            bool isAlive,
+            int currentShield,
+            int maxShield = 0)
         {
             _displayMaxHp = Mathf.Max(1, maxHp);
             _displayHp = Mathf.Clamp(currentHp, 0, _displayMaxHp);
             _displayAlive = isAlive && _displayHp > 0;
+            _displayShield = _displayAlive ? Mathf.Max(0, currentShield) : 0;
+            _displayMaxShield = _displayShield > 0
+                ? Mathf.Max(_displayShield, maxShield)
+                : 0;
             RefreshVisualState();
         }
 
@@ -396,21 +461,35 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 播放受击闪白、分类伤害飘字并更新血量与阵亡态。
+        /// 播放受击闪白、分类伤害飘字并更新血量、实时护盾与阵亡态。
         /// </summary>
         public void PlayHitFeedback(
             int actualDamage,
             int remainingHp,
             bool defeated,
             string customLabel = null,
-            FloatingFeedbackKind? feedbackKindOverride = null)
+            FloatingFeedbackKind? feedbackKindOverride = null,
+            int? remainingShield = null,
+            int maxShield = 0)
         {
             if (_boundUnit == null)
             {
                 return;
             }
 
-            ApplyReplaySnapshot(remainingHp, _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp, !defeated);
+            int nextShield = remainingShield.HasValue
+                ? Mathf.Max(0, remainingShield.Value)
+                : (defeated ? 0 : _displayShield);
+            int nextMaxShield = remainingShield.HasValue
+                ? Mathf.Max(nextShield, maxShield)
+                : (defeated ? 0 : _displayMaxShield);
+
+            ApplyReplaySnapshot(
+                remainingHp,
+                _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp,
+                !defeated,
+                nextShield,
+                nextMaxShield);
 
             FloatingFeedbackKind kind = feedbackKindOverride ??
                 (actualDamage > 0 ? FloatingFeedbackKind.NormalDamage : FloatingFeedbackKind.ZeroDamage);
@@ -443,16 +522,29 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 播放回合续航等青绿治疗飘字并更新血量。
+        /// 播放回合续航等青绿治疗飘字并更新血量与护盾快照。
         /// </summary>
-        public void PlayHealFeedback(int healAmount, int remainingHp, string tagLabel = null)
+        public void PlayHealFeedback(
+            int healAmount,
+            int remainingHp,
+            string tagLabel = null,
+            int? remainingShield = null,
+            int maxShield = 0)
         {
             if (_boundUnit == null || healAmount <= 0)
             {
                 return;
             }
 
-            ApplyReplaySnapshot(remainingHp, _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp, true);
+            int nextShield = remainingShield.HasValue ? Mathf.Max(0, remainingShield.Value) : _displayShield;
+            int nextMaxShield = remainingShield.HasValue ? Mathf.Max(nextShield, maxShield) : _displayMaxShield;
+
+            ApplyReplaySnapshot(
+                remainingHp,
+                _displayMaxHp > 0 ? _displayMaxHp : _boundUnit.MaxHp,
+                true,
+                nextShield,
+                nextMaxShield);
             string label = string.IsNullOrWhiteSpace(tagLabel)
                 ? $"+{healAmount}"
                 : $"{tagLabel} +{healAmount}";
@@ -559,9 +651,25 @@ namespace StarGrid.UI
             }
 
             _displayHp = 0;
+            _displayShield = 0;
+            _displayMaxShield = 0;
             _displayAlive = false;
             _isActing = false;
             _isTargetHighlighted = false;
+            RefreshVisualState();
+        }
+
+        private void HandleUnitShieldChanged(ICharacterBase unit, int previousShield, int currentShield)
+        {
+            if (_replayMode || unit != _boundUnit)
+            {
+                return;
+            }
+
+            _displayShield = _displayAlive ? Mathf.Max(0, currentShield) : 0;
+            _displayMaxShield = _displayShield > 0
+                ? Mathf.Max(_displayShield, unit.MaxShield)
+                : 0;
             RefreshVisualState();
         }
 
@@ -643,10 +751,11 @@ namespace StarGrid.UI
                     hpText.text = string.Empty;
                 }
 
-                if (hpFillImage != null)
-                {
-                    hpFillImage.fillAmount = 0f;
-                }
+                _displayHpRatio = 0f;
+                _displayShieldRatio = 0f;
+                ApplyBarFill(hpFillImage, 0f, hpHealthyColor);
+                ApplyBarFill(shieldFillImage, 0f, shieldFillColor);
+                SetShieldBarVisible(false);
 
                 if (backgroundImage != null)
                 {
@@ -690,18 +799,38 @@ namespace StarGrid.UI
                 roleLabelText.gameObject.SetActive(!hasPortrait);
             }
 
+            EnsureShieldBarFallbackIfNeeded();
+
             int safeMaxHp = Mathf.Max(1, _displayMaxHp);
             float hpRatio = Mathf.Clamp01((float)_displayHp / safeMaxHp);
+            _displayHpRatio = hpRatio;
 
-            if (hpFillImage != null)
+            if (hpBarBackgroundImage != null)
             {
-                hpFillImage.fillAmount = hpRatio;
-                hpFillImage.color = ResolveHpColor(hpRatio);
+                hpBarBackgroundImage.color = barTrackBackgroundColor;
             }
+
+            ApplyBarFill(hpFillImage, hpRatio, ResolveHpColor(hpRatio));
+
+            bool hasShield = _displayAlive && _displayShield > 0;
+            int shieldDenominator = Mathf.Max(1, Mathf.Max(safeMaxHp, _displayMaxShield));
+            float shieldRatio = hasShield ? Mathf.Clamp01((float)_displayShield / shieldDenominator) : 0f;
+            _displayShieldRatio = shieldRatio;
+
+            if (shieldBarBackgroundImage != null)
+            {
+                shieldBarBackgroundImage.color = barTrackBackgroundColor;
+            }
+
+            bool showShieldBar = hasShield || !hideShieldBarWhenEmpty;
+            SetShieldBarVisible(showShieldBar);
+            ApplyBarFill(shieldFillImage, shieldRatio, shieldFillColor);
 
             if (hpText != null)
             {
-                hpText.text = $"{_displayHp}/{safeMaxHp}";
+                hpText.text = hasShield
+                    ? $"{_displayHp}/{safeMaxHp} (+{_displayShield})"
+                    : $"{_displayHp}/{safeMaxHp}";
             }
 
             if (backgroundImage != null)
@@ -774,6 +903,121 @@ namespace StarGrid.UI
             }
 
             return hpCriticalColor;
+        }
+
+        private GameObject ResolveShieldBarRoot()
+        {
+            if (shieldBarRoot != null)
+            {
+                return shieldBarRoot;
+            }
+
+            if (shieldBarBackgroundImage != null)
+            {
+                return shieldBarBackgroundImage.gameObject;
+            }
+
+            return shieldFillImage != null ? shieldFillImage.gameObject : null;
+        }
+
+        private void SetShieldBarVisible(bool visible)
+        {
+            GameObject root = ResolveShieldBarRoot();
+            if (root != null)
+            {
+                root.SetActive(visible);
+            }
+        }
+
+        private void EnsureShieldBarFallbackIfNeeded()
+        {
+            if (shieldFillImage != null || hpFillImage == null)
+            {
+                return;
+            }
+
+            RectTransform hpBgRect = hpFillImage.transform.parent as RectTransform;
+            RectTransform unitRootRect = hpBgRect != null ? hpBgRect.parent as RectTransform : null;
+            if (hpBgRect == null || unitRootRect == null)
+            {
+                return;
+            }
+
+            if (hpBarBackgroundImage == null)
+            {
+                hpBarBackgroundImage = hpBgRect.GetComponent<Image>();
+            }
+
+            var bgObj = new GameObject("ShieldBarBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            bgObj.transform.SetParent(unitRootRect, false);
+            bgObj.transform.SetSiblingIndex(hpBgRect.GetSiblingIndex() + 1);
+
+            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+            float gap = 0.015f;
+            float shieldHeight = 0.065f;
+            float maxY = Mathf.Max(shieldHeight + 0.01f, hpBgRect.anchorMin.y - gap);
+            float minY = Mathf.Max(0.01f, maxY - shieldHeight);
+            bgRect.anchorMin = new Vector2(hpBgRect.anchorMin.x, minY);
+            bgRect.anchorMax = new Vector2(hpBgRect.anchorMax.x, maxY);
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+            bgRect.pivot = new Vector2(0.5f, 0.5f);
+
+            Image bgImage = bgObj.GetComponent<Image>();
+            bgImage.color = barTrackBackgroundColor;
+            bgImage.raycastTarget = false;
+
+            var fillObj = new GameObject("ShieldFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            fillObj.transform.SetParent(bgObj.transform, false);
+
+            RectTransform fillRect = fillObj.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            fillRect.pivot = new Vector2(0.5f, 0.5f);
+
+            Image fillImage = fillObj.GetComponent<Image>();
+            fillImage.color = shieldFillColor;
+            fillImage.raycastTarget = false;
+
+            _runtimeShieldBarRoot = bgObj;
+            shieldBarRoot = bgObj;
+            shieldBarBackgroundImage = bgImage;
+            shieldFillImage = fillImage;
+        }
+
+        private static void ApplyBarFill(Image fillImage, float ratio, Color fillColor)
+        {
+            if (fillImage == null)
+            {
+                return;
+            }
+
+            float clamped = Mathf.Clamp01(ratio);
+            fillImage.color = fillColor;
+            fillImage.fillAmount = clamped;
+
+            RectTransform rt = fillImage.rectTransform;
+            if (rt != null)
+            {
+                // Unity UGUI Image.Type.Filled 在未绑定 Sprite (m_Sprite == null) 时会退化为满宽绘制并忽略 fillAmount；
+                // 因此当无 Sprite 或非 Filled 模式时，直接按水平锚点 [0, clamped] 驱动血条/护盾条长度。
+                if (fillImage.sprite == null || fillImage.type != Image.Type.Filled)
+                {
+                    rt.anchorMin = new Vector2(0f, 0f);
+                    rt.anchorMax = new Vector2(clamped, 1f);
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
+                }
+                else
+                {
+                    rt.anchorMin = new Vector2(0f, 0f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
+                }
+            }
         }
 
         private IEnumerator HitFlashCoroutine()

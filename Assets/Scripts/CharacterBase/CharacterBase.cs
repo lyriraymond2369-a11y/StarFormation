@@ -41,6 +41,8 @@ namespace StarGrid.Core
         private readonly double _critDamageBonus;
         private readonly int _maxUltimatePoints;
         private int _currentUltimatePoints;
+        private int _currentShield;
+        private int _maxShield;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -98,6 +100,12 @@ namespace StarGrid.Core
         /// <summary>大招是否已积满就绪。</summary>
         public bool IsUltimateReady => _maxUltimatePoints > 0 && _currentUltimatePoints >= _maxUltimatePoints;
 
+        /// <summary>当前剩余护盾值（运行时状态，初始 0）。</summary>
+        public int CurrentShield => _currentShield;
+
+        /// <summary>当前护盾峰值/上限（无盾时为 0）。</summary>
+        public int MaxShield => _maxShield;
+
         /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，均衡 Balanced=5，坦克 Tank=5，速攻 Speedster=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
         {
@@ -148,6 +156,9 @@ namespace StarGrid.Core
 
         /// <summary>大招点数发生变化时触发：(self, previousPoints, currentPoints)。</summary>
         public event Action<ICharacterBase, int, int> UltimatePointsChanged;
+
+        /// <summary>护盾值发生变化时触发：(self, previousShield, currentShield)。</summary>
+        public event Action<ICharacterBase, int, int> ShieldChanged;
 
         /// <summary>
         /// 构造并初始化角色属性。
@@ -225,6 +236,8 @@ namespace StarGrid.Core
             _critDamageBonus = critDamageBonus;
             _maxUltimatePoints = maxUltimatePointsOverride ?? GetDefaultMaxUltimatePoints(roleType);
             _currentUltimatePoints = 0;
+            _currentShield = 0;
+            _maxShield = 0;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -495,6 +508,94 @@ namespace StarGrid.Core
         }
 
         /// <summary>
+        /// 为存活单位叠加护盾值并更新当前护盾峰值，返回实际增加的护盾量。
+        /// </summary>
+        public int GainShield(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(amount),
+                    amount,
+                    "Shield gain amount must be non-negative.");
+            }
+
+            if (!IsAlive || amount == 0)
+            {
+                return 0;
+            }
+
+            int previous = _currentShield;
+            long next = (long)_currentShield + amount;
+            _currentShield = next >= int.MaxValue ? int.MaxValue : (int)next;
+            if (_currentShield > _maxShield)
+            {
+                _maxShield = _currentShield;
+            }
+
+            int gained = _currentShield - previous;
+            if (gained != 0)
+            {
+                ShieldChanged?.Invoke(this, previous, _currentShield);
+            }
+
+            return gained;
+        }
+
+        /// <summary>
+        /// 使用当前护盾吸收即将到来的伤害，返回实际吸收量并实时扣减剩余护盾；破盾归零时同步重置峰值。
+        /// </summary>
+        public int AbsorbDamageWithShield(int incomingDamage)
+        {
+            if (incomingDamage < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(incomingDamage),
+                    incomingDamage,
+                    "Incoming damage for shield absorption must be non-negative.");
+            }
+
+            if (!IsAlive || incomingDamage == 0 || _currentShield <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _currentShield;
+            int absorbed = Math.Min(incomingDamage, _currentShield);
+            _currentShield -= absorbed;
+            if (_currentShield == 0)
+            {
+                _maxShield = 0;
+            }
+
+            if (absorbed != 0)
+            {
+                ShieldChanged?.Invoke(this, previous, _currentShield);
+            }
+
+            return absorbed;
+        }
+
+        /// <summary>
+        /// 清空当前护盾值与护盾峰值。
+        /// </summary>
+        public void ClearShield()
+        {
+            if (_currentShield == 0 && _maxShield == 0)
+            {
+                return;
+            }
+
+            int previous = _currentShield;
+            _currentShield = 0;
+            _maxShield = 0;
+            if (previous != 0)
+            {
+                ShieldChanged?.Invoke(this, previous, 0);
+            }
+        }
+
+        /// <summary>
         /// 清理所有外部事件订阅，防止战斗结束或销毁后的引用残留。
         /// </summary>
         public virtual void Cleanup()
@@ -506,6 +607,7 @@ namespace StarGrid.Core
             TurnEnded = null;
             SlotChanged = null;
             UltimatePointsChanged = null;
+            ShieldChanged = null;
         }
 
         private void ClampHpValue()
@@ -524,6 +626,7 @@ namespace StarGrid.Core
         {
             if (_currentHp == 0 && !_deathRaised)
             {
+                ClearShield();
                 _deathRaised = true;
                 Died?.Invoke(this);
             }

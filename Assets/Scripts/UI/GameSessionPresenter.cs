@@ -27,6 +27,7 @@ namespace StarGrid.UI
     public sealed class GameSessionPresenter : MonoBehaviour
     {
         public const string GameRulesModalTitle = "游戏规则";
+        public const string EmptyFormationPromptText = "请先点击布阵上阵角色";
         public const int StarterTeamSize = 4;
 
         private const string BossUnitId = "BOSS_九重齿轮主脑";
@@ -644,7 +645,19 @@ namespace StarGrid.UI
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
             mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, 0));
             mainBattleView.UpdateHeaderStatus(stageIndex, 0, _displayedBossPhase);
-            mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：可点击“布阵”调整站位，或直接开始战斗");
+            if (_playerUnits.Count == 0)
+            {
+                mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：{EmptyFormationPromptText}");
+            }
+            else if (stageIndex > 1)
+            {
+                mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：已沿用上一关阵型，可点击“布阵”调整站位，或直接开始战斗");
+            }
+            else
+            {
+                mainBattleView.SetBattleToast($"第 {stageIndex} 关备战中：可点击“布阵”调整站位，或直接开始战斗");
+            }
+
             RefreshPrimaryButtonsState();
         }
 
@@ -667,6 +680,15 @@ namespace StarGrid.UI
             _deployBackupSnapshot.Clear();
             _selectedRosterUnitId = null;
             mainBattleView.SetDeployModalVisible(false);
+            if (_playerUnits.Count == 0)
+            {
+                mainBattleView.SetBattleToast(EmptyFormationPromptText);
+            }
+            else
+            {
+                mainBattleView.SetBattleToast($"已上阵 {_playerUnits.Count} 名角色，可点击“开始战斗”");
+            }
+
             RefreshPrimaryButtonsState();
         }
 
@@ -958,7 +980,7 @@ namespace StarGrid.UI
 
             if (_playerUnits.Count == 0)
             {
-                mainBattleView.SetBattleToast("请至少上阵 1 名我方精灵后再开始战斗！");
+                mainBattleView.SetBattleToast(EmptyFormationPromptText);
                 return;
             }
 
@@ -1165,7 +1187,8 @@ namespace StarGrid.UI
             string rowName = FormatColumnName(unit.Col);
             string rarityTag = RarityTierUtility.FormatBracketTag(profile.Rarity);
             string title = $"{profile.DisplayName} {rarityTag} · {profile.Title} ({rowName} #{unit.SlotIndex})";
-            string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
+            string shieldPart = slotView.DisplayShield > 0 ? $"  |  护盾 {slotView.DisplayShield}" : string.Empty;
+            string statsLine = $"HP {slotView.DisplayHp}/{slotView.DisplayMaxHp}{shieldPart}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}";
 
             var buffLines = new List<string>();
             if (unit.TeamSide == TeamSide.Player && _buffSystem != null)
@@ -1254,7 +1277,10 @@ namespace StarGrid.UI
                     maxHp: _currentBoss != null ? _currentBoss.MaxHp : 0,
                     triggerTags: new[] { transition.To == BossPhase.Phase2 ? "相位偏移" : "过载" },
                     overloadStacks: _bossPhaseController != null ? _bossPhaseController.OverloadStacks : 0,
-                    detailText: BuildBossTransitionMessage(transition)));
+                    detailText: BuildBossTransitionMessage(transition),
+                    shieldAmount: _currentBoss != null ? _currentBoss.CurrentShield : 0,
+                    shieldAbsorbed: 0,
+                    shieldMax: _currentBoss != null ? _currentBoss.MaxShield : 0));
             };
 
             if (_bossPhaseController != null)
@@ -1297,7 +1323,12 @@ namespace StarGrid.UI
                             }
 
                             int tickDamage = _bossPhaseController.ComputeOverloadTickDamage(playerUnit);
-                            int actual = playerUnit.TakeDamage(tickDamage);
+                            int shieldPeakBefore = playerUnit.MaxShield;
+                            int shieldAbsorbed = playerUnit.AbsorbDamageWithShield(tickDamage);
+                            int hpDamage = Math.Max(0, tickDamage - shieldAbsorbed);
+                            int actual = playerUnit.TakeDamage(hpDamage);
+                            int remainingShield = playerUnit.CurrentShield;
+                            int maxShield = remainingShield > 0 ? Math.Max(shieldPeakBefore, playerUnit.MaxShield) : 0;
                             pipeline.RecordExternalEvent(new BattleCombatEvent(
                                 roundIndex: pipeline.CurrentRound,
                                 turnIndex: 0,
@@ -1315,7 +1346,10 @@ namespace StarGrid.UI
                                 maxHp: playerUnit.MaxHp,
                                 triggerTags: new[] { "过载" },
                                 overloadStacks: stacks,
-                                detailText: $"过载 x{stacks}"));
+                                detailText: $"过载 x{stacks}",
+                                shieldAmount: remainingShield,
+                                shieldAbsorbed: shieldAbsorbed,
+                                shieldMax: maxShield));
 
                             if (!playerUnit.IsAlive)
                             {
@@ -1397,7 +1431,7 @@ namespace StarGrid.UI
                         if (targetSlot != null)
                         {
                             string tag = e.TriggerTags.Count > 0 ? e.TriggerTags[0] : "续航";
-                            targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag);
+                            targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag, e.ShieldAmount, e.ShieldMax);
                         }
 
                         yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.8f));
@@ -1441,7 +1475,20 @@ namespace StarGrid.UI
                                 && e.RoundIndex % 2 == 0;
 
                             string customLabel = isBossPhaseDodge ? "相位偏移" : null;
-                            if (customLabel == null && e.TriggerTags.Count > 0)
+                            if (customLabel == null && e.ShieldAbsorbed > 0)
+                            {
+                                if (e.FinalAmount <= 0)
+                                {
+                                    customLabel = e.ShieldAmount <= 0
+                                        ? $"破盾 -{e.ShieldAbsorbed}"
+                                        : $"护盾 -{e.ShieldAbsorbed}";
+                                }
+                                else
+                                {
+                                    customLabel = $"-{e.FinalAmount} (盾-{e.ShieldAbsorbed})";
+                                }
+                            }
+                            else if (customLabel == null && e.TriggerTags.Count > 0)
                             {
                                 string tagPrefix = string.Join("/", e.TriggerTags);
                                 customLabel = e.FinalAmount > 0
@@ -1458,7 +1505,9 @@ namespace StarGrid.UI
                                 e.RemainingHp,
                                 e.RemainingHp <= 0,
                                 customLabel,
-                                kind);
+                                kind,
+                                e.ShieldAmount,
+                                e.ShieldMax);
                         }
 
                         if (actorSlot != null)
@@ -1478,9 +1527,20 @@ namespace StarGrid.UI
                     case CombatEventKind.BuffTriggered:
                     {
                         UnitSlotView slot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
-                        if (slot != null && !string.IsNullOrEmpty(e.DetailText))
+                        if (slot != null)
                         {
-                            slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
+                            if (e.MaxHp > 0 || e.ShieldAmount > 0 || e.ShieldAbsorbed > 0)
+                            {
+                                int maxHp = e.MaxHp > 0 ? e.MaxHp : slot.DisplayMaxHp;
+                                int hp = e.MaxHp > 0 ? e.RemainingHp : slot.DisplayHp;
+                                bool alive = e.MaxHp > 0 ? e.RemainingHp > 0 : slot.DisplayAlive;
+                                slot.ApplyReplaySnapshot(hp, maxHp, alive, e.ShieldAmount, e.ShieldMax);
+                            }
+
+                            if (!string.IsNullOrEmpty(e.DetailText))
+                            {
+                                slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
+                            }
                         }
 
                         break;
@@ -1515,12 +1575,17 @@ namespace StarGrid.UI
                         UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
                         if (targetSlot != null)
                         {
+                            string overloadLabel = e.ShieldAbsorbed > 0 && e.FinalAmount <= 0
+                                ? $"过载 x{e.OverloadStacks} 盾-{e.ShieldAbsorbed}"
+                                : $"过载 x{e.OverloadStacks} -{e.FinalAmount}";
                             targetSlot.PlayHitFeedback(
                                 e.FinalAmount,
                                 e.RemainingHp,
                                 e.RemainingHp <= 0,
-                                $"过载 x{e.OverloadStacks} -{e.FinalAmount}",
-                                FloatingFeedbackKind.BossPhaseOrOverload);
+                                overloadLabel,
+                                FloatingFeedbackKind.BossPhaseOrOverload,
+                                e.ShieldAmount,
+                                e.ShieldMax);
                         }
 
                         yield return new WaitForSeconds(GetScaledPlaybackDuration(actionHighlightDuration * 0.6f));
@@ -1529,6 +1594,13 @@ namespace StarGrid.UI
 
                     case CombatEventKind.UnitDefeated:
                     {
+                        UnitSlotView defeatedSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+                        if (defeatedSlot != null)
+                        {
+                            int maxHp = e.MaxHp > 0 ? e.MaxHp : defeatedSlot.DisplayMaxHp;
+                            defeatedSlot.ApplyReplaySnapshot(0, maxHp, false, 0, 0);
+                        }
+
                         RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);
                         if (unitSpeedByKey.TryGetValue((e.TargetSide, e.TargetSlot), out int lostSpeed))
                         {
@@ -1680,8 +1752,9 @@ namespace StarGrid.UI
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
             mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(context.EncounterStageIndex, _displayedBossPhase, 0));
             mainBattleView.UpdateHeaderStatus(context.EncounterStageIndex, 0, _displayedBossPhase);
-            mainBattleView.SetBattleToast(
-                $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}，Seed: {context.BattleSeed}）备战中");
+            mainBattleView.SetBattleToast(_playerUnits.Count > 0
+                ? $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}，Seed: {context.BattleSeed}）备战中"
+                : $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}）备战中：{EmptyFormationPromptText}");
             RefreshPrimaryButtonsState();
         }
 
@@ -1860,6 +1933,11 @@ namespace StarGrid.UI
             RebuildPlayerUnitsFromFormation();
             mainBattleView.RenderBoard(TeamSide.Player, _playerUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
+            if (_playerUnits.Count == 0 && !_isBattlePlaying)
+            {
+                mainBattleView.SetBattleToast(EmptyFormationPromptText);
+            }
+
             RefreshDeployModalView();
             RefreshPrimaryButtonsState();
         }
@@ -1999,44 +2077,9 @@ namespace StarGrid.UI
 
         private void DeployInitialStarterFormation()
         {
-            if (_draftService == null || _playerFormation == null)
-            {
-                return;
-            }
-
-            IReadOnlyList<UnitTemplate> rolled = _draftService.RollUniqueCandidates(StarterTeamSize);
-            if (rolled.Count == 0)
-            {
-                return;
-            }
-
-            // 前排保底排布：确保至少 1 名 Tank / Balanced 落入前排 1/2 槽位（列主序前排为 1/2/3）
-            var ordered = new List<UnitTemplate>(rolled.Count);
-            var backline = new List<UnitTemplate>(rolled.Count);
-            for (int i = 0; i < rolled.Count; i++)
-            {
-                UnitTemplate candidate = rolled[i];
-                if (IsFrontlineRole(candidate.RoleType))
-                {
-                    ordered.Add(candidate);
-                }
-                else
-                {
-                    backline.Add(candidate);
-                }
-            }
-
-            for (int i = 0; i < backline.Count; i++)
-            {
-                ordered.Add(backline[i]);
-            }
-
-            int[] starterSlots = { 1, 2, 5, 8 };
-            int deployCount = Math.Min(starterSlots.Length, ordered.Count);
-            for (int i = 0; i < deployCount; i++)
-            {
-                _playerFormation.TryDeploy(ordered[i].UnitId, starterSlots[i]);
-            }
+            // T18.1：新局 / 第 1 关开局保持空阵型，不再自动 TryDeploy 任何角色；
+            // 随机抽取（含前排候选保底）的开局备战池完整保留在 _draftService 中，
+            // 玩家通过点击“布阵”手动上阵至少 1 名角色后解锁“开始战斗”，后续关卡自动沿用阵型。
         }
 
         private void TryRecruitNewRosterUnit(int clearedStageIndex)

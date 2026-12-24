@@ -133,7 +133,10 @@ namespace StarGrid.Core.Combat
                         maxHp: unit.MaxHp,
                         triggerTags: new[] { tag },
                         overloadStacks: 0,
-                        detailText: $"{tag} +{actualHeal}"));
+                        detailText: $"{tag} +{actualHeal}",
+                        shieldAmount: unit.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: unit.MaxShield));
                 }
             }
         }
@@ -283,7 +286,10 @@ namespace StarGrid.Core.Combat
                 maxHp: attacker.MaxHp,
                 triggerTags: new[] { tag },
                 overloadStacks: 0,
-                detailText: $"{tag} {nextStacks}/{stackCap}"));
+                detailText: $"{tag} {nextStacks}/{stackCap}",
+                shieldAmount: attacker.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: attacker.MaxShield));
         }
 
         private int SumActiveBuffInt(BuffEffectType effectType, out string triggerTag)

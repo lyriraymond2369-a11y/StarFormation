@@ -56,6 +56,9 @@ namespace StarGrid.Core.Combat
         public bool IsBlocked { get; }
         public bool IsPierced { get; }
         public bool IsUltimate { get; }
+        public int ShieldAmount { get; }
+        public int ShieldAbsorbed { get; }
+        public int ShieldMax { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -78,7 +81,10 @@ namespace StarGrid.Core.Combat
             bool isCrit = false,
             bool isBlocked = false,
             bool isPierced = false,
-            bool isUltimate = false)
+            bool isUltimate = false,
+            int shieldAmount = 0,
+            int shieldAbsorbed = 0,
+            int shieldMax = 0)
         {
             RoundIndex = roundIndex;
             TurnIndex = turnIndex;
@@ -101,6 +107,9 @@ namespace StarGrid.Core.Combat
             IsBlocked = isBlocked;
             IsPierced = isPierced;
             IsUltimate = isUltimate;
+            ShieldAmount = Math.Max(0, shieldAmount);
+            ShieldAbsorbed = Math.Max(0, shieldAbsorbed);
+            ShieldMax = Math.Max(ShieldAmount, Math.Max(0, shieldMax));
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)
@@ -150,6 +159,9 @@ namespace StarGrid.Core.Combat
         public bool IsBlocked { get; }
         public bool IsPierced { get; }
         public bool IsUltimate { get; }
+        public int TargetRemainingShield { get; }
+        public int TargetShieldAbsorbed { get; }
+        public int TargetMaxShield { get; }
 
         /// <summary>
         /// T04 向后兼容 11 参构造函数。
@@ -257,7 +269,10 @@ namespace StarGrid.Core.Combat
             bool isCrit,
             bool isBlocked,
             bool isPierced,
-            bool isUltimate = false)
+            bool isUltimate = false,
+            int targetRemainingShield = 0,
+            int targetShieldAbsorbed = 0,
+            int targetMaxShield = 0)
         {
             RoundIndex = roundIndex;
             TurnSequenceInRound = turnSequenceInRound;
@@ -278,6 +293,9 @@ namespace StarGrid.Core.Combat
             IsBlocked = isBlocked;
             IsPierced = isPierced;
             IsUltimate = isUltimate;
+            TargetRemainingShield = Math.Max(0, targetRemainingShield);
+            TargetShieldAbsorbed = Math.Max(0, targetShieldAbsorbed);
+            TargetMaxShield = Math.Max(TargetRemainingShield, Math.Max(0, targetMaxShield));
 
             if (triggerTags == null || triggerTags.Count == 0)
             {
