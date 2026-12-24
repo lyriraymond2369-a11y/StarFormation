@@ -28,6 +28,7 @@ namespace StarGrid.Core.Combat
         private readonly int _totalSlots;
 
         private bool _enableAutoUltimate;
+        private bool _enableElementReactions = true;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
         private readonly List<ICharacterBase> _enemyUnits = new List<ICharacterBase>();
@@ -74,6 +75,15 @@ namespace StarGrid.Core.Combat
         public void SetAutoUltimateEnabled(bool enabled)
         {
             _enableAutoUltimate = enabled;
+        }
+
+        /// <summary>是否启用 T21 元素反应结算（默认 true）。</summary>
+        public bool EnableElementReactions => _enableElementReactions;
+
+        /// <summary>设置是否启用 T21 元素反应结算。</summary>
+        public void SetElementReactionsEnabled(bool enabled)
+        {
+            _enableElementReactions = enabled;
         }
 
         /// <summary>
@@ -422,9 +432,24 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            IReadOnlyList<ICharacterBase> opponents = actor.TeamSide == TeamSide.Player
+            List<ICharacterBase> actorTeamUnits = actor.TeamSide == TeamSide.Player
+                ? _playerUnits
+                : _enemyUnits;
+            List<ICharacterBase> opponents = actor.TeamSide == TeamSide.Player
                 ? _enemyUnits
                 : _playerUnits;
+
+            if (!HasAliveUnit(opponents))
+            {
+                return;
+            }
+
+            // T21 己方小回合开始状态推进：结算【寄生-X】跳伤与回血、【元素摆脱-N】清除及超导【受伤提升-50】倒计时
+            ProcessTeamSmallTurnStart(actorTeamUnits, turnSequenceInRound);
+            if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor))
+            {
+                return;
+            }
 
             if (!_targetSelector.TrySelectTarget(actor, opponents, out ICharacterBase target) || target == null)
             {
@@ -494,6 +519,27 @@ namespace StarGrid.Core.Combat
             else
             {
                 baseResolution = DamageResolutionResult.Passthrough(rawDamage);
+            }
+
+            // T21 元素反应命中前识别：蒸发（+50% 伤害提升）/ 融化（+100% 伤害提升）与超导（+50% 受伤提升）
+            ElementType attackElement = ResolveAttackElement(actor, isUltimate, baseResolution);
+            ElementType targetAttachedBeforeHit = target.AttachedElement;
+            ElementReactionType reaction = _enableElementReactions
+                ? ElementReactionResolver.ResolveReaction(attackElement, targetAttachedBeforeHit)
+                : ElementReactionType.None;
+
+            double reactionDamageUp = ElementReactionResolver.GetAmplifyingDamageUpPercent(reaction);
+            double superconductTakenUp = target.SuperconductVulnerabilityTurns > 0
+                ? ElementReactionResolver.SuperconductDamageTakenUpPercent
+                : 0.0;
+
+            if (reactionDamageUp > 0.0 || superconductTakenUp > 0.0)
+            {
+                baseResolution = ApplyElementalMultipliers(
+                    baseResolution,
+                    reactionDamageUp,
+                    superconductTakenUp,
+                    reaction);
             }
 
             DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
@@ -576,9 +622,22 @@ namespace StarGrid.Core.Combat
             // 结算本次出手命中的大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
             EffectResolver.ApplyUltimatePointEffects(actor, target, finalResolution);
 
-            // T20 元素附着最小透传：本次攻击携带非 None 附着元素命中目标时，更新目标 AttachedElement（暂不结算元素反应）。
-            ElementType attackElement = ResolveAttackElement(actor, isUltimate, finalResolution);
-            if (attackElement != ElementType.None)
+            // T21 元素消耗与附着更新：触发反应时清除目标原附着并记录反应标签；未触发反应时按普通附着/覆盖处理。
+            if (reaction != ElementReactionType.None)
+            {
+                if (target.IsAlive)
+                {
+                    target.ClearElementAttachment();
+                }
+
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string>(2);
+                }
+
+                AddUniqueTag(triggerTags, ElementReactionTypeUtility.FormatDisplayName(reaction));
+            }
+            else if (attackElement != ElementType.None)
             {
                 if (target.IsAlive)
                 {
@@ -617,7 +676,8 @@ namespace StarGrid.Core.Combat
                 targetRemainingShield,
                 totalShieldAbsorbed,
                 targetMaxShield,
-                attackElement);
+                attackElement,
+                reaction);
 
             _actionLog.Add(record);
 
@@ -644,7 +704,9 @@ namespace StarGrid.Core.Combat
                 shieldAmount: targetRemainingShield,
                 shieldAbsorbed: totalShieldAbsorbed,
                 shieldMax: targetMaxShield,
-                attachedElement: attackElement));
+                attachedElement: attackElement,
+                reactionType: reaction,
+                isReactionSecondary: false));
 
             _buffHook?.OnAttackResolved(
                 actor,
@@ -684,7 +746,21 @@ namespace StarGrid.Core.Combat
                     finalAmount: actualDamage,
                     remainingHp: 0,
                     maxHp: targetMaxHp,
-                    triggerTags: triggerTags));
+                    triggerTags: triggerTags,
+                    reactionType: reaction));
+            }
+
+            // T21 反应后置效果结算（超导 / 超载 / 感电 / 绽放 / 扩散 / 结晶），所有二次伤害均标记 IsReactionSecondary=true 防递归连锁
+            if (reaction != ElementReactionType.None)
+            {
+                ExecutePostHitReactionEffects(
+                    reaction,
+                    actor,
+                    target,
+                    opponents,
+                    rawDamage,
+                    targetAttachedBeforeHit,
+                    turnSequenceInRound);
             }
 
             ActionExecuted?.Invoke(record);
@@ -692,6 +768,614 @@ namespace StarGrid.Core.Combat
             actor.OnTurnEnd();
 
             EvaluateWipeoutOutcome();
+        }
+
+        private void ProcessTeamSmallTurnStart(List<ICharacterBase> teamUnits, int turnSequenceInRound)
+        {
+            List<ICharacterBase> aliveUnits = BuildSortedAliveQueue(teamUnits);
+            for (int i = 0; i < aliveUnits.Count; i++)
+            {
+                ICharacterBase unit = aliveUnits[i];
+                if (!IsUnitAlive(unit))
+                {
+                    continue;
+                }
+
+                OwnerSmallTurnTickResult tick = unit.TickOwnerSmallTurnStart();
+                if (!tick.ParasiteTriggered || tick.ParasiteDamage <= 0)
+                {
+                    continue;
+                }
+
+                ICharacterBase source = FindUnitById(tick.ParasiteSourceUnitId);
+                TeamSide sourceSide = source != null
+                    ? source.TeamSide
+                    : (unit.TeamSide == TeamSide.Player ? TeamSide.Enemy : TeamSide.Player);
+                string sourceId = source != null ? source.InstanceId : tick.ParasiteSourceUnitId;
+                int sourceSlot = source != null ? source.SlotIndex : 0;
+
+                int actualDamage = unit.TakeDamage(tick.ParasiteDamage);
+                string parasiteTag = $"寄生-{tick.ParasiteDamage}";
+                var parasiteTags = new[] { parasiteTag };
+
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: turnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack,
+                    attackerSide: sourceSide,
+                    attackerId: sourceId,
+                    attackerSlot: sourceSlot,
+                    targetSide: unit.TeamSide,
+                    targetId: unit.InstanceId,
+                    targetSlot: unit.SlotIndex,
+                    rawAmount: tick.ParasiteDamage,
+                    finalAmount: actualDamage,
+                    remainingHp: unit.CurrentHp,
+                    maxHp: unit.MaxHp,
+                    triggerTags: parasiteTags,
+                    detailText: parasiteTag,
+                    shieldAmount: unit.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: unit.MaxShield,
+                    attachedElement: ElementType.None,
+                    reactionType: tick.ParasiteReactionType,
+                    isReactionSecondary: true));
+
+                if (!unit.IsAlive)
+                {
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: turnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.UnitDefeated,
+                        attackerSide: sourceSide,
+                        attackerId: sourceId,
+                        attackerSlot: sourceSlot,
+                        targetSide: unit.TeamSide,
+                        targetId: unit.InstanceId,
+                        targetSlot: unit.SlotIndex,
+                        rawAmount: tick.ParasiteDamage,
+                        finalAmount: actualDamage,
+                        remainingHp: 0,
+                        maxHp: unit.MaxHp,
+                        triggerTags: parasiteTags,
+                        detailText: parasiteTag,
+                        reactionType: tick.ParasiteReactionType,
+                        isReactionSecondary: true));
+                }
+
+                // 施加该寄生的攻击者若存活则同步获得等量【生命恢复-X】，若已阵亡则跳过回血
+                if (source != null && IsUnitAlive(source))
+                {
+                    int actualHeal = source.Heal(tick.ParasiteDamage);
+                    if (actualHeal > 0)
+                    {
+                        EmitCombatEvent(new BattleCombatEvent(
+                            roundIndex: _currentRound,
+                            turnIndex: turnSequenceInRound,
+                            firstMover: _firstMover,
+                            eventKind: CombatEventKind.Heal,
+                            attackerSide: source.TeamSide,
+                            attackerId: source.InstanceId,
+                            attackerSlot: source.SlotIndex,
+                            targetSide: source.TeamSide,
+                            targetId: source.InstanceId,
+                            targetSlot: source.SlotIndex,
+                            rawAmount: tick.ParasiteDamage,
+                            finalAmount: actualHeal,
+                            remainingHp: source.CurrentHp,
+                            maxHp: source.MaxHp,
+                            triggerTags: new[] { $"生命恢复-{tick.ParasiteDamage}", parasiteTag },
+                            detailText: $"生命恢复 +{actualHeal}",
+                            shieldAmount: source.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: source.MaxShield,
+                            attachedElement: ElementType.None,
+                            reactionType: tick.ParasiteReactionType,
+                            isReactionSecondary: true));
+                    }
+                }
+            }
+
+            EvaluateWipeoutOutcome();
+        }
+
+        private void ExecutePostHitReactionEffects(
+            ElementReactionType reaction,
+            ICharacterBase actor,
+            ICharacterBase target,
+            List<ICharacterBase> opponents,
+            int referenceDamage,
+            ElementType targetAttachedBeforeHit,
+            int turnSequenceInRound)
+        {
+            switch (reaction)
+            {
+                case ElementReactionType.Superconduct:
+                {
+                    if (IsUnitAlive(target))
+                    {
+                        target.ApplySuperconductVulnerability(ElementReactionResolver.SuperconductDurationTurns);
+                        EmitCombatEvent(new BattleCombatEvent(
+                            roundIndex: _currentRound,
+                            turnIndex: turnSequenceInRound,
+                            firstMover: _firstMover,
+                            eventKind: CombatEventKind.BuffTriggered,
+                            attackerSide: actor.TeamSide,
+                            attackerId: actor.InstanceId,
+                            attackerSlot: actor.SlotIndex,
+                            targetSide: target.TeamSide,
+                            targetId: target.InstanceId,
+                            targetSlot: target.SlotIndex,
+                            rawAmount: ElementReactionResolver.SuperconductDurationTurns,
+                            finalAmount: ElementReactionResolver.SuperconductDurationTurns,
+                            remainingHp: target.CurrentHp,
+                            maxHp: target.MaxHp,
+                            triggerTags: new[] { "超导", "受伤提升-50" },
+                            detailText: "超导 受伤提升-50",
+                            shieldAmount: target.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: target.MaxShield,
+                            attachedElement: ElementType.None,
+                            reactionType: ElementReactionType.Superconduct,
+                            isReactionSecondary: true));
+                    }
+
+                    break;
+                }
+
+                case ElementReactionType.Overload:
+                {
+                    int splashDamage = ElementReactionResolver.ScaleReactionAmount(
+                        referenceDamage,
+                        ElementReactionResolver.OverloadSplashDamageRatio);
+                    var victims = new List<ICharacterBase>(5);
+                    var seenIds = new HashSet<string>(StringComparer.Ordinal);
+
+                    TryAddAliveVictim(actor, victims, seenIds);
+                    TryAddAliveVictim(target, victims, seenIds);
+
+                    int targetRow = (target.SlotIndex - 1) % _config.Rows;
+                    int targetCol = (target.SlotIndex - 1) / _config.Rows;
+                    // 受击方上方、后方、下方存活角色（列主序：上=row-1，后=col+1，下=row+1）
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow - 1, targetCol), victims, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol + 1), victims, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow + 1, targetCol), victims, seenIds);
+
+                    var overloadTags = new[] { "超载", "元素附着-火" };
+                    for (int i = 0; i < victims.Count; i++)
+                    {
+                        ApplySecondaryReactionHit(
+                            actor: actor,
+                            victim: victims[i],
+                            damage: splashDamage,
+                            reaction: ElementReactionType.Overload,
+                            secondaryAttachment: ElementType.Pyro,
+                            tags: overloadTags,
+                            detailText: "超载溅射",
+                            turnSequenceInRound: turnSequenceInRound);
+                    }
+
+                    break;
+                }
+
+                case ElementReactionType.ElectroCharged:
+                {
+                    if (IsUnitAlive(target))
+                    {
+                        target.ApplyElectroChargedMark();
+                    }
+
+                    int chainDamage = ElementReactionResolver.ScaleReactionAmount(
+                        referenceDamage,
+                        ElementReactionResolver.ElectroChargedChainDamageRatio);
+                    List<ICharacterBase> aliveOpponents = BuildSortedAliveQueue(opponents);
+                    var chainTags = new[] { "感电", "电流感应" };
+
+                    for (int i = 0; i < aliveOpponents.Count; i++)
+                    {
+                        ICharacterBase candidate = aliveOpponents[i];
+                        // 本次受击目标本身已由主攻击结算 100% 伤害，按实际结算去重避免重复扣血
+                        if (StringComparer.Ordinal.Equals(candidate.InstanceId, target.InstanceId))
+                        {
+                            continue;
+                        }
+
+                        if (!candidate.HasElectroChargedMark)
+                        {
+                            continue;
+                        }
+
+                        ApplySecondaryReactionHit(
+                            actor: actor,
+                            victim: candidate,
+                            damage: chainDamage,
+                            reaction: ElementReactionType.ElectroCharged,
+                            secondaryAttachment: ElementType.None,
+                            tags: chainTags,
+                            detailText: "感电传导",
+                            turnSequenceInRound: turnSequenceInRound);
+                    }
+
+                    break;
+                }
+
+                case ElementReactionType.BloomHydro:
+                {
+                    ApplyBloomReaction(
+                        actor: actor,
+                        target: target,
+                        reaction: ElementReactionType.BloomHydro,
+                        parasiteDamage: ElementReactionResolver.BloomHydroParasiteDamage,
+                        durationTurns: ElementReactionResolver.BloomHydroDurationTurns,
+                        healAmount: ElementReactionResolver.BloomHydroHealAmount,
+                        turnSequenceInRound: turnSequenceInRound);
+                    break;
+                }
+
+                case ElementReactionType.BloomElectro:
+                {
+                    ApplyBloomReaction(
+                        actor: actor,
+                        target: target,
+                        reaction: ElementReactionType.BloomElectro,
+                        parasiteDamage: ElementReactionResolver.BloomElectroParasiteDamage,
+                        durationTurns: ElementReactionResolver.BloomElectroDurationTurns,
+                        healAmount: ElementReactionResolver.BloomElectroHealAmount,
+                        turnSequenceInRound: turnSequenceInRound);
+                    break;
+                }
+
+                case ElementReactionType.Swirl:
+                {
+                    if (targetAttachedBeforeHit == ElementType.None)
+                    {
+                        break;
+                    }
+
+                    int swirlDamage = ElementReactionResolver.ScaleReactionAmount(
+                        referenceDamage,
+                        ElementReactionResolver.SwirlSplashDamageRatio);
+                    int targetRow = (target.SlotIndex - 1) % _config.Rows;
+                    int targetCol = (target.SlotIndex - 1) / _config.Rows;
+
+                    var neighbors = new List<ICharacterBase>(4);
+                    var seenIds = new HashSet<string>(StringComparer.Ordinal) { target.InstanceId };
+                    // 目标周围角色（前、后、上、下）
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol - 1), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow, targetCol + 1), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow - 1, targetCol), neighbors, seenIds);
+                    TryAddAliveVictim(FindAliveUnitAt(opponents, targetRow + 1, targetCol), neighbors, seenIds);
+
+                    var swirlTags = new[]
+                    {
+                        "扩散",
+                        $"元素附着-{ElementTypeUtility.FormatDisplayName(targetAttachedBeforeHit)}"
+                    };
+
+                    for (int i = 0; i < neighbors.Count; i++)
+                    {
+                        ApplySecondaryReactionHit(
+                            actor: actor,
+                            victim: neighbors[i],
+                            damage: swirlDamage,
+                            reaction: ElementReactionType.Swirl,
+                            secondaryAttachment: targetAttachedBeforeHit,
+                            tags: swirlTags,
+                            detailText: "扩散溅射",
+                            turnSequenceInRound: turnSequenceInRound);
+                    }
+
+                    break;
+                }
+
+                case ElementReactionType.Crystallize:
+                {
+                    if (!IsUnitAlive(actor))
+                    {
+                        break;
+                    }
+
+                    int shieldGain = ElementReactionResolver.ScaleReactionAmount(
+                        referenceDamage,
+                        ElementReactionResolver.CrystallizeShieldRatio);
+                    int actualGained = shieldGain > 0 ? actor.GainShield(shieldGain) : 0;
+                    if (actualGained > 0)
+                    {
+                        EmitCombatEvent(new BattleCombatEvent(
+                            roundIndex: _currentRound,
+                            turnIndex: turnSequenceInRound,
+                            firstMover: _firstMover,
+                            eventKind: CombatEventKind.BuffTriggered,
+                            attackerSide: actor.TeamSide,
+                            attackerId: actor.InstanceId,
+                            attackerSlot: actor.SlotIndex,
+                            targetSide: actor.TeamSide,
+                            targetId: actor.InstanceId,
+                            targetSlot: actor.SlotIndex,
+                            rawAmount: shieldGain,
+                            finalAmount: actualGained,
+                            remainingHp: actor.CurrentHp,
+                            maxHp: actor.MaxHp,
+                            triggerTags: new[] { "结晶", "结晶护盾" },
+                            detailText: $"结晶护盾 +{actualGained}",
+                            shieldAmount: actor.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: actor.MaxShield,
+                            attachedElement: ElementType.None,
+                            reactionType: ElementReactionType.Crystallize,
+                            isReactionSecondary: true));
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        private void ApplyBloomReaction(
+            ICharacterBase actor,
+            ICharacterBase target,
+            ElementReactionType reaction,
+            int parasiteDamage,
+            int durationTurns,
+            int healAmount,
+            int turnSequenceInRound)
+        {
+            string reactionName = ElementReactionTypeUtility.FormatDisplayName(reaction);
+            if (IsUnitAlive(target))
+            {
+                target.ApplyParasite(parasiteDamage, durationTurns, actor.InstanceId, reaction);
+            }
+
+            if (IsUnitAlive(actor) && healAmount > 0)
+            {
+                int actualHeal = actor.Heal(healAmount);
+                if (actualHeal > 0)
+                {
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: turnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.Heal,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: actor.TeamSide,
+                        targetId: actor.InstanceId,
+                        targetSlot: actor.SlotIndex,
+                        rawAmount: healAmount,
+                        finalAmount: actualHeal,
+                        remainingHp: actor.CurrentHp,
+                        maxHp: actor.MaxHp,
+                        triggerTags: new[] { reactionName, $"生命恢复-{healAmount}" },
+                        detailText: $"生命恢复 +{actualHeal}",
+                        shieldAmount: actor.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: actor.MaxShield,
+                        attachedElement: ElementType.None,
+                        reactionType: reaction,
+                        isReactionSecondary: true));
+                }
+            }
+        }
+
+        private void ApplySecondaryReactionHit(
+            ICharacterBase actor,
+            ICharacterBase victim,
+            int damage,
+            ElementReactionType reaction,
+            ElementType secondaryAttachment,
+            IReadOnlyList<string> tags,
+            string detailText,
+            int turnSequenceInRound)
+        {
+            if (!IsUnitAlive(victim))
+            {
+                return;
+            }
+
+            int safeDamage = Math.Max(0, damage);
+            int shieldPeakBefore = victim.MaxShield;
+            int shieldAbsorbed = victim.AbsorbDamageWithShield(safeDamage);
+            int hpDamage = Math.Max(0, safeDamage - shieldAbsorbed);
+            int actualDamage = victim.TakeDamage(hpDamage);
+            bool defeated = !victim.IsAlive;
+
+            // 二次溅射可按规则施加新元素附着，但严格不触发递归反应连锁（IsReactionSecondary = true）
+            if (!defeated && secondaryAttachment != ElementType.None)
+            {
+                victim.ApplyElementAttachment(secondaryAttachment);
+            }
+
+            int remainingShield = victim.CurrentShield;
+            int maxShield = remainingShield > 0
+                ? Math.Max(remainingShield, Math.Max(shieldPeakBefore, victim.MaxShield))
+                : 0;
+
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack,
+                attackerSide: actor.TeamSide,
+                attackerId: actor.InstanceId,
+                attackerSlot: actor.SlotIndex,
+                targetSide: victim.TeamSide,
+                targetId: victim.InstanceId,
+                targetSlot: victim.SlotIndex,
+                rawAmount: safeDamage,
+                finalAmount: actualDamage,
+                remainingHp: victim.CurrentHp,
+                maxHp: victim.MaxHp,
+                triggerTags: tags,
+                detailText: detailText,
+                shieldAmount: remainingShield,
+                shieldAbsorbed: shieldAbsorbed,
+                shieldMax: maxShield,
+                attachedElement: secondaryAttachment,
+                reactionType: reaction,
+                isReactionSecondary: true));
+
+            if (defeated)
+            {
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: turnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.UnitDefeated,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: victim.TeamSide,
+                    targetId: victim.InstanceId,
+                    targetSlot: victim.SlotIndex,
+                    rawAmount: safeDamage,
+                    finalAmount: actualDamage,
+                    remainingHp: 0,
+                    maxHp: victim.MaxHp,
+                    triggerTags: tags,
+                    detailText: detailText,
+                    reactionType: reaction,
+                    isReactionSecondary: true));
+            }
+        }
+
+        private static DamageResolutionResult ApplyElementalMultipliers(
+            DamageResolutionResult baseResolution,
+            double extraOutgoingBonus,
+            double extraIncomingBonus,
+            ElementReactionType reaction)
+        {
+            double nextOutgoingBonus = baseResolution.OutgoingBonusPercent + extraOutgoingBonus;
+            double nextIncomingBonus = baseResolution.IncomingBonusPercent + extraIncomingBonus;
+            double nextOutgoingMult = Math.Max(
+                DamageModifierContext.MinMultiplier,
+                1.0 + nextOutgoingBonus - baseResolution.OutgoingReductionPercent);
+            double nextIncomingMult = Math.Max(
+                DamageModifierContext.MinMultiplier,
+                1.0 + nextIncomingBonus - baseResolution.IncomingReductionPercent);
+            double nextNetMult = Math.Max(
+                DamageModifierContext.MinMultiplier,
+                nextOutgoingMult * nextIncomingMult);
+
+            int preShield = ElementReactionResolver.ScaleReactionAmount(
+                baseResolution.EffectiveBaseDamage,
+                nextNetMult);
+            int shieldAbsorbed = Math.Min(preShield, baseResolution.ShieldAmount);
+            int finalDamage = Math.Max(0, preShield - shieldAbsorbed);
+
+            var tags = new List<string>(baseResolution.AppliedTags.Count + 2);
+            for (int i = 0; i < baseResolution.AppliedTags.Count; i++)
+            {
+                AddUniqueTag(tags, baseResolution.AppliedTags[i]);
+            }
+
+            if (extraOutgoingBonus > 0.0 && reaction != ElementReactionType.None)
+            {
+                AddUniqueTag(tags, ElementReactionTypeUtility.FormatDisplayName(reaction));
+            }
+
+            if (extraIncomingBonus > 0.0)
+            {
+                AddUniqueTag(tags, "受伤提升-50");
+            }
+
+            return new DamageResolutionResult(
+                baseDamage: baseResolution.BaseDamage,
+                finalDamage: finalDamage,
+                outgoingMultiplier: nextOutgoingMult,
+                incomingMultiplier: nextIncomingMult,
+                netMultiplier: nextNetMult,
+                outgoingBonusPercent: nextOutgoingBonus,
+                outgoingReductionPercent: baseResolution.OutgoingReductionPercent,
+                incomingBonusPercent: nextIncomingBonus,
+                incomingReductionPercent: baseResolution.IncomingReductionPercent,
+                hasModifiersApplied: true,
+                appliedTags: tags,
+                critDamageBonusPercent: baseResolution.CritDamageBonusPercent,
+                isCrit: baseResolution.IsCrit,
+                isBlocked: baseResolution.IsBlocked,
+                isPierced: baseResolution.IsPierced,
+                critMultiplier: baseResolution.CritMultiplier,
+                blockOrPierceMultiplier: baseResolution.BlockOrPierceMultiplier,
+                critDamageReductionPercent: baseResolution.CritDamageReductionPercent,
+                critRateBonusPercent: baseResolution.CritRateBonusPercent,
+                critRateReductionPercent: baseResolution.CritRateReductionPercent,
+                blockRateBonusPercent: baseResolution.BlockRateBonusPercent,
+                blockRateReductionPercent: baseResolution.BlockRateReductionPercent,
+                pierceRateBonusPercent: baseResolution.PierceRateBonusPercent,
+                pierceRateReductionPercent: baseResolution.PierceRateReductionPercent,
+                effectiveBaseDamage: baseResolution.EffectiveBaseDamage,
+                attackFlatBonus: baseResolution.AttackFlatBonus,
+                attackFlatReduction: baseResolution.AttackFlatReduction,
+                defenseFlatBonus: baseResolution.DefenseFlatBonus,
+                defenseFlatReduction: baseResolution.DefenseFlatReduction,
+                shieldAmount: baseResolution.ShieldAmount,
+                shieldAbsorbed: shieldAbsorbed,
+                pointGainAmount: baseResolution.PointGainAmount,
+                pointLossAmount: baseResolution.PointLossAmount,
+                pointDrainAmount: baseResolution.PointDrainAmount,
+                attachedElement: baseResolution.AttachedElement);
+        }
+
+        private ICharacterBase FindUnitById(string instanceId)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_playerUnits[i].InstanceId, instanceId))
+                {
+                    return _playerUnits[i];
+                }
+            }
+
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_enemyUnits[i].InstanceId, instanceId))
+                {
+                    return _enemyUnits[i];
+                }
+            }
+
+            return null;
+        }
+
+        private ICharacterBase FindAliveUnitAt(List<ICharacterBase> teamUnits, int row, int col)
+        {
+            if (teamUnits == null
+                || row < 0 || row >= _config.Rows
+                || col < 0 || col >= _config.Cols)
+            {
+                return null;
+            }
+
+            int targetSlot = (col * _config.Rows) + row + 1;
+            for (int i = 0; i < teamUnits.Count; i++)
+            {
+                ICharacterBase unit = teamUnits[i];
+                if (IsUnitAlive(unit) && unit.SlotIndex == targetSlot)
+                {
+                    return unit;
+                }
+            }
+
+            return null;
+        }
+
+        private static void TryAddAliveVictim(
+            ICharacterBase unit,
+            List<ICharacterBase> destination,
+            HashSet<string> seenIds)
+        {
+            if (IsUnitAlive(unit) && seenIds.Add(unit.InstanceId))
+            {
+                destination.Add(unit);
+            }
         }
 
         private ElementType ResolveAttackElement(

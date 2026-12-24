@@ -404,7 +404,7 @@ namespace StarGrid.UI
             {
                 case SkillSlotKind.BasicAttack:
                     slotTitle = $"> 普攻：{profile.BasicAttackName}";
-                    slotDescription = profile.BasicAttackDescription;
+                    slotDescription = $"{CharacterProfile.FormatMultiplierLine(profile.BasicAttackMultiplier)}\n{profile.BasicAttackDescription}";
                     break;
 
                 case SkillSlotKind.Passive:
@@ -416,10 +416,11 @@ namespace StarGrid.UI
 
                 default:
                     slotTitle = $"> 大招：{profile.UltimateName}";
-                    slotDescription = !string.IsNullOrWhiteSpace(profile.UltimateDescription)
+                    string rawUltimateDesc = !string.IsNullOrWhiteSpace(profile.UltimateDescription)
                         && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0
                         ? profile.UltimateDescription
                         : $"{profile.UltimateDescription}（大招·待实装）";
+                    slotDescription = $"{CharacterProfile.FormatMultiplierLine(profile.UltimateMultiplier)}\n{rawUltimateDesc}";
                     break;
             }
 

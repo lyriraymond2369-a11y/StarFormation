@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace StarGrid.Core.Character
@@ -22,6 +23,8 @@ namespace StarGrid.Core.Character
         private readonly string _passiveTriggerLayer;
         private readonly RarityTier _rarity;
         private readonly ElementType _element;
+        private readonly double _basicAttackMultiplier;
+        private readonly double _ultimateMultiplier;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -68,6 +71,12 @@ namespace StarGrid.Core.Character
         /// <summary>角色元素属性（默认 ElementType.None）。</summary>
         public ElementType Element => _element;
 
+        /// <summary>普攻伤害倍率（默认 1.0，即 100% 攻击力）。</summary>
+        public double BasicAttackMultiplier => _basicAttackMultiplier;
+
+        /// <summary>大招伤害倍率（默认 1.0，即 100% 攻击力；大招未实装时亦标注设计倍率如 1.5 / 2.0）。</summary>
+        public double UltimateMultiplier => _ultimateMultiplier;
+
         public CharacterProfile(
             string displayName,
             string title,
@@ -81,7 +90,9 @@ namespace StarGrid.Core.Character
             string passivePersistentLayer = null,
             string passiveTriggerLayer = null,
             RarityTier rarity = RarityTier.OneStar,
-            ElementType element = ElementType.None)
+            ElementType element = ElementType.None,
+            double basicAttackMultiplier = 1.0,
+            double ultimateMultiplier = 1.0)
         {
             if (displayName == null)
             {
@@ -145,6 +156,8 @@ namespace StarGrid.Core.Character
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            ValidateMultiplier(basicAttackMultiplier, nameof(basicAttackMultiplier));
+            ValidateMultiplier(ultimateMultiplier, nameof(ultimateMultiplier));
 
             _displayName = displayName.Trim();
             _title = title.Trim();
@@ -158,6 +171,8 @@ namespace StarGrid.Core.Character
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer) ? string.Empty : passiveTriggerLayer.Trim();
             _rarity = rarity;
             _element = element;
+            _basicAttackMultiplier = basicAttackMultiplier;
+            _ultimateMultiplier = ultimateMultiplier;
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {
@@ -211,6 +226,31 @@ namespace StarGrid.Core.Character
 
             sb.Append(index).Append(". ").Append(layerText.Trim());
             index++;
+        }
+
+        /// <summary>
+        /// 统一格式化技能伤害倍率展示文本（如 1.0 -&gt; "倍率：100% 攻击力"，2.0 -&gt; "倍率：200% 攻击力"）。
+        /// </summary>
+        public static string FormatMultiplierLine(double multiplier)
+        {
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier < 0.0)
+            {
+                return "倍率：0% 攻击力";
+            }
+
+            double pct = Math.Round(multiplier * 100.0, 1, MidpointRounding.AwayFromZero);
+            return $"倍率：{pct.ToString("0.#", CultureInfo.InvariantCulture)}% 攻击力";
+        }
+
+        private static void ValidateMultiplier(double multiplier, string paramName)
+        {
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    multiplier,
+                    $"{paramName} must be a non-negative finite number.");
+            }
         }
     }
 }

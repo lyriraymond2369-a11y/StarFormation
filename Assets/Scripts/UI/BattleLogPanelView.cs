@@ -129,23 +129,27 @@ namespace StarGrid.UI
         public static string FormatEventLine(BattleCombatEvent e)
         {
             string tags = FormatTags(e.TriggerTags);
+            string reactionBadge = FormatReactionBadge(e);
             string actorTeam = e.AttackerSide == TeamSide.Player ? "我方" : "敌方";
             string targetTeam = e.TargetSide == TeamSide.Player ? "我方" : "敌方";
 
             switch (e.EventKind)
             {
                 case CombatEventKind.Attack:
-                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {actorTeam}#{e.AttackerSlot} → {targetTeam}#{e.TargetSlot} 伤害 <color=#F87171>-{e.FinalAmount}</color> (HP {e.RemainingHp}/{e.MaxHp}){tags}";
+                    string attackDetail = e.IsReactionSecondary && !string.IsNullOrWhiteSpace(e.DetailText)
+                        ? $" ({e.DetailText})"
+                        : string.Empty;
+                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {actorTeam}#{e.AttackerSlot} → {targetTeam}#{e.TargetSlot} 伤害 <color=#F87171>-{e.FinalAmount}</color>{attackDetail} (HP {e.RemainingHp}/{e.MaxHp}){reactionBadge}{tags}";
 
                 case CombatEventKind.ZeroDamage:
                     string zeroNote = string.IsNullOrEmpty(e.DetailText) ? "0 伤格挡" : e.DetailText;
-                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {actorTeam}#{e.AttackerSlot} → {targetTeam}#{e.TargetSlot} <color=#CBD5E1>{zeroNote}</color>{tags}";
+                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {actorTeam}#{e.AttackerSlot} → {targetTeam}#{e.TargetSlot} <color=#CBD5E1>{zeroNote}</color>{reactionBadge}{tags}";
 
                 case CombatEventKind.Heal:
-                    return $"[R{e.RoundIndex}] {targetTeam}#{e.TargetSlot} 回复 <color=#34D399>+{e.FinalAmount}</color> (HP {e.RemainingHp}/{e.MaxHp}){tags}";
+                    return $"[R{e.RoundIndex}] {targetTeam}#{e.TargetSlot} 回复 <color=#34D399>+{e.FinalAmount}</color> (HP {e.RemainingHp}/{e.MaxHp}){reactionBadge}{tags}";
 
                 case CombatEventKind.BuffTriggered:
-                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {targetTeam}#{e.TargetSlot} <color=#FBBF24>{e.DetailText}</color>{tags}";
+                    return $"[R{e.RoundIndex}#{e.TurnIndex}] {targetTeam}#{e.TargetSlot} <color=#FBBF24>{e.DetailText}</color>{reactionBadge}{tags}";
 
                 case CombatEventKind.BossPhaseChanged:
                     return $"[R{e.RoundIndex}] <color=#C084FC>Boss 阶段切换：{e.DetailText}</color>";
@@ -159,6 +163,28 @@ namespace StarGrid.UI
                 default:
                     return string.Empty;
             }
+        }
+
+        private static string FormatReactionBadge(BattleCombatEvent e)
+        {
+            if (e == null || e.ReactionType == ElementReactionType.None)
+            {
+                return string.Empty;
+            }
+
+            string reactionName = ElementReactionTypeUtility.FormatDisplayName(e.ReactionType);
+            if (e.TriggerTags != null)
+            {
+                for (int i = 0; i < e.TriggerTags.Count; i++)
+                {
+                    if (string.Equals(e.TriggerTags[i], reactionName, System.StringComparison.Ordinal))
+                    {
+                        return string.Empty;
+                    }
+                }
+            }
+
+            return $" <color=#38BDF8>[{reactionName}]</color>";
         }
 
         private static string FormatTags(IReadOnlyList<string> tags)

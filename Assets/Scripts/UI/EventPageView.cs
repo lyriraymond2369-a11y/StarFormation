@@ -94,6 +94,7 @@ namespace StarGrid.UI
         public void SetFontSource(TMP_Text source)
         {
             fontSourceText = source;
+            IndependentPageUiHelper.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
         }
 
         public void SetVisible(bool visible)

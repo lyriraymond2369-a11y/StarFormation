@@ -466,6 +466,7 @@ namespace StarGrid.UI
             _boundUnit.TurnStarted += HandleUnitTurnStarted;
             _boundUnit.TurnEnded += HandleUnitTurnEnded;
             _boundUnit.SlotChanged += HandleUnitSlotChanged;
+            _boundUnit.ElementAttachmentChanged += HandleUnitElementAttachmentChanged;
             if (_boundUnit is CharacterBase characterBase)
             {
                 characterBase.ShieldChanged += HandleUnitShieldChanged;
@@ -486,6 +487,7 @@ namespace StarGrid.UI
                 _boundUnit.TurnStarted -= HandleUnitTurnStarted;
                 _boundUnit.TurnEnded -= HandleUnitTurnEnded;
                 _boundUnit.SlotChanged -= HandleUnitSlotChanged;
+                _boundUnit.ElementAttachmentChanged -= HandleUnitElementAttachmentChanged;
                 if (_boundUnit is CharacterBase characterBase)
                 {
                     characterBase.ShieldChanged -= HandleUnitShieldChanged;
@@ -1025,6 +1027,53 @@ namespace StarGrid.UI
             RefreshVisualState();
         }
 
+        private void HandleUnitElementAttachmentChanged(ICharacterBase unit, ElementType previousElement, ElementType currentElement)
+        {
+            if (_replayMode || unit != _boundUnit)
+            {
+                return;
+            }
+
+            RefreshVisualState();
+        }
+
+        /// <summary>
+        /// 格式化当前单位的简洁元素附着与反应状态标签（禁 \u25B6，无状态时返回空串）。
+        /// </summary>
+        public static string FormatElementalStatusTag(ICharacterBase unit)
+        {
+            if (unit == null || !unit.IsAlive)
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder();
+            if (unit.AttachedElement != ElementType.None)
+            {
+                sb.Append('[').Append(ElementTypeUtility.FormatDisplayName(unit.AttachedElement)).Append(']');
+            }
+
+            if (unit.HasElectroChargedMark)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append("[电流感应]");
+            }
+
+            if (unit.HasParasite)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append("[寄生-").Append(unit.ParasiteEffect.DamagePerTurn).Append(']');
+            }
+
+            if (unit.HasSuperconductVulnerability)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append("[超导]");
+            }
+
+            return sb.ToString();
+        }
+
         private void RefreshSlotNumberLabel()
         {
             if (slotNumberText != null)
@@ -1050,8 +1099,12 @@ namespace StarGrid.UI
 
             if (speedText != null)
             {
-                speedText.text = string.Empty;
-                speedText.gameObject.SetActive(false);
+                string elementalStatus = hasUnit && _displayAlive
+                    ? FormatElementalStatusTag(_boundUnit)
+                    : string.Empty;
+                bool hasElementalStatus = !string.IsNullOrEmpty(elementalStatus);
+                speedText.text = elementalStatus;
+                speedText.gameObject.SetActive(hasElementalStatus);
             }
 
             if (!hasUnit)

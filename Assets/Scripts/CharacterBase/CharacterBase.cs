@@ -1,5 +1,6 @@
 using System;
 using StarGrid.Core.Character;
+using StarGrid.Core.Keywords;
 
 namespace StarGrid.Core
 {
@@ -44,6 +45,11 @@ namespace StarGrid.Core
         private int _currentShield;
         private int _maxShield;
         private ElementType _attachedElement;
+        private int _elementClearMaxTurns;
+        private int _elementClearRemainingTurns;
+        private int _superconductVulnerabilityTurns;
+        private bool _hasElectroChargedMark;
+        private ParasiteEffect _parasiteEffect;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -112,6 +118,27 @@ namespace StarGrid.Core
 
         /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None）。</summary>
         public ElementType AttachedElement => _attachedElement;
+
+        /// <summary>【元素摆脱-N】配置的己方小回合阈值（默认 3）。</summary>
+        public int ElementClearMaxTurns => _elementClearMaxTurns;
+
+        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余己方小回合数（无附着时为 0）。</summary>
+        public int ElementClearRemainingTurns => _elementClearRemainingTurns;
+
+        /// <summary>超导反应施加的【受伤提升-50】剩余己方小回合数（0 表示未生效）。</summary>
+        public int SuperconductVulnerabilityTurns => _superconductVulnerabilityTurns;
+
+        /// <summary>当前是否处于超导【受伤提升-50】易伤状态。</summary>
+        public bool HasSuperconductVulnerability => _superconductVulnerabilityTurns > 0;
+
+        /// <summary>当前是否拥有感电反应施加的【电流感应】标记。</summary>
+        public bool HasElectroChargedMark => _hasElectroChargedMark;
+
+        /// <summary>当前挂载的【寄生-X】持续状态只读快照。</summary>
+        public ParasiteEffect ParasiteEffect => _parasiteEffect;
+
+        /// <summary>当前是否处于【寄生-X】生效状态。</summary>
+        public bool HasParasite => _parasiteEffect.IsActive;
 
         /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，均衡 Balanced=5，坦克 Tank=5，速攻 Speedster=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
@@ -249,6 +276,11 @@ namespace StarGrid.Core
             _currentShield = 0;
             _maxShield = 0;
             _attachedElement = ElementType.None;
+            _elementClearMaxTurns = ResolveInitialElementClearTurns(_profile);
+            _elementClearRemainingTurns = 0;
+            _superconductVulnerabilityTurns = 0;
+            _hasElectroChargedMark = false;
+            _parasiteEffect = ParasiteEffect.None;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -607,7 +639,7 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 受控施加元素附着（零元素反应地基）：
+        /// 受控施加元素附着并刷新【元素摆脱-N】倒计时：
         /// 1) 传入非法枚举值抛出 ArgumentOutOfRangeException；
         /// 2) 传入 ElementType.None 或单位已阵亡时不覆盖/不清空已有附着（如需主动清除请调用 ClearElementAttachment）；
         /// 3) 附着元素发生实际变更时更新 AttachedElement 并触发 ElementAttachmentChanged 事件。
@@ -621,10 +653,9 @@ namespace StarGrid.Core
                 return;
             }
 
-            // T21 扩展入口：当 _attachedElement != ElementType.None 且 _attachedElement != element 时，
-            // 可在此接入元素反应判定、反应伤害/效果结算与附着消耗逻辑。
             ElementType previous = _attachedElement;
             _attachedElement = element;
+            _elementClearRemainingTurns = _elementClearMaxTurns;
 
             if (previous != _attachedElement)
             {
@@ -633,10 +664,11 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 显式清空当前单位身上的元素附着状态；若原本非 None 则触发 ElementAttachmentChanged 事件。
+        /// 显式清空当前单位身上的元素附着状态并归零【元素摆脱】倒计时；若原本非 None 则触发 ElementAttachmentChanged 事件。
         /// </summary>
         public void ClearElementAttachment()
         {
+            _elementClearRemainingTurns = 0;
             if (_attachedElement == ElementType.None)
             {
                 return;
@@ -645,6 +677,186 @@ namespace StarGrid.Core
             ElementType previous = _attachedElement;
             _attachedElement = ElementType.None;
             ElementAttachmentChanged?.Invoke(this, previous, ElementType.None);
+        }
+
+        /// <summary>
+        /// 配置【元素摆脱-N】所需的己方小回合数（至少为 1）；若当前已附着元素，剩余回合数不会超过新的上限。
+        /// </summary>
+        public void SetElementClearTurns(int turns)
+        {
+            if (turns <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(turns),
+                    turns,
+                    "ElementClearMaxTurns must be at least 1.");
+            }
+
+            _elementClearMaxTurns = turns;
+            if (_attachedElement != ElementType.None && _elementClearRemainingTurns > turns)
+            {
+                _elementClearRemainingTurns = turns;
+            }
+        }
+
+        /// <summary>
+        /// 施加或刷新超导【受伤提升-50】持续状态（仅存活单位生效；默认 4 个己方小回合）。
+        /// </summary>
+        public void ApplySuperconductVulnerability(int durationTurns = ElementReactionResolver.SuperconductDurationTurns)
+        {
+            if (durationTurns < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(durationTurns),
+                    durationTurns,
+                    "Superconduct duration turns must be non-negative.");
+            }
+
+            if (!IsAlive || durationTurns == 0)
+            {
+                return;
+            }
+
+            _superconductVulnerabilityTurns = durationTurns;
+        }
+
+        /// <summary>清除超导【受伤提升-50】状态。</summary>
+        public void ClearSuperconductVulnerability()
+        {
+            _superconductVulnerabilityTurns = 0;
+        }
+
+        /// <summary>施加感电【电流感应】标记（仅存活单位生效）。</summary>
+        public void ApplyElectroChargedMark()
+        {
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _hasElectroChargedMark = true;
+        }
+
+        /// <summary>清除感电【电流感应】标记。</summary>
+        public void ClearElectroChargedMark()
+        {
+            _hasElectroChargedMark = false;
+        }
+
+        /// <summary>施加或刷新绽放【寄生-X】持续状态（仅存活单位生效）。</summary>
+        public void ApplyParasite(
+            int damagePerTurn,
+            int durationTurns,
+            string sourceUnitId,
+            ElementReactionType sourceReactionType = ElementReactionType.BloomHydro)
+        {
+            if (damagePerTurn < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(damagePerTurn),
+                    damagePerTurn,
+                    "Parasite damagePerTurn must be non-negative.");
+            }
+
+            if (durationTurns < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(durationTurns),
+                    durationTurns,
+                    "Parasite durationTurns must be non-negative.");
+            }
+
+            ElementReactionTypeUtility.Validate(sourceReactionType, nameof(sourceReactionType));
+
+            if (!IsAlive || damagePerTurn == 0 || durationTurns == 0)
+            {
+                return;
+            }
+
+            _parasiteEffect = new ParasiteEffect(damagePerTurn, durationTurns, sourceUnitId, sourceReactionType);
+        }
+
+        /// <summary>清除【寄生-X】状态。</summary>
+        public void ClearParasite()
+        {
+            _parasiteEffect = ParasiteEffect.None;
+        }
+
+        /// <summary>
+        /// 推进当前单位所属方 1 个己方小回合开始时的元素状态：
+        /// 1) 若存在【寄生-X】，记录本次应触发的寄生跳伤与施加者并递减 1 个己方小回合；
+        /// 2) 若当前附着元素，递减【元素摆脱-N】倒计时并在归零时自动清除附着；
+        /// 3) 若存在超导【受伤提升-50】，递减 1 个己方小回合。
+        /// </summary>
+        public OwnerSmallTurnTickResult TickOwnerSmallTurnStart()
+        {
+            if (!IsAlive)
+            {
+                return default;
+            }
+
+            bool parasiteTriggered = false;
+            int parasiteDamage = 0;
+            string parasiteSourceId = string.Empty;
+            ElementReactionType parasiteReactionType = ElementReactionType.None;
+            int parasiteRemainingAfterTick = 0;
+
+            if (_parasiteEffect.IsActive)
+            {
+                parasiteTriggered = true;
+                parasiteDamage = _parasiteEffect.DamagePerTurn;
+                parasiteSourceId = _parasiteEffect.SourceUnitId;
+                parasiteReactionType = _parasiteEffect.SourceReactionType;
+
+                int nextParasiteTurns = _parasiteEffect.RemainingTurns - 1;
+                parasiteRemainingAfterTick = Math.Max(0, nextParasiteTurns);
+                _parasiteEffect = nextParasiteTurns > 0
+                    ? new ParasiteEffect(parasiteDamage, nextParasiteTurns, parasiteSourceId, parasiteReactionType)
+                    : ParasiteEffect.None;
+            }
+
+            bool elementCleared = false;
+            ElementType clearedElement = ElementType.None;
+            if (_attachedElement != ElementType.None && _elementClearRemainingTurns > 0)
+            {
+                _elementClearRemainingTurns--;
+                if (_elementClearRemainingTurns <= 0)
+                {
+                    clearedElement = _attachedElement;
+                    ClearElementAttachment();
+                    elementCleared = true;
+                }
+            }
+
+            bool superconductExpired = false;
+            if (_superconductVulnerabilityTurns > 0)
+            {
+                _superconductVulnerabilityTurns--;
+                if (_superconductVulnerabilityTurns <= 0)
+                {
+                    _superconductVulnerabilityTurns = 0;
+                    superconductExpired = true;
+                }
+            }
+
+            return new OwnerSmallTurnTickResult(
+                elementCleared: elementCleared,
+                clearedElement: clearedElement,
+                superconductExpired: superconductExpired,
+                parasiteTriggered: parasiteTriggered,
+                parasiteDamage: parasiteDamage,
+                parasiteSourceUnitId: parasiteSourceId,
+                parasiteReactionType: parasiteReactionType,
+                parasiteRemainingTurnsAfterTick: parasiteRemainingAfterTick);
+        }
+
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、超导、电流感应、寄生）。</summary>
+        public void ClearAllElementalStatuses()
+        {
+            ClearElementAttachment();
+            _superconductVulnerabilityTurns = 0;
+            _hasElectroChargedMark = false;
+            _parasiteEffect = ParasiteEffect.None;
         }
 
         /// <summary>
@@ -680,10 +892,26 @@ namespace StarGrid.Core
             if (_currentHp == 0 && !_deathRaised)
             {
                 ClearShield();
-                ClearElementAttachment();
+                ClearAllElementalStatuses();
                 _deathRaised = true;
                 Died?.Invoke(this);
             }
+        }
+
+        private static int ResolveInitialElementClearTurns(CharacterProfile profile)
+        {
+            if (profile != null
+                && !string.IsNullOrWhiteSpace(profile.PassiveDescription)
+                && profile.PassiveDescription.IndexOf("元素摆脱-", StringComparison.Ordinal) >= 0)
+            {
+                var parser = new KeywordTextParser(KeywordCatalog.Default);
+                if (parser.TryExtractElementClearTurns(profile.PassiveDescription, out int turns) && turns > 0)
+                {
+                    return turns;
+                }
+            }
+
+            return ElementReactionResolver.DefaultElementClearTurns;
         }
 
         private static int ResolveStat(

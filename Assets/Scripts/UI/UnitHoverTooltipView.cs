@@ -595,6 +595,24 @@ namespace StarGrid.UI
                 : string.Empty;
             string highlightedUltimateDesc = FormatUltimateDescription(profile, ultimateParseResult);
 
+            string basicMultiplierLine = profile != null
+                ? CharacterProfile.FormatMultiplierLine(profile.BasicAttackMultiplier)
+                : string.Empty;
+            string ultimateMultiplierLine = profile != null
+                ? CharacterProfile.FormatMultiplierLine(profile.UltimateMultiplier)
+                : string.Empty;
+
+            string basicDescWithMultiplier = !string.IsNullOrEmpty(basicMultiplierLine)
+                ? (string.IsNullOrWhiteSpace(highlightedBasicDesc)
+                    ? basicMultiplierLine
+                    : $"{basicMultiplierLine}\n{highlightedBasicDesc}")
+                : highlightedBasicDesc;
+            string ultimateDescWithMultiplier = !string.IsNullOrEmpty(ultimateMultiplierLine)
+                ? (string.IsNullOrWhiteSpace(highlightedUltimateDesc)
+                    ? ultimateMultiplierLine
+                    : $"{ultimateMultiplierLine}\n{highlightedUltimateDesc}")
+                : highlightedUltimateDesc;
+
             bool hasDedicatedPassiveFields = passiveNameText != null || passiveDescriptionText != null;
             bool hasDedicatedUltimateFields = ultimateNameText != null || ultimateDescriptionText != null;
             bool hasDedicatedSkillFields = skillNameText != null
@@ -634,7 +652,7 @@ namespace StarGrid.UI
 
                 if (skillDescriptionText != null)
                 {
-                    string combinedBasicAndPassive = highlightedBasicDesc;
+                    string combinedBasicAndPassive = basicDescWithMultiplier;
                     if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                     {
                         string passiveLabel = FormatTextWithKeywordLinks(
@@ -661,9 +679,9 @@ namespace StarGrid.UI
 
                 if (ultimateDescriptionText != null)
                 {
-                    bool hasUltimateDesc = !string.IsNullOrWhiteSpace(highlightedUltimateDesc);
+                    bool hasUltimateDesc = !string.IsNullOrWhiteSpace(ultimateDescWithMultiplier);
                     ultimateDescriptionText.gameObject.SetActive(hasUltimateDesc);
-                    ultimateDescriptionText.text = highlightedUltimateDesc;
+                    ultimateDescriptionText.text = ultimateDescWithMultiplier;
                 }
             }
             else
@@ -685,6 +703,7 @@ namespace StarGrid.UI
                     {
                         var mergedSkillSb = new StringBuilder();
                         mergedSkillSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
+                            .AppendLine(basicMultiplierLine)
                             .AppendLine(highlightedBasicDesc);
                         if (!hasDedicatedPassiveFields && hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                         {
@@ -696,6 +715,7 @@ namespace StarGrid.UI
                         }
 
                         mergedSkillSb.Append("> 大招（").Append(profile.UltimateName).Append("）：")
+                            .AppendLine(ultimateMultiplierLine)
                             .Append(highlightedUltimateDesc);
                         skillDescriptionText.text = mergedSkillSb.ToString();
                     }
@@ -718,6 +738,7 @@ namespace StarGrid.UI
                     }
 
                     statsSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
+                        .AppendLine(basicMultiplierLine)
                         .AppendLine(highlightedBasicDesc);
                     if (hasPassive && !string.IsNullOrWhiteSpace(highlightedPassiveDesc))
                     {
@@ -729,6 +750,7 @@ namespace StarGrid.UI
                     }
 
                     statsSb.Append("> 大招（").Append(profile.UltimateName).Append("）：")
+                        .AppendLine(ultimateMultiplierLine)
                         .Append(highlightedUltimateDesc);
                     statsText.text = statsSb.ToString();
                 }

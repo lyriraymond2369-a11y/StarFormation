@@ -302,12 +302,35 @@ namespace StarGrid.UI
             if (fontSource != null && fontSource.font != null)
             {
                 target.font = fontSource.font;
+                if (fontSource.fontSharedMaterial != null)
+                {
+                    target.fontSharedMaterial = fontSource.fontSharedMaterial;
+                }
+
                 return;
             }
 
             if (TMP_Settings.defaultFontAsset != null)
             {
                 target.font = TMP_Settings.defaultFontAsset;
+            }
+        }
+
+        /// <summary>
+        /// 在运行时注入字体源（如 AlibabaPuHuiTi）后，同步刷新该独立页面下所有已创建的 TMP_Text，
+        /// 避免 Awake 早于 SetFontSource 导致 FooterStatusText 等节点回退为 LiberationSans SDF 而缺字。
+        /// </summary>
+        public static void ApplyFontToHierarchy(GameObject root, TMP_Text fontSource)
+        {
+            if (root == null || fontSource == null || fontSource.font == null)
+            {
+                return;
+            }
+
+            TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                ApplyFont(texts[i], fontSource);
             }
         }
 

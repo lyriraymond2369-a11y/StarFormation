@@ -78,12 +78,67 @@ namespace StarGrid.Core
 
         /// <summary>
         /// 受控施加元素附着：ElementType.None 不覆盖已有附着（需清空时请调用 ClearElementAttachment）；
-        /// T20 仅更新附着状态，暂不触发元素反应。
+        /// 同时重置【元素摆脱-N】倒计时。
         /// </summary>
         void ApplyElementAttachment(ElementType element) { }
 
-        /// <summary>清空当前单位身上的元素附着状态。</summary>
+        /// <summary>清空当前单位身上的元素附着状态并归零【元素摆脱】倒计时。</summary>
         void ClearElementAttachment() { }
+
+        /// <summary>【元素摆脱-N】配置的己方小回合阈值（默认 3）。</summary>
+        int ElementClearMaxTurns => ElementReactionResolver.DefaultElementClearTurns;
+
+        /// <summary>当前附着元素距离【元素摆脱】自动清除的剩余己方小回合数（无附着时为 0）。</summary>
+        int ElementClearRemainingTurns => 0;
+
+        /// <summary>超导反应施加的【受伤提升-50】剩余己方小回合数（0 表示未生效）。</summary>
+        int SuperconductVulnerabilityTurns => 0;
+
+        /// <summary>当前是否处于超导【受伤提升-50】易伤状态。</summary>
+        bool HasSuperconductVulnerability => SuperconductVulnerabilityTurns > 0;
+
+        /// <summary>当前是否拥有感电反应施加的【电流感应】标记。</summary>
+        bool HasElectroChargedMark => false;
+
+        /// <summary>当前挂载的【寄生-X】持续状态只读快照。</summary>
+        ParasiteEffect ParasiteEffect => ParasiteEffect.None;
+
+        /// <summary>当前是否处于【寄生-X】生效状态。</summary>
+        bool HasParasite => ParasiteEffect.IsActive;
+
+        /// <summary>配置当前单位的【元素摆脱-N】小回合上限（N &gt;= 1）。</summary>
+        void SetElementClearTurns(int turns) { }
+
+        /// <summary>施加或刷新超导【受伤提升-50】持续状态（默认 4 个己方小回合）。</summary>
+        void ApplySuperconductVulnerability(int durationTurns = ElementReactionResolver.SuperconductDurationTurns) { }
+
+        /// <summary>清除超导【受伤提升-50】状态。</summary>
+        void ClearSuperconductVulnerability() { }
+
+        /// <summary>施加感电【电流感应】标记（仅存活单位生效）。</summary>
+        void ApplyElectroChargedMark() { }
+
+        /// <summary>清除感电【电流感应】标记。</summary>
+        void ClearElectroChargedMark() { }
+
+        /// <summary>施加或刷新绽放【寄生-X】状态（仅存活单位生效）。</summary>
+        void ApplyParasite(
+            int damagePerTurn,
+            int durationTurns,
+            string sourceUnitId,
+            ElementReactionType sourceReactionType = ElementReactionType.BloomHydro) { }
+
+        /// <summary>清除【寄生-X】状态。</summary>
+        void ClearParasite() { }
+
+        /// <summary>
+        /// 推进当前单位所属方 1 个己方小回合开始的状态结算：
+        /// 触发【寄生-X】跳伤判定并倒计时，同时推进【元素摆脱-N】与超导【受伤提升-50】剩余回合数。
+        /// </summary>
+        OwnerSmallTurnTickResult TickOwnerSmallTurnStart() => default;
+
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、超导、电流感应、寄生）。</summary>
+        void ClearAllElementalStatuses() { }
 
         /// <summary>单位元素附着状态发生实际变更时触发：(self, previousElement, currentElement)。</summary>
         event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged

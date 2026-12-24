@@ -781,7 +781,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(34, catalog.Count);
+            Assert.AreEqual(39, catalog.Count);
             Assert.AreEqual("kw_element_attach", KeywordEffectIds.ElementAttach);
             Assert.IsTrue(catalog.TryGetById("kw_element_attach", out KeywordDefinition attachDef));
             Assert.AreEqual("元素附着", attachDef.DisplayName);
@@ -1052,7 +1052,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, pipeline.CombatEvents.Count(e => e.AttackerId == "T20_ATK"),
                 "Attaching an element must not emit extra reaction events.");
 
-            // 第二轮切换为火元素：仅覆盖附着状态，不结算反应伤害。
+            // 第二轮切换为火元素：显式关闭 T21 元素反应，仅验证纯附着覆盖，不结算反应伤害。
+            pipeline.SetElementReactionsEnabled(false);
+            Assert.IsFalse(pipeline.EnableElementReactions);
             pipeline.SetUnitAttackElement("T20_ATK", ElementType.Pyro);
             Assert.IsTrue(pipeline.StepRound());
             BattleCombatEvent pyroEvent = pipeline.CombatEvents.Where(e => e.AttackerId == "T20_ATK").Skip(1).First();

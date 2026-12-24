@@ -439,6 +439,34 @@ namespace StarGrid.Core.Keywords
             return false;
         }
 
+        /// <summary>
+        /// 尝试从描述文本中提取首个有效的 【元素摆脱-N】（N &gt; 0）己方小回合数。
+        /// </summary>
+        public bool TryExtractElementClearTurns(string text, out int turns)
+        {
+            turns = 0;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            KeywordParseResult parsed = Parse(text, maxExpandDepth: 0);
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_element_clear")
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    turns = token.NumericValue.Value;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool TryResolveKeyword(
             string candidateName,
             out KeywordDefinition definition,

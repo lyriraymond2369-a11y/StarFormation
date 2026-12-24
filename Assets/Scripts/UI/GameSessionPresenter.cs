@@ -1858,6 +1858,13 @@ namespace StarGrid.UI
                                 targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
                             }
 
+                            if (!e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
+                            {
+                                targetSlot.PlayCategorizedFloatingText(
+                                    ElementReactionTypeUtility.FormatDisplayName(e.ReactionType),
+                                    FloatingFeedbackKind.BuffTag);
+                            }
+
                             if (isHeavyImpact)
                             {
                                 float shakeAmp = e.IsUltimate ? 9f : (e.IsCrit ? 8f : 7f);
@@ -3276,6 +3283,15 @@ namespace StarGrid.UI
             }
 
             primaryKind = FloatingFeedbackKind.NormalDamage;
+            if (e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
+            {
+                string reactionLabel = !string.IsNullOrWhiteSpace(e.DetailText)
+                    ? e.DetailText
+                    : ElementReactionTypeUtility.FormatDisplayName(e.ReactionType);
+                primaryLabel = $"{reactionLabel} -{e.FinalAmount}";
+                return;
+            }
+
             primaryLabel = e.IsUltimate
                 ? $"大招 -{e.FinalAmount}"
                 : $"-{e.FinalAmount}";

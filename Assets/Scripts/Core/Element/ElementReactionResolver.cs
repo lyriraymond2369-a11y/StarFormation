@@ -1,0 +1,188 @@
+using System;
+
+namespace StarGrid.Core
+{
+    /// <summary>
+    /// 纯 C# 元素反应方向性解析器与核心规则常量（sealed，零 UnityEngine 依赖）：
+    /// 约定 X + Y 表示「攻击携带 X 元素」命中「目标已附着 Y 元素」：
+    /// - 可逆向：蒸发（水/火）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）；
+    /// - 不可逆向：融化（仅火+冰）、扩散（仅风+水/火/雷/冰/草）、结晶（仅岩+水/火/雷/冰/草）；
+    /// - 岩+风 / 风+岩 / 同元素 / 任一方为 None：不触发反应（返回 None）。
+    /// </summary>
+    public sealed class ElementReactionResolver
+    {
+        /// <summary>全局默认【元素摆脱-3】持续己方小回合数。</summary>
+        public const int DefaultElementClearTurns = 3;
+
+        /// <summary>蒸发伤害提升百分比（【伤害提升-50】）。</summary>
+        public const double VaporizeDamageUpPercent = 0.50;
+
+        /// <summary>融化伤害提升百分比（【伤害提升-100】）。</summary>
+        public const double MeltDamageUpPercent = 1.00;
+
+        /// <summary>超导施加的【受伤提升-50】百分比。</summary>
+        public const double SuperconductDamageTakenUpPercent = 0.50;
+
+        /// <summary>超导【受伤提升-50】持续己方小回合数。</summary>
+        public const int SuperconductDurationTurns = 4;
+
+        /// <summary>超载二次火伤溅射比例（本次伤害 50%）。</summary>
+        public const double OverloadSplashDamageRatio = 0.50;
+
+        /// <summary>感电传导伤害比例（本次伤害 100%）。</summary>
+        public const double ElectroChargedChainDamageRatio = 1.00;
+
+        /// <summary>水绽放【寄生-20】每己方小回合固定伤害。</summary>
+        public const int BloomHydroParasiteDamage = 20;
+
+        /// <summary>水绽放【寄生-20】持续己方小回合数。</summary>
+        public const int BloomHydroDurationTurns = 3;
+
+        /// <summary>水绽放同步【生命恢复-20】治疗量。</summary>
+        public const int BloomHydroHealAmount = 20;
+
+        /// <summary>雷绽放【寄生-30】每己方小回合固定伤害。</summary>
+        public const int BloomElectroParasiteDamage = 30;
+
+        /// <summary>雷绽放【寄生-30】持续己方小回合数。</summary>
+        public const int BloomElectroDurationTurns = 2;
+
+        /// <summary>雷绽放同步【生命恢复-30】治疗量。</summary>
+        public const int BloomElectroHealAmount = 30;
+
+        /// <summary>扩散周围目标溅射比例（本次伤害 50%）。</summary>
+        public const double SwirlSplashDamageRatio = 0.50;
+
+        /// <summary>结晶攻击者获取护盾比例（本次伤害 50%）。</summary>
+        public const double CrystallizeShieldRatio = 0.50;
+
+        private static readonly ElementReactionResolver DefaultInstance = new ElementReactionResolver();
+
+        /// <summary>默认无状态解析器单例。</summary>
+        public static ElementReactionResolver Default => DefaultInstance;
+
+        /// <summary>
+        /// 严格按 T21 第 3 节方向性表解析「攻击元素 attackElement 命中 目标已附着元素 targetElement」的反应结果。
+        /// </summary>
+        public static ElementReactionType ResolveReaction(ElementType attackElement, ElementType targetElement)
+        {
+            ElementTypeUtility.Validate(attackElement, nameof(attackElement));
+            ElementTypeUtility.Validate(targetElement, nameof(targetElement));
+
+            if (attackElement == ElementType.None
+                || targetElement == ElementType.None
+                || attackElement == targetElement)
+            {
+                return ElementReactionType.None;
+            }
+
+            // 1) 蒸发：水+火 / 火+水（可逆向）
+            if ((attackElement == ElementType.Hydro && targetElement == ElementType.Pyro)
+                || (attackElement == ElementType.Pyro && targetElement == ElementType.Hydro))
+            {
+                return ElementReactionType.Vaporize;
+            }
+
+            // 2) 融化：仅 火+冰（不可逆向；冰+火 返回 None）
+            if (attackElement == ElementType.Pyro && targetElement == ElementType.Cryo)
+            {
+                return ElementReactionType.Melt;
+            }
+
+            // 3) 超导：冰+雷 / 雷+冰（可逆向）
+            if ((attackElement == ElementType.Cryo && targetElement == ElementType.Electro)
+                || (attackElement == ElementType.Electro && targetElement == ElementType.Cryo))
+            {
+                return ElementReactionType.Superconduct;
+            }
+
+            // 4) 超载：火+雷 / 雷+火（可逆向）
+            if ((attackElement == ElementType.Pyro && targetElement == ElementType.Electro)
+                || (attackElement == ElementType.Electro && targetElement == ElementType.Pyro))
+            {
+                return ElementReactionType.Overload;
+            }
+
+            // 5) 感电：水+雷 / 雷+水（可逆向）
+            if ((attackElement == ElementType.Hydro && targetElement == ElementType.Electro)
+                || (attackElement == ElementType.Electro && targetElement == ElementType.Hydro))
+            {
+                return ElementReactionType.ElectroCharged;
+            }
+
+            // 6) 绽放（水）：草+水 / 水+草（可逆向）
+            if ((attackElement == ElementType.Dendro && targetElement == ElementType.Hydro)
+                || (attackElement == ElementType.Hydro && targetElement == ElementType.Dendro))
+            {
+                return ElementReactionType.BloomHydro;
+            }
+
+            // 7) 绽放（雷）：草+雷 / 雷+草（可逆向）
+            if ((attackElement == ElementType.Dendro && targetElement == ElementType.Electro)
+                || (attackElement == ElementType.Electro && targetElement == ElementType.Dendro))
+            {
+                return ElementReactionType.BloomElectro;
+            }
+
+            // 8) 扩散：仅 风+X（X 为水/火/雷/冰/草；不可逆向，且风+岩 / 岩+风不触发反应）
+            if (attackElement == ElementType.Anemo && IsSwirlOrCrystallizeTarget(targetElement))
+            {
+                return ElementReactionType.Swirl;
+            }
+
+            // 9) 结晶：仅 岩+X（X 为水/火/雷/冰/草；不可逆向，且岩+风 / 风+岩不触发反应）
+            if (attackElement == ElementType.Geo && IsSwirlOrCrystallizeTarget(targetElement))
+            {
+                return ElementReactionType.Crystallize;
+            }
+
+            return ElementReactionType.None;
+        }
+
+        /// <summary>返回增幅反应（蒸发/融化）向本次攻击注入的【伤害提升】小数倍率；非增幅反应返回 0。</summary>
+        public static double GetAmplifyingDamageUpPercent(ElementReactionType reaction)
+        {
+            switch (reaction)
+            {
+                case ElementReactionType.Vaporize:
+                    return VaporizeDamageUpPercent;
+                case ElementReactionType.Melt:
+                    return MeltDamageUpPercent;
+                default:
+                    return 0.0;
+            }
+        }
+
+        /// <summary>按比例（如 50% / 100%）计算二次溅射伤害或结晶护盾数值（四舍五入 AwayFromZero，下限 0）。</summary>
+        public static int ScaleReactionAmount(int baseAmount, double ratio)
+        {
+            if (baseAmount <= 0 || double.IsNaN(ratio) || double.IsInfinity(ratio) || ratio <= 0.0)
+            {
+                return 0;
+            }
+
+            double scaled = baseAmount * ratio;
+            if (scaled >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return Math.Max(0, (int)Math.Round(scaled, MidpointRounding.AwayFromZero));
+        }
+
+        /// <summary>实例委托入口，便于通过实例或接口风格调用。</summary>
+        public ElementReactionType Resolve(ElementType attackElement, ElementType targetElement)
+        {
+            return ResolveReaction(attackElement, targetElement);
+        }
+
+        private static bool IsSwirlOrCrystallizeTarget(ElementType targetElement)
+        {
+            return targetElement == ElementType.Hydro
+                || targetElement == ElementType.Pyro
+                || targetElement == ElementType.Electro
+                || targetElement == ElementType.Cryo
+                || targetElement == ElementType.Dendro;
+        }
+    }
+}

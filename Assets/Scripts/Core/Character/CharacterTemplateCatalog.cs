@@ -165,7 +165,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "玄岩壁垒",
                     ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【护盾-400】与【受伤降低-30】以稳固防线（大招·待实装）。",
                     passivePersistentLayer: "拥有【受伤降低-20】;",
-                    passiveTriggerLayer: "回合开始时，使同横排的最后一个单位获得【暴击乏力-50】;"),
+                    passiveTriggerLayer: "回合开始时，使同横排的最后一个单位获得【暴击乏力-50】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.5),
 
                 CharacterDefinition.CreateBalanced(
                     unitId: "星灵_均衡",
@@ -181,7 +183,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星轨协奏",
                     ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升-25】与【受伤降低-20】（大招·待实装）。",
                     passivePersistentLayer: "拥有【伤害提升-15】;",
-                    passiveTriggerLayer: "回合开始时，使自身与同纵列友军获得【暴击蓄力-25】;"),
+                    passiveTriggerLayer: "回合开始时，使自身与同纵列友军获得【暴击蓄力-25】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.6),
 
                 // ---- 2星（2 名：主攻 / 坦克） ----
                 CharacterDefinition.CreateDps(
@@ -198,7 +202,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "裂穹贯星",
                     ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升-40】并倾泻重炮火力（大招·待实装）。",
                     passivePersistentLayer: "拥有【暴伤提升-30】;",
-                    passiveTriggerLayer: "攻击生命高于 50% 的目标时，本次出手前获得【暴击蓄力-35】;"),
+                    passiveTriggerLayer: "攻击生命高于 50% 的目标时，本次出手前获得【暴击蓄力-35】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 2.0),
 
                 CharacterDefinition.CreateSpeedster(
                     unitId: "星灵_疾风",
@@ -214,7 +220,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "流光瞬影",
                     ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低-25】与【受伤提升-30】（大招·待实装）。",
                     passivePersistentLayer: "拥有【破击提升-20】;",
-                    passiveTriggerLayer: "我方先手回合开始时，自身获得【破击蓄力-40】;"),
+                    passiveTriggerLayer: "我方先手回合开始时，自身获得【破击蓄力-40】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.75),
 
                 CharacterDefinition.CreateTank(
                     unitId: "星灵_重盾",
@@ -230,7 +238,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星穹守护",
                     ultimateDescription: "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
                     passivePersistentLayer: "拥有【格挡强化-25】;",
-                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;"),
+                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.5),
 
                 // ---- 3星（2 名：高星破阵主攻 / 高星速攻奇袭） ----
                 CharacterDefinition.CreateDps(
@@ -247,7 +257,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "曜炎齐射",
                     ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
                     passivePersistentLayer: "拥有【暴击提升-15】;",
-                    passiveTriggerLayer: "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;"),
+                    passiveTriggerLayer: "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 2.0),
 
                 CharacterDefinition.CreateSpeedster(
                     unitId: "星灵_援军2",
@@ -263,7 +275,9 @@ namespace StarGrid.Core.Character
                     ultimateName: "星芒破袭",
                     ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升-35】与【伤害降低-25】（大招·待实装）。",
                     passivePersistentLayer: "拥有【破击提升-25】;",
-                    passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;")
+                    passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;",
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.8)
             };
 
             return new CharacterTemplateCatalog(definitions);

@@ -93,8 +93,23 @@ namespace StarGrid.Core.Effects
         /// <summary>速攻职业被动词条 ID。</summary>
         public const string PassiveSpeedster = "kw_passive_speedster";
 
-        /// <summary>元素附着：给当前攻击附着指定元素，命中目标时给予对方对应元素附着（T20 地基，暂不结算元素反应）。</summary>
+        /// <summary>元素附着：给当前攻击附着指定元素，命中目标时给予对方对应元素附着。</summary>
         public const string ElementAttach = "kw_element_attach";
+
+        /// <summary>元素摆脱：附着元素后，经过指定数量的己方小回合自动清除当前元素。</summary>
+        public const string ElementClear = "kw_element_clear";
+
+        /// <summary>电流感应：感电反应施加的导电标记状态。</summary>
+        public const string ElectroCharged = "kw_electro_charged";
+
+        /// <summary>寄生：每个己方小回合开始时受到对应点数的伤害，并使施加者获得等量生命恢复。</summary>
+        public const string Parasite = "kw_parasite";
+
+        /// <summary>结晶护盾：结晶反应触发后攻击者获得本次伤害 50% 的护盾。</summary>
+        public const string CrystalShield = "kw_crystal_shield";
+
+        /// <summary>生命恢复：恢复对应点数的生命值（不超过最大生命值）。</summary>
+        public const string HpRegen = "kw_hp_regen";
     }
 
     /// <summary>
