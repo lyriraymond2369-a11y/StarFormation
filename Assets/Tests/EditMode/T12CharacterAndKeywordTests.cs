@@ -13,7 +13,7 @@ namespace StarGrid.Tests.EditMode
     /// T12 / T12.5 / T14.5 角色实例化与词条精确化 EditMode 单元测试：
     /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；T15.7 起 17 份档案被动均为 1./2./3. 三层结构且每层带 【】 词条标记；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
-    /// 3) KeywordCatalog：30 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 6 属性与护盾 + 4 回合概念 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
+    /// 3) KeywordCatalog：33 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 6 属性与护盾 + 3 大招点数 + 4 回合概念 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
     /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、动态数值说明渲染、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
     /// </summary>
     [TestFixture]
@@ -64,6 +64,9 @@ namespace StarGrid.Tests.EditMode
             "kw_def_down",
             "kw_shield",
             "kw_spirit_shield",
+            "kw_point_gain",
+            "kw_point_loss",
+            "kw_point_drain",
             "kw_ally_major_turn",
             "kw_ally_minor_turn",
             "kw_full_major_turn",
@@ -98,6 +101,9 @@ namespace StarGrid.Tests.EditMode
             "防御降低",
             "护盾",
             "灵盾",
+            "点数获取",
+            "点数降低",
+            "点数汲取",
             "己方大回合",
             "己方小回合",
             "完整大回合",
@@ -698,13 +704,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_Default_Has30KeywordsWithUniqueIdsAndNames()
+        public void KeywordCatalog_Default_Has33KeywordsWithUniqueIdsAndNames()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(30, catalog.Count);
-            Assert.AreEqual(30, catalog.All.Count);
-            Assert.AreEqual(30, KeywordCatalog.Default.Count);
+            Assert.AreEqual(33, catalog.Count);
+            Assert.AreEqual(33, catalog.All.Count);
+            Assert.AreEqual(33, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -780,7 +786,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(30, catalog.Count);
+            Assert.AreEqual(33, catalog.Count);
 
             var expected = new[]
             {
@@ -815,7 +821,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(30, catalog.Count);
+            Assert.AreEqual(33, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

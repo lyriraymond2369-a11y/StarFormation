@@ -304,7 +304,7 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void CharacterBase_UltimateThresholdByRole_AndPointArithmetic()
         {
-            // 主攻 DPS 需要 6 点（T14.5）
+            // 主攻 DPS 需要 6 点
             var dps = CreateUnit("dps", RoleType.DPS, TeamSide.Player, 1);
             Assert.AreEqual(6, dps.MaxUltimatePoints);
             Assert.AreEqual(1, dps.GainUltimatePoints(1));
@@ -329,32 +329,37 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(dps.IsUltimateReady);
             Assert.AreEqual(6, dps.GainUltimatePoints(99), "单次大额加点也应钳制在 6 点");
 
-            // 其余职业需要 4 点
-            foreach (RoleType role in new[] { RoleType.Tank, RoleType.Balanced, RoleType.Speedster })
+            // T16 职业上限：均衡 5 / 坦克 5 / 速攻 4
+            foreach ((RoleType role, int cap) in new[]
+            {
+                (RoleType.Balanced, 5),
+                (RoleType.Tank, 5),
+                (RoleType.Speedster, 4)
+            })
             {
                 var unit = CreateUnit("u_" + role, role, TeamSide.Player, 1);
-                Assert.AreEqual(4, unit.MaxUltimatePoints, role.ToString());
-                Assert.AreEqual(2, unit.GainUltimatePoints(2));
-                Assert.IsFalse(unit.IsUltimateReady);
-                Assert.IsFalse(unit.TryConsumeUltimatePoints());
-                Assert.AreEqual(2, unit.CurrentUltimatePoints);
-                Assert.AreEqual(1, unit.GainUltimatePoints(1));
-                Assert.AreEqual(3, unit.CurrentUltimatePoints);
-                Assert.IsFalse(unit.IsUltimateReady);
-                Assert.AreEqual(1, unit.GainUltimatePoints(1));
-                Assert.AreEqual(4, unit.CurrentUltimatePoints);
-                Assert.AreEqual(0, unit.GainUltimatePoints(2), role + " 达 4 点上限后不得溢出");
-                Assert.IsTrue(unit.IsUltimateReady);
-                Assert.IsTrue(unit.TryConsumeUltimatePoints());
-                Assert.AreEqual(0, unit.CurrentUltimatePoints);
+                Assert.AreEqual(cap, unit.MaxUltimatePoints, role.ToString());
+                Assert.AreEqual(2, unit.GainUltimatePoints(2), role.ToString());
+                Assert.IsFalse(unit.IsUltimateReady, role.ToString());
+                Assert.IsFalse(unit.TryConsumeUltimatePoints(), role.ToString());
+                Assert.AreEqual(2, unit.CurrentUltimatePoints, role.ToString());
+                Assert.AreEqual(1, unit.GainUltimatePoints(1), role.ToString());
+                Assert.AreEqual(3, unit.CurrentUltimatePoints, role.ToString());
+                Assert.IsFalse(unit.IsUltimateReady, role.ToString());
+                Assert.AreEqual(cap - 3, unit.GainUltimatePoints(cap - 3), role.ToString());
+                Assert.AreEqual(cap, unit.CurrentUltimatePoints, role.ToString());
+                Assert.AreEqual(0, unit.GainUltimatePoints(2), role + " 达上限后不得溢出");
+                Assert.IsTrue(unit.IsUltimateReady, role.ToString());
+                Assert.IsTrue(unit.TryConsumeUltimatePoints(), role.ToString());
+                Assert.AreEqual(0, unit.CurrentUltimatePoints, role.ToString());
 
-                Assert.AreEqual(4, unit.GainUltimatePoints(99), role + " 单次大额加点应钳制在 4 点");
-                Assert.AreEqual(4, unit.CurrentUltimatePoints);
+                Assert.AreEqual(cap, unit.GainUltimatePoints(99), role + " 单次大额加点应钳制在上限");
+                Assert.AreEqual(cap, unit.CurrentUltimatePoints, role.ToString());
             }
         }
 
         [Test]
-        public void BattlePipeline_NormalHit_GrantsExactlyOneUltimatePoint()
+        public void BattlePipeline_NormalHit_GrantsOnePointToActorAndOneToLivingTarget()
         {
             var player = CreateUnit("p1", RoleType.Balanced, TeamSide.Player, 1, hp: 500, atk: 50, def: 0, spd: 20);
             var enemy = CreateUnit("e1", RoleType.Balanced, TeamSide.Enemy, 1, hp: 500, atk: 10, def: 0, spd: 10);
@@ -363,20 +368,21 @@ namespace StarGrid.Tests.EditMode
                 GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: false);
             pipeline.Initialize(new[] { player }, new[] { enemy });
 
+            // 第 1 轮：双方各出手 1 次（+1）且各受击 1 次（T16 受击 +1）=> 各 2 点
             pipeline.StepRound();
-            Assert.AreEqual(1, player.CurrentUltimatePoints);
-            Assert.AreEqual(1, enemy.CurrentUltimatePoints);
+            Assert.AreEqual(2, player.CurrentUltimatePoints);
+            Assert.AreEqual(2, enemy.CurrentUltimatePoints);
             Assert.IsFalse(pipeline.ActionLog[0].IsUltimate);
             Assert.IsFalse(pipeline.ActionLog[0].IsPierced);
             Assert.AreEqual(50, pipeline.ActionLog[0].ActualDamage);
 
             pipeline.StepRound();
-            Assert.AreEqual(2, player.CurrentUltimatePoints);
-            Assert.AreEqual(2, enemy.CurrentUltimatePoints);
+            Assert.AreEqual(4, player.CurrentUltimatePoints);
+            Assert.AreEqual(4, enemy.CurrentUltimatePoints);
         }
 
         [Test]
-        public void BattlePipeline_PierceHit_GrantsTwoUltimatePointsTotal()
+        public void BattlePipeline_PierceHit_GrantsTwoPointsPlusTargetHitPoint()
         {
             var piercer = CreateUnit(
                 "p_pierce", RoleType.Balanced, TeamSide.Player, 1,
@@ -393,8 +399,10 @@ namespace StarGrid.Tests.EditMode
             BattleActionRecord hit = pipeline.ActionLog[0];
             Assert.IsTrue(hit.IsPierced);
             Assert.AreEqual(55, hit.ActualDamage); // 50 * 1.1
-            Assert.AreEqual(2, piercer.CurrentUltimatePoints, "破击命中应获得 2 点（普攻 1 + 破击额外 1）");
-            Assert.IsFalse(piercer.IsUltimateReady, "4 点大招职业仅 2 点不应就绪");
+            Assert.AreEqual(3, piercer.CurrentUltimatePoints, "破击命中 +2（普攻 1 + 破击额外 1），随后受击 +1 共 3 点");
+            Assert.AreEqual(2, target.CurrentUltimatePoints, "受击 +1 后自身出手 +1 共 2 点");
+            Assert.IsFalse(piercer.IsUltimateReady, "均衡 5 点上限仅 3 点不应就绪");
+            Assert.IsFalse(target.IsUltimateReady, "坦克 5 点上限仅 2 点不应就绪");
         }
 
         [Test]
@@ -409,40 +417,41 @@ namespace StarGrid.Tests.EditMode
                 GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: true);
             pipeline.Initialize(new[] { dps }, new[] { enemy });
 
-            // 第 1~6 回合：每次普攻 +1，第 5 回合 5 点仍不能放大招，第 6 回合普攻后刚满 6 点
-            for (int round = 1; round <= 6; round++)
+            // T16：每轮 DPS 出手 +1 且被敌方命中 +1 => 每轮 +2；第 1~3 轮结束为 2 / 4 / 6 点
+            int[] expectedPoints = { 2, 4, 6 };
+            for (int i = 0; i < expectedPoints.Length; i++)
             {
                 pipeline.StepRound();
-                Assert.AreEqual(round, dps.CurrentUltimatePoints, $"Round {round} points");
-                Assert.AreEqual(round < 6, !dps.IsUltimateReady, $"Round {round} ready state");
-                Assert.IsFalse(pipeline.ActionLog[(round - 1) * 2].IsUltimate, $"Round {round} should be normal attack");
-                Assert.AreEqual(10, pipeline.ActionLog[(round - 1) * 2].ActualDamage);
+                Assert.AreEqual(expectedPoints[i], dps.CurrentUltimatePoints, $"Round {i + 1} points");
+                Assert.AreEqual(i >= 2, dps.IsUltimateReady, $"Round {i + 1} ready state");
+                Assert.IsFalse(pipeline.ActionLog[i * 2].IsUltimate, $"Round {i + 1} should be normal attack");
+                Assert.AreEqual(10, pipeline.ActionLog[i * 2].ActualDamage);
             }
 
             Assert.IsTrue(dps.IsUltimateReady);
 
-            // 第 7 回合：消耗全部 6 点释放大招（10 * 1.5 = 15），本次出手不再获得点数
+            // 第 4 回合：消耗全部 6 点释放大招（10 * 1.5 = 15），本次出手不再获得点数；
+            // 同轮被敌方命中仍按 T16 受击 +1，因此回合结束恰好 1 点。
             pipeline.StepRound();
-            BattleActionRecord ultRecord = pipeline.ActionLog[12];
+            BattleActionRecord ultRecord = pipeline.ActionLog[6];
             Assert.IsTrue(ultRecord.IsUltimate);
             Assert.AreEqual(15, ultRecord.ActualDamage);
             CollectionAssert.Contains(ultRecord.TriggerTags, "大招");
-            Assert.AreEqual(0, dps.CurrentUltimatePoints, "释放大招后点数应精确清零");
+            Assert.AreEqual(1, dps.CurrentUltimatePoints, "释放大招后清零点数，仅保留同轮受击 +1");
             Assert.IsFalse(dps.IsUltimateReady);
-            Assert.AreEqual(0, dps.GainUltimatePoints(0));
 
-            // 第 8 回合：恢复普攻，命中后 +1
+            // 第 5 回合：恢复普攻，出手 +1 且受击 +1 => 1 + 1 + 1 = 3
             pipeline.StepRound();
-            BattleActionRecord nextRecord = pipeline.ActionLog[14];
+            BattleActionRecord nextRecord = pipeline.ActionLog[8];
             Assert.IsFalse(nextRecord.IsUltimate);
             Assert.AreEqual(10, nextRecord.ActualDamage);
-            Assert.AreEqual(1, dps.CurrentUltimatePoints);
+            Assert.AreEqual(3, dps.CurrentUltimatePoints);
         }
 
-        [TestCase(RoleType.Tank)]
-        [TestCase(RoleType.Balanced)]
-        [TestCase(RoleType.Speedster)]
-        public void BattlePipeline_NonDpsUltimate_RequiresFourPoints_AndConsumesAllPoints(RoleType role)
+        [TestCase(RoleType.Tank, 5)]
+        [TestCase(RoleType.Balanced, 5)]
+        [TestCase(RoleType.Speedster, 4)]
+        public void BattlePipeline_NonDpsUltimate_RequiresRoleCapPoints_AndConsumesAllPoints(RoleType role, int cap)
         {
             var unit = CreateUnit("p_non_dps", role, TeamSide.Player, 1, hp: 500, atk: 10, def: 0, spd: 20);
             var enemy = CreateUnit(
@@ -453,31 +462,35 @@ namespace StarGrid.Tests.EditMode
                 GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: true);
             pipeline.Initialize(new[] { unit }, new[] { enemy });
 
-            // 第 1~4 回合：普攻各 +1，第 3 回合未就绪，第 4 回合刚满 4 点
-            for (int round = 1; round <= 4; round++)
+            Assert.AreEqual(cap, unit.MaxUltimatePoints, role.ToString());
+
+            // T16：1v1 每轮双方各出手 +1 且受击 +1，我方按每轮 +2 累积至上限
+            int readyRound = (cap + 1) / 2;
+            for (int round = 1; round <= readyRound; round++)
             {
                 pipeline.StepRound();
-                Assert.AreEqual(round, unit.CurrentUltimatePoints, $"{role} Round {round} points");
-                Assert.AreEqual(round < 4, !unit.IsUltimateReady, $"{role} Round {round} ready state");
-                Assert.IsFalse(pipeline.ActionLog[(round - 1) * 2].IsUltimate);
+                int expectedPoints = Math.Min(round * 2, cap);
+                Assert.AreEqual(expectedPoints, unit.CurrentUltimatePoints, $"{role} Round {round} points");
+                Assert.AreEqual(round >= readyRound, unit.IsUltimateReady, $"{role} Round {round} ready state");
+                Assert.IsFalse(pipeline.ActionLog[(round - 1) * 2].IsUltimate, $"{role} Round {round} normal");
                 Assert.AreEqual(10, pipeline.ActionLog[(round - 1) * 2].ActualDamage);
             }
 
-            Assert.IsTrue(unit.IsUltimateReady);
+            Assert.IsTrue(unit.IsUltimateReady, role.ToString());
 
-            // 第 5 回合：4 点扣光并释放大招
+            // 下一回合消耗全部点数释放大招，回合结束仅剩同轮受击 +1
             pipeline.StepRound();
-            BattleActionRecord ultRecord = pipeline.ActionLog[8];
-            Assert.IsTrue(ultRecord.IsUltimate);
-            Assert.AreEqual(15, ultRecord.ActualDamage);
+            BattleActionRecord ultRecord = pipeline.ActionLog[readyRound * 2];
+            Assert.IsTrue(ultRecord.IsUltimate, role.ToString());
+            Assert.AreEqual(15, ultRecord.ActualDamage, role.ToString());
             CollectionAssert.Contains(ultRecord.TriggerTags, "大招");
-            Assert.AreEqual(0, unit.CurrentUltimatePoints, $"{role} 释放大招后点数应精确清零");
-            Assert.IsFalse(unit.IsUltimateReady);
+            Assert.AreEqual(1, unit.CurrentUltimatePoints, $"{role} 释放大招后仅保留同轮受击 +1");
+            Assert.IsFalse(unit.IsUltimateReady, role.ToString());
 
-            // 第 6 回合：恢复普攻 +1
+            // 再下一回合：恢复普攻，出手 +1 且受击 +1 => 3 点
             pipeline.StepRound();
-            Assert.IsFalse(pipeline.ActionLog[10].IsUltimate);
-            Assert.AreEqual(1, unit.CurrentUltimatePoints);
+            Assert.IsFalse(pipeline.ActionLog[(readyRound + 1) * 2].IsUltimate, role.ToString());
+            Assert.AreEqual(3, unit.CurrentUltimatePoints, role.ToString());
         }
 
         [Test]

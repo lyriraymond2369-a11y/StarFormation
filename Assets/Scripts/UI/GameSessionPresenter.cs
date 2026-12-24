@@ -7,7 +7,9 @@ using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Config;
 using StarGrid.Core.Draft;
+using StarGrid.Core.Effects;
 using StarGrid.Core.Grid;
+using StarGrid.Core.Keywords;
 using StarGrid.Core.Stage;
 using UnityEngine;
 
@@ -48,6 +50,8 @@ namespace StarGrid.UI
         private SpriteDraftService _draftService;
         private BuffSystem _buffSystem;
         private BattleBuffRuntime _battleBuffRuntime;
+        private EffectResolver _effectResolver;
+        private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
         private BossPhaseController _bossPhaseController;
 
         private readonly List<ICharacterBase> _playerUnits = new List<ICharacterBase>();
@@ -73,6 +77,9 @@ namespace StarGrid.UI
         public int BattleSpeedMultiplier => _currentSettings != null
             ? _currentSettings.BattleSpeedMultiplier
             : GameSettingsValidator.DefaultBattleSpeedMultiplier;
+
+        /// <summary>当前生效的关键词效果解析器（与关间 Buff 池联动）。</summary>
+        public IEffectResolver ActiveEffectResolver => _effectResolver;
 
         private sealed class BossStageDamageCalculator : IDamageCalculator
         {
@@ -347,8 +354,9 @@ namespace StarGrid.UI
             _playerFormation = _playerFormationStorage;
 
             _draftService = new SpriteDraftService(CreateInitialPlayerRoster(), _random, _config);
-            _buffSystem = new BuffSystem(BuffCatalog.CreateDefaultPool(), _random);
+            _buffSystem = new BuffSystem(BuildSessionBuffPool(), _random);
             _battleBuffRuntime = new BattleBuffRuntime(_buffSystem);
+            _effectResolver = new EffectResolver();
 
             DeployInitialStarterFormation();
 
@@ -785,6 +793,7 @@ namespace StarGrid.UI
                 return;
             }
 
+            _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
             mainBattleView.HideBuffDraftModal();
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs);
 
@@ -955,11 +964,19 @@ namespace StarGrid.UI
                 ? (IDamageCalculator)new BossStageDamageCalculator(_currentBoss, _bossPhaseController, () => pipeline.CurrentRound)
                 : new DefaultDamageCalculator();
 
+            _effectResolver = BuildEffectResolverFromActiveBuffs(
+                _buffSystem != null ? _buffSystem.ActiveBuffs : null,
+                _keywordParser);
+
             pipeline = new BattlePipeline(
                 _config,
                 new RowPriorityTargetSelector(_config),
                 damageCalculator,
-                _battleBuffRuntime);
+                _battleBuffRuntime,
+                _effectResolver,
+                _random,
+                ultimateHook: null,
+                enableAutoUltimate: true);
 
             Action<BossPhaseTransition> onPhaseChanged = transition =>
             {
@@ -1710,6 +1727,185 @@ namespace StarGrid.UI
                         + "2. P2 相位偏移（33% < HP <= 66%）：主脑在偶数回合激活相位偏移，免疫所有直接攻击伤害；建议在奇数回合配合【受伤提升-40】集中抢攻。\n"
                         + "3. P3 过载倒计时（HP <= 33%）：每回合结束叠加 1 层过载，对我方全体造成 5% × 层数 最大生命伤害，同时主脑获得【暴击蓄力-50】；击败全部敌方单位即可通关！";
             }
+        }
+
+        /// <summary>
+        /// 构建实战关间 Buff 池：完整保留默认 18 项基础/协同/节奏/破防 Buff，
+        /// 并追加关键词驱动的 EffectResolver 专属 Buff（含伤害乘区、暴击/破击/格挡与 T16 点数词条）。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> BuildSessionBuffPool()
+        {
+            IReadOnlyList<BuffDefinition> basePool = BuffCatalog.CreateDefaultPool();
+            var combined = new List<BuffDefinition>(basePool.Count + 7);
+            for (int i = 0; i < basePool.Count; i++)
+            {
+                combined.Add(basePool[i]);
+            }
+
+            // 以下关键词 Buff 的数值 Value 为 0，由 BuildEffectResolverFromActiveBuffs 解析描述中的 【关键词-数值】
+            // 并注册至 EffectResolver，避免与 BuffSystem.ComputeUnitBonus / BattleBuffRuntime 重复叠加。
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_dmg_up_15",
+                displayName: "星爆增幅",
+                effectType: BuffEffectType.GlobalAttackFlat,
+                value: 0,
+                description: "全队获得 【伤害提升-15】",
+                category: BuffCategory.BaseStat,
+                scopeText: "全队",
+                maxStacks: 3,
+                triggerTag: "伤害提升"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_dmg_taken_down_15",
+                displayName: "偏折力场",
+                effectType: BuffEffectType.GlobalDefenseFlat,
+                value: 0,
+                description: "全队获得 【受伤降低-15】",
+                category: BuffCategory.BaseStat,
+                scopeText: "全队",
+                maxStacks: 3,
+                triggerTag: "受伤降低"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_crit_up_20",
+                displayName: "弱点锁定",
+                effectType: BuffEffectType.GlobalAttackFlat,
+                value: 0,
+                description: "全队获得 【暴击提升-20】 与 【暴伤提升-25】",
+                category: BuffCategory.ArmorBreakFervor,
+                scopeText: "全队",
+                maxStacks: 2,
+                triggerTag: "暴击提升"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_pierce_up_20",
+                displayName: "贯星破阵",
+                effectType: BuffEffectType.GlobalAttackFlat,
+                value: 0,
+                description: "全队获得 【破击提升-20】",
+                category: BuffCategory.ArmorBreakFervor,
+                scopeText: "全队",
+                maxStacks: 3,
+                triggerTag: "破击提升"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_block_up_20",
+                displayName: "星幕格挡",
+                effectType: BuffEffectType.GlobalDefenseFlat,
+                value: 0,
+                description: "全队获得 【格挡强化-20】",
+                category: BuffCategory.FormationSynergy,
+                scopeText: "全队",
+                maxStacks: 3,
+                triggerTag: "格挡强化"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_point_gain_1",
+                displayName: "星能充盈",
+                effectType: BuffEffectType.GlobalAttackFlat,
+                value: 0,
+                description: "我方攻击命中后自身获得 【点数获取-1】",
+                category: BuffCategory.ConditionalRhythm,
+                scopeText: "全队",
+                maxStacks: 2,
+                triggerTag: "点数获取"));
+
+            combined.Add(new BuffDefinition(
+                buffId: "buff_kw_point_drain_1",
+                displayName: "星能虹吸",
+                effectType: BuffEffectType.GlobalAttackFlat,
+                value: 0,
+                description: "我方攻击命中后对目标施加 【点数汲取-1】",
+                category: BuffCategory.ConditionalRhythm,
+                scopeText: "全队",
+                maxStacks: 2,
+                triggerTag: "点数汲取"));
+
+            return combined.AsReadOnly();
+        }
+
+        /// <summary>
+        /// 将当前已生效的关间永久 Buff 列表解析并挂载到关键词 EffectResolver：
+        /// 仅解析需要由 EffectResolver 结算的关键词令牌，并对已由 ComputeUnitBonus / BattleBuffRuntime 结算的
+        /// 传统数值 Buff（Value != 0 的攻防/护盾类）自动去重，确保零重复叠加。
+        /// </summary>
+        public static EffectResolver BuildEffectResolverFromActiveBuffs(
+            IReadOnlyList<BuffDefinition> activeBuffs,
+            KeywordTextParser parser = null)
+        {
+            var resolver = new EffectResolver();
+            if (activeBuffs == null || activeBuffs.Count == 0)
+            {
+                return resolver;
+            }
+
+            KeywordTextParser effectiveParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            for (int i = 0; i < activeBuffs.Count; i++)
+            {
+                BuffDefinition buff = activeBuffs[i];
+                if (buff == null || string.IsNullOrWhiteSpace(buff.Description))
+                {
+                    continue;
+                }
+
+                bool handledByLegacyStatOrRuntime = Math.Abs(buff.Value) > 1e-12;
+                KeywordParseResult parsed = effectiveParser.Parse(buff.Description, maxExpandDepth: 0);
+                for (int t = 0; t < parsed.Tokens.Count; t++)
+                {
+                    KeywordTextToken token = parsed.Tokens[t];
+                    if (!token.IsKeyword
+                        || !token.NumericValue.HasValue
+                        || token.NumericValue.Value <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (!KeywordDamageModifier.TryParseKind(token.Keyword.Id, out KeywordDamageModifierKind kind))
+                    {
+                        continue;
+                    }
+
+                    // 传统非零 Value 的攻防/护盾类 Buff 已由 ComputeUnitBonus 或 BattleBuffRuntime 结算，避免重复计算
+                    if (handledByLegacyStatOrRuntime && IsLegacyStatOrShieldKind(kind))
+                    {
+                        continue;
+                    }
+
+                    double modifierValue = KeywordDamageModifier.IsPercentageKind(kind)
+                        ? token.NumericValue.Value / 100.0
+                        : token.NumericValue.Value;
+
+                    TeamSide targetTeam = IsEnemyIncomingDebuffKind(kind)
+                        ? TeamSide.Enemy
+                        : TeamSide.Player;
+
+                    resolver.AddTeamKeywordEffect(
+                        token.Keyword.Id,
+                        targetTeam,
+                        modifierValue,
+                        stacks: 1,
+                        priority: 0,
+                        catalog: effectiveParser.Catalog);
+                }
+            }
+
+            return resolver;
+        }
+
+        private static bool IsLegacyStatOrShieldKind(KeywordDamageModifierKind kind)
+        {
+            return kind == KeywordDamageModifierKind.AttackUp
+                || kind == KeywordDamageModifierKind.AttackDown
+                || kind == KeywordDamageModifierKind.DefenseUp
+                || kind == KeywordDamageModifierKind.DefenseDown
+                || kind == KeywordDamageModifierKind.Shield;
+        }
+
+        private static bool IsEnemyIncomingDebuffKind(KeywordDamageModifierKind kind)
+        {
+            return kind == KeywordDamageModifierKind.DamageTakenUp
+                || kind == KeywordDamageModifierKind.BlockRateDown
+                || kind == KeywordDamageModifierKind.DefenseDown;
         }
 
         private static IReadOnlyList<UnitTemplate> CreateInitialPlayerRoster()

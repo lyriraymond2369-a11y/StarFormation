@@ -98,6 +98,26 @@ namespace StarGrid.Core.Effects
             return modifier;
         }
 
+        /// <summary>便捷方法：按核心词条 ID 为指定阵营全体挂载修饰器。</summary>
+        public KeywordDamageModifier AddTeamKeywordEffect(
+            string keywordId,
+            TeamSide targetTeam,
+            double valuePerStack,
+            int stacks = 1,
+            int priority = 0,
+            KeywordCatalog catalog = null)
+        {
+            KeywordDamageModifier modifier = KeywordDamageModifier.FromKeywordIdForTeam(
+                keywordId,
+                targetTeam,
+                valuePerStack,
+                stacks,
+                priority,
+                catalog);
+            AddModifier(modifier);
+            return modifier;
+        }
+
         /// <summary>移除指定修饰器实例。</summary>
         public bool RemoveModifier(IEffectModifier modifier)
         {
@@ -317,7 +337,10 @@ namespace StarGrid.Core.Effects
                 defenseFlatBonus: context.DefenseFlatBonus,
                 defenseFlatReduction: context.DefenseFlatReduction,
                 shieldAmount: context.ShieldAmount,
-                shieldAbsorbed: shieldAbsorbed);
+                shieldAbsorbed: shieldAbsorbed,
+                pointGainAmount: context.PointGainAmount,
+                pointLossAmount: context.PointLossAmount,
+                pointDrainAmount: context.PointDrainAmount);
         }
 
         /// <summary>
@@ -492,7 +515,200 @@ namespace StarGrid.Core.Effects
                 defenseFlatBonus: modifierResult.DefenseFlatBonus,
                 defenseFlatReduction: modifierResult.DefenseFlatReduction,
                 shieldAmount: modifierResult.ShieldAmount,
-                shieldAbsorbed: shieldAbsorbed);
+                shieldAbsorbed: shieldAbsorbed,
+                pointGainAmount: modifierResult.PointGainAmount,
+                pointLossAmount: modifierResult.PointLossAmount,
+                pointDrainAmount: modifierResult.PointDrainAmount);
+        }
+
+        /// <summary>
+        /// 结算【点数获取】（kw_point_gain）：使目标单位获得指定数量大招点数，受其职业上限夹紧不溢出。
+        /// </summary>
+        public static UltimatePointEffectResult ResolvePointGain(ICharacterBase receiver, int amount)
+        {
+            if (receiver == null)
+            {
+                throw new ArgumentNullException(nameof(receiver));
+            }
+
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Point gain amount must be non-negative.");
+            }
+
+            int gained = amount == 0 ? 0 : receiver.GainUltimatePoints(amount);
+            return new UltimatePointEffectResult(
+                keywordId: KeywordEffectIds.PointGain,
+                displayName: "点数获取",
+                requestedAmount: amount,
+                sourcePointsGained: gained,
+                targetPointsLost: 0,
+                fallbackGainAttempted: 0);
+        }
+
+        /// <summary>
+        /// 结算【点数降低】（kw_point_loss）：使目标单位降低指定数量大招点数，下限夹紧至 0。
+        /// </summary>
+        public static UltimatePointEffectResult ResolvePointLoss(ICharacterBase target, int amount)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Point loss amount must be non-negative.");
+            }
+
+            int lost = amount == 0 ? 0 : target.LoseUltimatePoints(amount);
+            return new UltimatePointEffectResult(
+                keywordId: KeywordEffectIds.PointLoss,
+                displayName: "点数降低",
+                requestedAmount: amount,
+                sourcePointsGained: 0,
+                targetPointsLost: lost,
+                fallbackGainAttempted: 0);
+        }
+
+        /// <summary>
+        /// 结算【点数汲取】（kw_point_drain）：
+        /// 统一结算口径如下：
+        /// 1) 目标有足够点数（targetPts >= N）：正常转移，目标 -N，自身 +N（受自身职业上限夹紧）；
+        /// 2) 目标点数为 0（或目标已阵亡无可供汲取的点数）：目标 -0，自身改为 +floor(N / 2)（整数除法 N / 2，受上限夹紧）；
+        /// 3) 目标点数部分足够（0 &lt; targetPts &lt; N）：先按 1:1 吸走全部可用 targetPts，剩余差额 shortfall = N - targetPts
+        ///    同样按折半向下取整（shortfall / 2）折算为自身保底获取，即自身总计请求 +(targetPts + (N - targetPts) / 2)（受上限夹紧）。
+        ///    该统一口径保证目标点数从 0 递增至 N 时自身收益单调非降，且与上述边界 1/2 严格一致。
+        /// </summary>
+        public static UltimatePointEffectResult ResolvePointDrain(ICharacterBase source, ICharacterBase target, int amount)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount), amount, "Point drain amount must be non-negative.");
+            }
+
+            if (amount == 0 || !source.IsAlive)
+            {
+                return new UltimatePointEffectResult(
+                    keywordId: KeywordEffectIds.PointDrain,
+                    displayName: "点数汲取",
+                    requestedAmount: amount,
+                    sourcePointsGained: 0,
+                    targetPointsLost: 0,
+                    fallbackGainAttempted: 0);
+            }
+
+            int drained = target.LoseUltimatePoints(amount);
+            int shortfall = Math.Max(0, amount - drained);
+            int fallbackGain = shortfall / 2;
+            int gained = source.GainUltimatePoints(drained + fallbackGain);
+
+            return new UltimatePointEffectResult(
+                keywordId: KeywordEffectIds.PointDrain,
+                displayName: "点数汲取",
+                requestedAmount: amount,
+                sourcePointsGained: gained,
+                targetPointsLost: drained,
+                fallbackGainAttempted: fallbackGain);
+        }
+
+        /// <summary>
+        /// 按词条 ID 统一分发结算 3 个大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
+        /// </summary>
+        public static UltimatePointEffectResult ResolveUltimatePointKeyword(
+            string keywordId,
+            ICharacterBase source,
+            ICharacterBase target,
+            int amount)
+        {
+            if (string.IsNullOrWhiteSpace(keywordId))
+            {
+                throw new ArgumentException("KeywordId cannot be null or whitespace.", nameof(keywordId));
+            }
+
+            switch (keywordId.Trim())
+            {
+                case KeywordEffectIds.PointGain:
+                    return ResolvePointGain(source ?? target, amount);
+                case KeywordEffectIds.PointLoss:
+                    return ResolvePointLoss(target ?? source, amount);
+                case KeywordEffectIds.PointDrain:
+                    return ResolvePointDrain(source, target, amount);
+                default:
+                    throw new ArgumentException($"Unsupported ultimate point keywordId '{keywordId}'.", nameof(keywordId));
+            }
+        }
+
+        /// <summary>
+        /// 尝试解析单个点数词条令牌（如 "【点数获取-2】"、"【点数降低-2】"、"【点数汲取-3】"）并直接结算。
+        /// </summary>
+        public static bool TryResolveUltimatePointToken(
+            string tokenText,
+            ICharacterBase source,
+            ICharacterBase target,
+            out UltimatePointEffectResult result,
+            KeywordTextParser parser = null)
+        {
+            KeywordTextParser effectiveParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            if (!effectiveParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
+                || !token.IsKeyword
+                || !token.NumericValue.HasValue
+                || token.NumericValue.Value < 0)
+            {
+                result = null;
+                return false;
+            }
+
+            string id = token.Keyword.Id;
+            if (id != KeywordEffectIds.PointGain
+                && id != KeywordEffectIds.PointLoss
+                && id != KeywordEffectIds.PointDrain)
+            {
+                result = null;
+                return false;
+            }
+
+            result = ResolveUltimatePointKeyword(id, source, target, token.NumericValue.Value);
+            return true;
+        }
+
+        /// <summary>
+        /// 将 DamageResolutionResult 中累积的大招点数词条效果正式结算到出手方与受击方身上。
+        /// </summary>
+        public static void ApplyUltimatePointEffects(
+            ICharacterBase attacker,
+            ICharacterBase defender,
+            DamageResolutionResult resolution)
+        {
+            if (resolution == null)
+            {
+                return;
+            }
+
+            if (resolution.PointGainAmount > 0 && attacker != null && attacker.IsAlive)
+            {
+                ResolvePointGain(attacker, resolution.PointGainAmount);
+            }
+
+            if (resolution.PointLossAmount > 0 && defender != null && defender.IsAlive)
+            {
+                ResolvePointLoss(defender, resolution.PointLossAmount);
+            }
+
+            if (resolution.PointDrainAmount > 0 && attacker != null && attacker.IsAlive && defender != null)
+            {
+                ResolvePointDrain(attacker, defender, resolution.PointDrainAmount);
+            }
         }
 
         /// <summary>
@@ -581,6 +797,53 @@ namespace StarGrid.Core.Effects
                 Modifier = modifier;
                 Sequence = sequence;
             }
+        }
+    }
+
+    /// <summary>
+    /// 大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）单次结算后的不可变结果快照。
+    /// </summary>
+    public sealed class UltimatePointEffectResult
+    {
+        private readonly string _keywordId;
+        private readonly string _displayName;
+        private readonly int _requestedAmount;
+        private readonly int _sourcePointsGained;
+        private readonly int _targetPointsLost;
+        private readonly int _fallbackGainAttempted;
+
+        /// <summary>结算的词条唯一标识。</summary>
+        public string KeywordId => _keywordId;
+
+        /// <summary>结算的词条中文显示名。</summary>
+        public string DisplayName => _displayName;
+
+        /// <summary>请求结算的点数数值 N。</summary>
+        public int RequestedAmount => _requestedAmount;
+
+        /// <summary>自身实际获得的大招点数（受自身上限夹紧）。</summary>
+        public int SourcePointsGained => _sourcePointsGained;
+
+        /// <summary>目标实际降低的大招点数（受下限 0 夹紧）。</summary>
+        public int TargetPointsLost => _targetPointsLost;
+
+        /// <summary>点数汲取中因目标点数不足而触发的折半向下取整保底点数。</summary>
+        public int FallbackGainAttempted => _fallbackGainAttempted;
+
+        public UltimatePointEffectResult(
+            string keywordId,
+            string displayName,
+            int requestedAmount,
+            int sourcePointsGained,
+            int targetPointsLost,
+            int fallbackGainAttempted)
+        {
+            _keywordId = keywordId ?? string.Empty;
+            _displayName = displayName ?? string.Empty;
+            _requestedAmount = Math.Max(0, requestedAmount);
+            _sourcePointsGained = Math.Max(0, sourcePointsGained);
+            _targetPointsLost = Math.Max(0, targetPointsLost);
+            _fallbackGainAttempted = Math.Max(0, fallbackGainAttempted);
         }
     }
 }

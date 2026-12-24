@@ -39,6 +39,9 @@ namespace StarGrid.Core.Effects
         private int _defenseFlatBonus;
         private int _defenseFlatReduction;
         private int _shieldAmount;
+        private int _pointGainAmount;
+        private int _pointLossAmount;
+        private int _pointDrainAmount;
         private bool _hasAnyModifierApplied;
 
         /// <summary>攻击方单位。</summary>
@@ -106,6 +109,15 @@ namespace StarGrid.Core.Effects
 
         /// <summary>受击方累计「护盾」吸收值总和。</summary>
         public int ShieldAmount => _shieldAmount;
+
+        /// <summary>攻击方累计「点数获取」大招点数总和。</summary>
+        public int PointGainAmount => _pointGainAmount;
+
+        /// <summary>攻击方对目标施加的累计「点数降低」大招点数总和。</summary>
+        public int PointLossAmount => _pointLossAmount;
+
+        /// <summary>攻击方对目标施加的累计「点数汲取」大招点数总和。</summary>
+        public int PointDrainAmount => _pointDrainAmount;
 
         /// <summary>应用攻击/防御固定值修饰后的有效基础伤害（下限 0；无攻防固定修饰时与 BaseDamage 严格一致）。</summary>
         public int EffectiveBaseDamage
@@ -320,6 +332,33 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>累加攻击方「点数获取」大招点数（非负整数，如 【点数获取-2】 = +2 点）。</summary>
+        public void AddPointGain(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _pointGainAmount = checked(_pointGainAmount + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加对目标施加的「点数降低」大招点数（非负整数，如 【点数降低-2】 = 目标 -2 点）。</summary>
+        public void AddPointLoss(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _pointLossAmount = checked(_pointLossAmount + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>累加对目标施加的「点数汲取」大招点数（非负整数，如 【点数汲取-2】 = 汲取目标 2 点）。</summary>
+        public void AddPointDrain(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _pointDrainAmount = checked(_pointDrainAmount + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>追加去重后的触发标签。</summary>
         public void AddTag(string tag)
         {
@@ -392,6 +431,9 @@ namespace StarGrid.Core.Effects
         private readonly int _defenseFlatReduction;
         private readonly int _shieldAmount;
         private readonly int _shieldAbsorbed;
+        private readonly int _pointGainAmount;
+        private readonly int _pointLossAmount;
+        private readonly int _pointDrainAmount;
         private readonly bool _isCrit;
         private readonly bool _isBlocked;
         private readonly bool _isPierced;
@@ -424,6 +466,9 @@ namespace StarGrid.Core.Effects
         public int DefenseFlatReduction => _defenseFlatReduction;
         public int ShieldAmount => _shieldAmount;
         public int ShieldAbsorbed => _shieldAbsorbed;
+        public int PointGainAmount => _pointGainAmount;
+        public int PointLossAmount => _pointLossAmount;
+        public int PointDrainAmount => _pointDrainAmount;
         public bool IsCrit => _isCrit;
         public bool IsBlocked => _isBlocked;
         public bool IsPierced => _isPierced;
@@ -463,7 +508,10 @@ namespace StarGrid.Core.Effects
             int defenseFlatBonus = 0,
             int defenseFlatReduction = 0,
             int shieldAmount = 0,
-            int shieldAbsorbed = 0)
+            int shieldAbsorbed = 0,
+            int pointGainAmount = 0,
+            int pointLossAmount = 0,
+            int pointDrainAmount = 0)
         {
             _baseDamage = Math.Max(0, baseDamage);
             _effectiveBaseDamage = effectiveBaseDamage.HasValue ? Math.Max(0, effectiveBaseDamage.Value) : _baseDamage;
@@ -489,6 +537,9 @@ namespace StarGrid.Core.Effects
             _defenseFlatReduction = Math.Max(0, defenseFlatReduction);
             _shieldAmount = Math.Max(0, shieldAmount);
             _shieldAbsorbed = Math.Max(0, shieldAbsorbed);
+            _pointGainAmount = Math.Max(0, pointGainAmount);
+            _pointLossAmount = Math.Max(0, pointLossAmount);
+            _pointDrainAmount = Math.Max(0, pointDrainAmount);
             _isCrit = isCrit;
             _isBlocked = isBlocked;
             _isPierced = isPierced;

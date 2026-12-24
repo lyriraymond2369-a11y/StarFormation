@@ -512,6 +512,15 @@ namespace StarGrid.Core.Combat
                 actor.GainUltimatePoints(ultimatePointsGain);
             }
 
+            // 受击获取点数（T16）：攻击结算命中后，受击方存活时获得 +1 大招点数（受职业上限夹紧不溢出，阵亡不加点）。
+            if (target.IsAlive)
+            {
+                target.GainUltimatePoints(1);
+            }
+
+            // 结算本次出手命中的大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
+            EffectResolver.ApplyUltimatePointEffects(actor, target, finalResolution);
+
             var record = new BattleActionRecord(
                 _currentRound,
                 turnSequenceInRound,

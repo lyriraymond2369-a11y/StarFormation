@@ -69,7 +69,16 @@ namespace StarGrid.Core.Effects
         DefenseDown = 19,
 
         /// <summary>kw_shield：为受击方提供可吸收等量伤害的护盾值（如 【护盾-400】）。</summary>
-        Shield = 20
+        Shield = 20,
+
+        /// <summary>kw_point_gain：攻击结算后为自身增加大招点数（如 【点数获取-2】）。</summary>
+        PointGain = 21,
+
+        /// <summary>kw_point_loss：攻击结算后使目标降低大招点数（如 【点数降低-2】）。</summary>
+        PointLoss = 22,
+
+        /// <summary>kw_point_drain：攻击结算后汲取目标大招点数（如 【点数汲取-2】）。</summary>
+        PointDrain = 23
     }
 
     /// <summary>
@@ -320,6 +329,15 @@ namespace StarGrid.Core.Effects
                 case KeywordDamageModifierKind.Shield:
                     context.AddShieldAmount(ToFlatInt(contribution), _displayName);
                     break;
+                case KeywordDamageModifierKind.PointGain:
+                    context.AddPointGain(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.PointLoss:
+                    context.AddPointLoss(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.PointDrain:
+                    context.AddPointDrain(ToFlatInt(contribution), _displayName);
+                    break;
             }
         }
 
@@ -449,6 +467,67 @@ namespace StarGrid.Core.Effects
             return new KeywordDamageModifier(KeywordDamageModifierKind.Shield, unitInstanceId, shieldAmountPerStack, stacks, priority);
         }
 
+        /// <summary>创建单体「点数获取」(kw_point_gain) 修饰器（如 【点数获取-2】 = +2 大招点）。</summary>
+        public static KeywordDamageModifier PointGain(string unitInstanceId, int pointsPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PointGain, unitInstanceId, pointsPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「点数降低」(kw_point_loss) 修饰器（如 【点数降低-2】 = 目标 -2 大招点）。</summary>
+        public static KeywordDamageModifier PointLoss(string unitInstanceId, int pointsPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PointLoss, unitInstanceId, pointsPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体「点数汲取」(kw_point_drain) 修饰器（如 【点数汲取-2】 = 汲取目标 2 大招点）。</summary>
+        public static KeywordDamageModifier PointDrain(string unitInstanceId, int pointsPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.PointDrain, unitInstanceId, pointsPerStack, stacks, priority);
+        }
+
+        /// <summary>判断指定效果类型是否为百分比类修饰器（需要按 /100.0 换算为小数倍率）；固定数值与点数类返回 false。</summary>
+        public static bool IsPercentageKind(KeywordDamageModifierKind kind)
+        {
+            return kind != KeywordDamageModifierKind.AttackUp
+                && kind != KeywordDamageModifierKind.AttackDown
+                && kind != KeywordDamageModifierKind.DefenseUp
+                && kind != KeywordDamageModifierKind.DefenseDown
+                && kind != KeywordDamageModifierKind.Shield
+                && kind != KeywordDamageModifierKind.PointGain
+                && kind != KeywordDamageModifierKind.PointLoss
+                && kind != KeywordDamageModifierKind.PointDrain;
+        }
+
+        /// <summary>按词条 ID 创建阵营作用域修饰器（对指定阵营全体生效）。</summary>
+        public static KeywordDamageModifier FromKeywordIdForTeam(
+            string keywordId,
+            TeamSide targetTeam,
+            double valuePerStack,
+            int stacks = 1,
+            int priority = 0,
+            KeywordCatalog catalog = null)
+        {
+            if (string.IsNullOrWhiteSpace(keywordId))
+            {
+                throw new ArgumentException("KeywordId cannot be null or whitespace.", nameof(keywordId));
+            }
+
+            if (!TryParseKind(keywordId.Trim(), out KeywordDamageModifierKind kind))
+            {
+                throw new ArgumentException($"Unsupported damage modifier keywordId '{keywordId}'.", nameof(keywordId));
+            }
+
+            return new KeywordDamageModifier(
+                kind,
+                EffectTargetScope.Team,
+                string.Empty,
+                targetTeam,
+                valuePerStack,
+                stacks,
+                priority,
+                catalog);
+        }
+
         /// <summary>判断指定效果类型是否为单次出手效果（出手结束后自动移除）。</summary>
         public static bool IsOneShotKind(KeywordDamageModifierKind kind)
         {
@@ -554,6 +633,15 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.Shield:
                     kind = KeywordDamageModifierKind.Shield;
                     return true;
+                case KeywordEffectIds.PointGain:
+                    kind = KeywordDamageModifierKind.PointGain;
+                    return true;
+                case KeywordEffectIds.PointLoss:
+                    kind = KeywordDamageModifierKind.PointLoss;
+                    return true;
+                case KeywordEffectIds.PointDrain:
+                    kind = KeywordDamageModifierKind.PointDrain;
+                    return true;
                 default:
                     kind = default;
                     return false;
@@ -607,6 +695,12 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.DefenseDown;
                 case KeywordDamageModifierKind.Shield:
                     return KeywordEffectIds.Shield;
+                case KeywordDamageModifierKind.PointGain:
+                    return KeywordEffectIds.PointGain;
+                case KeywordDamageModifierKind.PointLoss:
+                    return KeywordEffectIds.PointLoss;
+                case KeywordDamageModifierKind.PointDrain:
+                    return KeywordEffectIds.PointDrain;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
@@ -689,6 +783,12 @@ namespace StarGrid.Core.Effects
                     return "防御降低";
                 case KeywordDamageModifierKind.Shield:
                     return "护盾";
+                case KeywordDamageModifierKind.PointGain:
+                    return "点数获取";
+                case KeywordDamageModifierKind.PointLoss:
+                    return "点数降低";
+                case KeywordDamageModifierKind.PointDrain:
+                    return "点数汲取";
                 default:
                     return keywordId;
             }

@@ -160,15 +160,17 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(6, dps.MaxUltimatePoints);
             Assert.IsFalse(dps.IsUltimateReady);
 
-            Assert.AreEqual(4, tank.MaxUltimatePoints);
-            Assert.AreEqual(4, balanced.MaxUltimatePoints);
+            Assert.AreEqual(5, balanced.MaxUltimatePoints);
+            Assert.AreEqual(5, tank.MaxUltimatePoints);
             Assert.AreEqual(4, speedster.MaxUltimatePoints);
             Assert.AreEqual(0.20, CharacterBase.GetDefaultCritRate(RoleType.DPS), 1e-9);
             Assert.AreEqual(0.05, CharacterBase.GetDefaultCritResist(RoleType.DPS), 1e-9);
             Assert.AreEqual(0.05, CharacterBase.GetDefaultBlockRate(RoleType.DPS), 1e-9);
             Assert.AreEqual(0.20, CharacterBase.GetDefaultPierceRate(RoleType.DPS), 1e-9);
             Assert.AreEqual(6, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.DPS));
-            Assert.AreEqual(4, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.Tank));
+            Assert.AreEqual(5, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.Balanced));
+            Assert.AreEqual(5, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.Tank));
+            Assert.AreEqual(4, CharacterBase.GetDefaultMaxUltimatePoints(RoleType.Speedster));
         }
 
         [Test]
@@ -301,8 +303,9 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(pipeline.ActionLog[0].IsPierced);
             Assert.IsFalse(pipeline.ActionLog[0].IsUltimate);
             Assert.AreEqual(40, pipeline.ActionLog[0].ActualDamage);
-            Assert.AreEqual(1, player.CurrentUltimatePoints);
-            Assert.AreEqual(1, enemy.CurrentUltimatePoints);
+            // T16：本轮双方各出手 1 次（+1）且各受击 1 次（+1）=> 各 2 点
+            Assert.AreEqual(2, player.CurrentUltimatePoints);
+            Assert.AreEqual(2, enemy.CurrentUltimatePoints);
         }
 
         [Test]
@@ -357,14 +360,15 @@ namespace StarGrid.Tests.EditMode
 
             Assert.IsTrue(singleRoundPipeline.ActionLog[0].IsPierced);
             Assert.AreEqual(55, singleRoundPipeline.ActionLog[0].ActualDamage); // 50 * 1.1
-            Assert.AreEqual(2, piercer.CurrentUltimatePoints);
+            // 破击命中 +2，随后被敌方普攻命中按 T16 受击 +1 => 3
+            Assert.AreEqual(3, piercer.CurrentUltimatePoints);
             Assert.IsFalse(piercer.IsUltimateReady); // DPS requires 6
         }
 
         [Test]
         public void BattlePipeline_UltimateHook_TriggersWhenReady_ConsumesPoints_AndAppliesMultiplier()
         {
-            // Tank needs 4 points to be ready; DPS enemy needs 6 points
+            // T16：坦克上限 5 点、主攻上限 6 点；1v1 每轮双方各出手 +1 且各受击 +1 => 各 +2
             var tank = CreateUnit("p_tank", RoleType.Tank, TeamSide.Player, 1, hp: 1000, atk: 50, def: 0, spd: 20);
             var enemy = CreateUnit("e_dps", RoleType.DPS, TeamSide.Enemy, 1, hp: 1000, atk: 10, def: 0, spd: 10);
             var hook = new RecordingUltimateHook(multiplier: 2.0);
@@ -381,50 +385,43 @@ namespace StarGrid.Tests.EditMode
 
             pipeline.Initialize(new[] { tank }, new[] { enemy });
 
-            // Rounds 1-4: normal attacks, tank accumulates 1 -> 2 -> 3 -> 4 (Ready!), enemy DPS accumulates 1 -> 4 (not ready yet)
-            for (int round = 1; round <= 3; round++)
+            // 第 1~2 轮：双方均未就绪（坦克 2→4，敌方 2→4）
+            for (int round = 1; round <= 2; round++)
             {
                 pipeline.StepRound();
-                Assert.AreEqual(round, tank.CurrentUltimatePoints);
-                Assert.IsFalse(tank.IsUltimateReady);
+                Assert.AreEqual(round * 2, tank.CurrentUltimatePoints, $"Tank round {round}");
+                Assert.AreEqual(round * 2, enemy.CurrentUltimatePoints, $"Enemy round {round}");
+                Assert.IsFalse(tank.IsUltimateReady, $"Tank round {round}");
+                Assert.IsFalse(enemy.IsUltimateReady, $"Enemy round {round}");
             }
-
-            pipeline.StepRound();
-            Assert.AreEqual(4, tank.CurrentUltimatePoints);
-            Assert.IsTrue(tank.IsUltimateReady);
-            Assert.AreEqual(4, enemy.CurrentUltimatePoints);
-            Assert.IsFalse(enemy.IsUltimateReady);
             Assert.AreEqual(0, hook.ResolvedCount);
 
-            // Round 5: tank triggers ultimate (50 * 2.0 = 100), points consumed back to 0; enemy DPS attacks normally and hits 5/6
+            // 第 3 轮：坦克 4→5 就绪、敌方 4→6 就绪，但本轮出手时均未就绪，仍为普攻
             pipeline.StepRound();
-            BattleActionRecord tankUltRecord = pipeline.ActionLog[8]; // 2 actions per round -> index 8 is round 5 player turn
-            BattleActionRecord enemyNormalRecord = pipeline.ActionLog[9];
+            Assert.AreEqual(5, tank.CurrentUltimatePoints);
+            Assert.IsTrue(tank.IsUltimateReady);
+            Assert.AreEqual(6, enemy.CurrentUltimatePoints);
+            Assert.IsTrue(enemy.IsUltimateReady);
+            Assert.AreEqual(0, hook.ResolvedCount);
+
+            // 第 4 轮：坦克先手自动大招（50*2=100，清空 5 点），敌方受击后仍满点并自动大招（10*2=20，清空 6 点）
+            pipeline.StepRound();
+            BattleActionRecord tankUltRecord = pipeline.ActionLog[6];
+            BattleActionRecord enemyUltRecord = pipeline.ActionLog[7];
             Assert.IsTrue(tankUltRecord.IsUltimate);
             Assert.AreEqual(100, tankUltRecord.ActualDamage);
             CollectionAssert.Contains(tankUltRecord.TriggerTags, "大招");
-            Assert.AreEqual(0, tank.CurrentUltimatePoints);
-            Assert.IsFalse(tank.IsUltimateReady);
-            Assert.IsFalse(enemyNormalRecord.IsUltimate);
-            Assert.AreEqual(5, enemy.CurrentUltimatePoints);
-            Assert.IsFalse(enemy.IsUltimateReady);
-
-            // Round 6: tank normal (1 point), enemy DPS hits 6/6 (Ready, not yet acted)
-            pipeline.StepRound();
-            Assert.AreEqual(1, tank.CurrentUltimatePoints);
-            Assert.AreEqual(6, enemy.CurrentUltimatePoints);
-            Assert.IsTrue(enemy.IsUltimateReady);
-
-            // Round 7: tank normal (2 points), enemy DPS triggers ultimate (10 * 2.0 = 20) and consumes all 6 points
-            pipeline.StepRound();
-            BattleActionRecord enemyUltRecord = pipeline.ActionLog[13]; // round 7 enemy turn
             Assert.IsTrue(enemyUltRecord.IsUltimate);
             Assert.AreEqual(20, enemyUltRecord.ActualDamage);
-            Assert.AreEqual(0, enemy.CurrentUltimatePoints);
-            Assert.IsFalse(enemy.IsUltimateReady);
-            Assert.AreEqual(2, tank.CurrentUltimatePoints);
+            CollectionAssert.Contains(enemyUltRecord.TriggerTags, "大招");
             Assert.AreEqual(2, hook.ResolvedCount);
             Assert.AreEqual(20, hook.LastDamage);
+
+            // 坦克大招后清零，但同轮被敌方大招命中按 T16 受击 +1 => 1；敌方大招后清零
+            Assert.AreEqual(1, tank.CurrentUltimatePoints);
+            Assert.IsFalse(tank.IsUltimateReady);
+            Assert.AreEqual(0, enemy.CurrentUltimatePoints);
+            Assert.IsFalse(enemy.IsUltimateReady);
         }
     }
 }

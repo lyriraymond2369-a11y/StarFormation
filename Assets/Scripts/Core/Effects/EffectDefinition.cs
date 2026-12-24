@@ -72,6 +72,15 @@ namespace StarGrid.Core.Effects
         /// <summary>护盾：获得可吸收等量伤害的护盾值，支持叠层累加。</summary>
         public const string Shield = "kw_shield";
 
+        /// <summary>点数获取：获得对应数量的大招点数，受职业上限夹紧，支持叠层累加。</summary>
+        public const string PointGain = "kw_point_gain";
+
+        /// <summary>点数降低：使目标降低对应数量的大招点数，下限 0，支持叠层累加。</summary>
+        public const string PointLoss = "kw_point_loss";
+
+        /// <summary>点数汲取：汲取目标大招点数转移给自身；目标无点数时自身改为获取折半向下取整的点数。</summary>
+        public const string PointDrain = "kw_point_drain";
+
         /// <summary>主攻职业被动词条 ID。</summary>
         public const string PassiveDps = "kw_passive_dps";
 
@@ -216,13 +225,13 @@ namespace StarGrid.Core.Effects
         }
 
         /// <summary>
-        /// 基于 KeywordCatalog 创建全部 21 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果）的只读效果定义表。
+        /// 基于 KeywordCatalog 创建全部 24 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果 + 3 大招点数效果）的只读效果定义表。
         /// </summary>
         public static IReadOnlyDictionary<string, EffectDefinition> CreateAllEffectDefinitions(KeywordCatalog catalog = null)
         {
             KeywordCatalog source = catalog ?? KeywordCatalog.Default;
 
-            var dict = new Dictionary<string, EffectDefinition>(21, StringComparer.Ordinal)
+            var dict = new Dictionary<string, EffectDefinition>(24, StringComparer.Ordinal)
             {
                 { KeywordEffectIds.DamageUp, BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DamageDown, BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage) },
@@ -244,7 +253,10 @@ namespace StarGrid.Core.Effects
                 { KeywordEffectIds.AttackDown, BuildFromKeyword(source, KeywordEffectIds.AttackDown, "攻击降低", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DefenseUp, BuildFromKeyword(source, KeywordEffectIds.DefenseUp, "防御提升", DamageModifierChannel.IncomingDamage) },
                 { KeywordEffectIds.DefenseDown, BuildFromKeyword(source, KeywordEffectIds.DefenseDown, "防御降低", DamageModifierChannel.IncomingDamage) },
-                { KeywordEffectIds.Shield, BuildFromKeyword(source, KeywordEffectIds.Shield, "护盾", DamageModifierChannel.IncomingDamage) }
+                { KeywordEffectIds.Shield, BuildFromKeyword(source, KeywordEffectIds.Shield, "护盾", DamageModifierChannel.IncomingDamage) },
+                { KeywordEffectIds.PointGain, BuildFromKeyword(source, KeywordEffectIds.PointGain, "点数获取", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.PointLoss, BuildFromKeyword(source, KeywordEffectIds.PointLoss, "点数降低", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.PointDrain, BuildFromKeyword(source, KeywordEffectIds.PointDrain, "点数汲取", DamageModifierChannel.OutgoingDamage) }
             };
 
             return dict;

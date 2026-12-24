@@ -14,8 +14,8 @@ namespace StarGrid.Tests.EditMode
     /// <summary>
     /// T14.5 平衡补丁 EditMode 专项验收：
     /// 1) 暴击/防暴与单次 【暴击蓄力-100】 的强制暴击、出手后自动移除与下次恢复原暴击率；
-    /// 2) 破击倍率 1.1（非 1.2）、破击命中额外 +1 大招点、主攻 6 点 / 其他 4 点上限不溢出；
-    /// 3) 12 项新战斗效果 + 4 项职业被动在 KeywordCatalog 全部登记、Id 唯一、描述非空且含明确示例；
+    /// 2) 破击倍率 1.1（非 1.2）、破击命中额外 +1 大招点、T16 职业上限（主攻 6 / 均衡 5 / 坦克 5 / 速攻 4）不溢出；
+    /// 3) 12 项新战斗效果 + 3 项大招点数效果 + 4 项职业被动在 KeywordCatalog 全部登记、Id 唯一、描述非空且含明确示例；
     /// 4) KeywordTextParser 正确解析 【效果名】 / 【效果名-数值】 令牌并拒绝旧 [] 格式。
     /// </summary>
     [TestFixture]
@@ -35,6 +35,13 @@ namespace StarGrid.Tests.EditMode
             "kw_crit_fatigue",
             "kw_pierce_charge",
             "kw_pierce_fatigue"
+        };
+
+        private static readonly string[] PointEffectIds =
+        {
+            "kw_point_gain",
+            "kw_point_loss",
+            "kw_point_drain"
         };
 
         private static readonly string[] RolePassiveIds =
@@ -232,9 +239,10 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void PierceHit_GrantsTwoUltimatePoints_AndClampsAtDpsSixOrOtherFour()
+        public void PierceHit_GrantsTwoUltimatePoints_AndClampsAtRoleCaps()
         {
-            // 主攻 DPS：上限 6，每次破击命中 +2（普攻 1 + 破击额外 1）
+            // T16：1v1 中每轮双方各「出手 +1」且「受击 +1」；
+            // 主攻 DPS 破击出手 +2、受击 +1 = 每轮 +3；上限 6。
             var dps = CreateUnit(
                 "p_dps", RoleType.DPS, TeamSide.Player, 1,
                 hp: 2000, atk: 50, def: 0, spd: 20,
@@ -248,7 +256,7 @@ namespace StarGrid.Tests.EditMode
                 GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: false);
             dpsPipeline.Initialize(new[] { dps }, new[] { enemy1 });
 
-            int[] expectedDpsPoints = { 2, 4, 6, 6 };
+            int[] expectedDpsPoints = { 3, 6, 6, 6 };
             for (int round = 0; round < expectedDpsPoints.Length; round++)
             {
                 dpsPipeline.StepRound();
@@ -256,13 +264,13 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(hit.IsPierced);
                 Assert.AreEqual(55, hit.ActualDamage); // 50 * 1.1
                 Assert.AreEqual(expectedDpsPoints[round], dps.CurrentUltimatePoints, $"DPS round {round + 1}");
-                Assert.AreEqual(round >= 2, dps.IsUltimateReady, $"DPS round {round + 1} ready state");
+                Assert.AreEqual(round >= 1, dps.IsUltimateReady, $"DPS round {round + 1} ready state");
             }
 
             Assert.AreEqual(6, dps.MaxUltimatePoints);
             Assert.AreEqual(0, dps.GainUltimatePoints(1), "主攻达 6 点上限后不得继续溢出");
 
-            // 其他职业（以均衡为例）：上限 4，破击同样 +2 且到 4 后不溢出
+            // 均衡：上限 5，破击 + 受击同样累积并钳制在 5 点不溢出
             var balanced = CreateUnit(
                 "p_bal", RoleType.Balanced, TeamSide.Player, 1,
                 hp: 2000, atk: 50, def: 0, spd: 20,
@@ -276,30 +284,48 @@ namespace StarGrid.Tests.EditMode
                 GameConfig.Default, null, null, null, null, new CountingRandomSource(), null, enableAutoUltimate: false);
             balancedPipeline.Initialize(new[] { balanced }, new[] { enemy2 });
 
-            int[] expectedOtherPoints = { 2, 4, 4, 4 };
-            for (int round = 0; round < expectedOtherPoints.Length; round++)
+            int[] expectedBalancedPoints = { 3, 5, 5, 5 };
+            for (int round = 0; round < expectedBalancedPoints.Length; round++)
             {
                 balancedPipeline.StepRound();
                 BattleActionRecord hit = balancedPipeline.ActionLog[round * 2];
                 Assert.IsTrue(hit.IsPierced);
                 Assert.AreEqual(55, hit.ActualDamage);
-                Assert.AreEqual(expectedOtherPoints[round], balanced.CurrentUltimatePoints, $"Balanced round {round + 1}");
+                Assert.AreEqual(expectedBalancedPoints[round], balanced.CurrentUltimatePoints, $"Balanced round {round + 1}");
                 Assert.AreEqual(round >= 1, balanced.IsUltimateReady, $"Balanced round {round + 1} ready state");
             }
 
-            Assert.AreEqual(4, balanced.MaxUltimatePoints);
-            Assert.AreEqual(0, balanced.GainUltimatePoints(2), "其他职业达 4 点上限后不得继续溢出");
+            Assert.AreEqual(5, balanced.MaxUltimatePoints);
+            Assert.AreEqual(0, balanced.GainUltimatePoints(2), "均衡达 5 点上限后不得继续溢出");
         }
 
         [Test]
-        public void UltimatePointCaps_AreSixForDpsAndFourForOtherRoles_WithoutOverflow()
+        public void UltimatePointCaps_MatchRoleTemplates_WithoutOverflow()
         {
             Assert.AreEqual(6, CharacterBase.DefaultDpsMaxUltimatePoints);
+            Assert.AreEqual(5, CharacterBase.DefaultBalancedMaxUltimatePoints);
+            Assert.AreEqual(5, CharacterBase.DefaultTankMaxUltimatePoints);
+            Assert.AreEqual(4, CharacterBase.DefaultSpeedsterMaxUltimatePoints);
             Assert.AreEqual(4, CharacterBase.DefaultOtherMaxUltimatePoints);
 
             foreach (RoleType role in Enum.GetValues(typeof(RoleType)).Cast<RoleType>())
             {
-                int expectedCap = role == RoleType.DPS ? 6 : 4;
+                int expectedCap;
+                switch (role)
+                {
+                    case RoleType.DPS:
+                        expectedCap = 6;
+                        break;
+                    case RoleType.Balanced:
+                    case RoleType.Tank:
+                        expectedCap = 5;
+                        break;
+                    default:
+                        expectedCap = 4;
+                        break;
+                }
+
+                Assert.AreEqual(expectedCap, CharacterBase.GetDefaultMaxUltimatePoints(role), role.ToString());
                 var unit = CreateUnit("u_" + role, role, TeamSide.Player, 1);
                 Assert.AreEqual(expectedCap, unit.MaxUltimatePoints, role.ToString());
 
@@ -322,13 +348,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_Registers12NewEffectsAnd4RolePassives_WithUniqueIdsAndExplicitExamples()
+        public void KeywordCatalog_Registers12NewEffects3PointEffectsAnd4RolePassives_WithUniqueIdsAndExplicitExamples()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(30, catalog.Count);
-            Assert.AreEqual(30, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
-            Assert.AreEqual(30, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(33, catalog.Count);
+            Assert.AreEqual(33, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(33, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
 
             foreach (string id in NewCombatEffectIds)
             {
@@ -342,6 +368,26 @@ namespace StarGrid.Tests.EditMode
                     $"描述应包含明确数值示例 【{def.DisplayName}-N】：{id} -> {def.ShortDescription}");
                 Assert.IsFalse(def.Id.StartsWith("kw_passive_", StringComparison.Ordinal));
             }
+
+            foreach (string id in PointEffectIds)
+            {
+                Assert.IsTrue(catalog.TryGetById(id, out KeywordDefinition def), "缺少大招点数词条：" + id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.DisplayName));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.ShortDescription), "描述不得为空：" + id);
+                Assert.IsTrue(def.IsStackable, "大招点数词条应可叠层：" + id);
+                Assert.IsFalse(def.IsCharacterExclusive, "大招点数词条应为通用效果：" + id);
+                StringAssert.Contains("【" + def.DisplayName + "-", def.ShortDescription, "描述应包含明确数值示例：" + id);
+            }
+
+            Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.PointGain, out KeywordDefinition pointGain));
+            Assert.AreEqual("点数获取", pointGain.DisplayName);
+            Assert.AreEqual(KeywordCategory.Support, pointGain.Category);
+            Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.PointLoss, out KeywordDefinition pointLoss));
+            Assert.AreEqual("点数降低", pointLoss.DisplayName);
+            Assert.AreEqual(KeywordCategory.Control, pointLoss.Category);
+            Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.PointDrain, out KeywordDefinition pointDrain));
+            Assert.AreEqual("点数汲取", pointDrain.DisplayName);
+            Assert.AreEqual(KeywordCategory.Control, pointDrain.Category);
 
             foreach (string id in RolePassiveIds)
             {
@@ -357,7 +403,7 @@ namespace StarGrid.Tests.EditMode
                 StringAssert.Contains("大招上限", def.ShortDescription);
             }
 
-            // 4 核心乘区 + 12 新效果 + 6 属性与护盾效果 + 4 回合概念 + 4 职业被动 = 30 项，全部可被 【效果名】 令牌精确解析
+            // 4 核心乘区 + 12 新效果 + 6 属性与护盾效果 + 3 大招点数效果 + 4 回合概念 + 4 职业被动 = 33 项，全部可被 【效果名】 令牌精确解析
             var parser = new KeywordTextParser(catalog);
             foreach (KeywordDefinition def in catalog.All)
             {
@@ -467,10 +513,10 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void EffectDefinitions_ExposeAll21CombatEffects_WithOneShotFlagsAndNoPassives()
+        public void EffectDefinitions_ExposeAll24CombatEffects_WithOneShotFlagsAndNoPassives()
         {
             IReadOnlyDictionary<string, EffectDefinition> defs = EffectDefinition.CreateAllEffectDefinitions();
-            Assert.AreEqual(21, defs.Count);
+            Assert.AreEqual(24, defs.Count);
             Assert.AreEqual(4, EffectDefinition.CreateCoreDamageDefinitions().Count);
 
             foreach (string id in NewCombatEffectIds)
@@ -486,9 +532,18 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(expectedOneShot, def.IsOneShot, "单次效果标记不正确：" + id);
             }
 
+            foreach (string id in PointEffectIds)
+            {
+                Assert.IsTrue(defs.ContainsKey(id), "效果定义缺少大招点数效果：" + id);
+                EffectDefinition pointDef = defs[id];
+                Assert.IsFalse(string.IsNullOrWhiteSpace(pointDef.DisplayName));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(pointDef.Description), "点数效果定义描述不得为空：" + id);
+                Assert.IsFalse(pointDef.IsOneShot, "大招点数效果不是单次效果：" + id);
+            }
+
             foreach (string passiveId in RolePassiveIds)
             {
-                Assert.IsFalse(defs.ContainsKey(passiveId), "职业被动不应混入 16 项战斗效果定义：" + passiveId);
+                Assert.IsFalse(defs.ContainsKey(passiveId), "职业被动不应混入 24 项战斗效果定义：" + passiveId);
             }
 
             Assert.IsTrue(KeywordDamageModifier.IsOneShotKind(KeywordDamageModifierKind.CritCharge));

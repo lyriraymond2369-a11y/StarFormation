@@ -14,6 +14,9 @@ namespace StarGrid.Core
         public const int GridRows = 3;
         public const int GridColumns = 3;
         public const int DefaultDpsMaxUltimatePoints = 6;
+        public const int DefaultBalancedMaxUltimatePoints = 5;
+        public const int DefaultTankMaxUltimatePoints = 5;
+        public const int DefaultSpeedsterMaxUltimatePoints = 4;
         public const int DefaultOtherMaxUltimatePoints = 4;
 
         private static readonly IRandomSource DefaultRandomSource = new ThreadSafeDefaultRandomSource();
@@ -89,16 +92,28 @@ namespace StarGrid.Core
         /// <summary>当前累计大招点数（运行时状态，初始 0）。</summary>
         public int CurrentUltimatePoints => _currentUltimatePoints;
 
-        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 6，其余职业默认 4）。</summary>
+        /// <summary>大招就绪所需点数上限（主攻 DPS 默认 6，均衡/坦克默认 5，速攻默认 4）。</summary>
         public int MaxUltimatePoints => _maxUltimatePoints;
 
         /// <summary>大招是否已积满就绪。</summary>
         public bool IsUltimateReady => _maxUltimatePoints > 0 && _currentUltimatePoints >= _maxUltimatePoints;
 
-        /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，其余=4）。</summary>
+        /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，均衡 Balanced=5，坦克 Tank=5，速攻 Speedster=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
         {
-            return roleType == RoleType.DPS ? DefaultDpsMaxUltimatePoints : DefaultOtherMaxUltimatePoints;
+            switch (roleType)
+            {
+                case RoleType.DPS:
+                    return DefaultDpsMaxUltimatePoints;
+                case RoleType.Balanced:
+                    return DefaultBalancedMaxUltimatePoints;
+                case RoleType.Tank:
+                    return DefaultTankMaxUltimatePoints;
+                case RoleType.Speedster:
+                    return DefaultSpeedsterMaxUltimatePoints;
+                default:
+                    return DefaultOtherMaxUltimatePoints;
+            }
         }
 
         /// <summary>按职业获取固定默认暴击率。</summary>
@@ -415,6 +430,37 @@ namespace StarGrid.Core
             }
 
             return gained;
+        }
+
+        /// <summary>
+        /// 降低大招点数（下限钳制至 0）；已阵亡或当前为 0 时不降低，返回实际降低的点数。
+        /// </summary>
+        public int LoseUltimatePoints(int amount)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(amount),
+                    amount,
+                    "Ultimate points loss amount must be non-negative.");
+            }
+
+            if (!IsAlive || amount == 0 || _currentUltimatePoints <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _currentUltimatePoints;
+            long next = (long)_currentUltimatePoints - amount;
+            _currentUltimatePoints = next <= 0L ? 0 : (int)next;
+
+            int lost = previous - _currentUltimatePoints;
+            if (lost != 0)
+            {
+                UltimatePointsChanged?.Invoke(this, previous, _currentUltimatePoints);
+            }
+
+            return lost;
         }
 
         /// <summary>

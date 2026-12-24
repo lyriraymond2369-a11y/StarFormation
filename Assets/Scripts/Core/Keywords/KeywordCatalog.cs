@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 4 项回合概念 + 4 项职业被动 = 30 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 = 33 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -311,6 +311,31 @@ namespace StarGrid.Core.Keywords
                     isStackable: true,
                     valueDescriptionTemplate: "获得最大生命值 {0}% 的护盾"),
 
+                // ---- 大招点数效果（T16 新增 3 项） ----
+                new KeywordDefinition(
+                    id: "kw_point_gain",
+                    displayName: "点数获取",
+                    category: KeywordCategory.Support,
+                    shortDescription: "获得对应数量的大招点数，受职业大招点数上限夹紧不溢出（如 【点数获取-2】 代表获得 2 点大招点数）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "获得 {0} 点大招点数"),
+
+                new KeywordDefinition(
+                    id: "kw_point_loss",
+                    displayName: "点数降低",
+                    category: KeywordCategory.Control,
+                    shortDescription: "使目标降低对应数量的大招点数，最低降至 0（如 【点数降低-2】 代表目标降低 2 点大招点数）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "目标降低 {0} 点大招点数"),
+
+                new KeywordDefinition(
+                    id: "kw_point_drain",
+                    displayName: "点数汲取",
+                    category: KeywordCategory.Control,
+                    shortDescription: "汲取目标对应数量的大招点数转移给自身；若目标无点数则改为自身获取折半向下取整的点数（如 【点数汲取-2】 代表汲取目标 2 点大招点数，目标无点数时改为自身获得 1 点）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "汲取目标 {0} 点大招点数；若目标无点数则改为自身获取折半向下取整的点数"),
+
                 // ---- 回合概念关键词（T15.8 新增 4 项） ----
                 new KeywordDefinition(
                     id: "kw_ally_major_turn",
@@ -353,7 +378,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_tank",
                     displayName: "坦克被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，大招上限 4 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
+                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，大招上限 5 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
@@ -361,7 +386,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_balanced",
                     displayName: "均衡被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，大招上限 4 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
+                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，大招上限 5 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
