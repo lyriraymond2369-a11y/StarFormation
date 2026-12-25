@@ -8,8 +8,10 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// T20 独立全屏页面基座：独立事件页（EventPageView）。
-    /// 提供标题、事件正文占位、2–3 个选项按钮槽与离开/继续按钮，缺失场景引用时可代码安全创建占位节点。
+    /// T20/T24 独立全屏随机事件页（EventPageView，1920x1200 Tactical Grid 风格）：
+    /// - 左列：事件插画占位框（深色描边容器，留待 T26 换图）+ 叙事文本框；
+    /// - 右列：4 条带收益/代价标签的选项条（默认 3 条可交互选项 + 1 条特殊锁定槽，外部传入 4 条时全部可交互）；
+    /// - 右下角 LEAVE &gt; 离开按钮。
     /// </summary>
     public sealed class EventPageView : MonoBehaviour
     {
@@ -25,7 +27,8 @@ namespace StarGrid.UI
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private TMP_Text fontSourceText;
 
-        private readonly List<Button> _optionButtons = new List<Button>(3);
+        private readonly List<Button> _optionButtons = new List<Button>(4);
+        private readonly List<GameObject> _decorativeOptionRows = new List<GameObject>(1);
         private bool _initialized;
 
         public event Action<int> OptionSelected;
@@ -94,7 +97,7 @@ namespace StarGrid.UI
         public void SetFontSource(TMP_Text source)
         {
             fontSourceText = source;
-            IndependentPageUiHelper.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
+            TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
         }
 
         public void SetVisible(bool visible)
@@ -104,7 +107,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 渲染事件节点页面标题、正文占位与 2–3 个选项槽。
+        /// 渲染事件节点页面左列插画/叙事与右列带收益/代价标签的选项条。
         /// </summary>
         public void RenderEvent(
             int layerNumber,
@@ -125,58 +128,94 @@ namespace StarGrid.UI
             if (subtitleText != null)
             {
                 subtitleText.text = node != null
-                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  独立事件页基座"
-                    : "> 独立事件页基座";
+                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  星海奇遇档案"
+                    : "> 星海奇遇档案";
             }
 
             if (eventTitleText != null)
             {
                 eventTitleText.text = !string.IsNullOrWhiteSpace(eventTitle)
                     ? eventTitle
-                    : "星海遗迹遭遇（事件占位）";
+                    : "星海遗迹信标遭遇";
             }
 
             if (eventBodyText != null)
             {
                 eventBodyText.text = !string.IsNullOrWhiteSpace(eventBody)
                     ? eventBody
-                    : "前方星轨中漂浮着一座沉寂的古星阵信标，微弱的能量波纹仍在闪烁。\n本页为独立事件页基座，后续将按 Axure 线框接入完整事件文案与分支结算。";
+                    : "前方星轨中漂浮着一座沉寂的古星阵信标，微弱的能量波纹仍在有规律地闪烁。\n探测仪显示信标核心封存着高密度星尘与旧时代战术模块，但强行解码可能触发残留防卫脉冲。";
             }
 
             IReadOnlyList<string> options = optionLabels != null && optionLabels.Count > 0
                 ? optionLabels
                 : new[]
                 {
-                    "> 选项一：解析星阵信号（事件分支占位）",
-                    "> 选项二：搜集散落星尘（事件分支占位）",
-                    "> 选项三：谨慎绕行观察（事件分支占位）"
+                    "> 选项一：强行解析星阵信号",
+                    "> 选项二：搜集外围散落星尘",
+                    "> 选项三：记录坐标后谨慎绕行"
                 };
 
-            const float btnWidth = 860f;
-            const float btnHeight = 64f;
-            const float spacing = 18f;
-            float startY = ((options.Count - 1) * (btnHeight + spacing)) * 0.5f;
+            string[] defaultTags =
+            {
+                "[收益: 战术强化]  [代价: 轻微风险]",
+                "[收益: +星尘补给]  [代价: 无]",
+                "[收益: 安全通过]  [代价: 放弃遗迹]",
+                "[收益: 隐藏协议]  [代价: 特殊消耗]"
+            };
+
+            Color[] defaultTagColors =
+            {
+                TacticalUiTheme.CyanGlow,
+                TacticalUiTheme.AmberBright,
+                TacticalUiTheme.EmeraldGlow,
+                TacticalUiTheme.VioletGlow
+            };
+
+            const int visualRowCount = 4;
+            int totalRows = Mathf.Max(visualRowCount, options.Count);
+            const float rowWidth = 960f;
+            const float rowHeight = 148f;
+            const float spacing = 22f;
+            float totalHeight = (totalRows * rowHeight) + ((totalRows - 1) * spacing);
+            float startY = (totalHeight * 0.5f) - (rowHeight * 0.5f);
 
             for (int i = 0; i < options.Count; i++)
             {
                 int capturedIndex = i;
-                Button optBtn = IndependentPageUiHelper.CreateButton(
+                string tagText = defaultTags[i % defaultTags.Length];
+                Color accent = defaultTagColors[i % defaultTagColors.Length];
+                float y = startY - (i * (rowHeight + spacing));
+
+                Button optBtn = CreateEventOptionRow(
                     $"Btn_EventOption_{i}",
                     optionsContainer,
-                    fontSourceText,
+                    new Vector2(0f, y),
+                    new Vector2(rowWidth, rowHeight),
+                    i + 1,
                     options[i],
-                    22f,
-                    IndependentPageUiHelper.ButtonBgColor,
-                    new Vector2(btnWidth, btnHeight),
-                    out _);
-                RectTransform rect = optBtn.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(0f, startY - (i * (btnHeight + spacing)));
+                    tagText,
+                    accent,
+                    interactable: true);
 
                 optBtn.onClick.AddListener(() => HandleOptionClicked(capturedIndex));
                 _optionButtons.Add(optBtn);
+            }
+
+            // 若传入不足 4 条（如默认 3 条），补齐第 4 条特殊锁定槽位以还原 4 条选项条设计稿，同时保持 OptionButtonCount 契约
+            for (int i = options.Count; i < totalRows; i++)
+            {
+                float y = startY - (i * (rowHeight + spacing));
+                Button lockedRow = CreateEventOptionRow(
+                    $"EventOptionLocked_{i}",
+                    optionsContainer,
+                    new Vector2(0f, y),
+                    new Vector2(rowWidth, rowHeight),
+                    i + 1,
+                    "> 选项四：启动古星阵共鸣协议 [未解锁]",
+                    "[锁定] 需持有特定星轨遗物方可触发",
+                    TacticalUiTheme.SlateBorder,
+                    interactable: false);
+                _decorativeOptionRows.Add(lockedRow.gameObject);
             }
         }
 
@@ -220,11 +259,11 @@ namespace StarGrid.UI
         private void EnsureDefaultLayout()
         {
             GameObject rootObj = ResolveRoot();
-            IndependentPageUiHelper.EnsureFullScreenRoot(rootObj);
+            TacticalUiTheme.EnsureFullScreenTacticalRoot(rootObj, addGridBackdrop: true);
 
             if (headerText == null || subtitleText == null)
             {
-                IndependentPageUiHelper.EnsureHeaderBar(
+                TacticalUiTheme.CreateTopStatusBar(
                     rootObj.transform,
                     fontSourceText,
                     ref headerText,
@@ -232,90 +271,281 @@ namespace StarGrid.UI
                     ref settingsButton,
                     ref returnToStartButton,
                     IndependentPageUiHelper.FormatLayerHeader(1, 6, "事件节点"),
-                    "> 独立事件页基座");
+                    "> 星海奇遇档案",
+                    out _,
+                    out _);
             }
 
             if (eventTitleText == null || eventBodyText == null || optionsContainer == null)
             {
-                var cardGo = new GameObject("EventMainCard", typeof(RectTransform), typeof(Image), typeof(Outline));
-                cardGo.transform.SetParent(rootObj.transform, false);
-                RectTransform cardRect = cardGo.GetComponent<RectTransform>();
-                cardRect.anchorMin = new Vector2(0.5f, 0.5f);
-                cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-                cardRect.pivot = new Vector2(0.5f, 0.5f);
-                cardRect.anchoredPosition = new Vector2(0f, -10f);
-                cardRect.sizeDelta = new Vector2(1160f, 760f);
-                cardGo.GetComponent<Image>().color = IndependentPageUiHelper.CardBgColor;
-                Outline border = cardGo.GetComponent<Outline>();
-                border.effectColor = IndependentPageUiHelper.GetNodeAccentColor(MapNodeType.Event);
-                border.effectDistance = new Vector2(2f, -2f);
+                const float outerPad = 40f;
+                const float leftColWidth = 760f;
+                const float colGap = 36f;
+
+                // 左列容器：插画占位框 + 叙事文本框
+                var leftCol = new GameObject("EventLeftColumn", typeof(RectTransform));
+                leftCol.transform.SetParent(rootObj.transform, false);
+                RectTransform lcRect = leftCol.GetComponent<RectTransform>();
+                lcRect.anchorMin = new Vector2(0f, 0f);
+                lcRect.anchorMax = new Vector2(0f, 1f);
+                lcRect.pivot = new Vector2(0f, 0.5f);
+                lcRect.offsetMin = new Vector2(outerPad, 108f);
+                lcRect.offsetMax = new Vector2(outerPad + leftColWidth, -(TacticalUiTheme.TopBarHeight + 24f));
+
+                GameObject artwork = TacticalUiTheme.CreateArtworkPlaceholder(
+                    "EventIllustrationSlot",
+                    leftCol.transform,
+                    fontSourceText,
+                    "ANOMALY RECORD // 星海遗迹插画",
+                    "随机事件插画占位容器（T26 正式美术替换口）",
+                    TacticalUiTheme.VioletGlow);
+                RectTransform artRect = artwork.GetComponent<RectTransform>();
+                artRect.anchorMin = new Vector2(0f, 1f);
+                artRect.anchorMax = new Vector2(1f, 1f);
+                artRect.pivot = new Vector2(0.5f, 1f);
+                artRect.anchoredPosition = Vector2.zero;
+                artRect.sizeDelta = new Vector2(0f, 440f);
+
+                Image narrativeBox = TacticalUiTheme.CreatePanel(
+                    "EventNarrativePanel",
+                    leftCol.transform,
+                    TacticalUiTheme.PanelBg,
+                    TacticalUiTheme.VioletGlow,
+                    2f);
+                RectTransform nbRect = narrativeBox.rectTransform;
+                nbRect.anchorMin = new Vector2(0f, 0f);
+                nbRect.anchorMax = new Vector2(1f, 1f);
+                nbRect.offsetMin = Vector2.zero;
+                nbRect.offsetMax = new Vector2(0f, -464f);
 
                 if (eventTitleText == null)
                 {
-                    TextMeshProUGUI titleTmp = IndependentPageUiHelper.CreateText(
+                    TextMeshProUGUI titleTmp = TacticalUiTheme.CreateText(
                         "EventTitleText",
-                        cardGo.transform,
+                        narrativeBox.transform,
                         fontSourceText,
-                        34f,
-                        new Color(0.945f, 0.961f, 0.976f, 1f),
-                        TextAlignmentOptions.Center);
+                        30f,
+                        TacticalUiTheme.TextPrimary,
+                        TextAlignmentOptions.Left,
+                        true,
+                        false);
                     RectTransform tRect = titleTmp.rectTransform;
                     tRect.anchorMin = new Vector2(0f, 1f);
                     tRect.anchorMax = new Vector2(1f, 1f);
                     tRect.pivot = new Vector2(0.5f, 1f);
-                    tRect.anchoredPosition = new Vector2(0f, -38f);
-                    tRect.sizeDelta = new Vector2(-80f, 52f);
+                    tRect.anchoredPosition = new Vector2(0f, -26f);
+                    tRect.sizeDelta = new Vector2(-56f, 40f);
                     eventTitleText = titleTmp;
                 }
 
                 if (eventBodyText == null)
                 {
-                    TextMeshProUGUI bodyTmp = IndependentPageUiHelper.CreateText(
+                    TextMeshProUGUI bodyTmp = TacticalUiTheme.CreateText(
                         "EventBodyText",
-                        cardGo.transform,
+                        narrativeBox.transform,
                         fontSourceText,
-                        23f,
-                        new Color(0.843f, 0.890f, 0.945f, 1f),
-                        TextAlignmentOptions.Center);
+                        21f,
+                        TacticalUiTheme.TextSecondary,
+                        TextAlignmentOptions.TopLeft,
+                        true,
+                        true);
                     RectTransform bRect = bodyTmp.rectTransform;
-                    bRect.anchorMin = new Vector2(0f, 1f);
-                    bRect.anchorMax = new Vector2(1f, 1f);
-                    bRect.pivot = new Vector2(0.5f, 1f);
-                    bRect.anchoredPosition = new Vector2(0f, -112f);
-                    bRect.sizeDelta = new Vector2(-120f, 180f);
+                    bRect.anchorMin = Vector2.zero;
+                    bRect.anchorMax = Vector2.one;
+                    bRect.offsetMin = new Vector2(28f, 24f);
+                    bRect.offsetMax = new Vector2(-28f, -82f);
                     eventBodyText = bodyTmp;
                 }
+
+                // 右列容器：4 条选项条
+                Image rightPanel = TacticalUiTheme.CreatePanel(
+                    "EventRightOptionsPanel",
+                    rootObj.transform,
+                    TacticalUiTheme.PanelBg,
+                    TacticalUiTheme.SlateBorder,
+                    1.5f);
+                RectTransform rpRect = rightPanel.rectTransform;
+                rpRect.anchorMin = new Vector2(0f, 0f);
+                rpRect.anchorMax = new Vector2(1f, 1f);
+                rpRect.offsetMin = new Vector2(outerPad + leftColWidth + colGap, 108f);
+                rpRect.offsetMax = new Vector2(-outerPad, -(TacticalUiTheme.TopBarHeight + 24f));
+
+                TextMeshProUGUI optHeader = TacticalUiTheme.CreateText(
+                    "OptionsSectionTag",
+                    rightPanel.transform,
+                    fontSourceText,
+                    16f,
+                    TacticalUiTheme.CyanGlow,
+                    TextAlignmentOptions.Left,
+                    false,
+                    false);
+                RectTransform ohRect = optHeader.rectTransform;
+                ohRect.anchorMin = new Vector2(0f, 1f);
+                ohRect.anchorMax = new Vector2(1f, 1f);
+                ohRect.pivot = new Vector2(0.5f, 1f);
+                ohRect.anchoredPosition = new Vector2(0f, -20f);
+                ohRect.sizeDelta = new Vector2(-56f, 26f);
+                optHeader.text = "DECISION BRANCHES // 请选择行动方案（收益 / 代价）";
 
                 if (optionsContainer == null)
                 {
                     var optGo = new GameObject("EventOptionsContainer", typeof(RectTransform));
-                    optGo.transform.SetParent(cardGo.transform, false);
+                    optGo.transform.SetParent(rightPanel.transform, false);
                     optionsContainer = optGo.GetComponent<RectTransform>();
                     optionsContainer.anchorMin = new Vector2(0.5f, 0.5f);
                     optionsContainer.anchorMax = new Vector2(0.5f, 0.5f);
                     optionsContainer.pivot = new Vector2(0.5f, 0.5f);
-                    optionsContainer.anchoredPosition = new Vector2(0f, -72f);
-                    optionsContainer.sizeDelta = new Vector2(960f, 260f);
+                    optionsContainer.anchoredPosition = new Vector2(0f, -18f);
+                    optionsContainer.sizeDelta = new Vector2(980f, 760f);
                 }
+
+                // 底部栏 + 右下 LEAVE >
+                var bottomBar = new GameObject("EventBottomBar", typeof(RectTransform), typeof(Image));
+                bottomBar.transform.SetParent(rootObj.transform, false);
+                RectTransform bbRect = bottomBar.GetComponent<RectTransform>();
+                bbRect.anchorMin = new Vector2(0f, 0f);
+                bbRect.anchorMax = new Vector2(1f, 0f);
+                bbRect.pivot = new Vector2(0.5f, 0f);
+                bbRect.anchoredPosition = Vector2.zero;
+                bbRect.sizeDelta = new Vector2(0f, 92f);
+                bottomBar.GetComponent<Image>().color = TacticalUiTheme.BottomBarBg;
+
+                TextMeshProUGUI hintTmp = TacticalUiTheme.CreateText(
+                    "EventBottomHint",
+                    bottomBar.transform,
+                    fontSourceText,
+                    18f,
+                    TacticalUiTheme.TextMuted,
+                    TextAlignmentOptions.Left,
+                    false,
+                    false);
+                RectTransform hRect = hintTmp.rectTransform;
+                hRect.anchorMin = new Vector2(0f, 0.5f);
+                hRect.anchorMax = new Vector2(0.7f, 0.5f);
+                hRect.pivot = new Vector2(0f, 0.5f);
+                hRect.anchoredPosition = new Vector2(40f, 0f);
+                hRect.sizeDelta = new Vector2(-40f, 30f);
+                hintTmp.text = "> 选择右侧任意事件分支查看结果，或点击右下 LEAVE > 直接离开";
 
                 if (continueButton == null)
                 {
-                    continueButton = IndependentPageUiHelper.CreateButton(
+                    continueButton = TacticalUiTheme.CreateStyledButton(
                         "Btn_EventContinue",
-                        cardGo.transform,
+                        bottomBar.transform,
                         fontSourceText,
-                        "> 离开并继续",
-                        23f,
-                        IndependentPageUiHelper.SecondaryButtonBgColor,
-                        new Vector2(280f, 58f),
-                        out _);
+                        "LEAVE >",
+                        22f,
+                        TacticalUiTheme.PrimaryActionBg,
+                        TacticalUiTheme.CyanGlow,
+                        new Vector2(220f, 54f),
+                        out _,
+                        2f);
                     RectTransform cRect = continueButton.GetComponent<RectTransform>();
-                    cRect.anchorMin = new Vector2(0.5f, 0f);
-                    cRect.anchorMax = new Vector2(0.5f, 0f);
-                    cRect.pivot = new Vector2(0.5f, 0f);
-                    cRect.anchoredPosition = new Vector2(0f, 36f);
+                    cRect.anchorMin = new Vector2(1f, 0.5f);
+                    cRect.anchorMax = new Vector2(1f, 0.5f);
+                    cRect.pivot = new Vector2(1f, 0.5f);
+                    cRect.anchoredPosition = new Vector2(-40f, 0f);
                 }
             }
+        }
+
+        private Button CreateEventOptionRow(
+            string name,
+            Transform parent,
+            Vector2 anchoredPos,
+            Vector2 size,
+            int indexNumber,
+            string optionText,
+            string tagText,
+            Color accent,
+            bool interactable)
+        {
+            var rowGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+            rowGo.transform.SetParent(parent, false);
+            RectTransform rect = rowGo.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = anchoredPos;
+            rect.sizeDelta = size;
+
+            Image bg = rowGo.GetComponent<Image>();
+            bg.color = interactable ? TacticalUiTheme.CardBg : TacticalUiTheme.LockedBg;
+
+            Outline border = rowGo.GetComponent<Outline>();
+            border.effectColor = accent;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            // 左侧序号徽章
+            Image idxBadge = TacticalUiTheme.CreatePanel(
+                "IndexBadge",
+                rowGo.transform,
+                interactable ? new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 0.92f) : TacticalUiTheme.InsetBg,
+                accent,
+                1.5f);
+            RectTransform ibRect = idxBadge.rectTransform;
+            ibRect.anchorMin = new Vector2(0f, 0.5f);
+            ibRect.anchorMax = new Vector2(0f, 0.5f);
+            ibRect.pivot = new Vector2(0f, 0.5f);
+            ibRect.anchoredPosition = new Vector2(24f, 0f);
+            ibRect.sizeDelta = new Vector2(56f, 56f);
+
+            TextMeshProUGUI idxLbl = TacticalUiTheme.CreateText(
+                "IdxText",
+                idxBadge.transform,
+                fontSourceText,
+                24f,
+                interactable ? accent : TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Center,
+                false,
+                false);
+            RectTransform ilRect = idxLbl.rectTransform;
+            ilRect.anchorMin = Vector2.zero;
+            ilRect.anchorMax = Vector2.one;
+            ilRect.offsetMin = Vector2.zero;
+            ilRect.offsetMax = Vector2.zero;
+            idxLbl.text = $"0{indexNumber}";
+
+            // 主选项文案
+            TextMeshProUGUI mainLbl = TacticalUiTheme.CreateText(
+                "OptionLabel",
+                rowGo.transform,
+                fontSourceText,
+                22f,
+                interactable ? TacticalUiTheme.TextPrimary : TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Left,
+                true,
+                true);
+            RectTransform mlRect = mainLbl.rectTransform;
+            mlRect.anchorMin = new Vector2(0f, 1f);
+            mlRect.anchorMax = new Vector2(1f, 1f);
+            mlRect.pivot = new Vector2(0.5f, 1f);
+            mlRect.anchoredPosition = new Vector2(36f, -24f);
+            mlRect.sizeDelta = new Vector2(-140f, 44f);
+            mainLbl.text = optionText ?? string.Empty;
+
+            // 收益/代价标签条
+            TextMeshProUGUI tagLbl = TacticalUiTheme.CreateText(
+                "OutcomeTag",
+                rowGo.transform,
+                fontSourceText,
+                17f,
+                interactable ? accent : TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Left,
+                false,
+                false);
+            RectTransform tlRect = tagLbl.rectTransform;
+            tlRect.anchorMin = new Vector2(0f, 0f);
+            tlRect.anchorMax = new Vector2(1f, 0f);
+            tlRect.pivot = new Vector2(0.5f, 0f);
+            tlRect.anchoredPosition = new Vector2(36f, 22f);
+            tlRect.sizeDelta = new Vector2(-140f, 30f);
+            tagLbl.text = tagText;
+
+            Button btn = rowGo.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.interactable = interactable;
+            return btn;
         }
 
         private void ClearOptionButtons()
@@ -329,6 +559,13 @@ namespace StarGrid.UI
             }
 
             _optionButtons.Clear();
+
+            for (int i = 0; i < _decorativeOptionRows.Count; i++)
+            {
+                IndependentPageUiHelper.DestroyChildSafe(_decorativeOptionRows[i]);
+            }
+
+            _decorativeOptionRows.Clear();
         }
 
         private void HandleOptionClicked(int index)

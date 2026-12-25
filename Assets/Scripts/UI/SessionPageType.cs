@@ -21,22 +21,23 @@ namespace StarGrid.UI
     }
 
     /// <summary>
-    /// T20 独立全屏页面基座共用 UI 构建与文案辅助工具（1920x1200，统一 ASCII '>' 与中文，严禁 \u25B6）。
+    /// T20/T24 独立全屏页面基座共用 UI 构建与文案辅助工具（1920x1200，统一 ASCII '>' 与中文，严禁 \u25B6）。
+    /// 已统一委托至 TacticalUiTheme 实现深色科幻 Tactical Grid 风格与全屏根节点拉伸修复。
     /// </summary>
     internal static class IndependentPageUiHelper
     {
-        public const float ReferenceWidth = 1920f;
-        public const float ReferenceHeight = 1200f;
-        public const float HeaderHeight = 104f;
-        public const float FooterHeight = 96f;
-        public const string ActionArrow = ">";
+        public const float ReferenceWidth = TacticalUiTheme.ReferenceWidth;
+        public const float ReferenceHeight = TacticalUiTheme.ReferenceHeight;
+        public const float HeaderHeight = TacticalUiTheme.TopBarHeight;
+        public const float FooterHeight = TacticalUiTheme.BottomBarHeight;
+        public const string ActionArrow = TacticalUiTheme.ActionArrow;
 
-        public static readonly Color BackdropColor = new Color(0.025f, 0.048f, 0.102f, 0.80f);
-        public static readonly Color HeaderBarColor = new Color(0.055f, 0.090f, 0.173f, 0.94f);
-        public static readonly Color CardBgColor = new Color(0.068f, 0.114f, 0.212f, 0.96f);
-        public static readonly Color CardBorderColor = new Color(0.220f, 0.741f, 0.973f, 0.72f);
-        public static readonly Color ButtonBgColor = new Color(0.114f, 0.286f, 0.467f, 0.98f);
-        public static readonly Color SecondaryButtonBgColor = new Color(0.125f, 0.184f, 0.294f, 0.95f);
+        public static readonly Color BackdropColor = TacticalUiTheme.DeepBackdrop;
+        public static readonly Color HeaderBarColor = TacticalUiTheme.TopBarBg;
+        public static readonly Color CardBgColor = TacticalUiTheme.CardBg;
+        public static readonly Color CardBorderColor = TacticalUiTheme.CyanSoft;
+        public static readonly Color ButtonBgColor = TacticalUiTheme.PrimaryActionBg;
+        public static readonly Color SecondaryButtonBgColor = TacticalUiTheme.SecondaryButtonBg;
 
         public static string FormatLayerHeader(int layerNumber, int totalLayers, string pageTitle)
         {
@@ -115,33 +116,7 @@ namespace StarGrid.UI
 
         public static RectTransform EnsureFullScreenRoot(GameObject rootObj)
         {
-            RectTransform rootRect = rootObj.GetComponent<RectTransform>();
-            if (rootRect == null)
-            {
-                rootRect = rootObj.AddComponent<RectTransform>();
-            }
-
-            if (rootRect.rect.width < 1f || rootRect.rect.height < 1f)
-            {
-                rootRect.anchorMin = Vector2.zero;
-                rootRect.anchorMax = Vector2.one;
-                rootRect.offsetMin = Vector2.zero;
-                rootRect.offsetMax = Vector2.zero;
-                if (rootRect.parent == null)
-                {
-                    rootRect.sizeDelta = new Vector2(ReferenceWidth, ReferenceHeight);
-                }
-            }
-
-            Image bg = rootObj.GetComponent<Image>();
-            if (bg == null)
-            {
-                bg = rootObj.AddComponent<Image>();
-                bg.color = BackdropColor;
-                bg.raycastTarget = true;
-            }
-
-            return rootRect;
+            return TacticalUiTheme.EnsureFullScreenTacticalRoot(rootObj, addGridBackdrop: true);
         }
 
         public static void EnsureHeaderBar(
@@ -154,89 +129,17 @@ namespace StarGrid.UI
             string defaultHeader,
             string defaultSubtitle)
         {
-            var headerGo = new GameObject("HeaderBar", typeof(RectTransform), typeof(Image));
-            headerGo.transform.SetParent(parent, false);
-            RectTransform headerRect = headerGo.GetComponent<RectTransform>();
-            headerRect.anchorMin = new Vector2(0f, 1f);
-            headerRect.anchorMax = new Vector2(1f, 1f);
-            headerRect.pivot = new Vector2(0.5f, 1f);
-            headerRect.anchoredPosition = Vector2.zero;
-            headerRect.sizeDelta = new Vector2(0f, HeaderHeight);
-            headerGo.GetComponent<Image>().color = HeaderBarColor;
-
-            if (headerText == null)
-            {
-                TextMeshProUGUI titleTmp = CreateText(
-                    "HeaderTitleText",
-                    headerGo.transform,
-                    fontSource,
-                    34f,
-                    new Color(0.945f, 0.961f, 0.976f, 1f),
-                    TextAlignmentOptions.Left);
-                RectTransform tRect = titleTmp.rectTransform;
-                tRect.anchorMin = new Vector2(0f, 0.5f);
-                tRect.anchorMax = new Vector2(0f, 0.5f);
-                tRect.pivot = new Vector2(0f, 0.5f);
-                tRect.anchoredPosition = new Vector2(48f, 14f);
-                tRect.sizeDelta = new Vector2(960f, 44f);
-                titleTmp.text = defaultHeader;
-                headerText = titleTmp;
-            }
-
-            if (subtitleText == null)
-            {
-                TextMeshProUGUI subTmp = CreateText(
-                    "HeaderSubtitleText",
-                    headerGo.transform,
-                    fontSource,
-                    20f,
-                    new Color(0.659f, 0.761f, 0.867f, 1f),
-                    TextAlignmentOptions.Left);
-                RectTransform sRect = subTmp.rectTransform;
-                sRect.anchorMin = new Vector2(0f, 0.5f);
-                sRect.anchorMax = new Vector2(0f, 0.5f);
-                sRect.pivot = new Vector2(0f, 0.5f);
-                sRect.anchoredPosition = new Vector2(48f, -24f);
-                sRect.sizeDelta = new Vector2(1100f, 32f);
-                subTmp.text = defaultSubtitle;
-                subtitleText = subTmp;
-            }
-
-            if (settingsButton == null)
-            {
-                settingsButton = CreateButton(
-                    "Btn_PageSettings",
-                    headerGo.transform,
-                    fontSource,
-                    "设置",
-                    21f,
-                    SecondaryButtonBgColor,
-                    new Vector2(148f, 52f),
-                    out _);
-                RectTransform rect = settingsButton.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(1f, 0.5f);
-                rect.anchorMax = new Vector2(1f, 0.5f);
-                rect.pivot = new Vector2(1f, 0.5f);
-                rect.anchoredPosition = new Vector2(-236f, 0f);
-            }
-
-            if (returnToStartButton == null)
-            {
-                returnToStartButton = CreateButton(
-                    "Btn_PageReturnStart",
-                    headerGo.transform,
-                    fontSource,
-                    "返回主界面",
-                    21f,
-                    SecondaryButtonBgColor,
-                    new Vector2(164f, 52f),
-                    out _);
-                RectTransform rect = returnToStartButton.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(1f, 0.5f);
-                rect.anchorMax = new Vector2(1f, 0.5f);
-                rect.pivot = new Vector2(1f, 0.5f);
-                rect.anchoredPosition = new Vector2(-56f, 0f);
-            }
+            TacticalUiTheme.CreateTopStatusBar(
+                parent,
+                fontSource,
+                ref headerText,
+                ref subtitleText,
+                ref settingsButton,
+                ref returnToStartButton,
+                defaultHeader,
+                defaultSubtitle,
+                out _,
+                out _);
         }
 
         public static TextMeshProUGUI CreateText(
@@ -247,16 +150,7 @@ namespace StarGrid.UI
             Color color,
             TextAlignmentOptions alignment)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            ApplyFont(tmp, fontSource);
-            tmp.fontSize = fontSize;
-            tmp.color = color;
-            tmp.alignment = alignment;
-            tmp.textWrappingMode = TextWrappingModes.Normal;
-            tmp.raycastTarget = false;
-            return tmp;
+            return TacticalUiTheme.CreateText(name, parent, fontSource, fontSize, color, alignment);
         }
 
         public static Button CreateButton(
@@ -269,51 +163,21 @@ namespace StarGrid.UI
             Vector2 size,
             out TextMeshProUGUI labelText)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.sizeDelta = size;
-
-            Image bg = go.GetComponent<Image>();
-            bg.color = bgColor;
-
-            Outline outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.220f, 0.741f, 0.973f, 0.55f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
-
-            labelText = CreateText("Label", go.transform, fontSource, fontSize, Color.white, TextAlignmentOptions.Center);
-            RectTransform lRect = labelText.rectTransform;
-            lRect.anchorMin = Vector2.zero;
-            lRect.anchorMax = Vector2.one;
-            lRect.offsetMin = new Vector2(12f, 8f);
-            lRect.offsetMax = new Vector2(-12f, -8f);
-            labelText.text = label ?? string.Empty;
-
-            return go.GetComponent<Button>();
+            return TacticalUiTheme.CreateStyledButton(
+                name,
+                parent,
+                fontSource,
+                label,
+                fontSize,
+                bgColor,
+                TacticalUiTheme.CyanSoft,
+                size,
+                out labelText);
         }
 
         public static void ApplyFont(TMP_Text target, TMP_Text fontSource)
         {
-            if (target == null)
-            {
-                return;
-            }
-
-            if (fontSource != null && fontSource.font != null)
-            {
-                target.font = fontSource.font;
-                if (fontSource.fontSharedMaterial != null)
-                {
-                    target.fontSharedMaterial = fontSource.fontSharedMaterial;
-                }
-
-                return;
-            }
-
-            if (TMP_Settings.defaultFontAsset != null)
-            {
-                target.font = TMP_Settings.defaultFontAsset;
-            }
+            TacticalUiTheme.ApplyFont(target, fontSource);
         }
 
         /// <summary>
@@ -322,16 +186,7 @@ namespace StarGrid.UI
         /// </summary>
         public static void ApplyFontToHierarchy(GameObject root, TMP_Text fontSource)
         {
-            if (root == null || fontSource == null || fontSource.font == null)
-            {
-                return;
-            }
-
-            TMP_Text[] texts = root.GetComponentsInChildren<TMP_Text>(true);
-            for (int i = 0; i < texts.Length; i++)
-            {
-                ApplyFont(texts[i], fontSource);
-            }
+            TacticalUiTheme.ApplyFontToHierarchy(root, fontSource);
         }
 
         public static void DestroyChildSafe(GameObject go)

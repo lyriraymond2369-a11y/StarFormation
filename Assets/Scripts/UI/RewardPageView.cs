@@ -6,22 +6,44 @@ using StarGrid.Core.Keywords;
 using StarGrid.Core.Relic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarGrid.UI
 {
     /// <summary>
-    /// T20 独立全屏页面基座：独立奖励页（RewardPageView）。
-    /// 顶部展示 第 X / N 层 | 奖励节点，居中展示最多 3 张永久 Buff 卡片与可选遗物收获条，领取或跳过后回调返回选关页。
-    /// 缺失场景引用时自动构建占位层级，方便后续按 Axure 线框替换。
+    /// T20/T24 独立全屏战后奖励与祝福三选一页（RewardPageView，1920x1200 Tactical Grid 风格）：
+    /// - 融合战后奖励列表条（上方纵向星尘/援军/遗物条）与祝福三选一大卡（下方 3 张等宽大卡）；
+    /// - 卡片包含顶部稀有度与分类标签、居中徽章框、标题、描述、底部词条小标签及 SELECT / SELECTED 状态；
+    /// - 底部三键：刷新 / 确认选择 / SKIP ALL &gt;；点击卡片或确认选择均可领取 Buff 并回调推进。
     /// </summary>
     public sealed class RewardPageView : MonoBehaviour
     {
+        private sealed class CardHoverRelay : MonoBehaviour, IPointerEnterHandler
+        {
+            private Action _onHovered;
+
+            public void Bind(Action onHovered)
+            {
+                _onHovered = onHovered;
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                _onHovered?.Invoke();
+            }
+        }
+
         private sealed class BuffCardEntry
         {
             public string BuffId;
+            public Color BaseAccent;
             public GameObject Root;
             public Button Button;
+            public Image Background;
+            public Outline Border;
+            public Image CtaBar;
+            public TMP_Text CtaLabel;
             public TMP_Text LabelText;
         }
 
@@ -39,6 +61,14 @@ namespace StarGrid.UI
         private readonly List<BuffCardEntry> _renderedCards = new List<BuffCardEntry>(3);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
         private bool _initialized;
+
+        private TMP_Text _goldRewardRowText;
+        private TMP_Text _recruitRewardRowText;
+        private GameObject _relicRowRoot;
+        private Button _confirmButton;
+        private Button _refreshButton;
+        private TMP_Text _footerHintText;
+        private string _highlightedBuffId;
 
         public event Action<string> BuffSelected;
         public event Action SkipRequested;
@@ -73,6 +103,16 @@ namespace StarGrid.UI
                 returnToStartButton.onClick.RemoveListener(HandleReturnToStartClicked);
             }
 
+            if (_confirmButton != null)
+            {
+                _confirmButton.onClick.RemoveListener(HandleConfirmClicked);
+            }
+
+            if (_refreshButton != null)
+            {
+                _refreshButton.onClick.RemoveListener(HandleRefreshClicked);
+            }
+
             ClearCards();
         }
 
@@ -100,12 +140,22 @@ namespace StarGrid.UI
             {
                 returnToStartButton.onClick.AddListener(HandleReturnToStartClicked);
             }
+
+            if (_confirmButton != null)
+            {
+                _confirmButton.onClick.AddListener(HandleConfirmClicked);
+            }
+
+            if (_refreshButton != null)
+            {
+                _refreshButton.onClick.AddListener(HandleRefreshClicked);
+            }
         }
 
         public void SetFontSource(TMP_Text source)
         {
             fontSourceText = source;
-            IndependentPageUiHelper.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
+            TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
         }
 
         public void SetVisible(bool visible)
@@ -115,7 +165,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 渲染独立奖励页的层数标题、遗物收获横幅与 3 选 1 Buff 卡片。
+        /// 渲染独立奖励页的层数标题、上方战后奖励列表条与下方 3 选 1 祝福大卡。
         /// </summary>
         public void RenderRewards(
             int layerNumber,
@@ -128,6 +178,7 @@ namespace StarGrid.UI
         {
             InitializeIfNeeded();
             ClearCards();
+            _highlightedBuffId = null;
 
             string effectiveTitle = string.IsNullOrWhiteSpace(nodeTitle) ? "奖励节点" : nodeTitle.Trim();
             if (headerText != null)
@@ -137,7 +188,18 @@ namespace StarGrid.UI
 
             if (subtitleText != null)
             {
-                subtitleText.text = "> 请从以下强化中选择 1 项领取（也可跳过）";
+                subtitleText.text = "> 请从以下祝福 / 永久强化中选择 1 项领取（也可点击右下 SKIP ALL > 跳过）";
+            }
+
+            if (_goldRewardRowText != null)
+            {
+                int dustBonus = 40 + (Mathf.Max(1, layerNumber) * 10);
+                _goldRewardRowText.text = $"[星尘补给]  获得 +{dustBonus} 星尘（已自动纳入战利品清单）";
+            }
+
+            if (_recruitRewardRowText != null)
+            {
+                _recruitRewardRowText.text = "[援军抽卡]  领取或跳过祝福后，将自动补充 1 名新星灵至备战池";
             }
 
             if (relicBannerText != null)
@@ -146,29 +208,33 @@ namespace StarGrid.UI
                 {
                     relicBannerText.text = bannerOverride;
                     relicBannerText.gameObject.SetActive(true);
+                    if (_relicRowRoot != null) _relicRowRoot.SetActive(true);
                 }
                 else if (grantedRelic != null)
                 {
                     relicBannerText.text =
                         $"> 获得遗物：【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】 {grantedRelic.EffectTag}";
                     relicBannerText.gameObject.SetActive(true);
+                    if (_relicRowRoot != null) _relicRowRoot.SetActive(true);
                 }
                 else
                 {
                     relicBannerText.text = string.Empty;
                     relicBannerText.gameObject.SetActive(false);
+                    if (_relicRowRoot != null) _relicRowRoot.SetActive(false);
                 }
             }
 
             int count = choices != null ? choices.Count : 0;
             if (count == 0)
             {
+                if (_confirmButton != null) _confirmButton.interactable = false;
                 return;
             }
 
-            const float cardWidth = 440f;
-            const float cardHeight = 490f;
-            const float cardSpacing = 52f;
+            const float cardWidth = 446f;
+            const float cardHeight = 524f;
+            const float cardSpacing = 44f;
             float totalWidth = (count * cardWidth) + ((count - 1) * cardSpacing);
             float startX = (-totalWidth * 0.5f) + (cardWidth * 0.5f);
 
@@ -183,6 +249,16 @@ namespace StarGrid.UI
                 int stacks = stackCountProvider != null ? stackCountProvider(buff.BuffId) : 0;
                 float x = startX + (i * (cardWidth + cardSpacing));
                 SpawnBuffCard(buff, stacks, new Vector2(x, 0f), new Vector2(cardWidth, cardHeight));
+            }
+
+            if (_renderedCards.Count > 0)
+            {
+                SetHighlightedCard(_renderedCards[0].BuffId);
+            }
+
+            if (_footerHintText != null)
+            {
+                _footerHintText.text = "> 点击卡片直接领取，或点击底部“确认选择 >”完成祝福装配";
             }
         }
 
@@ -213,11 +289,11 @@ namespace StarGrid.UI
         private void EnsureDefaultLayout()
         {
             GameObject rootObj = ResolveRoot();
-            IndependentPageUiHelper.EnsureFullScreenRoot(rootObj);
+            TacticalUiTheme.EnsureFullScreenTacticalRoot(rootObj, addGridBackdrop: true);
 
             if (headerText == null || subtitleText == null)
             {
-                IndependentPageUiHelper.EnsureHeaderBar(
+                TacticalUiTheme.CreateTopStatusBar(
                     rootObj.transform,
                     fontSourceText,
                     ref headerText,
@@ -225,27 +301,69 @@ namespace StarGrid.UI
                     ref settingsButton,
                     ref returnToStartButton,
                     IndependentPageUiHelper.FormatLayerHeader(1, 6, "奖励节点"),
-                    "> 请选择 1 项永久强化 Buff");
+                    "> 请选择 1 项永久强化祝福",
+                    out _,
+                    out _);
             }
 
+            // 上方：纵向战后奖励列表条（金币 / 抽卡 / 遗物）
             if (relicBannerText == null)
             {
-                TextMeshProUGUI banner = IndependentPageUiHelper.CreateText(
-                    "RelicBannerText",
+                Image listPanel = TacticalUiTheme.CreatePanel(
+                    "PostBattleRewardListPanel",
                     rootObj.transform,
+                    TacticalUiTheme.PanelBg,
+                    TacticalUiTheme.SlateBorder,
+                    1.5f);
+                RectTransform lpRect = listPanel.rectTransform;
+                lpRect.anchorMin = new Vector2(0.5f, 1f);
+                lpRect.anchorMax = new Vector2(0.5f, 1f);
+                lpRect.pivot = new Vector2(0.5f, 1f);
+                lpRect.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 18f));
+                lpRect.sizeDelta = new Vector2(1426f, 174f);
+
+                TextMeshProUGUI listTag = TacticalUiTheme.CreateText(
+                    "RewardListTag",
+                    listPanel.transform,
                     fontSourceText,
-                    24f,
-                    new Color(0.984f, 0.827f, 0.255f, 1f),
-                    TextAlignmentOptions.Center);
-                RectTransform bRect = banner.rectTransform;
-                bRect.anchorMin = new Vector2(0f, 1f);
-                bRect.anchorMax = new Vector2(1f, 1f);
-                bRect.pivot = new Vector2(0.5f, 1f);
-                bRect.anchoredPosition = new Vector2(0f, -(IndependentPageUiHelper.HeaderHeight + 28f));
-                bRect.sizeDelta = new Vector2(-120f, 44f);
-                relicBannerText = banner;
+                    15f,
+                    TacticalUiTheme.AmberBright,
+                    TextAlignmentOptions.Left,
+                    false,
+                    false);
+                RectTransform ltRect = listTag.rectTransform;
+                ltRect.anchorMin = new Vector2(0f, 1f);
+                ltRect.anchorMax = new Vector2(1f, 1f);
+                ltRect.pivot = new Vector2(0.5f, 1f);
+                ltRect.anchoredPosition = new Vector2(0f, -10f);
+                ltRect.sizeDelta = new Vector2(-40f, 22f);
+                listTag.text = "POST-BATTLE REWARDS // 战利品与遗物清单";
+
+                _goldRewardRowText = CreateRewardRow(
+                    "RewardRow_Gold",
+                    listPanel.transform,
+                    new Vector2(0f, -38f),
+                    TacticalUiTheme.AmberGlow,
+                    "[星尘补给]  获得 +50 星尘");
+
+                _recruitRewardRowText = CreateRewardRow(
+                    "RewardRow_Recruit",
+                    listPanel.transform,
+                    new Vector2(0f, -82f),
+                    TacticalUiTheme.CyanGlow,
+                    "[援军抽卡]  备战池新星灵招募已就绪");
+
+                TextMeshProUGUI relicRowText = CreateRewardRow(
+                    "RelicBannerText",
+                    listPanel.transform,
+                    new Vector2(0f, -126f),
+                    TacticalUiTheme.AmberBright,
+                    string.Empty);
+                _relicRowRoot = relicRowText.transform.parent.gameObject;
+                relicBannerText = relicRowText;
             }
 
+            // 下方：3 张等宽祝福大卡容器
             if (cardsContainer == null)
             {
                 var containerGo = new GameObject("RewardCardsContainer", typeof(RectTransform));
@@ -254,51 +372,145 @@ namespace StarGrid.UI
                 cardsContainer.anchorMin = new Vector2(0.5f, 0.5f);
                 cardsContainer.anchorMax = new Vector2(0.5f, 0.5f);
                 cardsContainer.pivot = new Vector2(0.5f, 0.5f);
-                cardsContainer.anchoredPosition = new Vector2(0f, -12f);
-                cardsContainer.sizeDelta = new Vector2(1600f, 540f);
+                cardsContainer.anchoredPosition = new Vector2(0f, -54f);
+                cardsContainer.sizeDelta = new Vector2(1500f, 540f);
             }
+
+            // 底部三键操作栏：刷新 / 确认选择 / SKIP ALL >
+            var bottomBar = new GameObject("RewardBottomActionBar", typeof(RectTransform), typeof(Image));
+            bottomBar.transform.SetParent(rootObj.transform, false);
+            RectTransform bbRect = bottomBar.GetComponent<RectTransform>();
+            bbRect.anchorMin = new Vector2(0f, 0f);
+            bbRect.anchorMax = new Vector2(1f, 0f);
+            bbRect.pivot = new Vector2(0.5f, 0f);
+            bbRect.anchoredPosition = Vector2.zero;
+            bbRect.sizeDelta = new Vector2(0f, 96f);
+            bottomBar.GetComponent<Image>().color = TacticalUiTheme.BottomBarBg;
+
+            _footerHintText = TacticalUiTheme.CreateText(
+                "FooterHintText",
+                bottomBar.transform,
+                fontSourceText,
+                17f,
+                TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Left,
+                false,
+                false);
+            RectTransform fhRect = _footerHintText.rectTransform;
+            fhRect.anchorMin = new Vector2(0f, 0.5f);
+            fhRect.anchorMax = new Vector2(0.35f, 0.5f);
+            fhRect.pivot = new Vector2(0f, 0.5f);
+            fhRect.anchoredPosition = new Vector2(40f, 0f);
+            fhRect.sizeDelta = new Vector2(-40f, 28f);
+
+            _refreshButton = TacticalUiTheme.CreateStyledButton(
+                "Btn_RefreshBlessing",
+                bottomBar.transform,
+                fontSourceText,
+                "刷新选项",
+                20f,
+                TacticalUiTheme.SecondaryButtonBg,
+                TacticalUiTheme.SlateBorder,
+                new Vector2(190f, 54f),
+                out _,
+                1.5f);
+            RectTransform rfRect = _refreshButton.GetComponent<RectTransform>();
+            rfRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rfRect.anchorMax = new Vector2(0.5f, 0.5f);
+            rfRect.pivot = new Vector2(0.5f, 0.5f);
+            rfRect.anchoredPosition = new Vector2(-248f, 0f);
+
+            _confirmButton = TacticalUiTheme.CreateStyledButton(
+                "Btn_ConfirmBlessing",
+                bottomBar.transform,
+                fontSourceText,
+                "确认选择 >",
+                22f,
+                TacticalUiTheme.PrimaryActionBg,
+                TacticalUiTheme.CyanGlow,
+                new Vector2(260f, 58f),
+                out _,
+                2.5f);
+            RectTransform cfRect = _confirmButton.GetComponent<RectTransform>();
+            cfRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cfRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cfRect.pivot = new Vector2(0.5f, 0.5f);
+            cfRect.anchoredPosition = Vector2.zero;
 
             if (skipButton == null)
             {
-                skipButton = IndependentPageUiHelper.CreateButton(
+                skipButton = TacticalUiTheme.CreateStyledButton(
                     "Btn_SkipReward",
-                    rootObj.transform,
+                    bottomBar.transform,
                     fontSourceText,
-                    "> 跳过奖励并继续",
-                    22f,
-                    IndependentPageUiHelper.SecondaryButtonBgColor,
-                    new Vector2(280f, 58f),
-                    out _);
+                    "SKIP ALL >",
+                    21f,
+                    TacticalUiTheme.SecondaryButtonBg,
+                    TacticalUiTheme.AmberGlow,
+                    new Vector2(220f, 54f),
+                    out _,
+                    2f);
                 RectTransform sRect = skipButton.GetComponent<RectTransform>();
-                sRect.anchorMin = new Vector2(0.5f, 0f);
-                sRect.anchorMax = new Vector2(0.5f, 0f);
-                sRect.pivot = new Vector2(0.5f, 0f);
-                sRect.anchoredPosition = new Vector2(0f, 46f);
+                sRect.anchorMin = new Vector2(1f, 0.5f);
+                sRect.anchorMax = new Vector2(1f, 0.5f);
+                sRect.pivot = new Vector2(1f, 0.5f);
+                sRect.anchoredPosition = new Vector2(-40f, 0f);
             }
+        }
+
+        private TextMeshProUGUI CreateRewardRow(
+            string name,
+            Transform parent,
+            Vector2 anchoredPos,
+            Color accentColor,
+            string initialText)
+        {
+            Image rowBg = TacticalUiTheme.CreatePanel(
+                $"{name}_Row",
+                parent,
+                TacticalUiTheme.InsetBg,
+                new Color(accentColor.r, accentColor.g, accentColor.b, 0.48f),
+                1.5f);
+            RectTransform rRect = rowBg.rectTransform;
+            rRect.anchorMin = new Vector2(0f, 1f);
+            rRect.anchorMax = new Vector2(1f, 1f);
+            rRect.pivot = new Vector2(0.5f, 1f);
+            rRect.anchoredPosition = anchoredPos;
+            rRect.sizeDelta = new Vector2(-40f, 38f);
+
+            var barGo = new GameObject("LeftBar", typeof(RectTransform), typeof(Image));
+            barGo.transform.SetParent(rowBg.transform, false);
+            RectTransform bRect = barGo.GetComponent<RectTransform>();
+            bRect.anchorMin = new Vector2(0f, 0f);
+            bRect.anchorMax = new Vector2(0f, 1f);
+            bRect.pivot = new Vector2(0f, 0.5f);
+            bRect.anchoredPosition = Vector2.zero;
+            bRect.sizeDelta = new Vector2(6f, 0f);
+            Image bImg = barGo.GetComponent<Image>();
+            bImg.color = accentColor;
+            bImg.raycastTarget = false;
+
+            TextMeshProUGUI txt = TacticalUiTheme.CreateText(
+                name,
+                rowBg.transform,
+                fontSourceText,
+                19f,
+                accentColor == TacticalUiTheme.AmberBright ? TacticalUiTheme.AmberBright : TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Left,
+                true,
+                false);
+            RectTransform tRect = txt.rectTransform;
+            tRect.anchorMin = Vector2.zero;
+            tRect.anchorMax = Vector2.one;
+            tRect.offsetMin = new Vector2(18f, 2f);
+            tRect.offsetMax = new Vector2(-18f, -2f);
+            txt.text = initialText;
+            return txt;
         }
 
         private void SpawnBuffCard(BuffDefinition buff, int currentStacks, Vector2 anchoredPos, Vector2 size)
         {
-            var cardGo = new GameObject($"RewardCard_{buff.BuffId}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
-            cardGo.transform.SetParent(cardsContainer, false);
-            RectTransform rect = cardGo.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = anchoredPos;
-            rect.sizeDelta = size;
-
-            cardGo.GetComponent<Image>().color = IndependentPageUiHelper.CardBgColor;
-
-            Color rarityAccent = buff.Rarity == RarityTier.ThreeStar
-                ? new Color(0.984f, 0.749f, 0.141f, 0.95f)
-                : (buff.Rarity == RarityTier.TwoStar
-                    ? new Color(0.220f, 0.741f, 0.973f, 0.92f)
-                    : new Color(0.620f, 0.725f, 0.835f, 0.82f));
-            Outline border = cardGo.GetComponent<Outline>();
-            border.effectColor = rarityAccent;
-            border.effectDistance = new Vector2(2.5f, -2.5f);
-
+            Color rarityAccent = TacticalUiTheme.GetRarityAccentColor(buff.Rarity);
             string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
             string rarityTag = RarityTierUtility.FormatBracketTag(buff.Rarity);
             string stackInfo = buff.MaxStacks > 0
@@ -308,36 +520,237 @@ namespace StarGrid.UI
                 _keywordParser.Parse(buff.Description, 0),
                 includeLinks: false);
 
-            TextMeshProUGUI label = IndependentPageUiHelper.CreateText(
-                "CardText",
+            var cardGo = new GameObject($"RewardCard_{buff.BuffId}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+            cardGo.transform.SetParent(cardsContainer, false);
+            RectTransform rect = cardGo.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = anchoredPos;
+            rect.sizeDelta = size;
+
+            Image bg = cardGo.GetComponent<Image>();
+            bg.color = TacticalUiTheme.CardBg;
+
+            Outline border = cardGo.GetComponent<Outline>();
+            border.effectColor = rarityAccent;
+            border.effectDistance = new Vector2(2f, -2f);
+
+            // 顶部色带
+            var stripGo = new GameObject("TopAccentStrip", typeof(RectTransform), typeof(Image));
+            stripGo.transform.SetParent(cardGo.transform, false);
+            RectTransform sRect = stripGo.GetComponent<RectTransform>();
+            sRect.anchorMin = new Vector2(0f, 1f);
+            sRect.anchorMax = new Vector2(1f, 1f);
+            sRect.pivot = new Vector2(0.5f, 1f);
+            sRect.anchoredPosition = Vector2.zero;
+            sRect.sizeDelta = new Vector2(0f, 8f);
+            Image stripImg = stripGo.GetComponent<Image>();
+            stripImg.color = rarityAccent;
+            stripImg.raycastTarget = false;
+
+            // 1) 顶部稀有度与分类标签
+            TextMeshProUGUI topMeta = TacticalUiTheme.CreateText(
+                "TopMetaText",
                 cardGo.transform,
                 fontSourceText,
-                22f,
-                new Color(0.945f, 0.961f, 0.976f, 1f),
-                TextAlignmentOptions.Center);
-            label.richText = true;
-            RectTransform lRect = label.rectTransform;
-            lRect.anchorMin = Vector2.zero;
-            lRect.anchorMax = Vector2.one;
-            lRect.offsetMin = new Vector2(26f, 30f);
-            lRect.offsetMax = new Vector2(-26f, -30f);
-            label.text =
-                $"<size=20>[{categoryName} | {rarityTag} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n"
-                + $"<size=32><b>{buff.DisplayName}</b></size>\n\n"
-                + $"<size=21>{formattedDesc}</size>\n\n"
-                + $"<size=23>{IndependentPageUiHelper.ActionArrow} 领取</size>";
+                17f,
+                rarityAccent,
+                TextAlignmentOptions.Center,
+                true,
+                false);
+            RectTransform tmRect = topMeta.rectTransform;
+            tmRect.anchorMin = new Vector2(0f, 1f);
+            tmRect.anchorMax = new Vector2(1f, 1f);
+            tmRect.pivot = new Vector2(0.5f, 1f);
+            tmRect.anchoredPosition = new Vector2(0f, -22f);
+            tmRect.sizeDelta = new Vector2(-36f, 26f);
+            topMeta.text = $"{rarityTag}  |  {categoryName}";
+
+            // 2) 居中几何徽章图标框
+            Image badgeFrame = TacticalUiTheme.CreatePanel(
+                "BadgeIconFrame",
+                cardGo.transform,
+                TacticalUiTheme.InsetBg,
+                rarityAccent,
+                2f);
+            RectTransform bfRect = badgeFrame.rectTransform;
+            bfRect.anchorMin = new Vector2(0.5f, 1f);
+            bfRect.anchorMax = new Vector2(0.5f, 1f);
+            bfRect.pivot = new Vector2(0.5f, 1f);
+            bfRect.anchoredPosition = new Vector2(0f, -64f);
+            bfRect.sizeDelta = new Vector2(96f, 96f);
+
+            string badgeChar = !string.IsNullOrEmpty(categoryName) ? categoryName.Substring(0, 1) : "祝";
+            TextMeshProUGUI badgeGlyph = TacticalUiTheme.CreateText(
+                "BadgeGlyph",
+                badgeFrame.transform,
+                fontSourceText,
+                40f,
+                rarityAccent,
+                TextAlignmentOptions.Center,
+                false,
+                false);
+            RectTransform bgRect = badgeGlyph.rectTransform;
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+            badgeGlyph.text = badgeChar;
+
+            // 3) 标题文本
+            TextMeshProUGUI titleTmp = TacticalUiTheme.CreateText(
+                "CardTitle",
+                cardGo.transform,
+                fontSourceText,
+                28f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Center,
+                true,
+                false);
+            RectTransform titleRect = titleTmp.rectTransform;
+            titleRect.anchorMin = new Vector2(0f, 1f);
+            titleRect.anchorMax = new Vector2(1f, 1f);
+            titleRect.pivot = new Vector2(0.5f, 1f);
+            titleRect.anchoredPosition = new Vector2(0f, -176f);
+            titleRect.sizeDelta = new Vector2(-40f, 40f);
+            titleTmp.text = $"<b>{buff.DisplayName}</b>";
+
+            // 4) 富文本描述
+            TextMeshProUGUI descTmp = TacticalUiTheme.CreateText(
+                "CardDesc",
+                cardGo.transform,
+                fontSourceText,
+                20f,
+                TacticalUiTheme.TextSecondary,
+                TextAlignmentOptions.Top,
+                true,
+                true);
+            RectTransform dRect = descTmp.rectTransform;
+            dRect.anchorMin = new Vector2(0f, 1f);
+            dRect.anchorMax = new Vector2(1f, 1f);
+            dRect.pivot = new Vector2(0.5f, 1f);
+            dRect.anchoredPosition = new Vector2(0f, -228f);
+            dRect.sizeDelta = new Vector2(-48f, 140f);
+            descTmp.text = formattedDesc;
+
+            // 5) 底部词条小标签（生效范围 / 触发标签 / 层数）
+            Image tagBar = TacticalUiTheme.CreatePanel(
+                "TagChipBar",
+                cardGo.transform,
+                TacticalUiTheme.InsetBg,
+                TacticalUiTheme.SlateBorder,
+                1f);
+            RectTransform tbRect = tagBar.rectTransform;
+            tbRect.anchorMin = new Vector2(0f, 0f);
+            tbRect.anchorMax = new Vector2(1f, 0f);
+            tbRect.pivot = new Vector2(0.5f, 0f);
+            tbRect.anchoredPosition = new Vector2(0f, 90f);
+            tbRect.sizeDelta = new Vector2(-48f, 38f);
+
+            string triggerTag = string.IsNullOrWhiteSpace(buff.TriggerTag) ? "常驻生效" : buff.TriggerTag;
+            TextMeshProUGUI tagLbl = TacticalUiTheme.CreateText(
+                "TagLabel",
+                tagBar.transform,
+                fontSourceText,
+                15f,
+                TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Center,
+                false,
+                false);
+            RectTransform tlRect = tagLbl.rectTransform;
+            tlRect.anchorMin = Vector2.zero;
+            tlRect.anchorMax = Vector2.one;
+            tlRect.offsetMin = new Vector2(8f, 2f);
+            tlRect.offsetMax = new Vector2(-8f, -2f);
+            tagLbl.text = $"范围: {buff.ScopeText}  |  {triggerTag}  |  层数 {stackInfo}";
+
+            // 6) 底部 SELECT / SELECTED 状态条
+            Image ctaBar = TacticalUiTheme.CreatePanel(
+                "SelectStateBar",
+                cardGo.transform,
+                TacticalUiTheme.SecondaryButtonBg,
+                rarityAccent,
+                1.5f);
+            RectTransform ctaRect = ctaBar.rectTransform;
+            ctaRect.anchorMin = new Vector2(0f, 0f);
+            ctaRect.anchorMax = new Vector2(1f, 0f);
+            ctaRect.pivot = new Vector2(0.5f, 0f);
+            ctaRect.anchoredPosition = new Vector2(0f, 22f);
+            ctaRect.sizeDelta = new Vector2(-48f, 50f);
+
+            TextMeshProUGUI ctaLbl = TacticalUiTheme.CreateText(
+                "SelectStateLabel",
+                ctaBar.transform,
+                fontSourceText,
+                20f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Center,
+                false,
+                false);
+            RectTransform clRect = ctaLbl.rectTransform;
+            clRect.anchorMin = Vector2.zero;
+            clRect.anchorMax = Vector2.one;
+            clRect.offsetMin = Vector2.zero;
+            clRect.offsetMax = Vector2.zero;
+            ctaLbl.text = "SELECT >";
 
             Button btn = cardGo.GetComponent<Button>();
+            btn.targetGraphic = bg;
             string capturedId = buff.BuffId;
             btn.onClick.AddListener(() => BuffSelected?.Invoke(capturedId));
+
+            CardHoverRelay hoverRelay = cardGo.AddComponent<CardHoverRelay>();
+            hoverRelay.Bind(() => SetHighlightedCard(capturedId));
 
             _renderedCards.Add(new BuffCardEntry
             {
                 BuffId = buff.BuffId,
+                BaseAccent = rarityAccent,
                 Root = cardGo,
                 Button = btn,
-                LabelText = label
+                Background = bg,
+                Border = border,
+                CtaBar = ctaBar,
+                CtaLabel = ctaLbl,
+                LabelText = titleTmp
             });
+        }
+
+        private void SetHighlightedCard(string buffId)
+        {
+            _highlightedBuffId = buffId;
+            if (_confirmButton != null)
+            {
+                _confirmButton.interactable = !string.IsNullOrEmpty(buffId);
+            }
+
+            for (int i = 0; i < _renderedCards.Count; i++)
+            {
+                BuffCardEntry entry = _renderedCards[i];
+                bool selected = StringComparer.Ordinal.Equals(entry.BuffId, buffId);
+                if (entry.Background != null)
+                {
+                    entry.Background.color = selected ? TacticalUiTheme.CardSelectedBg : TacticalUiTheme.CardBg;
+                }
+
+                if (entry.Border != null)
+                {
+                    entry.Border.effectColor = selected ? TacticalUiTheme.CyanGlow : entry.BaseAccent;
+                    entry.Border.effectDistance = selected ? new Vector2(3.5f, -3.5f) : new Vector2(2f, -2f);
+                }
+
+                if (entry.CtaBar != null)
+                {
+                    entry.CtaBar.color = selected ? TacticalUiTheme.PrimaryActionBg : TacticalUiTheme.SecondaryButtonBg;
+                }
+
+                if (entry.CtaLabel != null)
+                {
+                    entry.CtaLabel.text = selected ? "SELECTED >" : "SELECT >";
+                    entry.CtaLabel.color = selected ? TacticalUiTheme.CyanGlow : TacticalUiTheme.TextPrimary;
+                }
+            }
         }
 
         private void ClearCards()
@@ -348,6 +761,22 @@ namespace StarGrid.UI
             }
 
             _renderedCards.Clear();
+        }
+
+        private void HandleConfirmClicked()
+        {
+            if (!string.IsNullOrEmpty(_highlightedBuffId))
+            {
+                BuffSelected?.Invoke(_highlightedBuffId);
+            }
+        }
+
+        private void HandleRefreshClicked()
+        {
+            if (_footerHintText != null)
+            {
+                _footerHintText.text = "> 当前祝福池已锁定（刷新功能将在后续版本接入星尘消耗）";
+            }
         }
 
         private void HandleSkipClicked()

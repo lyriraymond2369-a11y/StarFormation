@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using StarGrid.Core.Map;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarGrid.UI
@@ -20,15 +21,31 @@ namespace StarGrid.UI
         public const float ReferenceHeight = 1200f;
         public const string PathMarkerGlyph = ">";
 
-        private const float HeaderHeight = 104f;
-        private const float FooterHeight = 104f;
-        private const float GraphHorizontalMargin = 72f;
-        private const float GraphVerticalPadding = 84f;
-        private const float LayerHeaderHeight = 40f;
-        private const float StandardNodeWidth = 168f;
-        private const float StandardNodeHeight = 84f;
-        private const float BossNodeWidth = 192f;
-        private const float BossNodeHeight = 104f;
+        private const float HeaderHeight = 88f;
+        private const float FooterHeight = 80f;
+        private const float DetailPanelWidth = 432f;
+        private const float GraphHorizontalMargin = 58f;
+        private const float GraphVerticalPadding = 72f;
+        private const float LayerHeaderHeight = 36f;
+        private const float StandardNodeWidth = 154f;
+        private const float StandardNodeHeight = 78f;
+        private const float BossNodeWidth = 176f;
+        private const float BossNodeHeight = 96f;
+
+        private sealed class NodeHoverRelay : MonoBehaviour, IPointerEnterHandler
+        {
+            private Action _onHovered;
+
+            public void Bind(Action onHovered)
+            {
+                _onHovered = onHovered;
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                _onHovered?.Invoke();
+            }
+        }
 
         private sealed class RenderedNodeEntry
         {
@@ -92,6 +109,16 @@ namespace StarGrid.UI
         private TMP_Text _runtimePlaceholderTitleText;
         private TMP_Text _runtimePlaceholderBodyText;
         private Button _runtimePlaceholderContinueButton;
+        private TMP_Text _detailTitleText;
+        private TMP_Text _detailThreatText;
+        private TMP_Text _detailDescText;
+        private TMP_Text _detailRewardText;
+        private Image[] _detailGridImages;
+        private TMP_Text[] _detailGridTexts;
+        private Button _detailEnterStageButton;
+        private TextMeshProUGUI _detailEnterStageLabel;
+        private MapNodeData _previewedNode;
+        private MapNodeState _previewedNodeState;
         private bool _initialized;
 
         public event Action<string> NodeSelected;
@@ -144,6 +171,11 @@ namespace StarGrid.UI
                 _runtimePlaceholderContinueButton.onClick.RemoveListener(HandlePlaceholderContinueClicked);
             }
 
+            if (_detailEnterStageButton != null)
+            {
+                _detailEnterStageButton.onClick.RemoveListener(HandleDetailEnterStageClicked);
+            }
+
             ClearRenderedElements();
         }
 
@@ -171,15 +203,21 @@ namespace StarGrid.UI
                 settingsButton.onClick.AddListener(HandleSettingsClicked);
             }
 
+            if (_detailEnterStageButton != null)
+            {
+                _detailEnterStageButton.onClick.AddListener(HandleDetailEnterStageClicked);
+            }
+
             HidePlaceholderModal();
         }
 
         /// <summary>
-        /// 可选注入全局字体来源（用于与主界面统一 TMP 字体）。
+        /// 可选注入全局字体来源（用于与主界面统一 TMP 字体并同步刷新全层级，避免缺字黄字）。
         /// </summary>
         public void SetFontSource(TMP_Text source)
         {
             fontSourceText = source;
+            TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
         }
 
         /// <summary>
@@ -270,12 +308,33 @@ namespace StarGrid.UI
 
             // 再渲染节点按钮（位于连线上层）
             IReadOnlyList<MapNodeData> allNodes = mapData.Nodes;
+            MapNodeData defaultPreviewNode = null;
+            MapNodeState defaultPreviewState = MapNodeState.Locked;
             for (int i = 0; i < allNodes.Count; i++)
             {
                 MapNodeData node = allNodes[i];
                 MapNodeState nodeState = state.GetNodeState(node.NodeId);
                 SpawnNodeButton(node, nodeState, nodePositions[node.NodeId]);
+
+                if (defaultPreviewNode == null && nodeState == MapNodeState.Available)
+                {
+                    defaultPreviewNode = node;
+                    defaultPreviewState = nodeState;
+                }
+                else if (defaultPreviewNode == null && nodeState == MapNodeState.Current)
+                {
+                    defaultPreviewNode = node;
+                    defaultPreviewState = nodeState;
+                }
             }
+
+            if (defaultPreviewNode == null && allNodes.Count > 0)
+            {
+                defaultPreviewNode = allNodes[0];
+                defaultPreviewState = state.GetNodeState(defaultPreviewNode.NodeId);
+            }
+
+            UpdateDetailPanel(defaultPreviewNode, defaultPreviewState);
 
             if (state.IsRunCompleted)
             {
@@ -503,122 +562,52 @@ namespace StarGrid.UI
             }
 
             return new Vector2(
-                ReferenceWidth - 120f,
-                ReferenceHeight - HeaderHeight - FooterHeight - 24f);
+                ReferenceWidth - DetailPanelWidth - 120f,
+                ReferenceHeight - HeaderHeight - FooterHeight - 36f);
         }
 
         private void EnsureDefaultLayoutHierarchy()
         {
             GameObject rootObj = ResolveRoot();
-            RectTransform rootRect = rootObj.GetComponent<RectTransform>();
-            if (rootRect == null)
-            {
-                rootRect = rootObj.AddComponent<RectTransform>();
-            }
-
-            if (rootRect.rect.width < 1f || rootRect.rect.height < 1f)
-            {
-                rootRect.anchorMin = Vector2.zero;
-                rootRect.anchorMax = Vector2.one;
-                rootRect.offsetMin = Vector2.zero;
-                rootRect.offsetMax = Vector2.zero;
-                if (rootRect.parent == null)
-                {
-                    rootRect.sizeDelta = new Vector2(ReferenceWidth, ReferenceHeight);
-                }
-            }
-
-            if (rootObj.GetComponent<Image>() == null)
-            {
-                Image bg = rootObj.AddComponent<Image>();
-                bg.color = new Color(0.031f, 0.055f, 0.114f, 0.98f);
-                bg.raycastTarget = true;
-            }
+            TacticalUiTheme.EnsureFullScreenTacticalRoot(rootObj, addGridBackdrop: true);
 
             if (mapViewportRect == null)
             {
-                // Header
-                var headerGo = new GameObject("HeaderBar", typeof(RectTransform), typeof(Image));
-                headerGo.transform.SetParent(rootObj.transform, false);
-                RectTransform headerRect = headerGo.GetComponent<RectTransform>();
-                headerRect.anchorMin = new Vector2(0f, 1f);
-                headerRect.anchorMax = new Vector2(1f, 1f);
-                headerRect.pivot = new Vector2(0.5f, 1f);
-                headerRect.anchoredPosition = Vector2.zero;
-                headerRect.sizeDelta = new Vector2(0f, HeaderHeight);
-                headerGo.GetComponent<Image>().color = new Color(0.055f, 0.090f, 0.173f, 0.96f);
+                // Top Status Bar (Tactical Grid)
+                TacticalUiTheme.CreateTopStatusBar(
+                    rootObj.transform,
+                    fontSourceText,
+                    ref titleText,
+                    ref progressText,
+                    ref settingsButton,
+                    ref returnToStartButton,
+                    "星阵航图 // SECTOR NODE MAP",
+                    "Seed: --   |   已通关节点: 0/6   |   当前节点: 起点",
+                    out _,
+                    out _);
 
-                if (titleText == null)
-                {
-                    TextMeshProUGUI titleTmp = CreateText(
-                        "TitleText",
-                        headerGo.transform,
-                        34f,
-                        new Color(0.945f, 0.961f, 0.976f, 1f),
-                        TextAlignmentOptions.Left);
-                    RectTransform tRect = titleTmp.rectTransform;
-                    tRect.anchorMin = new Vector2(0f, 0.5f);
-                    tRect.anchorMax = new Vector2(0f, 0.5f);
-                    tRect.pivot = new Vector2(0f, 0.5f);
-                    tRect.anchoredPosition = new Vector2(48f, 12f);
-                    tRect.sizeDelta = new Vector2(640f, 44f);
-                    titleTmp.text = "星阵航图 // 节点路线选择";
-                    titleText = titleTmp;
-                }
+                const float outerPad = 36f;
 
-                if (progressText == null)
-                {
-                    TextMeshProUGUI progTmp = CreateText(
-                        "ProgressText",
-                        headerGo.transform,
-                        20f,
-                        new Color(0.659f, 0.761f, 0.867f, 1f),
-                        TextAlignmentOptions.Left);
-                    RectTransform pRect = progTmp.rectTransform;
-                    pRect.anchorMin = new Vector2(0f, 0.5f);
-                    pRect.anchorMax = new Vector2(0f, 0.5f);
-                    pRect.pivot = new Vector2(0f, 0.5f);
-                    pRect.anchoredPosition = new Vector2(48f, -24f);
-                    pRect.sizeDelta = new Vector2(780f, 32f);
-                    progressText = progTmp;
-                }
-
-                if (settingsButton == null)
-                {
-                    settingsButton = CreateHeaderButton(
-                        "Btn_MapSettings",
-                        headerGo.transform,
-                        "设置",
-                        new Vector2(-236f, 0f),
-                        new Vector2(148f, 52f));
-                }
-
-                if (returnToStartButton == null)
-                {
-                    returnToStartButton = CreateHeaderButton(
-                        "Btn_MapReturnStart",
-                        headerGo.transform,
-                        "返回主界面",
-                        new Vector2(-56f, 0f),
-                        new Vector2(164f, 52f));
-                }
-
-                // Center Map Viewport (16:10)
+                // Left Map Canvas (68% width)
                 var viewportGo = new GameObject("MapViewport", typeof(RectTransform), typeof(Image), typeof(Outline));
                 viewportGo.transform.SetParent(rootObj.transform, false);
                 mapViewportRect = viewportGo.GetComponent<RectTransform>();
                 mapViewportRect.anchorMin = Vector2.zero;
                 mapViewportRect.anchorMax = Vector2.one;
-                mapViewportRect.offsetMin = new Vector2(60f, FooterHeight + 12f);
-                mapViewportRect.offsetMax = new Vector2(-60f, -(HeaderHeight + 12f));
+                mapViewportRect.offsetMin = new Vector2(outerPad, FooterHeight + 16f);
+                mapViewportRect.offsetMax = new Vector2(-(DetailPanelWidth + (outerPad * 2f) - 12f), -(HeaderHeight + 16f));
                 Image vpBg = viewportGo.GetComponent<Image>();
-                vpBg.color = new Color(0.043f, 0.075f, 0.145f, 0.92f);
+                vpBg.color = TacticalUiTheme.PanelBg;
                 vpBg.raycastTarget = false;
                 Outline vpOutline = viewportGo.GetComponent<Outline>();
-                vpOutline.effectColor = new Color(0.220f, 0.741f, 0.973f, 0.35f);
+                vpOutline.effectColor = TacticalUiTheme.CyanSoft;
                 vpOutline.effectDistance = new Vector2(2f, -2f);
+                TacticalUiTheme.EnsureGridBackdropLayer(viewportGo.transform, 0.55f);
 
-                // Footer Bar
+                // Right Tactical Detail Panel
+                EnsureDetailPanel(rootObj.transform, outerPad);
+
+                // Footer Legend & Status Bar
                 var footerGo = new GameObject("FooterBar", typeof(RectTransform), typeof(Image));
                 footerGo.transform.SetParent(rootObj.transform, false);
                 RectTransform footerRect = footerGo.GetComponent<RectTransform>();
@@ -627,20 +616,20 @@ namespace StarGrid.UI
                 footerRect.pivot = new Vector2(0.5f, 0f);
                 footerRect.anchoredPosition = Vector2.zero;
                 footerRect.sizeDelta = new Vector2(0f, FooterHeight);
-                footerGo.GetComponent<Image>().color = new Color(0.055f, 0.090f, 0.173f, 0.96f);
+                footerGo.GetComponent<Image>().color = TacticalUiTheme.BottomBarBg;
 
                 TextMeshProUGUI legendTmp = CreateText(
                     "LegendText",
                     footerGo.transform,
-                    19f,
-                    new Color(0.620f, 0.725f, 0.835f, 1f),
+                    16f,
+                    TacticalUiTheme.TextMuted,
                     TextAlignmentOptions.Left);
                 RectTransform legendRect = legendTmp.rectTransform;
                 legendRect.anchorMin = new Vector2(0f, 0.5f);
                 legendRect.anchorMax = new Vector2(1f, 0.5f);
                 legendRect.pivot = new Vector2(0.5f, 0.5f);
-                legendRect.anchoredPosition = new Vector2(0f, -22f);
-                legendRect.sizeDelta = new Vector2(-96f, 30f);
+                legendRect.anchoredPosition = new Vector2(0f, -18f);
+                legendRect.sizeDelta = new Vector2(-72f, 26f);
                 legendTmp.text = $"{PathMarkerGlyph} 可选路径   |   [战] 战斗   [精] 精英   [奇] 事件   [奖] 奖励   [休] 休整   [商] 商店   [首] BOSS";
 
                 if (statusText == null)
@@ -648,15 +637,15 @@ namespace StarGrid.UI
                     TextMeshProUGUI stTmp = CreateText(
                         "StatusText",
                         footerGo.transform,
-                        23f,
-                        new Color(0.929f, 0.957f, 0.988f, 1f),
+                        20f,
+                        TacticalUiTheme.TextPrimary,
                         TextAlignmentOptions.Left);
                     RectTransform stRect = stTmp.rectTransform;
                     stRect.anchorMin = new Vector2(0f, 0.5f);
                     stRect.anchorMax = new Vector2(1f, 0.5f);
                     stRect.pivot = new Vector2(0.5f, 0.5f);
-                    stRect.anchoredPosition = new Vector2(0f, 18f);
-                    stRect.sizeDelta = new Vector2(-96f, 36f);
+                    stRect.anchoredPosition = new Vector2(0f, 16f);
+                    stRect.sizeDelta = new Vector2(-72f, 30f);
                     statusText = stTmp;
                 }
             }
@@ -977,7 +966,12 @@ namespace StarGrid.UI
             button.colors = colors;
 
             string capturedNodeId = node.NodeId;
+            MapNodeData capturedNode = node;
+            MapNodeState capturedState = state;
             button.onClick.AddListener(() => HandleNodeButtonClicked(capturedNodeId));
+
+            NodeHoverRelay hoverRelay = nodeGo.AddComponent<NodeHoverRelay>();
+            hoverRelay.Bind(() => UpdateDetailPanel(capturedNode, capturedState));
 
             TextMeshProUGUI label = CreateText(
                 "Label",
@@ -1046,28 +1040,225 @@ namespace StarGrid.UI
             Color color,
             TextAlignmentOptions alignment)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            return TacticalUiTheme.CreateText(name, parent, fontSourceText, fontSize, color, alignment);
+        }
 
-            if (fontSourceText != null)
+        private void EnsureDetailPanel(Transform rootTransform, float outerPad)
+        {
+            if (_detailTitleText != null)
             {
-                if (fontSourceText.font != null)
-                {
-                    tmp.font = fontSourceText.font;
-                }
-
-                if (fontSourceText.fontSharedMaterial != null)
-                {
-                    tmp.fontSharedMaterial = fontSourceText.fontSharedMaterial;
-                }
+                return;
             }
 
-            tmp.fontSize = fontSize;
-            tmp.color = color;
-            tmp.alignment = alignment;
-            tmp.raycastTarget = false;
-            return tmp;
+            Image detailPanel = TacticalUiTheme.CreatePanel(
+                "MapRightDetailPanel",
+                rootTransform,
+                TacticalUiTheme.PanelBg,
+                TacticalUiTheme.CyanSoft,
+                2f);
+            RectTransform rect = detailPanel.rectTransform;
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.offsetMin = new Vector2(-(DetailPanelWidth + outerPad), FooterHeight + 16f);
+            rect.offsetMax = new Vector2(-outerPad, -(HeaderHeight + 16f));
+
+            TextMeshProUGUI headerTag = CreateText(
+                "DetailTag",
+                detailPanel.transform,
+                15f,
+                TacticalUiTheme.CyanGlow,
+                TextAlignmentOptions.Left);
+            RectTransform htRect = headerTag.rectTransform;
+            htRect.anchorMin = new Vector2(0f, 1f);
+            htRect.anchorMax = new Vector2(1f, 1f);
+            htRect.pivot = new Vector2(0.5f, 1f);
+            htRect.anchoredPosition = new Vector2(0f, -18f);
+            htRect.sizeDelta = new Vector2(-48f, 24f);
+            headerTag.text = "SECTOR NODE INTEL // 节点详情";
+
+            _detailTitleText = CreateText(
+                "DetailTitle",
+                detailPanel.transform,
+                26f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Left);
+            RectTransform dtRect = _detailTitleText.rectTransform;
+            dtRect.anchorMin = new Vector2(0f, 1f);
+            dtRect.anchorMax = new Vector2(1f, 1f);
+            dtRect.pivot = new Vector2(0.5f, 1f);
+            dtRect.anchoredPosition = new Vector2(0f, -48f);
+            dtRect.sizeDelta = new Vector2(-48f, 36f);
+
+            _detailThreatText = CreateText(
+                "DetailThreat",
+                detailPanel.transform,
+                17f,
+                TacticalUiTheme.CyanGlow,
+                TextAlignmentOptions.Left);
+            RectTransform thRect = _detailThreatText.rectTransform;
+            thRect.anchorMin = new Vector2(0f, 1f);
+            thRect.anchorMax = new Vector2(1f, 1f);
+            thRect.pivot = new Vector2(0.5f, 1f);
+            thRect.anchoredPosition = new Vector2(0f, -90f);
+            thRect.sizeDelta = new Vector2(-48f, 26f);
+
+            _detailDescText = CreateText(
+                "DetailDesc",
+                detailPanel.transform,
+                17f,
+                TacticalUiTheme.TextSecondary,
+                TextAlignmentOptions.TopLeft);
+            RectTransform ddRect = _detailDescText.rectTransform;
+            ddRect.anchorMin = new Vector2(0f, 1f);
+            ddRect.anchorMax = new Vector2(1f, 1f);
+            ddRect.pivot = new Vector2(0.5f, 1f);
+            ddRect.anchoredPosition = new Vector2(0f, -124f);
+            ddRect.sizeDelta = new Vector2(-48f, 76f);
+
+            TextMeshProUGUI gridCaption = CreateText(
+                "GridCaption",
+                detailPanel.transform,
+                16f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Left);
+            RectTransform gcRect = gridCaption.rectTransform;
+            gcRect.anchorMin = new Vector2(0f, 1f);
+            gcRect.anchorMax = new Vector2(1f, 1f);
+            gcRect.pivot = new Vector2(0.5f, 1f);
+            gcRect.anchoredPosition = new Vector2(0f, -212f);
+            gcRect.sizeDelta = new Vector2(-48f, 26f);
+            gridCaption.text = "敌方 3x3 阵型预览（列主序：前/中/后排）";
+
+            GameObject gridObj = TacticalUiTheme.CreateColumnMajorEnemyGridPreview(
+                detailPanel.transform,
+                fontSourceText,
+                out _detailGridImages,
+                out _detailGridTexts);
+            RectTransform gRect = gridObj.GetComponent<RectTransform>();
+            gRect.anchorMin = new Vector2(0.5f, 1f);
+            gRect.anchorMax = new Vector2(0.5f, 1f);
+            gRect.pivot = new Vector2(0.5f, 1f);
+            gRect.anchoredPosition = new Vector2(0f, -246f);
+
+            Image rewardBox = TacticalUiTheme.CreatePanel(
+                "RewardPreviewBox",
+                detailPanel.transform,
+                TacticalUiTheme.InsetBg,
+                new Color(TacticalUiTheme.AmberGlow.r, TacticalUiTheme.AmberGlow.g, TacticalUiTheme.AmberGlow.b, 0.55f),
+                1.5f);
+            RectTransform rbRect = rewardBox.rectTransform;
+            rbRect.anchorMin = new Vector2(0f, 0f);
+            rbRect.anchorMax = new Vector2(1f, 0f);
+            rbRect.pivot = new Vector2(0.5f, 0f);
+            rbRect.anchoredPosition = new Vector2(0f, 110f);
+            rbRect.sizeDelta = new Vector2(-48f, 92f);
+
+            TextMeshProUGUI rwHeader = CreateText(
+                "RewardHeader",
+                rewardBox.transform,
+                15f,
+                TacticalUiTheme.AmberBright,
+                TextAlignmentOptions.Left);
+            RectTransform rwhRect = rwHeader.rectTransform;
+            rwhRect.anchorMin = new Vector2(0f, 1f);
+            rwhRect.anchorMax = new Vector2(1f, 1f);
+            rwhRect.pivot = new Vector2(0.5f, 1f);
+            rwhRect.anchoredPosition = new Vector2(0f, -10f);
+            rwhRect.sizeDelta = new Vector2(-28f, 22f);
+            rwHeader.text = "EXPECTED REWARDS // 预期奖励";
+
+            _detailRewardText = CreateText(
+                "RewardBody",
+                rewardBox.transform,
+                17f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.TopLeft);
+            RectTransform rwbRect = _detailRewardText.rectTransform;
+            rwbRect.anchorMin = Vector2.zero;
+            rwbRect.anchorMax = Vector2.one;
+            rwbRect.offsetMin = new Vector2(14f, 10f);
+            rwbRect.offsetMax = new Vector2(-14f, -34f);
+
+            _detailEnterStageButton = TacticalUiTheme.CreateStyledButton(
+                "Btn_MapEnterStage",
+                detailPanel.transform,
+                fontSourceText,
+                "ENTER STAGE >",
+                23f,
+                TacticalUiTheme.PrimaryActionBg,
+                TacticalUiTheme.CyanGlow,
+                new Vector2(368f, 62f),
+                out _detailEnterStageLabel,
+                2.5f);
+            RectTransform btnRect = _detailEnterStageButton.GetComponent<RectTransform>();
+            btnRect.anchorMin = new Vector2(0.5f, 0f);
+            btnRect.anchorMax = new Vector2(0.5f, 0f);
+            btnRect.pivot = new Vector2(0.5f, 0f);
+            btnRect.anchoredPosition = new Vector2(0f, 28f);
+        }
+
+        private void UpdateDetailPanel(MapNodeData node, MapNodeState state)
+        {
+            _previewedNode = node;
+            _previewedNodeState = state;
+
+            if (_detailTitleText == null)
+            {
+                return;
+            }
+
+            if (node == null)
+            {
+                _detailTitleText.text = "未选择节点";
+                if (_detailThreatText != null) _detailThreatText.text = "威胁度：--";
+                if (_detailDescText != null) _detailDescText.text = "悬停或点击左侧航图节点查看详情。";
+                if (_detailRewardText != null) _detailRewardText.text = "--";
+                TacticalUiTheme.RefreshColumnMajorEnemyGridPreview(MapNodeType.Event, 0, _detailGridImages, _detailGridTexts);
+                if (_detailEnterStageButton != null) _detailEnterStageButton.interactable = false;
+                return;
+            }
+
+            TacticalUiTheme.GetNodeThreatMeta(node.NodeType, out string threatLabel, out Color threatColor, out string rewardPreview);
+            _detailTitleText.text = $"{FormatNodeTypeLabel(node.NodeType)}  ({node.NodeId})";
+            if (_detailThreatText != null)
+            {
+                _detailThreatText.text = threatLabel;
+                _detailThreatText.color = threatColor;
+            }
+
+            if (_detailDescText != null)
+            {
+                _detailDescText.text = IndependentPageUiHelper.FormatNodeShortDescription(node.NodeType);
+            }
+
+            if (_detailRewardText != null)
+            {
+                _detailRewardText.text = rewardPreview;
+            }
+
+            TacticalUiTheme.RefreshColumnMajorEnemyGridPreview(node.NodeType, node.LayerIndex, _detailGridImages, _detailGridTexts);
+
+            bool canEnter = state == MapNodeState.Available;
+            if (_detailEnterStageButton != null)
+            {
+                _detailEnterStageButton.interactable = canEnter;
+            }
+
+            if (_detailEnterStageLabel != null)
+            {
+                _detailEnterStageLabel.text = canEnter
+                    ? (node.IsCombatNode ? "ENTER STAGE >" : "ENTER NODE >")
+                    : $"[{state}] 不可进入";
+            }
+        }
+
+        private void HandleDetailEnterStageClicked()
+        {
+            if (_previewedNode != null && _previewedNodeState == MapNodeState.Available)
+            {
+                NodeSelected?.Invoke(_previewedNode.NodeId);
+            }
         }
 
         private void ClearRenderedElements()

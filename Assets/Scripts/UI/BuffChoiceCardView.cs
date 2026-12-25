@@ -89,6 +89,9 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text scopeText;
         [SerializeField] private TMP_Text descriptionText;
         [SerializeField] private TMP_Text stackText;
+        [SerializeField] private Image cardBackgroundImage;
+        [SerializeField] private Outline cardOutline;
+        [SerializeField] private TMP_Text selectStateText;
 
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
@@ -191,6 +194,40 @@ namespace StarGrid.UI
                 stackText.text = buff.MaxStacks > 0
                     ? $"层数：{currentStacks} / {buff.MaxStacks}"
                     : $"层数：{currentStacks} / 不限";
+            }
+
+            ApplyTacticalVisualStyle(selected: false);
+        }
+
+        /// <summary>
+        /// 应用 Tactical Grid 稀有度描边与 SELECT / SELECTED 视觉态（不破坏场景已有组件）。
+        /// </summary>
+        public void SetSelectedVisual(bool selected)
+        {
+            ApplyTacticalVisualStyle(selected);
+        }
+
+        private void ApplyTacticalVisualStyle(bool selected)
+        {
+            Image bg = cardBackgroundImage != null ? cardBackgroundImage : GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = selected ? TacticalUiTheme.CardSelectedBg : TacticalUiTheme.CardBg;
+            }
+
+            Outline outline = cardOutline != null ? cardOutline : GetComponent<Outline>();
+            if (outline != null)
+            {
+                outline.effectColor = selected
+                    ? TacticalUiTheme.CyanGlow
+                    : TacticalUiTheme.GetRarityAccentColor(_boundRarity);
+                outline.effectDistance = selected ? new Vector2(3.5f, -3.5f) : new Vector2(2f, -2f);
+            }
+
+            if (selectStateText != null)
+            {
+                selectStateText.text = selected ? "SELECTED >" : "SELECT >";
+                selectStateText.color = selected ? TacticalUiTheme.CyanGlow : TacticalUiTheme.TextPrimary;
             }
         }
 

@@ -307,6 +307,7 @@ namespace StarGrid.UI
             settingsPanelView?.SetVisible(false);
             characterInfoPageView?.InitializeIfNeeded();
             characterInfoPageView?.SetVisible(false);
+            nodeMapPageView?.SetFontSource(mainBattleView.FontSourceText);
             nodeMapPageView?.InitializeIfNeeded();
             nodeMapPageView?.SetVisible(false);
             EnsureIndependentPagesIfNeeded();
@@ -2360,6 +2361,7 @@ namespace StarGrid.UI
         private T CreateRuntimePage<T>(string objectName, Transform parent, TMP_Text fontSource) where T : MonoBehaviour
         {
             var go = new GameObject(objectName, typeof(RectTransform));
+            go.SetActive(false);
             go.transform.SetParent(parent, false);
 
             // 若与 SettingsPanel 同级，则把独立页面放在 SettingsPanel 之前，确保设置弹窗始终盖在最顶层
@@ -2368,6 +2370,8 @@ namespace StarGrid.UI
                 go.transform.SetSiblingIndex(settingsPanelView.transform.GetSiblingIndex());
             }
 
+            // 先保持 inactive 再 AddComponent，确保先注入中文字体源再执行 InitializeIfNeeded 构建 TMP_Text，
+            // 彻底避免 Awake 早于 SetFontSource 导致 FooterStatusText 等节点使用 LiberationSans SDF 报缺字黄字。
             T view = go.AddComponent<T>();
             if (view is NextNodeChoicePageView choiceView)
             {
@@ -2395,7 +2399,6 @@ namespace StarGrid.UI
                 restView.InitializeIfNeeded();
             }
 
-            go.SetActive(false);
             return view;
         }
 
