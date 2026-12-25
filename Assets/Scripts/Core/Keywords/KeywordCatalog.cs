@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 1 项元素附着 + 7 项 T21/T21.1 元素反应与回复词条 = 41 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 = 51 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -460,7 +460,85 @@ namespace StarGrid.Core.Keywords
                     category: KeywordCategory.Support,
                     shortDescription: "按自身最大生命值的对应百分比恢复当前生命值，不超过自身最大生命值（如 【生命恢复-20】 代表恢复最大生命值 20% 的生命值）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "恢复最大生命值 {0}% 的生命值")
+                    valueDescriptionTemplate: "恢复最大生命值 {0}% 的生命值"),
+
+                // ---- T23 新增核心战斗词条（10 项：连携 / 连携储备 / 连击 / 群攻 / 集中 / 点数储备 / 灵力枷锁 / 枷锁抵抗 / 固伤提升 / 固伤降低） ----
+                new KeywordDefinition(
+                    id: "kw_assist_attack",
+                    displayName: "连携",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "瞬时追加攻击：在当前小回合立即触发 1 次【连携】追加攻击（反击与拉人统一使用此词条，受单小回合连携深度上限保护防死循环）。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_assist_reserve",
+                    displayName: "连携储备",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "可叠加储备状态：自己出手后，若自身存在【连携储备】则消耗 1 层并立即获得 1 次【连携】。",
+                    isStackable: true,
+                    relatedKeywordIds: new[] { "kw_assist_attack" }),
+
+                new KeywordDefinition(
+                    id: "kw_multi_hit",
+                    displayName: "连击",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "仅对自身生效：本次攻击额外对当前主目标追加攻击对应次数（如 【连击-1】 代表额外对主目标连击 1 次）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "本次攻击额外对当前主目标追加攻击 {0} 次"),
+
+                new KeywordDefinition(
+                    id: "kw_aoe_extra",
+                    displayName: "群攻",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "仅对自身生效：除当前主目标外，从其余存活敌方中无放回随机攻击对应人数；若超出其余存活敌方人数，超出次数改为再次攻击敌方最前方存活角色（如 【群攻-1】）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "除主目标外再随机攻击 {0} 名其他存活敌方（超出次数改打最前方存活敌方）"),
+
+                new KeywordDefinition(
+                    id: "kw_focus_redirect",
+                    displayName: "集中",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "将覆盖范围内队友即将承受的伤害全部转移到持有者身上，支持【集中-全体】、【集中-横向】、【集中-纵向】；同一阵营同时最多 1 个单位持有（新施加覆盖旧持有者），阵亡时自动移除。",
+                    isStackable: false,
+                    valueDescriptionTemplate: "将{0}范围队友即将承受的伤害全部转移到自身"),
+
+                new KeywordDefinition(
+                    id: "kw_point_reserve",
+                    displayName: "点数储备",
+                    category: KeywordCategory.Support,
+                    shortDescription: "最多叠加 1 层：在持有者出手前自动消耗 1 层【点数储备】，直接将其大招点数充满至上限。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_spirit_shackle",
+                    displayName: "灵力枷锁",
+                    category: KeywordCategory.Control,
+                    shortDescription: "最多叠加 1 层：效果等同于无冰元素附着的【冻结】，下次轮到该单位出手时取消本次出手并解除，但在元素反应判定中不视同冰元素底。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_shackle_resist",
+                    displayName: "枷锁抵抗",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "可叠加防护状态：受到【灵力枷锁】施加时，自动消耗 1 层完全抵抗本次【灵力枷锁】。",
+                    isStackable: true,
+                    relatedKeywordIds: new[] { "kw_spirit_shackle" }),
+
+                new KeywordDefinition(
+                    id: "kw_flat_dmg_up",
+                    displayName: "固伤提升",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "造成或受到的伤害在乘区结算后固定增加对应点数（如 【固伤提升-20】 代表固定增加 20 点伤害）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "伤害固定提升 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_flat_dmg_down",
+                    displayName: "固伤降低",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "造成或受到的伤害在乘区结算后固定降低对应点数，最低钳制为 0（如 【固伤降低-15】 代表固定降低 15 点伤害）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "伤害固定降低 {0} 点（最低降至 0）")
             };
 
             return new KeywordCatalog(definitions);

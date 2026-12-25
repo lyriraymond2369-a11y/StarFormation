@@ -52,6 +52,11 @@ namespace StarGrid.Core
         private int _superconductVulnerabilityTurns;
         private bool _hasElectroChargedMark;
         private ParasiteEffect _parasiteEffect;
+        private int _assistReserveStacks;
+        private FocusMode _focusMode;
+        private bool _hasPointReserve;
+        private bool _isSpiritShackled;
+        private int _shackleResistStacks;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -147,6 +152,24 @@ namespace StarGrid.Core
 
         /// <summary>当前是否处于【寄生-X】生效状态。</summary>
         public bool HasParasite => _parasiteEffect.IsActive;
+
+        /// <summary>当前【连携储备】叠层数（可叠加，出手后消耗 1 层立即触发 1 次【连携】）。</summary>
+        public int AssistReserveStacks => _assistReserveStacks;
+
+        /// <summary>当前【集中】伤害转移范围模式（同阵营同时最多 1 名单位持有，阵亡自动清除）。</summary>
+        public FocusMode FocusMode => _focusMode;
+
+        /// <summary>当前是否持有【集中】状态。</summary>
+        public bool HasFocus => _focusMode != FocusMode.None;
+
+        /// <summary>当前是否持有【点数储备】（最多 1 层，出手前消耗并充满大招点数至 MaxUltimatePoints）。</summary>
+        public bool HasPointReserve => _hasPointReserve;
+
+        /// <summary>当前是否处于【灵力枷锁】状态（最多 1 层，跳过下次出手并解除，不作为冰底参与元素反应）。</summary>
+        public bool IsSpiritShackled => _isSpiritShackled;
+
+        /// <summary>当前【枷锁抵抗】叠层数（可叠加，受【灵力枷锁】施加时消耗 1 层完全抵抗）。</summary>
+        public int ShackleResistStacks => _shackleResistStacks;
 
         /// <summary>按职业获取默认大招点数上限（主攻 DPS=6，均衡 Balanced=5，坦克 Tank=5，速攻 Speedster=4）。</summary>
         public static int GetDefaultMaxUltimatePoints(RoleType roleType)
@@ -293,6 +316,11 @@ namespace StarGrid.Core
             _superconductVulnerabilityTurns = 0;
             _hasElectroChargedMark = false;
             _parasiteEffect = ParasiteEffect.None;
+            _assistReserveStacks = 0;
+            _focusMode = FocusMode.None;
+            _hasPointReserve = false;
+            _isSpiritShackled = false;
+            _shackleResistStacks = 0;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -978,6 +1006,232 @@ namespace StarGrid.Core
             _parasiteEffect = ParasiteEffect.None;
         }
 
+        /// <summary>增加【连携储备】叠层（可叠加，仅存活单位生效），返回实际增加层数。</summary>
+        public int AddAssistReserve(int stacks = 1)
+        {
+            if (stacks < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(stacks),
+                    stacks,
+                    "AssistReserve stacks must be non-negative.");
+            }
+
+            if (!IsAlive || stacks == 0)
+            {
+                return 0;
+            }
+
+            int previous = _assistReserveStacks;
+            long next = (long)_assistReserveStacks + stacks;
+            _assistReserveStacks = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _assistReserveStacks - previous;
+        }
+
+        /// <summary>消耗 1 层【连携储备】；若当前存活且层数 >= 1 则扣减 1 层并返回 true。</summary>
+        public bool ConsumeAssistReserve()
+        {
+            if (!IsAlive || _assistReserveStacks <= 0)
+            {
+                return false;
+            }
+
+            _assistReserveStacks--;
+            return true;
+        }
+
+        /// <summary>清空【连携储备】叠层。</summary>
+        public void ClearAssistReserve()
+        {
+            _assistReserveStacks = 0;
+        }
+
+        /// <summary>施加【集中】范围模式（仅存活单位生效；传入 FocusMode.None 等价于 ClearFocus）。</summary>
+        public void ApplyFocus(FocusMode mode)
+        {
+            FocusModeUtility.Validate(mode, nameof(mode));
+            if (mode == FocusMode.None)
+            {
+                ClearFocus();
+                return;
+            }
+
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _focusMode = mode;
+        }
+
+        /// <summary>
+        /// 同阵营唯一施加【集中】：先清除同阵营其他单位的【集中】，再为目标持有者施加指定模式。
+        /// </summary>
+        public static void ApplyTeamFocus(
+            ICharacterBase holder,
+            FocusMode mode,
+            System.Collections.Generic.IReadOnlyList<ICharacterBase> teamUnits)
+        {
+            if (holder == null)
+            {
+                throw new ArgumentNullException(nameof(holder));
+            }
+
+            FocusModeUtility.Validate(mode, nameof(mode));
+            if (mode == FocusMode.None)
+            {
+                holder.ClearFocus();
+                return;
+            }
+
+            if (!holder.IsAlive)
+            {
+                return;
+            }
+
+            if (teamUnits != null)
+            {
+                for (int i = 0; i < teamUnits.Count; i++)
+                {
+                    ICharacterBase unit = teamUnits[i];
+                    if (unit != null
+                        && unit.TeamSide == holder.TeamSide
+                        && !StringComparer.Ordinal.Equals(unit.InstanceId, holder.InstanceId)
+                        && unit.FocusMode != FocusMode.None)
+                    {
+                        unit.ClearFocus();
+                    }
+                }
+            }
+
+            holder.ApplyFocus(mode);
+        }
+
+        /// <summary>清除【集中】状态。</summary>
+        public void ClearFocus()
+        {
+            _focusMode = FocusMode.None;
+        }
+
+        /// <summary>施加【点数储备】（最多 1 层，仅存活单位生效）。</summary>
+        public void ApplyPointReserve()
+        {
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _hasPointReserve = true;
+        }
+
+        /// <summary>清除【点数储备】状态。</summary>
+        public void ClearPointReserve()
+        {
+            _hasPointReserve = false;
+        }
+
+        /// <summary>
+        /// 单位出手前检查并消耗【点数储备】：
+        /// 若当前存活且持有【点数储备】，则清除状态并将大招点数充满至 MaxUltimatePoints 后返回 true。
+        /// </summary>
+        public bool ConsumePointReserveOnTurnStart()
+        {
+            if (!IsAlive || !_hasPointReserve)
+            {
+                return false;
+            }
+
+            _hasPointReserve = false;
+            int missingPoints = _maxUltimatePoints - _currentUltimatePoints;
+            if (missingPoints > 0)
+            {
+                GainUltimatePoints(missingPoints);
+            }
+
+            return true;
+        }
+
+        /// <summary>增加【枷锁抵抗】叠层（可叠加，仅存活单位生效），返回实际增加层数。</summary>
+        public int AddShackleResist(int stacks = 1)
+        {
+            if (stacks < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(stacks),
+                    stacks,
+                    "ShackleResist stacks must be non-negative.");
+            }
+
+            if (!IsAlive || stacks == 0)
+            {
+                return 0;
+            }
+
+            int previous = _shackleResistStacks;
+            long next = (long)_shackleResistStacks + stacks;
+            _shackleResistStacks = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _shackleResistStacks - previous;
+        }
+
+        /// <summary>清空【枷锁抵抗】叠层。</summary>
+        public void ClearShackleResist()
+        {
+            _shackleResistStacks = 0;
+        }
+
+        /// <summary>
+        /// 施加【灵力枷锁】（最多 1 层，仅存活单位生效）：
+        /// 若自身存在【枷锁抵抗】>= 1 层，则自动消耗 1 层完全抵抗并返回 false；否则挂载【灵力枷锁】并返回 true。
+        /// 注意：与【冻结】不同，【灵力枷锁】在元素反应判定中不视同冰元素底。
+        /// </summary>
+        public bool ApplySpiritShackle()
+        {
+            if (!IsAlive)
+            {
+                return false;
+            }
+
+            if (_shackleResistStacks > 0)
+            {
+                _shackleResistStacks--;
+                return false;
+            }
+
+            _isSpiritShackled = true;
+            return true;
+        }
+
+        /// <summary>显式清除【灵力枷锁】状态。</summary>
+        public void ClearSpiritShackle()
+        {
+            _isSpiritShackled = false;
+        }
+
+        /// <summary>
+        /// 单位回合行动开始时检查并消耗【灵力枷锁】：
+        /// 若当前存活且处于【灵力枷锁】，则解除状态并返回 true（取消本次出手）；否则返回 false。
+        /// </summary>
+        public bool ConsumeSpiritShackleOnTurnStart()
+        {
+            if (!IsAlive || !_isSpiritShackled)
+            {
+                return false;
+            }
+
+            _isSpiritShackled = false;
+            return true;
+        }
+
+        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗）。</summary>
+        public void ClearAllTacticalStatuses()
+        {
+            _assistReserveStacks = 0;
+            _focusMode = FocusMode.None;
+            _hasPointReserve = false;
+            _isSpiritShackled = false;
+            _shackleResistStacks = 0;
+        }
+
         /// <summary>
         /// 清理所有外部事件订阅，防止战斗结束或销毁后的引用残留。
         /// </summary>
@@ -1013,6 +1267,7 @@ namespace StarGrid.Core
             {
                 ClearShield();
                 ClearAllElementalStatuses();
+                ClearAllTacticalStatuses();
                 _deathRaised = true;
                 Died?.Invoke(this);
             }

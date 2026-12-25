@@ -307,7 +307,8 @@ namespace StarGrid.Core.Effects
             double netMult = context.NetTotalMultiplier;
 
             int effectiveBase = context.EffectiveBaseDamage;
-            int preShieldDamage = ComputeFinalDamage(effectiveBase, netMult);
+            int multipliedDamage = ComputeFinalDamage(effectiveBase, netMult);
+            int preShieldDamage = ApplyFlatDamageModifiers(multipliedDamage, context.FlatDamageUp, context.FlatDamageDown);
             int shieldAbsorbed = Math.Min(preShieldDamage, context.ShieldAmount);
             int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
@@ -341,7 +342,9 @@ namespace StarGrid.Core.Effects
                 pointGainAmount: context.PointGainAmount,
                 pointLossAmount: context.PointLossAmount,
                 pointDrainAmount: context.PointDrainAmount,
-                attachedElement: context.AttachedElement);
+                attachedElement: context.AttachedElement,
+                flatDamageUp: context.FlatDamageUp,
+                flatDamageDown: context.FlatDamageDown);
         }
 
         /// <summary>
@@ -461,7 +464,8 @@ namespace StarGrid.Core.Effects
                 DamageModifierContext.MinMultiplier,
                 modifierResult.NetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
 
-            int preShieldDamage = ComputeFinalDamage(modifierResult.EffectiveBaseDamage, totalMultiplier);
+            int multipliedDamage = ComputeFinalDamage(modifierResult.EffectiveBaseDamage, totalMultiplier);
+            int preShieldDamage = ApplyFlatDamageModifiers(multipliedDamage, modifierResult.FlatDamageUp, modifierResult.FlatDamageDown);
             int shieldAbsorbed = Math.Min(preShieldDamage, modifierResult.ShieldAmount);
             int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
@@ -520,7 +524,9 @@ namespace StarGrid.Core.Effects
                 pointGainAmount: modifierResult.PointGainAmount,
                 pointLossAmount: modifierResult.PointLossAmount,
                 pointDrainAmount: modifierResult.PointDrainAmount,
-                attachedElement: modifierResult.AttachedElement);
+                attachedElement: modifierResult.AttachedElement,
+                flatDamageUp: modifierResult.FlatDamageUp,
+                flatDamageDown: modifierResult.FlatDamageDown);
         }
 
         /// <summary>
@@ -755,6 +761,20 @@ namespace StarGrid.Core.Effects
             }
 
             tags.Add(tag);
+        }
+
+        /// <summary>
+        /// 在乘区计算后应用【固伤提升】与【固伤降低】固定加减，并按 Math.Max(0, ...) 钳制避免负伤害。
+        /// </summary>
+        public static int ApplyFlatDamageModifiers(int multipliedDamage, int flatDamageUp, int flatDamageDown)
+        {
+            long adjusted = (long)Math.Max(0, multipliedDamage) + Math.Max(0, flatDamageUp) - Math.Max(0, flatDamageDown);
+            if (adjusted <= 0L)
+            {
+                return 0;
+            }
+
+            return adjusted >= int.MaxValue ? int.MaxValue : (int)adjusted;
         }
 
         private static int ComputeFinalDamage(int safeBase, double netMultiplier)

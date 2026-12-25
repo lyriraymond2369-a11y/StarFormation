@@ -82,7 +82,17 @@ namespace StarGrid.Tests.EditMode
             "kw_parasite",
             "kw_crystal_shield",
             "kw_hp_supply",
-            "kw_hp_regen"
+            "kw_hp_regen",
+            "kw_assist_attack",
+            "kw_assist_reserve",
+            "kw_multi_hit",
+            "kw_aoe_extra",
+            "kw_focus_redirect",
+            "kw_point_reserve",
+            "kw_spirit_shackle",
+            "kw_shackle_resist",
+            "kw_flat_dmg_up",
+            "kw_flat_dmg_down"
         };
 
         private static readonly string[] ExpectedKeywordDisplayNames =
@@ -127,17 +137,25 @@ namespace StarGrid.Tests.EditMode
             "寄生",
             "结晶护盾",
             "生命补给",
-            "生命恢复"
+            "生命恢复",
+            "连携",
+            "连携储备",
+            "连击",
+            "群攻",
+            "集中",
+            "点数储备",
+            "灵力枷锁",
+            "枷锁抵抗",
+            "固伤提升",
+            "固伤降低"
         };
 
         private static readonly string[] ForbiddenLegacyTerms =
         {
-            "固伤",
+            // T23：固伤提升 / 固伤降低 / 连击 / 群攻 已作为正式词条重新引入，不再属于禁用旧词
             "无视防御",
             // T15.8：灵盾已重新作为正式词条（kw_spirit_shield）引入，不再属于禁用旧词
             "复生",
-            "连击",
-            "群攻",
             "崩甲",
             "强化消除",
             "星阵共鸣"
@@ -724,9 +742,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(41, catalog.Count);
-            Assert.AreEqual(41, catalog.All.Count);
-            Assert.AreEqual(41, KeywordCatalog.Default.Count);
+            Assert.AreEqual(51, catalog.Count);
+            Assert.AreEqual(51, catalog.All.Count);
+            Assert.AreEqual(51, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -744,13 +762,17 @@ namespace StarGrid.Tests.EditMode
                     || StringComparer.Ordinal.Equals(def.Id, "kw_freeze")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_electro_charged")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_parasite");
+                bool isT23NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_assist_attack")
+                    || StringComparer.Ordinal.Equals(def.Id, "kw_focus_redirect")
+                    || StringComparer.Ordinal.Equals(def.Id, "kw_point_reserve")
+                    || StringComparer.Ordinal.Equals(def.Id, "kw_spirit_shackle");
                 if (!isTurnConcept)
                 {
                     Assert.IsTrue(def.ShortDescription.Contains("【") && def.ShortDescription.Contains("】"),
                         "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 }
 
-                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着及 T21 不可叠层词条不可叠层：" + def.Id);
+                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着及 T21/T23 不可叠层词条不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -807,7 +829,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(41, catalog.Count);
+            Assert.AreEqual(51, catalog.Count);
 
             var expected = new[]
             {
@@ -842,7 +864,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(41, catalog.Count);
+            Assert.AreEqual(51, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

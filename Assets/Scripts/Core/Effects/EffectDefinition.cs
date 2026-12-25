@@ -116,6 +116,36 @@ namespace StarGrid.Core.Effects
 
         /// <summary>生命恢复：按自身最大生命值的对应百分比恢复生命值（不超过最大生命值）。</summary>
         public const string HpRegen = "kw_hp_regen";
+
+        /// <summary>连携：在当前小回合立即追加攻击 1 次。</summary>
+        public const string AssistAttack = "kw_assist_attack";
+
+        /// <summary>连携储备：自己出手后消耗 1 层并立即获得 1 次【连携】。</summary>
+        public const string AssistReserve = "kw_assist_reserve";
+
+        /// <summary>连击：本次攻击额外对当前主目标追加攻击 N 次。</summary>
+        public const string MultiHit = "kw_multi_hit";
+
+        /// <summary>群攻：除主目标外无放回随机攻击 N 名其他存活敌方，溢出次数改打最前方存活敌方。</summary>
+        public const string AoeExtra = "kw_aoe_extra";
+
+        /// <summary>集中：将覆盖范围内队友即将承受的伤害全部转移到持有者身上（同阵营最多 1 个）。</summary>
+        public const string FocusRedirect = "kw_focus_redirect";
+
+        /// <summary>点数储备：最多 1 层，出手前消耗并充满大招点数至上限。</summary>
+        public const string PointReserve = "kw_point_reserve";
+
+        /// <summary>灵力枷锁：最多 1 层，跳过下次出手并解除，不作为冰底参与元素反应。</summary>
+        public const string SpiritShackle = "kw_spirit_shackle";
+
+        /// <summary>枷锁抵抗：可叠加，受【灵力枷锁】施加时消耗 1 层完全抵抗。</summary>
+        public const string ShackleResist = "kw_shackle_resist";
+
+        /// <summary>固伤提升：乘区结算后伤害固定增加 X 点，支持叠层累加。</summary>
+        public const string FlatDamageUp = "kw_flat_dmg_up";
+
+        /// <summary>固伤降低：乘区结算后伤害固定降低 X 点（最低钳制为 0），支持叠层累加。</summary>
+        public const string FlatDamageDown = "kw_flat_dmg_down";
     }
 
     /// <summary>
@@ -249,13 +279,13 @@ namespace StarGrid.Core.Effects
         }
 
         /// <summary>
-        /// 基于 KeywordCatalog 创建全部 24 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果 + 3 大招点数效果）的只读效果定义表。
+        /// 基于 KeywordCatalog 创建全部 26 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果 + 3 大招点数效果 + 2 固伤加减效果）的只读效果定义表。
         /// </summary>
         public static IReadOnlyDictionary<string, EffectDefinition> CreateAllEffectDefinitions(KeywordCatalog catalog = null)
         {
             KeywordCatalog source = catalog ?? KeywordCatalog.Default;
 
-            var dict = new Dictionary<string, EffectDefinition>(24, StringComparer.Ordinal)
+            var dict = new Dictionary<string, EffectDefinition>(26, StringComparer.Ordinal)
             {
                 { KeywordEffectIds.DamageUp, BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DamageDown, BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage) },
@@ -280,7 +310,9 @@ namespace StarGrid.Core.Effects
                 { KeywordEffectIds.Shield, BuildFromKeyword(source, KeywordEffectIds.Shield, "护盾", DamageModifierChannel.IncomingDamage) },
                 { KeywordEffectIds.PointGain, BuildFromKeyword(source, KeywordEffectIds.PointGain, "点数获取", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.PointLoss, BuildFromKeyword(source, KeywordEffectIds.PointLoss, "点数降低", DamageModifierChannel.OutgoingDamage) },
-                { KeywordEffectIds.PointDrain, BuildFromKeyword(source, KeywordEffectIds.PointDrain, "点数汲取", DamageModifierChannel.OutgoingDamage) }
+                { KeywordEffectIds.PointDrain, BuildFromKeyword(source, KeywordEffectIds.PointDrain, "点数汲取", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.FlatDamageUp, BuildFromKeyword(source, KeywordEffectIds.FlatDamageUp, "固伤提升", DamageModifierChannel.OutgoingDamage) },
+                { KeywordEffectIds.FlatDamageDown, BuildFromKeyword(source, KeywordEffectIds.FlatDamageDown, "固伤降低", DamageModifierChannel.IncomingDamage) }
             };
 
             return dict;

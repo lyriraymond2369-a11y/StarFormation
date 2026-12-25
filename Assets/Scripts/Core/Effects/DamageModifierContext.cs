@@ -42,6 +42,8 @@ namespace StarGrid.Core.Effects
         private int _pointGainAmount;
         private int _pointLossAmount;
         private int _pointDrainAmount;
+        private int _flatDamageUp;
+        private int _flatDamageDown;
         private ElementType _attachedElement;
         private bool _hasAnyModifierApplied;
 
@@ -119,6 +121,18 @@ namespace StarGrid.Core.Effects
 
         /// <summary>攻击方对目标施加的累计「点数汲取」大招点数总和。</summary>
         public int PointDrainAmount => _pointDrainAmount;
+
+        /// <summary>
+        /// 累计「固伤提升」(kw_flat_dmg_up) 固定点数总和：
+        /// 在最终乘区（含暴击/格挡/破击/技能倍率）计算完成后、护盾吸收之前执行 + FlatDamageUp - FlatDamageDown，并按 Math.Max(0, ...) 钳制。
+        /// </summary>
+        public int FlatDamageUp => _flatDamageUp;
+
+        /// <summary>
+        /// 累计「固伤降低」(kw_flat_dmg_down) 固定点数总和：
+        /// 在最终乘区（含暴击/格挡/破击/技能倍率）计算完成后、护盾吸收之前执行 + FlatDamageUp - FlatDamageDown，并按 Math.Max(0, ...) 钳制。
+        /// </summary>
+        public int FlatDamageDown => _flatDamageDown;
 
         /// <summary>本次攻击通过修饰器附加的附着元素（默认 ElementType.None）。</summary>
         public ElementType AttachedElement => _attachedElement;
@@ -363,6 +377,30 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>
+        /// 累加「固伤提升」(kw_flat_dmg_up) 固定点数（非负整数，如 【固伤提升-20】 = +20 点）。
+        /// 结算阶段：所有乘区计算完成后执行 + FlatDamageUp - FlatDamageDown 并钳制 >= 0（护盾吸收之前）。
+        /// </summary>
+        public void AddFlatDamageUp(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _flatDamageUp = checked(_flatDamageUp + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
+        /// <summary>
+        /// 累加「固伤降低」(kw_flat_dmg_down) 固定点数（非负整数，如 【固伤降低-15】 = -15 点）。
+        /// 结算阶段：所有乘区计算完成后执行 + FlatDamageUp - FlatDamageDown 并钳制 >= 0（护盾吸收之前）。
+        /// </summary>
+        public void AddFlatDamageDown(int amount, string tag = null)
+        {
+            ValidateNonNegativeInt(amount, nameof(amount));
+            _flatDamageDown = checked(_flatDamageDown + amount);
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>设置本次攻击携带的附着元素（非 None 时生效；T20 地基暂不触发元素反应）。</summary>
         public void SetAttachedElement(ElementType element, string tag = null)
         {
@@ -452,6 +490,8 @@ namespace StarGrid.Core.Effects
         private readonly int _pointGainAmount;
         private readonly int _pointLossAmount;
         private readonly int _pointDrainAmount;
+        private readonly int _flatDamageUp;
+        private readonly int _flatDamageDown;
         private readonly ElementType _attachedElement;
         private readonly bool _isCrit;
         private readonly bool _isBlocked;
@@ -488,6 +528,8 @@ namespace StarGrid.Core.Effects
         public int PointGainAmount => _pointGainAmount;
         public int PointLossAmount => _pointLossAmount;
         public int PointDrainAmount => _pointDrainAmount;
+        public int FlatDamageUp => _flatDamageUp;
+        public int FlatDamageDown => _flatDamageDown;
         public ElementType AttachedElement => _attachedElement;
         public bool IsCrit => _isCrit;
         public bool IsBlocked => _isBlocked;
@@ -532,7 +574,9 @@ namespace StarGrid.Core.Effects
             int pointGainAmount = 0,
             int pointLossAmount = 0,
             int pointDrainAmount = 0,
-            ElementType attachedElement = ElementType.None)
+            ElementType attachedElement = ElementType.None,
+            int flatDamageUp = 0,
+            int flatDamageDown = 0)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             _baseDamage = Math.Max(0, baseDamage);
@@ -562,6 +606,8 @@ namespace StarGrid.Core.Effects
             _pointGainAmount = Math.Max(0, pointGainAmount);
             _pointLossAmount = Math.Max(0, pointLossAmount);
             _pointDrainAmount = Math.Max(0, pointDrainAmount);
+            _flatDamageUp = Math.Max(0, flatDamageUp);
+            _flatDamageDown = Math.Max(0, flatDamageDown);
             _attachedElement = attachedElement;
             _isCrit = isCrit;
             _isBlocked = isBlocked;

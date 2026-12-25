@@ -78,7 +78,13 @@ namespace StarGrid.Core.Effects
         PointLoss = 22,
 
         /// <summary>kw_point_drain：攻击结算后汲取目标大招点数（如 【点数汲取-2】）。</summary>
-        PointDrain = 23
+        PointDrain = 23,
+
+        /// <summary>kw_flat_dmg_up：乘区结算后固定增加伤害点数（如 【固伤提升-20】）。</summary>
+        FlatDamageUp = 24,
+
+        /// <summary>kw_flat_dmg_down：乘区结算后固定降低伤害点数，最低钳制为 0（如 【固伤降低-15】）。</summary>
+        FlatDamageDown = 25
     }
 
     /// <summary>
@@ -111,9 +117,13 @@ namespace StarGrid.Core.Effects
         private readonly double _percentPerStack;
         private readonly int _stacks;
         private readonly int _priority;
+        private readonly DamageModifierChannel _channel;
 
         /// <summary>核心词条类型。</summary>
         public KeywordDamageModifierKind Kind => _kind;
+
+        /// <summary>当前修饰器绑定的结算通道（OutgoingDamage = 匹配攻击方，IncomingDamage = 匹配受击方）。</summary>
+        public DamageModifierChannel Channel => _channel;
 
         /// <inheritdoc />
         public string EffectId => _effectId;
@@ -151,7 +161,8 @@ namespace StarGrid.Core.Effects
             double percentPerStack,
             int stacks = 1,
             int priority = 0,
-            KeywordCatalog catalog = null)
+            KeywordCatalog catalog = null,
+            DamageModifierChannel? channelOverride = null)
             : this(
                 kind,
                 EffectTargetScope.Unit,
@@ -160,7 +171,8 @@ namespace StarGrid.Core.Effects
                 percentPerStack,
                 stacks,
                 priority,
-                catalog)
+                catalog,
+                channelOverride)
         {
         }
 
@@ -172,7 +184,8 @@ namespace StarGrid.Core.Effects
             double percentPerStack,
             int stacks = 1,
             int priority = 0,
-            KeywordCatalog catalog = null)
+            KeywordCatalog catalog = null,
+            DamageModifierChannel? channelOverride = null)
         {
             if (!Enum.IsDefined(typeof(KeywordDamageModifierKind), kind))
             {
@@ -182,6 +195,11 @@ namespace StarGrid.Core.Effects
             if (!Enum.IsDefined(typeof(EffectTargetScope), scope))
             {
                 throw new ArgumentOutOfRangeException(nameof(scope), scope, "Invalid EffectTargetScope.");
+            }
+
+            if (channelOverride.HasValue && !Enum.IsDefined(typeof(DamageModifierChannel), channelOverride.Value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(channelOverride), channelOverride.Value, "Invalid DamageModifierChannel.");
             }
 
             if (scope == EffectTargetScope.Unit && string.IsNullOrWhiteSpace(targetUnitId))
@@ -213,6 +231,7 @@ namespace StarGrid.Core.Effects
             _percentPerStack = percentPerStack;
             _stacks = stacks;
             _priority = priority;
+            _channel = channelOverride ?? (IsOutgoingKind(kind) ? DamageModifierChannel.OutgoingDamage : DamageModifierChannel.IncomingDamage);
         }
 
         /// <summary>返回叠层增加后的新不可变修饰器实例。</summary>
@@ -233,7 +252,9 @@ namespace StarGrid.Core.Effects
                 _targetTeam,
                 _percentPerStack,
                 checked(_stacks + additionalStacks),
-                _priority);
+                _priority,
+                catalog: null,
+                channelOverride: _channel);
         }
 
         /// <inheritdoc />
@@ -244,7 +265,9 @@ namespace StarGrid.Core.Effects
                 return false;
             }
 
-            ICharacterBase relevantUnit = IsOutgoingKind(_kind) ? context.Attacker : context.Defender;
+            ICharacterBase relevantUnit = _channel == DamageModifierChannel.OutgoingDamage
+                ? context.Attacker
+                : context.Defender;
             if (relevantUnit == null)
             {
                 return false;
@@ -337,6 +360,12 @@ namespace StarGrid.Core.Effects
                     break;
                 case KeywordDamageModifierKind.PointDrain:
                     context.AddPointDrain(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.FlatDamageUp:
+                    context.AddFlatDamageUp(ToFlatInt(contribution), _displayName);
+                    break;
+                case KeywordDamageModifierKind.FlatDamageDown:
+                    context.AddFlatDamageDown(ToFlatInt(contribution), _displayName);
                     break;
             }
         }
@@ -485,6 +514,42 @@ namespace StarGrid.Core.Effects
             return new KeywordDamageModifier(KeywordDamageModifierKind.PointDrain, unitInstanceId, pointsPerStack, stacks, priority);
         }
 
+        /// <summary>创建单体「固伤提升」(kw_flat_dmg_up) 修饰器（默认绑定攻击方，可经 channelOverride 绑定受击方）。</summary>
+        public static KeywordDamageModifier FlatDamageUp(
+            string unitInstanceId,
+            int flatAmountPerStack,
+            int stacks = 1,
+            int priority = 0,
+            DamageModifierChannel? channelOverride = null)
+        {
+            return new KeywordDamageModifier(
+                KeywordDamageModifierKind.FlatDamageUp,
+                unitInstanceId,
+                flatAmountPerStack,
+                stacks,
+                priority,
+                catalog: null,
+                channelOverride: channelOverride);
+        }
+
+        /// <summary>创建单体「固伤降低」(kw_flat_dmg_down) 修饰器（默认绑定受击方，可经 channelOverride 绑定攻击方）。</summary>
+        public static KeywordDamageModifier FlatDamageDown(
+            string unitInstanceId,
+            int flatAmountPerStack,
+            int stacks = 1,
+            int priority = 0,
+            DamageModifierChannel? channelOverride = null)
+        {
+            return new KeywordDamageModifier(
+                KeywordDamageModifierKind.FlatDamageDown,
+                unitInstanceId,
+                flatAmountPerStack,
+                stacks,
+                priority,
+                catalog: null,
+                channelOverride: channelOverride);
+        }
+
         /// <summary>判断指定效果类型是否为百分比类修饰器（需要按 /100.0 换算为小数倍率）；固定数值与点数类返回 false。</summary>
         public static bool IsPercentageKind(KeywordDamageModifierKind kind)
         {
@@ -495,7 +560,9 @@ namespace StarGrid.Core.Effects
                 && kind != KeywordDamageModifierKind.Shield
                 && kind != KeywordDamageModifierKind.PointGain
                 && kind != KeywordDamageModifierKind.PointLoss
-                && kind != KeywordDamageModifierKind.PointDrain;
+                && kind != KeywordDamageModifierKind.PointDrain
+                && kind != KeywordDamageModifierKind.FlatDamageUp
+                && kind != KeywordDamageModifierKind.FlatDamageDown;
         }
 
         /// <summary>按词条 ID 创建阵营作用域修饰器（对指定阵营全体生效）。</summary>
@@ -642,6 +709,12 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.PointDrain:
                     kind = KeywordDamageModifierKind.PointDrain;
                     return true;
+                case KeywordEffectIds.FlatDamageUp:
+                    kind = KeywordDamageModifierKind.FlatDamageUp;
+                    return true;
+                case KeywordEffectIds.FlatDamageDown:
+                    kind = KeywordDamageModifierKind.FlatDamageDown;
+                    return true;
                 default:
                     kind = default;
                     return false;
@@ -701,6 +774,10 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.PointLoss;
                 case KeywordDamageModifierKind.PointDrain:
                     return KeywordEffectIds.PointDrain;
+                case KeywordDamageModifierKind.FlatDamageUp:
+                    return KeywordEffectIds.FlatDamageUp;
+                case KeywordDamageModifierKind.FlatDamageDown:
+                    return KeywordEffectIds.FlatDamageDown;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
@@ -729,7 +806,8 @@ namespace StarGrid.Core.Effects
                 && kind != KeywordDamageModifierKind.BlockRateDown
                 && kind != KeywordDamageModifierKind.DefenseUp
                 && kind != KeywordDamageModifierKind.DefenseDown
-                && kind != KeywordDamageModifierKind.Shield;
+                && kind != KeywordDamageModifierKind.Shield
+                && kind != KeywordDamageModifierKind.FlatDamageDown;
         }
 
         private static string ResolveDisplayName(string keywordId, KeywordDamageModifierKind kind, KeywordCatalog catalog)
@@ -789,6 +867,10 @@ namespace StarGrid.Core.Effects
                     return "点数降低";
                 case KeywordDamageModifierKind.PointDrain:
                     return "点数汲取";
+                case KeywordDamageModifierKind.FlatDamageUp:
+                    return "固伤提升";
+                case KeywordDamageModifierKind.FlatDamageDown:
+                    return "固伤降低";
                 default:
                     return keywordId;
             }

@@ -177,6 +177,75 @@ namespace StarGrid.Core
         /// <summary>清空全部元素附着与元素反应持续状态（附着、冻结、超导、电流感应、寄生）。</summary>
         void ClearAllElementalStatuses() { }
 
+        /// <summary>当前【连携储备】叠层数（可叠加，出手后消耗 1 层立即触发 1 次【连携】）。</summary>
+        int AssistReserveStacks => 0;
+
+        /// <summary>当前【集中】伤害转移范围模式（同阵营同时最多 1 名单位持有，阵亡自动清除）。</summary>
+        FocusMode FocusMode => FocusMode.None;
+
+        /// <summary>当前是否持有【集中】状态。</summary>
+        bool HasFocus => FocusMode != FocusMode.None;
+
+        /// <summary>当前是否持有【点数储备】（最多 1 层，出手前消耗并充满大招点数至 MaxUltimatePoints）。</summary>
+        bool HasPointReserve => false;
+
+        /// <summary>当前是否处于【灵力枷锁】状态（最多 1 层，跳过下次出手并解除，不作为冰底参与元素反应）。</summary>
+        bool IsSpiritShackled => false;
+
+        /// <summary>当前【枷锁抵抗】叠层数（可叠加，受【灵力枷锁】施加时消耗 1 层完全抵抗）。</summary>
+        int ShackleResistStacks => 0;
+
+        /// <summary>增加【连携储备】叠层（仅存活单位生效），返回实际增加层数。</summary>
+        int AddAssistReserve(int stacks = 1) => 0;
+
+        /// <summary>消耗 1 层【连携储备】；若当前存活且层数 >= 1 则扣减 1 层并返回 true。</summary>
+        bool ConsumeAssistReserve() => false;
+
+        /// <summary>清空【连携储备】叠层。</summary>
+        void ClearAssistReserve() { }
+
+        /// <summary>施加【集中】范围模式（仅存活单位生效；传入 FocusMode.None 等价于 ClearFocus）。</summary>
+        void ApplyFocus(FocusMode mode) { }
+
+        /// <summary>清除【集中】状态。</summary>
+        void ClearFocus() { }
+
+        /// <summary>施加【点数储备】（最多 1 层，仅存活单位生效）。</summary>
+        void ApplyPointReserve() { }
+
+        /// <summary>清除【点数储备】状态。</summary>
+        void ClearPointReserve() { }
+
+        /// <summary>
+        /// 单位出手前检查并消耗【点数储备】：
+        /// 若当前存活且持有【点数储备】，则清除状态并将大招点数充满至 MaxUltimatePoints 后返回 true。
+        /// </summary>
+        bool ConsumePointReserveOnTurnStart() => false;
+
+        /// <summary>增加【枷锁抵抗】叠层（仅存活单位生效），返回实际增加层数。</summary>
+        int AddShackleResist(int stacks = 1) => 0;
+
+        /// <summary>清空【枷锁抵抗】叠层。</summary>
+        void ClearShackleResist() { }
+
+        /// <summary>
+        /// 施加【灵力枷锁】（最多 1 层，仅存活单位生效）：
+        /// 若自身存在【枷锁抵抗】>= 1 层，则自动消耗 1 层完全抵抗并返回 false；否则挂载【灵力枷锁】并返回 true。
+        /// </summary>
+        bool ApplySpiritShackle() => false;
+
+        /// <summary>显式清除【灵力枷锁】状态。</summary>
+        void ClearSpiritShackle() { }
+
+        /// <summary>
+        /// 单位回合行动开始时检查并消耗【灵力枷锁】：
+        /// 若当前存活且处于【灵力枷锁】，则解除状态并返回 true（取消本次出手）；否则返回 false。
+        /// </summary>
+        bool ConsumeSpiritShackleOnTurnStart() => false;
+
+        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗）。</summary>
+        void ClearAllTacticalStatuses() { }
+
         /// <summary>单位元素附着状态发生实际变更时触发：(self, previousElement, currentElement)。</summary>
         event Action<ICharacterBase, ElementType, ElementType> ElementAttachmentChanged
         {

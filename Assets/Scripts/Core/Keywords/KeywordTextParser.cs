@@ -14,6 +14,7 @@ namespace StarGrid.Core.Keywords
         private readonly string _rawValueSuffix;
         private readonly int? _numericValue;
         private readonly ElementType _elementValue;
+        private readonly FocusMode _focusMode;
 
         /// <summary>原始子串（拼接全部 Token.Text 可完整还原原文）。</summary>
         public string Text => _text;
@@ -24,7 +25,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>当前片段是否为已收录词条。</summary>
         public bool IsKeyword => _keyword != null;
 
-        /// <summary>原始数值后缀字符串（如 "40"、"400"、"16%"、"水"；无后缀时为空串）。</summary>
+        /// <summary>原始数值后缀字符串（如 "40"、"400"、"16%"、"水"、"全体"；无后缀时为空串）。</summary>
         public string RawValueSuffix => _rawValueSuffix;
 
         /// <summary>解析出的整数数值（如 【受伤提升-40】 为 40，【护盾-400】 为 400；无整数后缀时为 null）。</summary>
@@ -36,7 +37,13 @@ namespace StarGrid.Core.Keywords
         /// <summary>当前令牌是否携带有效七元素参数。</summary>
         public bool HasElementValue => _elementValue != ElementType.None;
 
-        /// <summary>当前令牌是否携带参数后缀（【效果名-数值】 或 【元素附着-水】）。</summary>
+        /// <summary>解析出的【集中】范围参数（如 【集中-全体】 为 FocusMode.All；无集中参数时为 FocusMode.None）。</summary>
+        public FocusMode FocusMode => _focusMode;
+
+        /// <summary>当前令牌是否携带有效【集中】范围参数。</summary>
+        public bool HasFocusMode => _focusMode != FocusMode.None;
+
+        /// <summary>当前令牌是否携带参数后缀（【效果名-数值】、【元素附着-水】 或 【集中-全体】）。</summary>
         public bool HasValueSuffix => !string.IsNullOrEmpty(_rawValueSuffix);
 
         /// <summary>
@@ -66,14 +73,17 @@ namespace StarGrid.Core.Keywords
             KeywordDefinition keyword = null,
             string rawValueSuffix = null,
             int? numericValue = null,
-            ElementType elementValue = ElementType.None)
+            ElementType elementValue = ElementType.None,
+            FocusMode focusMode = FocusMode.None)
         {
             ElementTypeUtility.Validate(elementValue, nameof(elementValue));
+            FocusModeUtility.Validate(focusMode, nameof(focusMode));
             _text = text ?? string.Empty;
             _keyword = keyword;
             _rawValueSuffix = string.IsNullOrWhiteSpace(rawValueSuffix) ? string.Empty : rawValueSuffix.Trim();
             _numericValue = numericValue;
             _elementValue = elementValue;
+            _focusMode = focusMode;
         }
     }
 
@@ -187,7 +197,8 @@ namespace StarGrid.Core.Keywords
                         out KeywordDefinition matched,
                         out string rawValueSuffix,
                         out int? numericValue,
-                        out ElementType elementValue))
+                        out ElementType elementValue,
+                        out FocusMode focusMode))
                     {
                         if (index > plainStart)
                         {
@@ -199,7 +210,8 @@ namespace StarGrid.Core.Keywords
                             matched,
                             rawValueSuffix,
                             numericValue,
-                            elementValue));
+                            elementValue,
+                            focusMode));
 
                         if (directSeen.Add(matched.Id))
                         {
@@ -401,10 +413,10 @@ namespace StarGrid.Core.Keywords
                 inner = trimmed.Substring(1, trimmed.Length - 2);
             }
 
-            if (TryResolveKeyword(inner, out KeywordDefinition def, out string rawSuffix, out int? numericValue, out ElementType elementValue))
+            if (TryResolveKeyword(inner, out KeywordDefinition def, out string rawSuffix, out int? numericValue, out ElementType elementValue, out FocusMode focusMode))
             {
                 string canonicalText = $"{TokenOpenBracket}{inner}{TokenCloseBracket}";
-                token = new KeywordTextToken(canonicalText, def, rawSuffix, numericValue, elementValue);
+                token = new KeywordTextToken(canonicalText, def, rawSuffix, numericValue, elementValue, focusMode);
                 return true;
             }
 
@@ -467,16 +479,45 @@ namespace StarGrid.Core.Keywords
             return false;
         }
 
+        /// <summary>
+        /// 尝试从描述文本中提取首个有效的 【集中-全体/横向/纵向】 模式参数。
+        /// </summary>
+        public bool TryExtractFocusMode(string text, out FocusMode focusMode)
+        {
+            focusMode = FocusMode.None;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            KeywordParseResult parsed = Parse(text, maxExpandDepth: 0);
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_focus_redirect")
+                    && token.HasFocusMode)
+                {
+                    focusMode = token.FocusMode;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool TryResolveKeyword(
             string candidateName,
             out KeywordDefinition definition,
             out string rawValueSuffix,
             out int? numericValue,
-            out ElementType elementValue)
+            out ElementType elementValue,
+            out FocusMode focusMode)
         {
             rawValueSuffix = string.Empty;
             numericValue = null;
             elementValue = ElementType.None;
+            focusMode = FocusMode.None;
 
             if (string.IsNullOrWhiteSpace(candidateName))
             {
@@ -489,7 +530,7 @@ namespace StarGrid.Core.Keywords
                 return true;
             }
 
-            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 / 【元素附着-水】 的带参数后缀令牌解析
+            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 / 【元素附着-水】 / 【集中-全体】 的带参数后缀令牌解析
             int dashIndex = candidateName.IndexOf('-');
             if (dashIndex > 0 && dashIndex < candidateName.Length - 1)
             {
@@ -505,6 +546,19 @@ namespace StarGrid.Core.Keywords
                         {
                             rawValueSuffix = suffix;
                             elementValue = parsedElement;
+                            return true;
+                        }
+
+                        definition = null;
+                        return false;
+                    }
+
+                    if (StringComparer.Ordinal.Equals(definition.Id, "kw_focus_redirect"))
+                    {
+                        if (FocusModeUtility.TryParseChinese(suffix, out FocusMode parsedFocusMode))
+                        {
+                            rawValueSuffix = suffix;
+                            focusMode = parsedFocusMode;
                             return true;
                         }
 
@@ -528,6 +582,10 @@ namespace StarGrid.Core.Keywords
                     else if (ElementTypeUtility.TryParseChinese(suffix, out ElementType extraElement))
                     {
                         elementValue = extraElement;
+                    }
+                    else if (FocusModeUtility.TryParseChinese(suffix, out FocusMode extraFocus))
+                    {
+                        focusMode = extraFocus;
                     }
 
                     return true;
@@ -570,7 +628,7 @@ namespace StarGrid.Core.Keywords
                 if (innerLength > 0)
                 {
                     string candidateName = description.Substring(index + 1, innerLength);
-                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded, out _, out _, out _)
+                    if (TryResolveKeyword(candidateName, out KeywordDefinition embedded, out _, out _, out _, out _)
                         && visited.Add(embedded.Id))
                     {
                         ordered.Add(embedded);
