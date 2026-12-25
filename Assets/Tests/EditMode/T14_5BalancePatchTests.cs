@@ -489,7 +489,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(passiveDescription, unit.Profile.PassiveDescription, role.ToString());
             }
 
-            // 全部 17 组默认档案的被动描述都能被解析器完整还原且不含未知令牌
+            // 全部 18 组默认档案的被动描述都能被解析器完整还原且不含未知令牌
             foreach (KeyValuePair<string, CharacterProfile> entry in CharacterProfileCatalog.Default.ProfilesByUnitId)
             {
                 CharacterProfile profile = entry.Value;
@@ -506,6 +506,15 @@ namespace StarGrid.Tests.EditMode
                 foreach (KeywordTextToken token in parsed.Tokens.Where(t => t.IsKeyword))
                 {
                     expectedDescription = expectedDescription.Replace(token.Text, string.Empty);
+                }
+
+                // 角色专有词条（CustomKeywords）不属于全局目录但由档案自带声明，放行其原文令牌
+                if (profile.CustomKeywords != null)
+                {
+                    foreach (CharacterCustomKeyword customKeyword in profile.CustomKeywords)
+                    {
+                        expectedDescription = expectedDescription.Replace("【" + customKeyword.Name + "】", string.Empty);
+                    }
                 }
 
                 Assert.IsFalse(expectedDescription.Contains("【"), "被动描述存在未登记令牌：" + entry.Key);

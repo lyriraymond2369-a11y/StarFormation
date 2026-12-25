@@ -357,7 +357,7 @@ namespace StarGrid.Tests.EditMode
                 CollectionAssert.IsEmpty(report.BareKeywordWarnings, "现有角色不应存在裸词提示：" + report.UnitId);
                 Assert.AreEqual(
                     report.Findings.Count,
-                    report.ImplementedCount + report.TextOnlyCount + report.UnknownCount,
+                    report.ImplementedCount + report.TextOnlyCount + report.UnknownCount + report.CustomCount,
                     "分类计数之和应等于条目总数：" + report.UnitId);
                 Assert.Greater(report.Findings.Count, 0, "现有角色应包含词条令牌：" + report.UnitId);
 

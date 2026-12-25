@@ -1914,13 +1914,14 @@ namespace StarGrid.Tests.EditMode
                 passiveTriggerLayer: string.Empty,
                 ultimateMultiplier: -1.0));
 
-            // 默认模板目录：普攻 100%，大招设计倍率 150%–200% 且贯穿到档案目录
+            // 默认模板目录：普攻 100%，大招设计倍率 150%–200%（T24 预置试写角色【磐岩·黄金】暂为 100%）且贯穿到档案目录
             CharacterTemplateCatalog templateCatalog = CharacterTemplateCatalog.Default;
-            Assert.AreEqual(7, templateCatalog.All.Count);
+            Assert.AreEqual(8, templateCatalog.All.Count);
             foreach (CharacterDefinition def in templateCatalog.All)
             {
                 Assert.AreEqual(1.0, def.BasicAttackMultiplier, 1e-9, "Default basic multiplier must be 100%: " + def.UnitId);
-                Assert.That(def.UltimateMultiplier, Is.InRange(1.5, 2.0), "Ultimate multiplier out of design range: " + def.UnitId);
+                double expectedMinUltimate = def.UnitId == "星灵_磐岩黄金" ? 1.0 : 1.5;
+                Assert.That(def.UltimateMultiplier, Is.InRange(expectedMinUltimate, 2.0), "Ultimate multiplier out of design range: " + def.UnitId);
                 CharacterProfile profile = def.ToCharacterProfile();
                 Assert.AreEqual(def.BasicAttackMultiplier, profile.BasicAttackMultiplier, 1e-9);
                 Assert.AreEqual(def.UltimateMultiplier, profile.UltimateMultiplier, 1e-9);

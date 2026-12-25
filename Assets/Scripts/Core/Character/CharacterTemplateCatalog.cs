@@ -277,7 +277,40 @@ namespace StarGrid.Core.Character
                     passivePersistentLayer: "拥有【破击提升-25】;",
                     passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;",
                     basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.8)
+                    ultimateMultiplier: 1.8),
+
+                new CharacterDefinition(
+                    unitId: "星灵_磐岩黄金",
+                    displayName: "磐岩·黄金",
+                    title: "鎏金壁垒",
+                    roleType: RoleType.Tank,
+                    rarity: RarityTier.ThreeStar,
+                    maxHp: 196,
+                    attack: 20,
+                    defense: 18,
+                    speed: 8,
+                    basicAttackName: "岩锤重击",
+                    basicAttackDescription: "挥动岩锤攻击目标，造成 100% 攻击力伤害。",
+                    ultimateName: "鎏金敕令",
+                    ultimateDescription: "造成伤害并附加【元素附着-岩】；若自身存在任意【护盾】，则使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，否则自身获得【灵盾-20】（大招·待实装）。",
+                    passivePersistentLayer: "拥有【生命提升-100】;",
+                    passiveTriggerLayer: "若自身处于第一纵列（前排1/2/3），则获得【金盾鎏辉】;",
+                    passiveName: null,
+                    passiveRoleLayer: "拥有【坦克被动】、【元素摆脱-1】;",
+                    element: ElementType.Geo,
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.0,
+                    critRate: null,
+                    critResist: null,
+                    blockRate: null,
+                    pierceRate: null,
+                    maxUltimatePoints: null,
+                    customKeywords: new[]
+                    {
+                        new CharacterCustomKeyword(
+                            "金盾鎏辉",
+                            "第一个【完整大回合】开始时和自身死亡时，使己方所有角色（包括自身）获得【灵盾-20】。")
+                    })
             };
 
             return new CharacterTemplateCatalog(definitions);

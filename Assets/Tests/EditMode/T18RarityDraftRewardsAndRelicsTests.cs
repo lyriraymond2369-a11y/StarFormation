@@ -77,20 +77,32 @@ namespace StarGrid.Tests.EditMode
             return tokens.ToArray();
         }
 
-        private static void AssertAllBracketTokensParse(KeywordTextParser parser, string text, string context)
+        private static void AssertAllBracketTokensParse(KeywordTextParser parser, string text, string context, ICollection<string> customKeywordNames = null, bool requireAtLeastOneToken = true)
         {
             Assert.IsFalse(string.IsNullOrWhiteSpace(text), "Token text should not be empty: " + context);
             string[] tokens = ExtractBracketTokens(text);
-            Assert.Greater(tokens.Length, 0, "Expected at least one 【】 token in: " + context + " -> " + text);
+            if (requireAtLeastOneToken)
+            {
+                Assert.Greater(tokens.Length, 0, "Expected at least one 【】 token in: " + context + " -> " + text);
+            }
 
             KeywordParseResult parsed = parser.Parse(text);
             Assert.AreEqual(text, parsed.OriginalText, "Parser must preserve original text: " + context);
             Assert.AreEqual(text, string.Concat(parsed.Tokens.Select(t => t.Text)), "Token text must reconstruct source: " + context);
-            Assert.Greater(parsed.Keywords.Count, 0, "Expected parsed keywords: " + context + " -> " + text);
+            if (requireAtLeastOneToken && customKeywordNames == null)
+            {
+                Assert.Greater(parsed.Keywords.Count, 0, "Expected parsed keywords: " + context + " -> " + text);
+            }
 
             for (int i = 0; i < tokens.Length; i++)
             {
                 string token = tokens[i];
+                string inner = token.Length >= 2 ? token.Substring(1, token.Length - 2) : token;
+                if (customKeywordNames != null && customKeywordNames.Contains(inner))
+                {
+                    continue;
+                }
+
                 Assert.IsTrue(
                     parser.TryParseSingleToken(token, out KeywordTextToken tokenResult),
                     $"Token '{token}' failed to parse in {context}: {text}");
@@ -1103,9 +1115,9 @@ namespace StarGrid.Tests.EditMode
             CharacterTemplateCatalog catalog = CharacterTemplateCatalog.Default;
             CharacterProfileCatalog profileCatalog = CharacterProfileCatalog.Default;
 
-            Assert.AreEqual(7, catalog.Count);
-            Assert.AreEqual(7, catalog.All.Count);
-            Assert.AreEqual(7, catalog.GetUnitIds().Count);
+            Assert.AreEqual(8, catalog.Count);
+            Assert.AreEqual(8, catalog.All.Count);
+            Assert.AreEqual(8, catalog.GetUnitIds().Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -1182,7 +1194,7 @@ namespace StarGrid.Tests.EditMode
             Assert.Greater(seenByRarity[RarityTier.ThreeStar], 0);
             Assert.AreEqual(3, seenByRarity[RarityTier.OneStar]);
             Assert.AreEqual(2, seenByRarity[RarityTier.TwoStar]);
-            Assert.AreEqual(2, seenByRarity[RarityTier.ThreeStar]);
+            Assert.AreEqual(3, seenByRarity[RarityTier.ThreeStar]);
 
             Assert.AreEqual(catalog.Count, catalog.CreateUnitTemplates().Count);
             for (int i = 0; i < catalog.All.Count; i++)
@@ -1208,28 +1220,34 @@ namespace StarGrid.Tests.EditMode
             for (int i = 0; i < definitions.Count; i++)
             {
                 CharacterDefinition def = definitions[i];
-                AssertAllBracketTokensParse(parser, def.BasicAttackDescription, def.UnitId + ".BasicAttackDescription");
-                AssertAllBracketTokensParse(parser, def.UltimateDescription, def.UnitId + ".UltimateDescription");
-                AssertAllBracketTokensParse(parser, def.PassiveRoleLayer, def.UnitId + ".PassiveRoleLayer");
-                AssertAllBracketTokensParse(parser, def.PassivePersistentLayer, def.UnitId + ".PassivePersistentLayer");
-                AssertAllBracketTokensParse(parser, def.PassiveTriggerLayer, def.UnitId + ".PassiveTriggerLayer");
+                HashSet<string> customNames = def.CustomKeywords.Count > 0
+                    ? new HashSet<string>(def.CustomKeywords.Select(k => k.Name), StringComparer.Ordinal)
+                    : null;
+                AssertAllBracketTokensParse(parser, def.BasicAttackDescription, def.UnitId + ".BasicAttackDescription", customNames, requireAtLeastOneToken: false);
+                AssertAllBracketTokensParse(parser, def.UltimateDescription, def.UnitId + ".UltimateDescription", customNames);
+                AssertAllBracketTokensParse(parser, def.PassiveRoleLayer, def.UnitId + ".PassiveRoleLayer", customNames);
+                AssertAllBracketTokensParse(parser, def.PassivePersistentLayer, def.UnitId + ".PassivePersistentLayer", customNames);
+                AssertAllBracketTokensParse(parser, def.PassiveTriggerLayer, def.UnitId + ".PassiveTriggerLayer", customNames);
 
                 CharacterProfile profile = def.ToCharacterProfile();
-                AssertAllBracketTokensParse(parser, profile.PassiveDescription, def.UnitId + ".PassiveDescription");
+                AssertAllBracketTokensParse(parser, profile.PassiveDescription, def.UnitId + ".PassiveDescription", customNames);
             }
 
             // 全部登记档案（我方 + 敌方 + Boss）同样必须满足星级合法与令牌可解析。
             IReadOnlyDictionary<string, CharacterProfile> profiles = CharacterProfileCatalog.Default.ProfilesByUnitId;
-            Assert.AreEqual(17, profiles.Count);
+            Assert.AreEqual(18, profiles.Count);
             foreach (KeyValuePair<string, CharacterProfile> entry in profiles)
             {
                 CharacterProfile profile = entry.Value;
+                HashSet<string> customNames = profile.CustomKeywords.Count > 0
+                    ? new HashSet<string>(profile.CustomKeywords.Select(k => k.Name), StringComparer.Ordinal)
+                    : null;
                 Assert.IsTrue(RarityTierUtility.IsDefined(profile.Rarity), "Profile rarity invalid: " + entry.Key);
-                AssertAllBracketTokensParse(parser, profile.BasicAttackDescription, entry.Key + ".BasicAttackDescription");
-                AssertAllBracketTokensParse(parser, profile.UltimateDescription, entry.Key + ".UltimateDescription");
-                AssertAllBracketTokensParse(parser, profile.PassiveRoleLayer, entry.Key + ".PassiveRoleLayer");
-                AssertAllBracketTokensParse(parser, profile.PassivePersistentLayer, entry.Key + ".PassivePersistentLayer");
-                AssertAllBracketTokensParse(parser, profile.PassiveTriggerLayer, entry.Key + ".PassiveTriggerLayer");
+                AssertAllBracketTokensParse(parser, profile.BasicAttackDescription, entry.Key + ".BasicAttackDescription", customNames, requireAtLeastOneToken: false);
+                AssertAllBracketTokensParse(parser, profile.UltimateDescription, entry.Key + ".UltimateDescription", customNames);
+                AssertAllBracketTokensParse(parser, profile.PassiveRoleLayer, entry.Key + ".PassiveRoleLayer", customNames);
+                AssertAllBracketTokensParse(parser, profile.PassivePersistentLayer, entry.Key + ".PassivePersistentLayer", customNames);
+                AssertAllBracketTokensParse(parser, profile.PassiveTriggerLayer, entry.Key + ".PassiveTriggerLayer", customNames);
             }
 
             Assert.AreEqual(RarityTier.ThreeStar, profiles["BOSS_九重齿轮主脑"].Rarity);

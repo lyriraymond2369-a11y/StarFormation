@@ -11,7 +11,7 @@ namespace StarGrid.Tests.EditMode
 {
     /// <summary>
     /// T12 / T12.5 / T14.5 角色实例化与词条精确化 EditMode 单元测试：
-    /// 1) CharacterProfileCatalog：17 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；T15.7 起 17 份档案被动均为 1./2./3. 三层结构且每层带 【】 词条标记；
+    /// 1) CharacterProfileCatalog：18 组档案非空（普攻 + 大招 + 职业被动拆分）、DisplayName 唯一、无未实装词条字眼、未知 UnitId 按 RoleType/TeamSide 兜底；T15.7 起 18 份档案被动均为 1./2./3. 三层结构且每层带 【】 词条标记；
     /// 2) CharacterBase：profile == null 时确定性解析，显式传入 profile 优先；
     /// 3) KeywordCatalog：33 项词条（4 核心乘区 + 8 常驻 + 4 单次 + 6 属性与护盾 + 3 大招点数 + 4 回合概念 + 4 职业被动）Id/DisplayName 唯一、RelatedKeywordIds 无悬空引用；
     /// 4) KeywordTextParser：【效果名】 / 【效果名-数值】 令牌解析、动态数值说明渲染、首次出现去重、未知令牌原样保留、二级关联递归展开与环路/深度防护。
@@ -28,6 +28,7 @@ namespace StarGrid.Tests.EditMode
             "星灵_重盾",
             "星灵_援军1",
             "星灵_援军2",
+            "星灵_磐岩黄金",
             "S1_铁盾哨兵",
             "S1_齿轮步兵",
             "S1_星火射手",
@@ -299,19 +300,26 @@ namespace StarGrid.Tests.EditMode
             return false;
         }
 
+        private static HashSet<string> CustomKeywordNames(CharacterProfile profile)
+        {
+            return profile.CustomKeywords != null && profile.CustomKeywords.Count > 0
+                ? new HashSet<string>(profile.CustomKeywords.Select(k => k.Name), StringComparer.Ordinal)
+                : null;
+        }
+
         // ==================================================================
         // Part 1: CharacterProfileCatalog
         // ==================================================================
 
         [Test]
-        public void CharacterProfileCatalog_Default_Has17NonEmptyProfilesWithUniqueDisplayNames()
+        public void CharacterProfileCatalog_Default_Has18NonEmptyProfilesWithUniqueDisplayNames()
         {
             CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
             KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(17, catalog.ProfilesByUnitId.Count);
-            Assert.AreEqual(17, ExpectedProfileUnitIds.Length);
-            Assert.AreEqual(17, CharacterProfileCatalog.Default.ProfilesByUnitId.Count);
+            Assert.AreEqual(18, catalog.ProfilesByUnitId.Count);
+            Assert.AreEqual(18, ExpectedProfileUnitIds.Length);
+            Assert.AreEqual(18, CharacterProfileCatalog.Default.ProfilesByUnitId.Count);
             CollectionAssert.AreEquivalent(ExpectedProfileUnitIds, catalog.ProfilesByUnitId.Keys.ToArray());
 
             var seenDisplayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -350,21 +358,27 @@ namespace StarGrid.Tests.EditMode
                         $"角色 {unitId} 描述不应包含未实装字眼 [{forbidden}]：{combinedDesc}");
                 }
 
+                HashSet<string> customNames = CustomKeywordNames(profile);
                 foreach (string bracketName in ExtractBracketNames(combinedDesc))
                 {
+                    if (customNames != null && customNames.Contains(bracketName))
+                    {
+                        continue;
+                    }
+
                     Assert.IsTrue(
                         IsRegisteredToken(keywordCatalog, bracketName),
                         $"角色 {unitId} 引用了非保留词条 【{bracketName}】");
                 }
             }
 
-            Assert.AreEqual(17, seenDisplayNames.Count);
+            Assert.AreEqual(18, seenDisplayNames.Count);
             Assert.IsTrue(seenBasicNames.Count >= 10, "普攻名区分度过低，仅 " + seenBasicNames.Count + " 个不同名称。");
             Assert.IsTrue(seenUltimateNames.Count >= 10, "大招名区分度过低，仅 " + seenUltimateNames.Count + " 个不同名称。");
 
-            // 我方默认 Roster（初始 5 + 关间援军 2）与目录登记保持一致
-            Assert.AreEqual(7, catalog.PlayerRosterUnitIds.Count);
-            Assert.AreEqual(7, catalog.PlayerRosterUnitIds.Distinct(StringComparer.Ordinal).Count());
+            // 我方默认 Roster（初始 5 + 关间援军 2 + T24 预置试写角色 1）与目录登记保持一致
+            Assert.AreEqual(8, catalog.PlayerRosterUnitIds.Count);
+            Assert.AreEqual(8, catalog.PlayerRosterUnitIds.Distinct(StringComparer.Ordinal).Count());
             for (int i = 0; i < catalog.PlayerRosterUnitIds.Count; i++)
             {
                 string rosterId = catalog.PlayerRosterUnitIds[i];
@@ -392,8 +406,8 @@ namespace StarGrid.Tests.EditMode
             CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
             KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(17, catalog.ProfilesByUnitId.Count);
-            Assert.AreEqual(17, ExpectedProfileUnitIds.Length);
+            Assert.AreEqual(18, catalog.ProfilesByUnitId.Count);
+            Assert.AreEqual(18, ExpectedProfileUnitIds.Length);
 
             foreach (string unitId in ExpectedProfileUnitIds)
             {
@@ -425,6 +439,7 @@ namespace StarGrid.Tests.EditMode
                 StringAssert.Contains("【" + profile.PassiveName + "】", lines[0], "第 1 层应包含职业被动令牌：" + unitId);
 
                 // 每一层都必须含 【】 词条标记，且所有令牌均为已登记词条
+                HashSet<string> customNames = CustomKeywordNames(profile);
                 foreach (string line in lines)
                 {
                     int open = line.IndexOf('【');
@@ -433,6 +448,11 @@ namespace StarGrid.Tests.EditMode
 
                     foreach (string bracketName in ExtractBracketNames(line))
                     {
+                        if (customNames != null && customNames.Contains(bracketName))
+                        {
+                            continue;
+                        }
+
                         Assert.IsTrue(
                             IsRegisteredToken(keywordCatalog, bracketName),
                             $"角色 {unitId} 被动引用了非保留词条 【{bracketName}】");
