@@ -47,12 +47,18 @@ namespace StarGrid.Core.Character
         private readonly string _name;
         private readonly string _description;
         private readonly double _multiplier;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         public string Name => _name;
         public string Description => _description;
         public double Multiplier => _multiplier;
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
-        public BasicAttackDto(string name, string description, double multiplier = 1.0)
+        public BasicAttackDto(
+            string name,
+            string description,
+            double multiplier = 1.0,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             if (name == null)
             {
@@ -85,6 +91,7 @@ namespace StarGrid.Core.Character
             _name = name.Trim();
             _description = description.Trim();
             _multiplier = multiplier;
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
         }
     }
 
@@ -626,7 +633,8 @@ namespace StarGrid.Core.Character
                 customKeywords: customKeywords,
                 ultimateEffects: _ultimate.Effects,
                 passiveEffects: _passive.Effects,
-                effects: _effects);
+                effects: _effects,
+                basicAttackEffects: _basicAttack.Effects);
         }
 
         /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
@@ -673,7 +681,8 @@ namespace StarGrid.Core.Character
                 basicAttack: new BasicAttackDto(
                     definition.BasicAttackName,
                     definition.BasicAttackDescription,
-                    definition.BasicAttackMultiplier),
+                    definition.BasicAttackMultiplier,
+                    definition.BasicAttackEffects),
                 ultimate: new UltimateDto(
                     definition.UltimateName,
                     definition.UltimateDescription,

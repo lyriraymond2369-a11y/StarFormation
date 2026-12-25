@@ -775,6 +775,7 @@ namespace StarGrid.Core.Combat
             _currentTurnAssistCount = 0;
 
             // T23 点数储备：出手前消耗 1 层并将大招点数充满至上限
+            int pointsBeforeReserve = actor.CurrentUltimatePoints;
             if (actor.ConsumePointReserveOnTurnStart())
             {
                 EmitCombatEvent(new BattleCombatEvent(
@@ -797,6 +798,12 @@ namespace StarGrid.Core.Combat
                     shieldAmount: actor.CurrentShield,
                     shieldAbsorbed: 0,
                     shieldMax: actor.MaxShield));
+
+                if (actor.CurrentUltimatePoints > pointsBeforeReserve
+                    && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
+                {
+                    TryTriggerSpacetimeTrace(actor, turnSequenceInRound);
+                }
             }
 
             ExecuteAttackStrike(
@@ -899,7 +906,23 @@ namespace StarGrid.Core.Combat
                     {
                         AddUniqueTag(triggerTags, "大招");
                     }
+
+                    // T25.8 大招攻击判定前结构化效果（如【破击蓄力-20】）
+                    _passiveRuntime.OnUltimateStart(
+                        actor,
+                        intendedTarget,
+                        _currentRound,
+                        turnSequenceInRound,
+                        _firstMover,
+                        _playerUnits,
+                        _enemyUnits,
+                        EmitCombatEvent);
                 }
+            }
+
+            if (!isUltimate && _passiveRuntime.TryResolveStructuredBasicAttackMultiplier(actor, out double structuredBasicMultiplier))
+            {
+                skillMultiplier = structuredBasicMultiplier;
             }
 
             if (_buffHook != null)
@@ -956,6 +979,7 @@ namespace StarGrid.Core.Combat
             }
 
             bool targetHadBlockPower = intendedTarget.BlockPowerBonusRate > 0.0;
+            bool actorHadPierceCharge = actor.PierceChargeBonusRate > 0.0;
             DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
                 baseResolution,
                 actor,
@@ -974,6 +998,18 @@ namespace StarGrid.Core.Combat
                 else
                 {
                     AddUniqueTag(triggerTags, "格挡之力");
+                }
+            }
+
+            if (actorHadPierceCharge && finalResolution.IsPierced)
+            {
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string> { "破击蓄力" };
+                }
+                else
+                {
+                    AddUniqueTag(triggerTags, "破击蓄力");
                 }
             }
 
@@ -1018,6 +1054,9 @@ namespace StarGrid.Core.Combat
                 damageReceiver.ConsumeBlockPowerOnHit();
             }
 
+            // T25.8【破击蓄力】单次攻击判定完成后立即解除
+            actor.ConsumePierceChargeOnAttack();
+
             int totalShieldAbsorbed = finalResolution.ShieldAbsorbed + unitShieldAbsorbed;
             int modifierRemainingShield = Math.Max(0, finalResolution.ShieldAmount - finalResolution.ShieldAbsorbed);
             int targetRemainingShield = damageReceiver.CurrentShield + modifierRemainingShield;
@@ -1056,20 +1095,45 @@ namespace StarGrid.Core.Combat
             bool targetDefeated = !damageReceiver.IsAlive;
             CombatEventKind eventKind = actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack;
 
+            bool actorReachedFullPoints = false;
             if (!isUltimate && actor.IsAlive)
             {
                 int ultimatePointsGain = finalResolution.IsPierced ? 2 : 1;
-                actor.GainUltimatePoints(ultimatePointsGain);
+                int actorGained = actor.GainUltimatePoints(ultimatePointsGain);
+                if (actorGained > 0 && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
+                {
+                    actorReachedFullPoints = true;
+                }
             }
 
             // 受击获取点数（T16）：攻击结算命中后，实际承伤方存活时获得 +1 大招点数（受职业上限夹紧不溢出，阵亡不加点）。
+            bool receiverReachedFullPoints = false;
             if (damageReceiver.IsAlive)
             {
-                damageReceiver.GainUltimatePoints(1);
+                int receiverGained = damageReceiver.GainUltimatePoints(1);
+                if (receiverGained > 0 && damageReceiver.CurrentUltimatePoints == damageReceiver.MaxUltimatePoints)
+                {
+                    receiverReachedFullPoints = true;
+                }
             }
 
             // 结算本次出手命中的大招点数词条（kw_point_gain / kw_point_loss / kw_point_drain）。
+            int actorPointsBeforeEffects = actor.CurrentUltimatePoints;
+            int receiverPointsBeforeEffects = damageReceiver.CurrentUltimatePoints;
             EffectResolver.ApplyUltimatePointEffects(actor, damageReceiver, finalResolution);
+            if (actor.IsAlive
+                && actor.CurrentUltimatePoints > actorPointsBeforeEffects
+                && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
+            {
+                actorReachedFullPoints = true;
+            }
+
+            if (damageReceiver.IsAlive
+                && damageReceiver.CurrentUltimatePoints > receiverPointsBeforeEffects
+                && damageReceiver.CurrentUltimatePoints == damageReceiver.MaxUltimatePoints)
+            {
+                receiverReachedFullPoints = true;
+            }
 
             // T21 / T21.1 元素消耗与附着更新：触发反应时清除目标原附着并解除冻结；未触发反应时仅水/火/雷/草可直接附着
             if (reaction != ElementReactionType.None)
@@ -1211,6 +1275,26 @@ namespace StarGrid.Core.Combat
 
             ActionExecuted?.Invoke(record);
 
+            // T25.8【时空断裂】：大招命中判定为破击时，受击伤害结算完毕后追加 1 次本次实际伤害 100% 的后续伤害
+            if (isUltimate
+                && actualDamage > 0
+                && _passiveRuntime.ShouldApplySpacetimeRuptureOnUltimateHit(actor, finalResolution.IsPierced))
+            {
+                ExecuteSpacetimeRuptureFollowUp(actor, damageReceiver, actualDamage, turnSequenceInRound);
+            }
+
+            // T25.8【时空流转】：己方单位受击时，若其正后方（同横排下一列）有存活的【时空流转】持有者，对其施加【点数汲取-1】
+            ICharacterBase spacetimeFlowHolder = null;
+            bool spacetimeFlowHolderReachedFullPoints = false;
+            if (_outcome == BattleOutcome.Ongoing)
+            {
+                TryTriggerSpacetimeFlowOnHit(
+                    damageReceiver,
+                    turnSequenceInRound,
+                    out spacetimeFlowHolder,
+                    out spacetimeFlowHolderReachedFullPoints);
+            }
+
             // T25.7 若未传入自定义 ultimateHook，Core 内部默认执行 Schema v2 大招结构化 effects（如【鎏金敕令】）
             if (isUltimate && _ultimateHook == null)
             {
@@ -1228,6 +1312,22 @@ namespace StarGrid.Core.Combat
                         preferredTarget,
                         turnSequenceInRound,
                         fromReserve: false));
+            }
+
+            // T25.8【时空追溯】：获取大招点数时若当前点数 == 最大点数，立即获得【连携】（受 MaxAssistDepth = 8 保护）
+            if (actorReachedFullPoints)
+            {
+                TryTriggerSpacetimeTrace(actor, turnSequenceInRound);
+            }
+
+            if (receiverReachedFullPoints)
+            {
+                TryTriggerSpacetimeTrace(damageReceiver, turnSequenceInRound);
+            }
+
+            if (spacetimeFlowHolderReachedFullPoints)
+            {
+                TryTriggerSpacetimeTrace(spacetimeFlowHolder, turnSequenceInRound);
             }
         }
 
@@ -2243,6 +2343,12 @@ namespace StarGrid.Core.Combat
                 return structuredElement;
             }
 
+            if (!isUltimate
+                && _passiveRuntime.TryResolveStructuredBasicAttackElement(actor, out ElementType structuredBasicElement))
+            {
+                return structuredBasicElement;
+            }
+
             if (actor is CharacterBase characterBase && characterBase.Profile != null)
             {
                 string skillDesc = isUltimate
@@ -2260,6 +2366,204 @@ namespace StarGrid.Core.Combat
             }
 
             return ElementType.None;
+        }
+
+        private void ExecuteSpacetimeRuptureFollowUp(
+            ICharacterBase actor,
+            ICharacterBase originalTarget,
+            int followUpDamage,
+            int turnSequenceInRound)
+        {
+            if (originalTarget == null || followUpDamage <= 0)
+            {
+                return;
+            }
+
+            ICharacterBase ruptureTarget = IsUnitAlive(originalTarget)
+                ? originalTarget
+                : FindFirstAliveUnitBehindInSameRow(originalTarget);
+            if (!IsUnitAlive(ruptureTarget))
+            {
+                return;
+            }
+
+            ICharacterBase damageReceiver = ResolveFocusRedirectTarget(ruptureTarget);
+            bool focusRedirected = !ReferenceEquals(damageReceiver, ruptureTarget)
+                && !StringComparer.Ordinal.Equals(damageReceiver.InstanceId, ruptureTarget.InstanceId);
+
+            int shieldPeakBefore = damageReceiver.MaxShield;
+            int shieldAbsorbed = damageReceiver.AbsorbDamageWithShield(followUpDamage);
+            int hpDamage = Math.Max(0, followUpDamage - shieldAbsorbed);
+            int actualDamage = damageReceiver.TakeDamage(hpDamage);
+            bool defeated = !damageReceiver.IsAlive;
+
+            string[] tags = focusRedirected
+                ? new[] { CharacterPassiveRuntime.SpacetimeRuptureTag, "集中转移" }
+                : new[] { CharacterPassiveRuntime.SpacetimeRuptureTag };
+
+            int remainingShield = damageReceiver.CurrentShield;
+            int maxShield = remainingShield > 0
+                ? Math.Max(remainingShield, Math.Max(shieldPeakBefore, damageReceiver.MaxShield))
+                : 0;
+
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack,
+                attackerSide: actor.TeamSide,
+                attackerId: actor.InstanceId,
+                attackerSlot: actor.SlotIndex,
+                targetSide: damageReceiver.TeamSide,
+                targetId: damageReceiver.InstanceId,
+                targetSlot: damageReceiver.SlotIndex,
+                rawAmount: followUpDamage,
+                finalAmount: actualDamage,
+                remainingHp: damageReceiver.CurrentHp,
+                maxHp: damageReceiver.MaxHp,
+                triggerTags: tags,
+                detailText: CharacterPassiveRuntime.SpacetimeRuptureTag,
+                shieldAmount: remainingShield,
+                shieldAbsorbed: shieldAbsorbed,
+                shieldMax: maxShield,
+                attachedElement: ElementType.None,
+                reactionType: ElementReactionType.None,
+                isReactionSecondary: true));
+
+            if (defeated)
+            {
+                HandleUnitDefeated(
+                    defeatedUnit: damageReceiver,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    turnSequenceInRound: turnSequenceInRound,
+                    rawAmount: followUpDamage,
+                    finalAmount: actualDamage,
+                    triggerTags: tags,
+                    reactionType: ElementReactionType.None,
+                    detailText: CharacterPassiveRuntime.SpacetimeRuptureTag,
+                    isReactionSecondary: true);
+            }
+        }
+
+        private ICharacterBase FindFirstAliveUnitBehindInSameRow(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return null;
+            }
+
+            List<ICharacterBase> teamUnits = GetTeamUnits(unit.TeamSide);
+            int row = (unit.SlotIndex - 1) % _config.Rows;
+            int col = (unit.SlotIndex - 1) / _config.Rows;
+
+            for (int nextCol = col + 1; nextCol < _config.Cols; nextCol++)
+            {
+                ICharacterBase candidate = FindAliveUnitAt(teamUnits, row, nextCol);
+                if (candidate != null)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private void TryTriggerSpacetimeFlowOnHit(
+            ICharacterBase hitFrontUnit,
+            int turnSequenceInRound,
+            out ICharacterBase holder,
+            out bool holderReachedFullPoints)
+        {
+            holder = null;
+            holderReachedFullPoints = false;
+            if (hitFrontUnit == null)
+            {
+                return;
+            }
+
+            int row = (hitFrontUnit.SlotIndex - 1) % _config.Rows;
+            int col = (hitFrontUnit.SlotIndex - 1) / _config.Rows;
+            List<ICharacterBase> teamUnits = GetTeamUnits(hitFrontUnit.TeamSide);
+            ICharacterBase behindUnit = FindAliveUnitAt(teamUnits, row, col + 1);
+            if (!IsUnitAlive(behindUnit) || !_passiveRuntime.IsSpacetimeFlowActive(behindUnit))
+            {
+                return;
+            }
+
+            holder = behindUnit;
+            UltimatePointEffectResult drainResult = EffectResolver.ResolvePointDrain(behindUnit, hitFrontUnit, 1);
+
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: behindUnit.TeamSide,
+                attackerId: behindUnit.InstanceId,
+                attackerSlot: behindUnit.SlotIndex,
+                targetSide: hitFrontUnit.TeamSide,
+                targetId: hitFrontUnit.InstanceId,
+                targetSlot: hitFrontUnit.SlotIndex,
+                rawAmount: 1,
+                finalAmount: drainResult.SourcePointsGained,
+                remainingHp: behindUnit.CurrentHp,
+                maxHp: behindUnit.MaxHp,
+                triggerTags: new[] { CharacterPassiveRuntime.SpacetimeFlowTag, "点数汲取-1" },
+                detailText: $"{CharacterPassiveRuntime.SpacetimeFlowTag} 点数汲取-1",
+                shieldAmount: behindUnit.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: behindUnit.MaxShield));
+
+            if (drainResult.SourcePointsGained > 0
+                && behindUnit.MaxUltimatePoints > 0
+                && behindUnit.CurrentUltimatePoints == behindUnit.MaxUltimatePoints)
+            {
+                holderReachedFullPoints = true;
+            }
+        }
+
+        private void TryTriggerSpacetimeTrace(ICharacterBase unit, int turnSequenceInRound)
+        {
+            if (_outcome != BattleOutcome.Ongoing
+                || !IsUnitAlive(unit)
+                || !_passiveRuntime.IsSpacetimeTraceActive(unit)
+                || unit.MaxUltimatePoints <= 0
+                || unit.CurrentUltimatePoints != unit.MaxUltimatePoints
+                || _currentTurnAssistCount >= MaxAssistDepth)
+            {
+                return;
+            }
+
+            List<ICharacterBase> opponents = unit.TeamSide == TeamSide.Player ? _enemyUnits : _playerUnits;
+            if (!HasAliveUnit(opponents))
+            {
+                return;
+            }
+
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: unit.TeamSide,
+                attackerId: unit.InstanceId,
+                attackerSlot: unit.SlotIndex,
+                targetSide: unit.TeamSide,
+                targetId: unit.InstanceId,
+                targetSlot: unit.SlotIndex,
+                rawAmount: unit.CurrentUltimatePoints,
+                finalAmount: unit.CurrentUltimatePoints,
+                remainingHp: unit.CurrentHp,
+                maxHp: unit.MaxHp,
+                triggerTags: new[] { CharacterPassiveRuntime.SpacetimeTraceTag, "连携" },
+                detailText: $"{CharacterPassiveRuntime.SpacetimeTraceTag} 连携",
+                shieldAmount: unit.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: unit.MaxShield));
+
+            ExecuteAssistAttack(unit, preferredTarget: null, turnSequenceInRound, fromReserve: false);
         }
 
         private void HandleUnitDefeated(

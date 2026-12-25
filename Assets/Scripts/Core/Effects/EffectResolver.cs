@@ -433,7 +433,10 @@ namespace StarGrid.Core.Effects
                     baseEffectiveBlockRate + modifierResult.BlockRateBonusPercent - modifierResult.BlockRateReductionPercent));
             double effectivePierceRate = Math.Max(
                 0.0,
-                attacker.PierceRate + modifierResult.PierceRateBonusPercent - modifierResult.PierceRateReductionPercent);
+                attacker.PierceRate
+                    + attacker.PierceChargeBonusRate
+                    + modifierResult.PierceRateBonusPercent
+                    - modifierResult.PierceRateReductionPercent);
             double netBlock = effectiveBlockRate - effectivePierceRate;
             bool isBlocked = false;
             bool isPierced = false;

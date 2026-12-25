@@ -37,6 +37,7 @@ namespace StarGrid.Core.Character
         private readonly double? _pierceRate;
         private readonly int? _maxUltimatePoints;
         private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _basicAttackEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _ultimateEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _passiveEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
@@ -86,6 +87,9 @@ namespace StarGrid.Core.Character
         /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
         public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
 
+        /// <summary>普攻结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> BasicAttackEffects => _basicAttackEffects;
+
         /// <summary>大招结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
         public IReadOnlyList<CharacterEffectEntryDto> UltimateEffects => _ultimateEffects;
 
@@ -124,7 +128,8 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CharacterCustomKeyword> customKeywords = null,
             IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
-            IReadOnlyList<CharacterEffectEntryDto> effects = null)
+            IReadOnlyList<CharacterEffectEntryDto> effects = null,
+            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null)
         {
             if (unitId == null)
             {
@@ -265,6 +270,7 @@ namespace StarGrid.Core.Character
             _pierceRate = pierceRate;
             _maxUltimatePoints = maxUltimatePoints;
             _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
+            _basicAttackEffects = CharacterEffectEntryDto.NormalizeList(basicAttackEffects, nameof(basicAttackEffects));
             _ultimateEffects = CharacterEffectEntryDto.NormalizeList(ultimateEffects, nameof(ultimateEffects));
             _passiveEffects = CharacterEffectEntryDto.NormalizeList(passiveEffects, nameof(passiveEffects));
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
@@ -548,7 +554,8 @@ namespace StarGrid.Core.Character
                 _customKeywords,
                 _ultimateEffects,
                 _passiveEffects,
-                _effects);
+                _effects,
+                _basicAttackEffects);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -583,7 +590,8 @@ namespace StarGrid.Core.Character
                 _customKeywords,
                 _ultimateEffects,
                 _passiveEffects,
-                _effects);
+                _effects,
+                _basicAttackEffects);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -618,7 +626,8 @@ namespace StarGrid.Core.Character
                 _customKeywords,
                 _ultimateEffects,
                 _passiveEffects,
-                _effects);
+                _effects,
+                _basicAttackEffects);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -662,7 +671,8 @@ namespace StarGrid.Core.Character
                 customKeywords: _customKeywords,
                 ultimateEffects: _ultimateEffects,
                 passiveEffects: _passiveEffects,
-                effects: _effects);
+                effects: _effects,
+                basicAttackEffects: _basicAttackEffects);
         }
 
         private static void ValidateMultiplier(double multiplier, string paramName)

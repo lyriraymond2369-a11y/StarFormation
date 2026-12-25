@@ -43,6 +43,10 @@ namespace StarGrid.Core.Character
             writer.WriteProperty("name", dto.BasicAttack.Name);
             writer.WriteProperty("description", dto.BasicAttack.Description);
             writer.WriteProperty("multiplier", dto.BasicAttack.Multiplier);
+            if (dto.BasicAttack.Effects.Count > 0)
+            {
+                WriteEffectsProperty(writer, "effects", dto.BasicAttack.Effects);
+            }
             writer.EndObject();
 
             writer.WritePropertyName("ultimate");
@@ -362,10 +366,15 @@ namespace StarGrid.Core.Character
             string name = RequireString(obj, "name", JoinPath(prefix, "name"), sourceName);
             string description = RequireString(obj, "description", JoinPath(prefix, "description"), sourceName);
             double multiplier = OptionalDouble(obj, "multiplier", 1.0, JoinPath(prefix, "multiplier"), sourceName);
+            IReadOnlyList<CharacterEffectEntryDto> effects = ParseOptionalEffects(
+                obj,
+                "effects",
+                JoinPath(prefix, "effects"),
+                sourceName);
 
             try
             {
-                return new BasicAttackDto(name, description, multiplier);
+                return new BasicAttackDto(name, description, multiplier, effects);
             }
             catch (ArgumentException ex)
             {

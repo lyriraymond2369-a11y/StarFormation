@@ -47,6 +47,9 @@ namespace StarGrid.Core
         /// <summary>破击率（小数形式，默认 0）。</summary>
         double PierceRate => 0.0;
 
+        /// <summary>【破击蓄力】提供的临时破击率加成（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        double PierceChargeBonusRate => 0.0;
+
         /// <summary>暴击伤害加成（小数形式，直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         double CritDamageBonus => 0.0;
 
@@ -153,6 +156,22 @@ namespace StarGrid.Core
         /// 若原本存在临时加成则返回 true，否则返回 false。
         /// </summary>
         bool ConsumeBlockPowerOnHit() => false;
+
+        /// <summary>
+        /// 施加常驻【破击提升-X】（仅存活单位生效，按 percent / 100.0 提升 PierceRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyPierceRateBoostPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加单次【破击蓄力-X】临时破击率加成（bonusRate 为小数形式，如 0.20 代表 +20% 破击率；仅存活单位生效）。
+        /// </summary>
+        void ApplyPierceCharge(double bonusRate) { }
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【破击蓄力】，将 PierceChargeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        bool ConsumePierceChargeOnAttack() => false;
 
         /// <summary>施加或刷新超导【受伤提升-50】持续状态（默认 4 个己方小回合）。</summary>
         void ApplySuperconductVulnerability(int durationTurns = ElementReactionResolver.SuperconductDurationTurns) { }

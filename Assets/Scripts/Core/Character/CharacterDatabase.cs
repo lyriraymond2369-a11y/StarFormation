@@ -430,7 +430,8 @@ namespace StarGrid.Core.Character
                     basicAttack: new BasicAttackDto(
                         profile.BasicAttackName,
                         profile.BasicAttackDescription,
-                        profile.BasicAttackMultiplier),
+                        profile.BasicAttackMultiplier,
+                        profile.BasicAttackEffects),
                     ultimate: new UltimateDto(
                         profile.UltimateName,
                         profile.UltimateDescription,

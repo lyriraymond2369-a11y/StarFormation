@@ -29,7 +29,24 @@ namespace StarGrid.Core.Combat
         /// <summary>【金盾鎏辉】触发时施加的【灵盾-X】百分比。</summary>
         public const int GoldenShieldGlowSpiritShieldPercent = 20;
 
+        /// <summary>【寂灭·时空】标准角色 UnitId。</summary>
+        public const string JiMieShiKongUnitId = "寂灭_时空";
+
+        /// <summary>【寂灭·时空】标准展示名称。</summary>
+        public const string JiMieShiKongDisplayName = "寂灭·时空";
+
+        /// <summary>【寂灭·时空】专有词条：时空断裂。</summary>
+        public const string SpacetimeRuptureTag = "时空断裂";
+
+        /// <summary>【寂灭·时空】专有词条：时空流转。</summary>
+        public const string SpacetimeFlowTag = "时空流转";
+
+        /// <summary>【寂灭·时空】专有词条：时空追溯。</summary>
+        public const string SpacetimeTraceTag = "时空追溯";
+
         private readonly HashSet<string> _goldenShieldGlowUnitIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _spacetimeFlowUnitIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _spacetimeTraceUnitIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
 
         /// <summary>当前战斗中是否有任意单位激活了【金盾鎏辉】。</summary>
@@ -56,14 +73,16 @@ namespace StarGrid.Core.Combat
             Action<BattleCombatEvent> emitEvent)
         {
             _goldenShieldGlowUnitIds.Clear();
+            _spacetimeFlowUnitIds.Clear();
+            _spacetimeTraceUnitIds.Clear();
             ScanTeamForBattleStartPassives(playerUnits);
             ScanTeamForBattleStartPassives(enemyUnits);
 
             IReadOnlyList<ICharacterBase> firstTeam = firstMover == TeamSide.Player ? playerUnits : enemyUnits;
             IReadOnlyList<ICharacterBase> secondTeam = firstMover == TeamSide.Player ? enemyUnits : playerUnits;
 
-            ApplyBattleStartPersistentHpBoostsForTeam(firstTeam, firstMover, emitEvent);
-            ApplyBattleStartPersistentHpBoostsForTeam(secondTeam, firstMover, emitEvent);
+            ApplyBattleStartPersistentPassivesForTeam(firstTeam, firstMover, emitEvent);
+            ApplyBattleStartPersistentPassivesForTeam(secondTeam, firstMover, emitEvent);
         }
 
         /// <summary>
@@ -85,6 +104,30 @@ namespace StarGrid.Core.Combat
             }
 
             return _goldenShieldGlowUnitIds.Contains(unitInstanceId);
+        }
+
+        /// <summary>查询指定单位在本场战斗中是否已激活【时空流转】。</summary>
+        public bool IsSpacetimeFlowActive(ICharacterBase unit)
+        {
+            return unit != null && IsSpacetimeFlowActive(unit.InstanceId);
+        }
+
+        /// <summary>按 InstanceId 查询指定单位在本场战斗中是否已激活【时空流转】。</summary>
+        public bool IsSpacetimeFlowActive(string unitInstanceId)
+        {
+            return !string.IsNullOrWhiteSpace(unitInstanceId) && _spacetimeFlowUnitIds.Contains(unitInstanceId);
+        }
+
+        /// <summary>查询指定单位在本场战斗中是否已激活【时空追溯】。</summary>
+        public bool IsSpacetimeTraceActive(ICharacterBase unit)
+        {
+            return unit != null && IsSpacetimeTraceActive(unit.InstanceId);
+        }
+
+        /// <summary>按 InstanceId 查询指定单位在本场战斗中是否已激活【时空追溯】。</summary>
+        public bool IsSpacetimeTraceActive(string unitInstanceId)
+        {
+            return !string.IsNullOrWhiteSpace(unitInstanceId) && _spacetimeTraceUnitIds.Contains(unitInstanceId);
         }
 
         /// <summary>
@@ -144,6 +187,108 @@ namespace StarGrid.Core.Combat
             }
 
             return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 从指定文案中提取所有有效【破击提升-X】（X &gt; 0）的累计百分比。
+        /// </summary>
+        public static int ExtractPierceRateBoostPercent(string text, KeywordTextParser parser = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return 0;
+            }
+
+            KeywordTextParser activeParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            KeywordParseResult parsed = activeParser.Parse(text, maxExpandDepth: 0);
+            long totalPercent = 0;
+
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.PierceRateUp)
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    totalPercent += token.NumericValue.Value;
+                }
+            }
+
+            if (totalPercent <= 0)
+            {
+                return 0;
+            }
+
+            return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 通用【破击提升-X】结算辅助方法：
+        /// 对存活目标调用 <see cref="ICharacterBase.ApplyPierceRateBoostPercent"/> 常驻提升破击率，
+        /// 并发出 BuffTriggered 事件。
+        /// </summary>
+        public static double ApplyPierceRateBoost(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double appliedDelta = target.ApplyPierceRateBoostPercent(percent);
+            if (appliedDelta <= 0.0)
+            {
+                return 0.0;
+            }
+
+            int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+            string pierceTag = $"破击提升-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { pierceTag }
+                : new[] { sourcePassiveTag, pierceTag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? pierceTag
+                    : $"{sourcePassiveTag} {pierceTag}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: percent,
+                finalAmount: appliedPercent,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return appliedDelta;
         }
 
         /// <summary>
@@ -347,6 +492,54 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
+        /// 从角色 Schema v2 结构化普攻效果中解析命中附着元素（trigger == OnBasicAttackHit 且 effect == ApplyElementAttachment）。
+        /// 仅当角色显式配置了 basicAttack.effects 时生效，不影响默认普攻无附着的其他角色。
+        /// </summary>
+        public bool TryResolveStructuredBasicAttackElement(ICharacterBase actor, out ElementType element)
+        {
+            element = ElementType.None;
+            if (actor == null)
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return false;
+            }
+
+            bool actorHasShield = actor.CurrentShield > 0;
+            if (TryFindStructuredHitElement(profile.BasicAttackEffects, "OnBasicAttackHit", actor, actorHasShield, out element))
+            {
+                return true;
+            }
+
+            return TryFindStructuredHitElement(profile.Effects, "OnBasicAttackHit", actor, actorHasShield, out element);
+        }
+
+        /// <summary>
+        /// 当角色配置了 Schema v2 结构化普攻效果时，返回其普攻伤害倍率；未配置时返回 false 以保持基线兼容。
+        /// </summary>
+        public bool TryResolveStructuredBasicAttackMultiplier(ICharacterBase actor, out double multiplier)
+        {
+            multiplier = 1.0;
+            if (actor == null)
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null || profile.BasicAttackEffects.Count == 0)
+            {
+                return false;
+            }
+
+            multiplier = profile.BasicAttackMultiplier;
+            return true;
+        }
+
+        /// <summary>
         /// 从角色 Schema v2 结构化大招效果中解析命中附着元素（trigger == OnUltimateHit 且 effect == ApplyElementAttachment）。
         /// 无需解析中文技能描述；未配置时返回 false。
         /// </summary>
@@ -365,12 +558,106 @@ namespace StarGrid.Core.Combat
             }
 
             bool actorHasShield = actor.CurrentShield > 0;
-            if (TryFindStructuredHitElement(profile.UltimateEffects, actor, actorHasShield, out element))
+            if (TryFindStructuredHitElement(profile.UltimateEffects, "OnUltimateHit", actor, actorHasShield, out element))
             {
                 return true;
             }
 
-            return TryFindStructuredHitElement(profile.Effects, actor, actorHasShield, out element);
+            return TryFindStructuredHitElement(profile.Effects, "OnUltimateHit", actor, actorHasShield, out element);
+        }
+
+        /// <summary>
+        /// 角色大招攻击判定前入口：执行 Schema v2 结构化 <c>trigger == OnUltimateStart</c> 效果（如【破击蓄力-20】）。
+        /// </summary>
+        public void OnUltimateStart(
+            ICharacterBase actor,
+            ICharacterBase target,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            if (!IsUnitAlive(actor))
+            {
+                return;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return;
+            }
+
+            bool hasUltimateEffects = profile.UltimateEffects != null && profile.UltimateEffects.Count > 0;
+            bool hasRootEffects = profile.Effects != null && profile.Effects.Count > 0;
+            if (!hasUltimateEffects && !hasRootEffects)
+            {
+                return;
+            }
+
+            bool actorHasShield = actor.CurrentShield > 0;
+            IReadOnlyList<ICharacterBase> allyTeamUnits = actor.TeamSide == TeamSide.Player
+                ? playerUnits
+                : enemyUnits;
+
+            if (hasUltimateEffects)
+            {
+                ExecuteStructuredTriggeredEffects(
+                    profile.UltimateEffects,
+                    "OnUltimateStart",
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHasShield,
+                    isPierced: false,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack: null);
+            }
+
+            if (hasRootEffects)
+            {
+                ExecuteStructuredTriggeredEffects(
+                    profile.Effects,
+                    "OnUltimateStart",
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHasShield,
+                    isPierced: false,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack: null);
+            }
+        }
+
+        /// <summary>
+        /// 查询角色大招命中后（按当前是否破击）是否应施加【时空断裂】。
+        /// </summary>
+        public bool ShouldApplySpacetimeRuptureOnUltimateHit(ICharacterBase actor, bool isPierced)
+        {
+            if (actor == null)
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return false;
+            }
+
+            bool actorHasShield = actor.CurrentShield > 0;
+            return HasStructuredUltimateHitKeyword(profile.UltimateEffects, actor, actorHasShield, isPierced, SpacetimeRuptureTag)
+                || HasStructuredUltimateHitKeyword(profile.Effects, actor, actorHasShield, isPierced, SpacetimeRuptureTag);
         }
 
         /// <summary>
@@ -494,6 +781,7 @@ namespace StarGrid.Core.Combat
 
         private static bool TryFindStructuredHitElement(
             IReadOnlyList<CharacterEffectEntryDto> effects,
+            string expectedTrigger,
             ICharacterBase actor,
             bool actorHasShield,
             out ElementType element)
@@ -512,7 +800,7 @@ namespace StarGrid.Core.Combat
                     continue;
                 }
 
-                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, "OnUltimateHit"))
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, expectedTrigger))
                 {
                     continue;
                 }
@@ -539,12 +827,90 @@ namespace StarGrid.Core.Combat
             return false;
         }
 
+        private static bool HasStructuredUltimateHitKeyword(
+            IReadOnlyList<CharacterEffectEntryDto> effects,
+            ICharacterBase actor,
+            bool actorHasShield,
+            bool isPierced,
+            string keywordName)
+        {
+            if (effects == null || effects.Count == 0 || string.IsNullOrWhiteSpace(keywordName))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < effects.Count; i++)
+            {
+                CharacterEffectEntryDto entry = effects[i];
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, "OnUltimateHit"))
+                {
+                    continue;
+                }
+
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Effect, "GrantKeywords"))
+                {
+                    continue;
+                }
+
+                if (!EvaluateEffectCondition(entry.Condition, actor, actorHasShield, isPierced))
+                {
+                    continue;
+                }
+
+                for (int k = 0; k < entry.Keywords.Count; k++)
+                {
+                    if (StringComparer.Ordinal.Equals(entry.Keywords[k], keywordName))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private static void ExecuteStructuredUltimateResolvedEffects(
             IReadOnlyList<CharacterEffectEntryDto> effects,
             string sourceSkillTag,
             ICharacterBase actor,
             ICharacterBase primaryTarget,
             bool actorHadShield,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> allyTeamUnits,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+        {
+            ExecuteStructuredTriggeredEffects(
+                effects,
+                "OnUltimateResolved",
+                sourceSkillTag,
+                actor,
+                primaryTarget,
+                actorHadShield,
+                isPierced: false,
+                roundIndex,
+                turnIndex,
+                firstMover,
+                allyTeamUnits,
+                emitEvent,
+                triggerAssistAttack);
+        }
+
+        private static void ExecuteStructuredTriggeredEffects(
+            IReadOnlyList<CharacterEffectEntryDto> effects,
+            string expectedTrigger,
+            string sourceSkillTag,
+            ICharacterBase actor,
+            ICharacterBase primaryTarget,
+            bool actorHadShield,
+            bool isPierced,
             int roundIndex,
             int turnIndex,
             TeamSide firstMover,
@@ -560,12 +926,12 @@ namespace StarGrid.Core.Combat
                     continue;
                 }
 
-                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, "OnUltimateResolved"))
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, expectedTrigger))
                 {
                     continue;
                 }
 
-                if (!EvaluateEffectCondition(entry.Condition, actor, actorHadShield))
+                if (!EvaluateEffectCondition(entry.Condition, actor, actorHadShield, isPierced))
                 {
                     continue;
                 }
@@ -603,7 +969,11 @@ namespace StarGrid.Core.Combat
             }
         }
 
-        private static bool EvaluateEffectCondition(string condition, ICharacterBase actor, bool actorHadShield)
+        private static bool EvaluateEffectCondition(
+            string condition,
+            ICharacterBase actor,
+            bool actorHadShield,
+            bool isPierced = false)
         {
             if (string.IsNullOrWhiteSpace(condition))
             {
@@ -624,6 +994,12 @@ namespace StarGrid.Core.Combat
             if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfInFrontColumn"))
             {
                 return actor != null && actor.Col == 0;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "IsPierce")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "IsPierced"))
+            {
+                return isPierced;
             }
 
             return false;
@@ -652,7 +1028,8 @@ namespace StarGrid.Core.Combat
                 return targets;
             }
 
-            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "PrimaryTarget"))
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "PrimaryTarget")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "Target"))
             {
                 if (IsUnitAlive(primaryTarget))
                 {
@@ -839,6 +1216,46 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
+            if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "ApplyPierceCharge"))
+            {
+                double percentValue = entry.Value ?? 0.0;
+                if (percentValue > 0.0)
+                {
+                    int displayPercent = (int)Math.Round(percentValue, MidpointRounding.AwayFromZero);
+                    effectTarget.ApplyPierceCharge(percentValue / 100.0);
+                    string pierceTag = $"破击蓄力-{displayPercent}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { pierceTag }
+                        : new[] { sourceSkillTag, pierceTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? pierceTag
+                        : $"{sourceSkillTag} {pierceTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: displayPercent,
+                        finalAmount: displayPercent,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
             if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "GrantKeywords"))
             {
                 if (entry.Keywords == null || entry.Keywords.Count == 0)
@@ -999,7 +1416,7 @@ namespace StarGrid.Core.Combat
             }
         }
 
-        private void ApplyBattleStartPersistentHpBoostsForTeam(
+        private void ApplyBattleStartPersistentPassivesForTeam(
             IReadOnlyList<ICharacterBase> teamUnits,
             TeamSide firstMover,
             Action<BattleCombatEvent> emitEvent)
@@ -1008,20 +1425,31 @@ namespace StarGrid.Core.Combat
             for (int i = 0; i < aliveSorted.Count; i++)
             {
                 ICharacterBase unit = aliveSorted[i];
-                int boostPercent = ResolvePersistentHpBoostPercent(unit);
-                if (boostPercent <= 0)
+                int hpBoostPercent = ResolvePersistentHpBoostPercent(unit);
+                if (hpBoostPercent > 0)
                 {
-                    continue;
+                    ApplyHpBoost(
+                        source: unit,
+                        target: unit,
+                        percent: hpBoostPercent,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent);
                 }
 
-                ApplyHpBoost(
-                    source: unit,
-                    target: unit,
-                    percent: boostPercent,
-                    roundIndex: 0,
-                    turnIndex: 0,
-                    firstMover: firstMover,
-                    emitEvent: emitEvent);
+                int pierceBoostPercent = ResolvePersistentPierceBoostPercent(unit);
+                if (pierceBoostPercent > 0)
+                {
+                    ApplyPierceRateBoost(
+                        source: unit,
+                        target: unit,
+                        percent: pierceBoostPercent,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent);
+                }
             }
         }
 
@@ -1034,6 +1462,41 @@ namespace StarGrid.Core.Combat
             }
 
             return ExtractHpBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private int ResolvePersistentPierceBoostPercent(ICharacterBase unit)
+        {
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.PassivePersistentLayer))
+            {
+                return 0;
+            }
+
+            return ExtractPierceRateBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private static bool HasTriggerPassiveToken(ICharacterBase unit, string keywordName)
+        {
+            if (unit == null || string.IsNullOrWhiteSpace(keywordName))
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null)
+            {
+                return false;
+            }
+
+            string bracketed = $"【{keywordName}】";
+            if (!string.IsNullOrEmpty(profile.PassiveTriggerLayer)
+                && profile.PassiveTriggerLayer.IndexOf(bracketed, StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+
+            return !string.IsNullOrEmpty(profile.PassiveDescription)
+                && profile.PassiveDescription.IndexOf(bracketed, StringComparison.Ordinal) >= 0;
         }
 
         private static CharacterProfile ResolveProfileForPassiveScan(ICharacterBase unit)
@@ -1074,6 +1537,19 @@ namespace StarGrid.Core.Combat
                 if (IsPanYanHuangJin(unit) && unit.Col == 0 && !string.IsNullOrWhiteSpace(unit.InstanceId))
                 {
                     _goldenShieldGlowUnitIds.Add(unit.InstanceId);
+                }
+
+                if (!string.IsNullOrWhiteSpace(unit.InstanceId))
+                {
+                    if (HasTriggerPassiveToken(unit, SpacetimeFlowTag))
+                    {
+                        _spacetimeFlowUnitIds.Add(unit.InstanceId);
+                    }
+
+                    if (HasTriggerPassiveToken(unit, SpacetimeTraceTag))
+                    {
+                        _spacetimeTraceUnitIds.Add(unit.InstanceId);
+                    }
                 }
             }
         }

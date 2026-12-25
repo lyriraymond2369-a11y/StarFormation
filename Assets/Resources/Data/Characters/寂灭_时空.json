@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "unitId": "寂灭_时空",
+  "displayName": "寂灭·时空",
+  "title": "时空裁决",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "DPS",
+  "rarity": "ThreeStar",
+  "element": "Electro",
+  "maxHp": 122,
+  "attack": 36,
+  "defense": 7,
+  "speed": 15,
+  "basicAttack": {
+    "name": "时空逆流倒转",
+    "description": "逆转时空攻击目标，造成 200% 攻击力伤害并附加【元素附着-雷】。",
+    "multiplier": 2.0,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Electro",
+        "keywords": []
+      }
+    ]
+  },
+  "ultimate": {
+    "name": "虚空幻影镜破",
+    "description": "攻击判定前自身获得【破击蓄力-20】，造成 400% 攻击力伤害并附加【元素附着-雷】；若本次攻击判定为破击，对目标施加【时空断裂】。",
+    "multiplier": 4.0,
+    "effects": [
+      {
+        "trigger": "OnUltimateStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplyPierceCharge",
+        "value": 20,
+        "element": "None",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Electro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": "IsPierce",
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "时空断裂"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "时空掌控",
+    "roleLayer": "【主攻被动】【元素摆脱-2】",
+    "persistentLayer": "【破击提升-40】",
+    "triggerLayer": "获得【时空流转】【时空追溯】"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": 8,
+  "customKeywords": [
+    {
+      "name": "时空断裂",
+      "description": "受击伤害结算完毕后，追加 1 次本次实际伤害 100% 的后续伤害；若原目标已阵亡，沿九宫格列主序同横排向后顺延寻找存活目标，后方无存活目标则不触发。"
+    },
+    {
+      "name": "时空流转",
+      "description": "当己方单位受击时，若其正后方（同横排下一列）有存活的【时空流转】持有者，对受击的前方单位施加【点数汲取-1】（前方无角色则不触发）。"
+    },
+    {
+      "name": "时空追溯",
+      "description": "获取大招点数时，若当前点数等于最大点数，立即获得【连携】。"
+    }
+  ]
+}

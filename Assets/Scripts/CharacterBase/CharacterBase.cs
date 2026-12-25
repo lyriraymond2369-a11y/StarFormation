@@ -39,7 +39,7 @@ namespace StarGrid.Core
         private readonly double _critRate;
         private readonly double _critResist;
         private readonly double _blockRate;
-        private readonly double _pierceRate;
+        private double _pierceRate;
         private readonly double _critDamageBonus;
         private readonly int _maxUltimatePoints;
         private int _currentUltimatePoints;
@@ -58,6 +58,7 @@ namespace StarGrid.Core
         private bool _isSpiritShackled;
         private int _shackleResistStacks;
         private double _blockPowerBonusRate;
+        private double _pierceChargeBonusRate;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -108,6 +109,9 @@ namespace StarGrid.Core
 
         /// <summary>破击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double PierceRate => _pierceRate;
+
+        /// <summary>【破击蓄力】提供的临时破击率加成（小数形式，初始 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        public double PierceChargeBonusRate => _pierceChargeBonusRate;
 
         /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         public double CritDamageBonus => _critDamageBonus;
@@ -329,6 +333,7 @@ namespace StarGrid.Core
             _isSpiritShackled = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _pierceChargeBonusRate = 0.0;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -533,6 +538,61 @@ namespace StarGrid.Core
             }
 
             _blockPowerBonusRate = 0.0;
+            return true;
+        }
+
+        /// <summary>
+        /// 施加常驻【破击提升-X】：仅存活单位生效，按 percent / 100.0 提升 PierceRate 并钳制在 [0.0, 1.0]，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyPierceRateBoostPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _pierceRate;
+            double next = Math.Min(1.0, Math.Max(0.0, _pierceRate + (percent / 100.0)));
+            _pierceRate = next;
+            return Math.Max(0.0, _pierceRate - previous);
+        }
+
+        /// <summary>
+        /// 施加单次【破击蓄力-X】临时破击率加成（bonusRate 为小数形式，如 0.20 代表 +20% 破击率）：
+        /// 仅存活单位生效，bonusRate &lt;= 0 时安全忽略，单次攻击判定完成后由管线自动解除。
+        /// </summary>
+        public void ApplyPierceCharge(double bonusRate)
+        {
+            if (double.IsNaN(bonusRate) || double.IsInfinity(bonusRate))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bonusRate),
+                    bonusRate,
+                    "PierceCharge bonusRate must be a finite number.");
+            }
+
+            if (!IsAlive || bonusRate <= 0.0)
+            {
+                return;
+            }
+
+            _pierceChargeBonusRate = Math.Min(1.0, _pierceChargeBonusRate + bonusRate);
+        }
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【破击蓄力】，将 PierceChargeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        public bool ConsumePierceChargeOnAttack()
+        {
+            if (_pierceChargeBonusRate <= 0.0)
+            {
+                _pierceChargeBonusRate = 0.0;
+                return false;
+            }
+
+            _pierceChargeBonusRate = 0.0;
             return true;
         }
 
@@ -1310,7 +1370,7 @@ namespace StarGrid.Core
             return true;
         }
 
-        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗、格挡之力）。</summary>
+        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗、格挡之力、破击蓄力）。</summary>
         public void ClearAllTacticalStatuses()
         {
             _assistReserveStacks = 0;
@@ -1319,6 +1379,7 @@ namespace StarGrid.Core
             _isSpiritShackled = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _pierceChargeBonusRate = 0.0;
         }
 
         /// <summary>

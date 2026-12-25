@@ -27,6 +27,7 @@ namespace StarGrid.Core.Character
         private readonly double _basicAttackMultiplier;
         private readonly double _ultimateMultiplier;
         private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _basicAttackEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _ultimateEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _passiveEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
@@ -85,6 +86,9 @@ namespace StarGrid.Core.Character
         /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
         public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
 
+        /// <summary>普攻结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> BasicAttackEffects => _basicAttackEffects;
+
         /// <summary>大招结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
         public IReadOnlyList<CharacterEffectEntryDto> UltimateEffects => _ultimateEffects;
 
@@ -135,7 +139,8 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CharacterCustomKeyword> customKeywords = null,
             IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
-            IReadOnlyList<CharacterEffectEntryDto> effects = null)
+            IReadOnlyList<CharacterEffectEntryDto> effects = null,
+            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null)
         {
             if (displayName == null)
             {
@@ -217,6 +222,7 @@ namespace StarGrid.Core.Character
             _basicAttackMultiplier = basicAttackMultiplier;
             _ultimateMultiplier = ultimateMultiplier;
             _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
+            _basicAttackEffects = CharacterEffectEntryDto.NormalizeList(basicAttackEffects, nameof(basicAttackEffects));
             _ultimateEffects = CharacterEffectEntryDto.NormalizeList(ultimateEffects, nameof(ultimateEffects));
             _passiveEffects = CharacterEffectEntryDto.NormalizeList(passiveEffects, nameof(passiveEffects));
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));

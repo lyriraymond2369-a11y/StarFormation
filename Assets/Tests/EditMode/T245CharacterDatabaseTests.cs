@@ -16,7 +16,7 @@ namespace StarGrid.Tests.EditMode
 {
     /// <summary>
     /// T24.5b EditMode 验收测试：
-    /// 1) 18 份 Resources/Data/Characters/*.json 往返解析一致性，并与内置默认角色数据库逐字段对齐；
+    /// 1) Resources/Data/Characters/*.json 往返解析一致性，并与内置兜底默认角色数据库逐字段对齐（允许 T25.8 起以 JSON 形式新增的仅存档角色）；
     /// 2) 非法 JSON / 重复键 / 越界概率或倍率 / 重名专有词条的错误定位；
     /// 3) passive / 可选战斗属性为 null 或省略时按职业默认回退；
     /// 4) UnityJsonCharacterDatabaseProvider 从 Resources 加载全库并经 CharacterKeywordAuditor 审计零错误；
@@ -233,7 +233,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // Part 1: 18 份 JSON 往返解析一致性
+        // Part 1: 全部 JSON 往返解析一致性
         // ==================================================================
 
         [Test]
@@ -243,13 +243,14 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(Directory.Exists(directory), "Missing characters directory: " + directory);
 
             string[] files = Directory.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly);
-            Assert.AreEqual(18, files.Length, "Expected exactly 18 character JSON files under Resources/Data/Characters.");
+            Assert.Greater(files.Length, 0, "Expected character JSON files under Resources/Data/Characters.");
 
             CharacterDatabase diskDatabase = CharacterDatabaseJsonLoader.LoadFromDirectory(directory);
             CharacterDatabase builtInDatabase = CharacterDatabase.CreateBuiltInDefault();
 
             Assert.AreEqual(files.Length, diskDatabase.Count);
-            Assert.AreEqual(builtInDatabase.Count, diskDatabase.Count);
+            Assert.GreaterOrEqual(diskDatabase.Count, builtInDatabase.Count,
+                "Resources 磁盘角色应至少覆盖内置兜底默认角色。");
 
             IReadOnlyList<CharacterProfileDto> diskDtos = diskDatabase.AllDtos;
             for (int i = 0; i < diskDtos.Count; i++)
@@ -261,8 +262,18 @@ namespace StarGrid.Tests.EditMode
                     $"JSON file name must match unitId '{dto.UnitId}'.");
 
                 CharacterProfileDto builtInDto = builtInDatabase.GetDtoById(dto.UnitId);
-                Assert.IsNotNull(builtInDto, "Disk character is missing from built-in default database: " + dto.UnitId);
-                AssertDtoEqual(builtInDto, dto);
+                if (builtInDto != null)
+                {
+                    AssertDtoEqual(builtInDto, dto);
+                }
+                else
+                {
+                    // T25.8：Resources 允许新增仅以 JSON 形式登记的我方角色（如 寂灭_时空），
+                    // 内置兜底快照仍保留 18 名历史角色；新增角色通过下方往返与词条审计校验。
+                    Assert.IsTrue(
+                        dto.IsPlayerRoster,
+                        "Disk-only character must belong to player roster: " + dto.UnitId);
+                }
 
                 // ToJson -> ParseProfileDto -> ToJson 往返一致性
                 string exportedJson = CharacterDatabaseJsonLoader.ToJson(dto, indented: true);
@@ -508,7 +519,15 @@ namespace StarGrid.Tests.EditMode
 
             string[] files = Directory.GetFiles(CharactersDirectory, "*.json", SearchOption.TopDirectoryOnly);
             Assert.AreEqual(files.Length, db.Count);
-            Assert.AreEqual(CharacterDatabase.CreateBuiltInDefault().Count, db.Count);
+            CharacterDatabase builtInDatabase = CharacterDatabase.CreateBuiltInDefault();
+            Assert.GreaterOrEqual(db.Count, builtInDatabase.Count,
+                "Resources 磁盘角色应至少覆盖内置兜底默认角色。");
+            foreach (CharacterDefinition builtInDefinition in builtInDatabase.GetAll())
+            {
+                Assert.IsTrue(
+                    db.Contains(builtInDefinition.UnitId),
+                    "Resources 磁盘缺少内置兜底角色：" + builtInDefinition.UnitId);
+            }
 
             CharacterKeywordAuditor auditor = CharacterKeywordAuditor.Default;
             foreach (CharacterDefinition definition in db.GetAll())
@@ -664,10 +683,14 @@ namespace StarGrid.Tests.EditMode
                     "TryInstallFromResources failed: " + installError);
                 Assert.IsTrue(CharacterDatabase.HasInjectedDefault);
                 Assert.AreSame(installed, CharacterDatabase.Default);
-                Assert.AreEqual(builtInProfileCount, CharacterDatabase.Default.Count);
-                Assert.AreEqual(builtInTemplateCount, CharacterDatabase.Default.GetTemplates().Count);
-                Assert.AreEqual(builtInProfileCount, CharacterProfileCatalog.Default.ProfilesByUnitId.Count);
-                Assert.AreEqual(builtInTemplateCount, CharacterTemplateCatalog.Default.Count);
+                int diskProfileCount = Directory.GetFiles(CharactersDirectory, "*.json", SearchOption.TopDirectoryOnly).Length;
+                int diskTemplateCount = installed.GetTemplates().Count;
+                Assert.GreaterOrEqual(diskProfileCount, builtInProfileCount);
+                Assert.GreaterOrEqual(diskTemplateCount, builtInTemplateCount);
+                Assert.AreEqual(diskProfileCount, CharacterDatabase.Default.Count);
+                Assert.AreEqual(diskTemplateCount, CharacterDatabase.Default.GetTemplates().Count);
+                Assert.AreEqual(diskProfileCount, CharacterProfileCatalog.Default.ProfilesByUnitId.Count);
+                Assert.AreEqual(diskTemplateCount, CharacterTemplateCatalog.Default.Count);
             }
             finally
             {
