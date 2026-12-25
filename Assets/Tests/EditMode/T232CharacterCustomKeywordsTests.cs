@@ -115,7 +115,7 @@ namespace StarGrid.Tests.EditMode
                     new CharacterCustomKeyword("星辉余烬", "重名的第二条描述。")
                 }));
 
-            // 与全局 KeywordCatalog（51 项）重名：默认拒绝以免双层解释冲突
+            // 与全局 KeywordCatalog（53 项）重名：默认拒绝以免双层解释冲突
             Assert.Throws<ArgumentException>(() =>
                 CharacterCustomKeyword.NormalizeAndValidateList(new[]
                 {

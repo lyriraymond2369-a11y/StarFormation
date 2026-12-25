@@ -423,9 +423,14 @@ namespace StarGrid.Core.Effects
             double critChance = Math.Max(0.0, effectiveCritRate - defender.CritResist);
             bool isCrit = RollProbability(critChance, randomSource);
 
-            double effectiveBlockRate = Math.Max(
-                0.0,
-                defender.BlockRate + modifierResult.BlockRateBonusPercent - modifierResult.BlockRateReductionPercent);
+            double baseEffectiveBlockRate = Math.Min(
+                1.0,
+                Math.Max(0.0, defender.BlockRate + defender.BlockPowerBonusRate));
+            double effectiveBlockRate = Math.Min(
+                1.0,
+                Math.Max(
+                    0.0,
+                    baseEffectiveBlockRate + modifierResult.BlockRateBonusPercent - modifierResult.BlockRateReductionPercent));
             double effectivePierceRate = Math.Max(
                 0.0,
                 attacker.PierceRate + modifierResult.PierceRateBonusPercent - modifierResult.PierceRateReductionPercent);

@@ -363,7 +363,9 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.FocusRedirect,
             KeywordEffectIds.PointReserve,
             KeywordEffectIds.SpiritShackle,
-            KeywordEffectIds.ShackleResist
+            KeywordEffectIds.ShackleResist,
+            KeywordEffectIds.HpBoost,
+            KeywordEffectIds.BlockPower
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>

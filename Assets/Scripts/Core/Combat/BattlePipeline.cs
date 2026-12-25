@@ -946,6 +946,7 @@ namespace StarGrid.Core.Combat
                     reaction);
             }
 
+            bool targetHadBlockPower = intendedTarget.BlockPowerBonusRate > 0.0;
             DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
                 baseResolution,
                 actor,
@@ -954,6 +955,18 @@ namespace StarGrid.Core.Combat
                 skillMultiplier);
 
             rawDamage = finalResolution.FinalDamage;
+
+            if (targetHadBlockPower && finalResolution.IsBlocked)
+            {
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string> { "格挡之力" };
+                }
+                else
+                {
+                    AddUniqueTag(triggerTags, "格挡之力");
+                }
+            }
 
             if (finalResolution.AppliedTags.Count > 0)
             {
@@ -988,6 +1001,13 @@ namespace StarGrid.Core.Combat
             int unitShieldAbsorbed = damageReceiver.AbsorbDamageWithShield(rawDamage);
             int hpDamage = Math.Max(0, rawDamage - unitShieldAbsorbed);
             int actualDamage = damageReceiver.TakeDamage(hpDamage);
+
+            // T23.3【格挡之力】单次受击结算完成后立即解除（无论本次是否格挡成功或伤害是否为 0）
+            intendedTarget.ConsumeBlockPowerOnHit();
+            if (isFocusRedirected)
+            {
+                damageReceiver.ConsumeBlockPowerOnHit();
+            }
 
             int totalShieldAbsorbed = finalResolution.ShieldAbsorbed + unitShieldAbsorbed;
             int modifierRemainingShield = Math.Max(0, finalResolution.ShieldAmount - finalResolution.ShieldAbsorbed);

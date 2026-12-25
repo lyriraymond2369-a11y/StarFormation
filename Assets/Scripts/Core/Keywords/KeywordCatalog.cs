@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 = 51 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 = 53 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -538,7 +538,24 @@ namespace StarGrid.Core.Keywords
                     category: KeywordCategory.Defense,
                     shortDescription: "造成或受到的伤害在乘区结算后固定降低对应点数，最低钳制为 0（如 【固伤降低-15】 代表固定降低 15 点伤害）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "伤害固定降低 {0} 点（最低降至 0）")
+                    valueDescriptionTemplate: "伤害固定降低 {0} 点（最低降至 0）"),
+
+                // ---- T23.3 新增词条（2 项：生命提升 / 格挡之力） ----
+                new KeywordDefinition(
+                    id: "kw_hp_boost",
+                    displayName: "生命提升",
+                    category: KeywordCategory.Support,
+                    shortDescription: "当前生命与生命值上限同时提升对应百分比（如 【生命提升-20】 代表当前生命与生命值上限同时提升 20%）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "当前生命与生命值上限同时提升 {0}%"),
+
+                new KeywordDefinition(
+                    id: "kw_block_power",
+                    displayName: "格挡之力",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "临时提高自身格挡率对应百分比，受击后立即解除（如 【格挡之力-30】 代表格挡率提升 30%，受击后解除）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "格挡率提升 {0}%，受击后解除")
             };
 
             return new KeywordCatalog(definitions);

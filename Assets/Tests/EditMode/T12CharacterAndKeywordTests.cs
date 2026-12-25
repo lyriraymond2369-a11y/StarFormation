@@ -92,7 +92,9 @@ namespace StarGrid.Tests.EditMode
             "kw_spirit_shackle",
             "kw_shackle_resist",
             "kw_flat_dmg_up",
-            "kw_flat_dmg_down"
+            "kw_flat_dmg_down",
+            "kw_hp_boost",
+            "kw_block_power"
         };
 
         private static readonly string[] ExpectedKeywordDisplayNames =
@@ -147,7 +149,9 @@ namespace StarGrid.Tests.EditMode
             "灵力枷锁",
             "枷锁抵抗",
             "固伤提升",
-            "固伤降低"
+            "固伤降低",
+            "生命提升",
+            "格挡之力"
         };
 
         private static readonly string[] ForbiddenLegacyTerms =
@@ -742,9 +746,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(51, catalog.Count);
-            Assert.AreEqual(51, catalog.All.Count);
-            Assert.AreEqual(51, KeywordCatalog.Default.Count);
+            Assert.AreEqual(53, catalog.Count);
+            Assert.AreEqual(53, catalog.All.Count);
+            Assert.AreEqual(53, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -829,7 +833,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(51, catalog.Count);
+            Assert.AreEqual(53, catalog.Count);
 
             var expected = new[]
             {
@@ -864,7 +868,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(51, catalog.Count);
+            Assert.AreEqual(53, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

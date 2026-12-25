@@ -146,6 +146,12 @@ namespace StarGrid.Core.Effects
 
         /// <summary>固伤降低：乘区结算后伤害固定降低 X 点（最低钳制为 0），支持叠层累加。</summary>
         public const string FlatDamageDown = "kw_flat_dmg_down";
+
+        /// <summary>生命提升：当前生命与生命值上限同时提升 X%。</summary>
+        public const string HpBoost = "kw_hp_boost";
+
+        /// <summary>格挡之力：临时提高自身格挡率 X%，受击后立即解除。</summary>
+        public const string BlockPower = "kw_block_power";
     }
 
     /// <summary>

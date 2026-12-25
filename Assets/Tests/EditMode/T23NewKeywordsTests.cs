@@ -13,7 +13,7 @@ namespace StarGrid.Tests.EditMode
     /// <summary>
     /// T23 新增 10 项核心战斗词条（连携 / 连携储备 / 连击 / 群攻 / 集中 / 点数储备 / 灵力枷锁 / 枷锁抵抗 / 固伤提升 / 固伤降低）
     /// EditMode 验收测试：
-    /// 1) KeywordCatalog 总数 51 与 10 项词条元数据、EffectDefinition 26 项与固伤加减通道；
+    /// 1) KeywordCatalog 总数 53 与 10 项词条元数据、EffectDefinition 26 项与固伤加减通道；
     /// 2) KeywordTextParser 解析 【集中-全体/横向/纵向】 与整数参数令牌，并拒绝非法参数；
     /// 3) CharacterBase 状态模型（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗、阵亡清理、上限与校验）；
     /// 4) 【固伤提升】/【固伤降低】在乘区之后精确加减并最低钳制为 0；
@@ -42,11 +42,11 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void KeywordCatalog_RegistersTenT23Keywords_Total51AndEffectDefinitions26()
+        public void KeywordCatalog_RegistersTenT23Keywords_Total53AndEffectDefinitions26()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(51, catalog.Count);
-            Assert.AreEqual(51, KeywordCatalog.Default.Count);
+            Assert.AreEqual(53, catalog.Count);
+            Assert.AreEqual(53, KeywordCatalog.Default.Count);
 
             foreach ((string id, string displayName, KeywordCategory category, bool stackable) in ExpectedT23Keywords)
             {

@@ -51,3 +51,5 @@
 - **T23.1** 角色效果比对器 `CharacterKeywordAuditor`（纯 C# 零引擎依赖：【...】令牌三态分类、未知/非法参数令牌别名与编辑距离推荐、裸关键词掩码扫描、禁用符号 `U+25B6` 检测与 `FormatSummary()` 中文报告、`AuditCatalog` 批量审计）：**已完成**（`T231CharacterKeywordAuditorTests` 36 项，**825/825 全绿**，3/3 变异捕获；`FormatSummary()` 对禁用三角符号统一降级为 ASCII `>`）
 - **T23.2** 角色专有词条契约 + 双层解释窗 + 审计器联动：`CharacterCustomKeyword` 只读值对象（Trim/非法字符/重名/与全局词条重名校验）、`CharacterDefinition/Profile` 全链路透传 `CustomKeywords`（含 `WithStats/WithRarity/WithElement`）、审计器新增 `RegisteredCustom` 并递归审计专有词条描述、主解释窗右侧自动专有词条卡（按序去重，普通词条维持二级浮窗，无专有词条自动隐藏）、角色创建模板 v2.2：**已完成**（`T232CharacterCustomKeywordsTests` 16 项，**841/841 全绿**，4/4 变异捕获）
 - **下一步 → 人工 Play 复测 T23.2 后按下一阶段新构想推进**
+- **T23.3** 新增【生命提升-X】与【格挡之力-X】（`KeywordCatalog` 总数 `51 -> 53`、审计器纳入 `RegisteredImplemented`、`ApplyHpBoostPercent` 同步提升 MaxHp/CurrentHp 且阵亡不复活、`ApplyBlockPower`/`ConsumeBlockPowerOnHit` 与有效格挡率 `[0,1]` 钳制、`BattlePipeline` 受击结算后立即解除）：**已完成**（`T233HpBoostAndBlockPowerTests` 15 项，**856/856 全绿**，2/2 变异捕获）
+- **下一步 → 人工 Play 复测 T23.3 后按下一阶段新构想推进**

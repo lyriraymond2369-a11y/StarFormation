@@ -57,6 +57,7 @@ namespace StarGrid.Core
         private bool _hasPointReserve;
         private bool _isSpiritShackled;
         private int _shackleResistStacks;
+        private double _blockPowerBonusRate;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -98,6 +99,12 @@ namespace StarGrid.Core
 
         /// <summary>格挡率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double BlockRate => _blockRate;
+
+        /// <summary>【格挡之力】提供的临时格挡率加成（小数形式，初始 0，受击后立即解除，阵亡时清空）。</summary>
+        public double BlockPowerBonusRate => _blockPowerBonusRate;
+
+        /// <summary>当前有效格挡率（基础格挡率 + 格挡之力临时加成，钳制在 [0.0, 1.0]）。</summary>
+        public double EffectiveBlockRate => Math.Min(1.0, Math.Max(0.0, _blockRate + _blockPowerBonusRate));
 
         /// <summary>破击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double PierceRate => _pierceRate;
@@ -321,6 +328,7 @@ namespace StarGrid.Core
             _hasPointReserve = false;
             _isSpiritShackled = false;
             _shackleResistStacks = 0;
+            _blockPowerBonusRate = 0.0;
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -446,6 +454,86 @@ namespace StarGrid.Core
 
             int amount = ElementReactionResolver.ScaleReactionAmount(_maxHp, maxHpRatio);
             return Heal(amount);
+        }
+
+        /// <summary>
+        /// 施加【生命提升-X】：仅存活单位生效；
+        /// 按 delta = Round(MaxHp * percent / 100.0, AwayFromZero) 同步提升 MaxHp 与 CurrentHp，
+        /// 保证结果不超出新 MaxHp 且不复活阵亡单位；percent &lt;= 0 时安全返回 0。
+        /// </summary>
+        public int ApplyHpBoostPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0;
+            }
+
+            int delta = (int)Math.Round(_maxHp * (percent / 100.0), MidpointRounding.AwayFromZero);
+            if (delta <= 0)
+            {
+                return 0;
+            }
+
+            int previousMaxHp = _maxHp;
+            int previousHp = _currentHp;
+
+            long nextMaxHp = (long)_maxHp + delta;
+            _maxHp = nextMaxHp >= int.MaxValue ? int.MaxValue : (int)nextMaxHp;
+
+            int appliedDelta = _maxHp - previousMaxHp;
+            if (appliedDelta <= 0)
+            {
+                return 0;
+            }
+
+            long nextHp = (long)_currentHp + appliedDelta;
+            _currentHp = nextHp >= _maxHp ? _maxHp : (int)nextHp;
+            ClampHpValue();
+
+            if (_currentHp != previousHp)
+            {
+                HpChanged?.Invoke(this, previousHp, _currentHp);
+            }
+
+            return appliedDelta;
+        }
+
+        /// <summary>
+        /// 施加【格挡之力-X】临时格挡率加成（bonusRate 为小数形式，如 0.30 代表 +30% 格挡率）：
+        /// 仅存活单位生效，bonusRate &lt;= 0 时安全忽略，有效格挡率读取时钳制在 [0.0, 1.0]。
+        /// </summary>
+        public void ApplyBlockPower(double bonusRate)
+        {
+            if (double.IsNaN(bonusRate) || double.IsInfinity(bonusRate))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bonusRate),
+                    bonusRate,
+                    "BlockPower bonusRate must be a finite number.");
+            }
+
+            if (!IsAlive || bonusRate <= 0.0)
+            {
+                return;
+            }
+
+            _blockPowerBonusRate = Math.Min(1.0, _blockPowerBonusRate + bonusRate);
+        }
+
+        /// <summary>
+        /// 单次受击结算完成后解除【格挡之力】，将 BlockPowerBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        public bool ConsumeBlockPowerOnHit()
+        {
+            if (_blockPowerBonusRate <= 0.0)
+            {
+                _blockPowerBonusRate = 0.0;
+                return false;
+            }
+
+            _blockPowerBonusRate = 0.0;
+            return true;
         }
 
         /// <summary>
@@ -1222,7 +1310,7 @@ namespace StarGrid.Core
             return true;
         }
 
-        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗）。</summary>
+        /// <summary>清空全部 T23 战斗战术状态（连携储备、集中、点数储备、灵力枷锁、枷锁抵抗、格挡之力）。</summary>
         public void ClearAllTacticalStatuses()
         {
             _assistReserveStacks = 0;
@@ -1230,6 +1318,7 @@ namespace StarGrid.Core
             _hasPointReserve = false;
             _isSpiritShackled = false;
             _shackleResistStacks = 0;
+            _blockPowerBonusRate = 0.0;
         }
 
         /// <summary>
