@@ -5,6 +5,7 @@ using System.Reflection;
 using NUnit.Framework;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Character;
 using StarGrid.Core.Config;
 using StarGrid.Core.Draft;
 
@@ -556,12 +557,13 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T066_Roster_ExposesAllInitialUnits_AsReadOnlySnapshot()
         {
-            List<UnitTemplate> pool = CreateUnitPool(8);
+            int baseline = CharacterTemplateCatalog.Default.Count;
+            List<UnitTemplate> pool = CreateUnitPool(baseline);
             SpriteDraftService service = CreateDraftService(pool, seed: 11);
 
             IReadOnlyList<UnitTemplate> roster = service.Roster;
-            Assert.AreEqual(8, roster.Count);
-            for (int i = 0; i < 8; i++)
+            Assert.AreEqual(baseline, roster.Count);
+            for (int i = 0; i < baseline; i++)
             {
                 Assert.AreSame(pool[i], roster[i], "Roster 应按入池顺序暴露原模板快照。");
                 Assert.AreEqual("unit-" + (i + 1), roster[i].UnitId);
@@ -578,23 +580,24 @@ namespace StarGrid.Tests.EditMode
 
             // 外部修改构造入参列表不影响 Roster。
             pool.Clear();
-            Assert.AreEqual(8, service.Roster.Count);
+            Assert.AreEqual(baseline, service.Roster.Count);
         }
 
         [Test]
         public void T066_TryAddToPool_AppendsNewUnit_AndRosterGrowsWithoutChangingOriginalEntries()
         {
-            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 12);
+            int baseline = CharacterTemplateCatalog.Default.Count;
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(baseline), seed: 12);
             IReadOnlyList<UnitTemplate> before = service.Roster;
-            Assert.AreEqual(8, before.Count);
+            Assert.AreEqual(baseline, before.Count);
 
             UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.DPS, 150, 45, 8, 16);
             Assert.IsTrue(service.TryAddToPool(newUnit));
 
-            Assert.AreEqual(9, service.Roster.Count, "追加成功后 Roster 应变为 9 只。");
-            Assert.AreEqual(8, before.Count, "追加前导出的旧只读快照不得随池增长变化。");
+            Assert.AreEqual(baseline + 1, service.Roster.Count, "追加成功后 Roster 应变为 baseline + 1 只。");
+            Assert.AreEqual(baseline, before.Count, "追加前导出的旧只读快照不得随池增长变化。");
 
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < baseline; i++)
             {
                 UnitTemplate original = before[i];
                 UnitTemplate current = service.Roster[i];
@@ -606,7 +609,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(original.Speed, current.Speed);
             }
 
-            UnitTemplate appended = service.Roster[8];
+            UnitTemplate appended = service.Roster[baseline];
             Assert.AreEqual("unit-9", appended.UnitId);
             Assert.AreEqual(RoleType.DPS, appended.RoleType);
             Assert.AreEqual(150, appended.MaxHp);
@@ -619,18 +622,22 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T066_TryAddToPool_NullTemplate_ThrowsArgumentNullException()
         {
-            SpriteDraftService service = CreateDraftService();
+            int baseline = CharacterTemplateCatalog.Default.Count;
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(baseline), seed: 10);
+            Assert.AreEqual(baseline, service.Roster.Count);
 
             ArgumentNullException ex = Assert.Throws<ArgumentNullException>(
                 () => service.TryAddToPool(null));
             Assert.AreEqual("template", ex.ParamName);
-            Assert.AreEqual(8, service.Roster.Count);
+            Assert.AreEqual(baseline, service.Roster.Count);
         }
 
         [Test]
         public void T066_TryAddToPool_DuplicateUnitId_ReturnsFalse_AndDoesNotOverwriteOriginalSnapshot()
         {
-            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 13);
+            int baseline = CharacterTemplateCatalog.Default.Count;
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(baseline), seed: 13);
+            Assert.AreEqual(baseline, service.Roster.Count);
             UnitTemplate originalUnit3 = service.Roster[2];
             Assert.AreEqual("unit-3", originalUnit3.UnitId);
             int originalMaxHp = originalUnit3.MaxHp;
@@ -641,7 +648,7 @@ namespace StarGrid.Tests.EditMode
 
             UnitTemplate duplicate = CreateTemplate("unit-3", RoleType.Tank, 999, 999, 999, 999);
             Assert.IsFalse(service.TryAddToPool(duplicate), "重复 UnitId 应被拒绝。");
-            Assert.AreEqual(8, service.Roster.Count, "重复追加不得改变角色池数量。");
+            Assert.AreEqual(baseline, service.Roster.Count, "重复追加不得改变角色池数量。");
 
             UnitTemplate afterUnit3 = service.Roster[2];
             Assert.AreSame(originalUnit3, afterUnit3, "重复追加不得替换原快照对象。");
@@ -663,21 +670,22 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(service.TryAddToPool(newUnit));
             UnitTemplate conflictingNew = CreateTemplate("unit-9", RoleType.Tank, 1, 1, 1, 1);
             Assert.IsFalse(service.TryAddToPool(conflictingNew));
-            Assert.AreEqual(9, service.Roster.Count);
-            Assert.AreSame(newUnit, service.Roster[8]);
-            Assert.AreEqual(150, service.Roster[8].MaxHp);
+            Assert.AreEqual(baseline + 1, service.Roster.Count);
+            Assert.AreSame(newUnit, service.Roster[baseline]);
+            Assert.AreEqual(150, service.Roster[baseline].MaxHp);
         }
 
         [Test]
         public void T066_AddedRosterUnit_CanBeRolledAndPickedImmediately()
         {
-            SpriteDraftService service = CreateDraftService(CreateUnitPool(8), seed: 14);
+            int baseline = CharacterTemplateCatalog.Default.Count;
+            SpriteDraftService service = CreateDraftService(CreateUnitPool(baseline), seed: 14);
             UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.Speedster, 90, 30, 5, 22);
             Assert.IsTrue(service.TryAddToPool(newUnit));
 
             // 新追加角色应可立即进入随机候选范围。
-            IReadOnlyList<UnitTemplate> candidates = service.RollUniqueCandidates(9);
-            Assert.AreEqual(9, candidates.Count);
+            IReadOnlyList<UnitTemplate> candidates = service.RollUniqueCandidates(baseline + 1);
+            Assert.AreEqual(baseline + 1, candidates.Count);
             Assert.AreEqual(1, candidates.Count(t => t.UnitId == "unit-9" && ReferenceEquals(t, newUnit)));
 
             // 新追加角色应可立即被 TryPick 选入上阵，且不能重复选中。

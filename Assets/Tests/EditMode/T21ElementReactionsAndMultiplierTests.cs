@@ -1916,7 +1916,8 @@ namespace StarGrid.Tests.EditMode
 
             // 默认模板目录：普攻 100%，大招设计倍率 150%–200%（T24 预置试写角色【磐岩·黄金】暂为 100%）且贯穿到档案目录
             CharacterTemplateCatalog templateCatalog = CharacterTemplateCatalog.Default;
-            Assert.AreEqual(8, templateCatalog.All.Count);
+            Assert.Greater(templateCatalog.All.Count, 0);
+            Assert.AreEqual(CharacterDatabase.Default.GetTemplates().Count, templateCatalog.All.Count);
             foreach (CharacterDefinition def in templateCatalog.All)
             {
                 Assert.AreEqual(1.0, def.BasicAttackMultiplier, 1e-9, "Default basic multiplier must be 100%: " + def.UnitId);

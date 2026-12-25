@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S1_铁盾哨兵",
+  "displayName": "铁盾哨兵·甲",
+  "title": "前哨重卫",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "OneStar",
+  "element": "None",
+  "maxHp": 145,
+  "attack": 20,
+  "defense": 12,
+  "speed": 8,
+  "basicAttack": {
+    "name": "哨盾撞击",
+    "description": "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "哨塔盾墙",
+    "description": "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【防御提升-6】;",
+    "triggerLayer": "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

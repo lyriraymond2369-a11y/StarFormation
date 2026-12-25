@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S1_齿轮步兵",
+  "displayName": "齿轮步兵·贰",
+  "title": "巡逻构装",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "OneStar",
+  "element": "None",
+  "maxHp": 120,
+  "attack": 22,
+  "defense": 10,
+  "speed": 10,
+  "basicAttack": {
+    "name": "齿轮突刺",
+    "description": "按标准战阵向前推进，攻击同排目标并借【伤害提升-15】持续施压。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "发条强袭",
+    "description": "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【伤害提升-15】;",
+    "triggerLayer": "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

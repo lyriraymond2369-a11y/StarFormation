@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S2_脉冲斥候",
+  "displayName": "脉冲斥候·闪",
+  "title": "后排高速",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Speedster",
+  "rarity": "TwoStar",
+  "element": "None",
+  "maxHp": 100,
+  "attack": 25,
+  "defense": 7,
+  "speed": 20,
+  "basicAttack": {
+    "name": "脉冲点袭",
+    "description": "潜伏后排（8号位）大幅拉高敌方总速度，借【攻击提升-8】优先出手压低我方血量。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "脉冲干扰",
+    "description": "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【攻击提升-8】;",
+    "triggerLayer": "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

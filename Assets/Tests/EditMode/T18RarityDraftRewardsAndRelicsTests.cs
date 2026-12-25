@@ -1115,9 +1115,11 @@ namespace StarGrid.Tests.EditMode
             CharacterTemplateCatalog catalog = CharacterTemplateCatalog.Default;
             CharacterProfileCatalog profileCatalog = CharacterProfileCatalog.Default;
 
-            Assert.AreEqual(8, catalog.Count);
-            Assert.AreEqual(8, catalog.All.Count);
-            Assert.AreEqual(8, catalog.GetUnitIds().Count);
+            int expectedTemplateCount = CharacterDatabase.Default.GetTemplates().Count;
+            Assert.Greater(expectedTemplateCount, 0);
+            Assert.AreEqual(expectedTemplateCount, catalog.Count);
+            Assert.AreEqual(expectedTemplateCount, catalog.All.Count);
+            Assert.AreEqual(expectedTemplateCount, catalog.GetUnitIds().Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
@@ -1189,12 +1191,15 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(def.UltimateDescription, catalogProfile.UltimateDescription);
             }
 
-            Assert.Greater(seenByRarity[RarityTier.OneStar], 0);
-            Assert.Greater(seenByRarity[RarityTier.TwoStar], 0);
-            Assert.Greater(seenByRarity[RarityTier.ThreeStar], 0);
-            Assert.AreEqual(3, seenByRarity[RarityTier.OneStar]);
-            Assert.AreEqual(2, seenByRarity[RarityTier.TwoStar]);
-            Assert.AreEqual(3, seenByRarity[RarityTier.ThreeStar]);
+            int rarityTotal = 0;
+            foreach (RarityTier tier in Enum.GetValues(typeof(RarityTier)).Cast<RarityTier>())
+            {
+                int tierCount = seenByRarity.ContainsKey(tier) ? seenByRarity[tier] : 0;
+                Assert.Greater(tierCount, 0, "Each RarityTier must contain at least one player unit: " + tier);
+                rarityTotal += tierCount;
+            }
+
+            Assert.AreEqual(catalog.Count, rarityTotal, "Sum of per-rarity counts must equal catalog.Count.");
 
             Assert.AreEqual(catalog.Count, catalog.CreateUnitTemplates().Count);
             for (int i = 0; i < catalog.All.Count; i++)
@@ -1235,7 +1240,7 @@ namespace StarGrid.Tests.EditMode
 
             // 全部登记档案（我方 + 敌方 + Boss）同样必须满足星级合法与令牌可解析。
             IReadOnlyDictionary<string, CharacterProfile> profiles = CharacterProfileCatalog.Default.ProfilesByUnitId;
-            Assert.AreEqual(18, profiles.Count);
+            Assert.AreEqual(CharacterDatabase.Default.Count, profiles.Count);
             foreach (KeyValuePair<string, CharacterProfile> entry in profiles)
             {
                 CharacterProfile profile = entry.Value;

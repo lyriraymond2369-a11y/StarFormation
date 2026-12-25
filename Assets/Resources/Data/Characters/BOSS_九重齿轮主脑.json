@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "BOSS_九重齿轮主脑",
+  "displayName": "九重齿轮主脑",
+  "title": "终局主宰 · 三阶段 Boss",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "ThreeStar",
+  "element": "None",
+  "maxHp": 460,
+  "attack": 34,
+  "defense": 12,
+  "speed": 15,
+  "basicAttack": {
+    "name": "主脑射线",
+    "description": "三阶段机械中枢：P2 偶数回合触发相位免疫，P3 每回合叠加过载跳伤并激发【伤害提升-30】。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "九重星枢过载",
+    "description": "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【伤害提升-25】;",
+    "triggerLayer": "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

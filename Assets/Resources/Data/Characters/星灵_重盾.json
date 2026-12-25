@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "星灵_重盾",
+  "displayName": "重盾·磐",
+  "title": "铁卫堡垒",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "Tank",
+  "rarity": "TwoStar",
+  "element": "None",
+  "maxHp": 185,
+  "attack": 19,
+  "defense": 16,
+  "speed": 8,
+  "basicAttack": {
+    "name": "铁壁冲撞",
+    "description": "以高防御驻守前排（1/2/3）迎击敌方主力，凭借【受伤降低-20】稳固阵线。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "星穹守护",
+    "description": "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
+    "multiplier": 1.5
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【格挡强化-25】;",
+    "triggerLayer": "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

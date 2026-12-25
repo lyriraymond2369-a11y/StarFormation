@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S1_星火射手",
+  "displayName": "星火射手·烬",
+  "title": "中排狙击",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "DPS",
+  "rarity": "OneStar",
+  "element": "None",
+  "maxHp": 95,
+  "attack": 28,
+  "defense": 6,
+  "speed": 12,
+  "basicAttack": {
+    "name": "星火点射",
+    "description": "依托中排（4/5/6）掩护持续射击，配合【伤害提升-20】威胁我方前排。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "余烬齐射",
+    "description": "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【暴击提升-15】;",
+    "triggerLayer": "偶数回合开始时，自身获得【暴击蓄力-40】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

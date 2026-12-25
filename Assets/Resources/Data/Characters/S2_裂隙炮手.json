@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S2_裂隙炮手",
+  "displayName": "裂隙炮手·轰",
+  "title": "中排重火",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "DPS",
+  "rarity": "TwoStar",
+  "element": "None",
+  "maxHp": 115,
+  "attack": 34,
+  "defense": 8,
+  "speed": 13,
+  "basicAttack": {
+    "name": "裂隙炮击",
+    "description": "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升-25】压制我方前排。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "裂隙轰鸣",
+    "description": "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【暴伤提升-25】;",
+    "triggerLayer": "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

@@ -1,0 +1,555 @@
+using System;
+using System.Collections.Generic;
+
+namespace StarGrid.Core.Character
+{
+    /// <summary>
+    /// 角色数据反序列化或合法性校验失败异常（纯 C#，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class CharacterDataValidationException : Exception
+    {
+        private readonly string _sourceName;
+        private readonly string _fieldPath;
+
+        /// <summary>出错的数据源名称（如 JSON 文件名或 UnitId）。</summary>
+        public string SourceName => _sourceName;
+
+        /// <summary>出错字段路径（如 basicAttack.multiplier）。</summary>
+        public string FieldPath => _fieldPath;
+
+        public CharacterDataValidationException(
+            string message,
+            string fieldPath = "$",
+            string sourceName = "")
+            : base(FormatMessage(message, fieldPath, sourceName))
+        {
+            _fieldPath = string.IsNullOrWhiteSpace(fieldPath) ? "$" : fieldPath.Trim();
+            _sourceName = string.IsNullOrWhiteSpace(sourceName) ? string.Empty : sourceName.Trim();
+        }
+
+        private static string FormatMessage(string message, string fieldPath, string sourceName)
+        {
+            string normalizedPath = string.IsNullOrWhiteSpace(fieldPath) ? "$" : fieldPath.Trim();
+            if (string.IsNullOrWhiteSpace(sourceName))
+            {
+                return $"[{normalizedPath}] {message}";
+            }
+
+            return $"[{sourceName.Trim()}::{normalizedPath}] {message}";
+        }
+    }
+
+    /// <summary>
+    /// 普攻技能 DTO（不可变只读值对象，对应 JSON 中的 basicAttack 节点）。
+    /// </summary>
+    public sealed class BasicAttackDto
+    {
+        private readonly string _name;
+        private readonly string _description;
+        private readonly double _multiplier;
+
+        public string Name => _name;
+        public string Description => _description;
+        public double Multiplier => _multiplier;
+
+        public BasicAttackDto(string name, string description, double multiplier = 1.0)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException(nameof(name));
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("BasicAttackDto.Name cannot be empty or whitespace.", nameof(name));
+            }
+
+            if (description == null)
+            {
+                throw new ArgumentNullException(nameof(description));
+            }
+
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                throw new ArgumentException("BasicAttackDto.Description cannot be empty or whitespace.", nameof(description));
+            }
+
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(multiplier),
+                    multiplier,
+                    "BasicAttackDto.Multiplier must be a non-negative finite number.");
+            }
+
+            _name = name.Trim();
+            _description = description.Trim();
+            _multiplier = multiplier;
+        }
+    }
+
+    /// <summary>
+    /// 大招技能 DTO（不可变只读值对象，对应 JSON 中的 ultimate 节点）。
+    /// </summary>
+    public sealed class UltimateDto
+    {
+        private readonly string _name;
+        private readonly string _description;
+        private readonly double _multiplier;
+
+        public string Name => _name;
+        public string Description => _description;
+        public double Multiplier => _multiplier;
+
+        public UltimateDto(string name, string description, double multiplier = 1.0)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException(nameof(name));
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("UltimateDto.Name cannot be empty or whitespace.", nameof(name));
+            }
+
+            if (description == null)
+            {
+                throw new ArgumentNullException(nameof(description));
+            }
+
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                throw new ArgumentException("UltimateDto.Description cannot be empty or whitespace.", nameof(description));
+            }
+
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(multiplier),
+                    multiplier,
+                    "UltimateDto.Multiplier must be a non-negative finite number.");
+            }
+
+            _name = name.Trim();
+            _description = description.Trim();
+            _multiplier = multiplier;
+        }
+    }
+
+    /// <summary>
+    /// 三层被动结构 DTO（不可变只读值对象，对应 JSON 中的 passive 节点）。
+    /// name 与 roleLayer 允许为 null（反序列化及转为 CharacterDefinition 时按职业默认回退）。
+    /// </summary>
+    public sealed class PassiveLayersDto
+    {
+        public static readonly PassiveLayersDto Empty = new PassiveLayersDto(null, null, string.Empty, string.Empty);
+
+        private readonly string _name;
+        private readonly string _roleLayer;
+        private readonly string _persistentLayer;
+        private readonly string _triggerLayer;
+
+        /// <summary>被动技能名称；null 表示回退到职业默认被动名。</summary>
+        public string Name => _name;
+
+        /// <summary>被动第一层（共有职业层）；null 表示回退到职业默认文案。</summary>
+        public string RoleLayer => _roleLayer;
+
+        /// <summary>被动第二层（长期共有效果层）；未填写时为空字符串。</summary>
+        public string PersistentLayer => _persistentLayer;
+
+        /// <summary>被动第三层（条件触发专属层）；未填写时为空字符串。</summary>
+        public string TriggerLayer => _triggerLayer;
+
+        public PassiveLayersDto(
+            string name = null,
+            string roleLayer = null,
+            string persistentLayer = null,
+            string triggerLayer = null)
+        {
+            _name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+            _roleLayer = string.IsNullOrWhiteSpace(roleLayer) ? null : roleLayer.Trim();
+            _persistentLayer = string.IsNullOrWhiteSpace(persistentLayer) ? string.Empty : persistentLayer.Trim();
+            _triggerLayer = string.IsNullOrWhiteSpace(triggerLayer) ? string.Empty : triggerLayer.Trim();
+        }
+    }
+
+    /// <summary>
+    /// 角色专有词条 DTO（不可变只读值对象，对应 JSON 中的 customKeywords 数组元素）。
+    /// </summary>
+    public sealed class CustomKeywordDto
+    {
+        private readonly string _name;
+        private readonly string _description;
+
+        public string Name => _name;
+        public string Description => _description;
+
+        public CustomKeywordDto(string name, string description)
+        {
+            var validated = new CharacterCustomKeyword(name, description);
+            _name = validated.Name;
+            _description = validated.Description;
+        }
+
+        public CharacterCustomKeyword ToCustomKeyword()
+        {
+            return new CharacterCustomKeyword(_name, _description);
+        }
+
+        public static CustomKeywordDto FromCustomKeyword(CharacterCustomKeyword keyword)
+        {
+            if (keyword == null)
+            {
+                throw new ArgumentNullException(nameof(keyword));
+            }
+
+            return new CustomKeywordDto(keyword.Name, keyword.Description);
+        }
+    }
+
+    /// <summary>
+    /// 角色外部 JSON 数据传输对象（对齐 Character_Creation_Template v2.2 与 T22 可空覆写语义）。
+    /// 可无损转换为 <see cref="CharacterDefinition"/>、<see cref="CharacterProfile"/> 与 <see cref="Draft.UnitTemplate"/>。
+    /// </summary>
+    public sealed class CharacterProfileDto
+    {
+        public const int CurrentSchemaVersion = 1;
+
+        private readonly int _schemaVersion;
+        private readonly string _unitId;
+        private readonly string _displayName;
+        private readonly string _title;
+        private readonly TeamSide _teamSide;
+        private readonly bool _isPlayerRoster;
+        private readonly RoleType _roleType;
+        private readonly RarityTier _rarity;
+        private readonly ElementType _element;
+        private readonly int _maxHp;
+        private readonly int _attack;
+        private readonly int _defense;
+        private readonly int _speed;
+        private readonly BasicAttackDto _basicAttack;
+        private readonly UltimateDto _ultimate;
+        private readonly PassiveLayersDto _passive;
+        private readonly double? _critRate;
+        private readonly double? _critResist;
+        private readonly double? _blockRate;
+        private readonly double? _pierceRate;
+        private readonly int? _maxUltimatePoints;
+        private readonly IReadOnlyList<CustomKeywordDto> _customKeywords;
+
+        public int SchemaVersion => _schemaVersion;
+        public string UnitId => _unitId;
+        public string DisplayName => _displayName;
+        public string Title => _title;
+        public TeamSide TeamSide => _teamSide;
+        public bool IsPlayerRoster => _isPlayerRoster;
+        public RoleType RoleType => _roleType;
+        public RarityTier Rarity => _rarity;
+        public ElementType Element => _element;
+        public int MaxHp => _maxHp;
+        public int Attack => _attack;
+        public int Defense => _defense;
+        public int Speed => _speed;
+        public BasicAttackDto BasicAttack => _basicAttack;
+        public UltimateDto Ultimate => _ultimate;
+        public PassiveLayersDto Passive => _passive;
+        public double? CritRate => _critRate;
+        public double? CritResist => _critResist;
+        public double? BlockRate => _blockRate;
+        public double? PierceRate => _pierceRate;
+        public int? MaxUltimatePoints => _maxUltimatePoints;
+        public IReadOnlyList<CustomKeywordDto> CustomKeywords => _customKeywords;
+
+        public CharacterProfileDto(
+            string unitId,
+            string displayName,
+            string title,
+            RoleType roleType,
+            RarityTier rarity,
+            int maxHp,
+            int attack,
+            int defense,
+            int speed,
+            BasicAttackDto basicAttack,
+            UltimateDto ultimate,
+            PassiveLayersDto passive = null,
+            ElementType element = ElementType.None,
+            double? critRate = null,
+            double? critResist = null,
+            double? blockRate = null,
+            double? pierceRate = null,
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CustomKeywordDto> customKeywords = null,
+            TeamSide teamSide = TeamSide.Player,
+            bool? isPlayerRoster = null,
+            int schemaVersion = CurrentSchemaVersion)
+        {
+            if (schemaVersion < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(schemaVersion), schemaVersion, "SchemaVersion must be at least 1.");
+            }
+
+            if (unitId == null)
+            {
+                throw new ArgumentNullException(nameof(unitId));
+            }
+
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                throw new ArgumentException("UnitId cannot be empty or whitespace.", nameof(unitId));
+            }
+
+            if (displayName == null)
+            {
+                throw new ArgumentNullException(nameof(displayName));
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("DisplayName cannot be empty or whitespace.", nameof(displayName));
+            }
+
+            if (title == null)
+            {
+                throw new ArgumentNullException(nameof(title));
+            }
+
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                throw new ArgumentException("Title cannot be empty or whitespace.", nameof(title));
+            }
+
+            if (!Enum.IsDefined(typeof(TeamSide), teamSide))
+            {
+                throw new ArgumentOutOfRangeException(nameof(teamSide), teamSide, "Invalid TeamSide.");
+            }
+
+            if (!Enum.IsDefined(typeof(RoleType), roleType))
+            {
+                throw new ArgumentOutOfRangeException(nameof(roleType), roleType, "Invalid RoleType.");
+            }
+
+            RarityTierUtility.Validate(rarity, nameof(rarity));
+            ElementTypeUtility.Validate(element, nameof(element));
+
+            if (maxHp < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxHp), maxHp, "MaxHp cannot be negative.");
+            }
+
+            if (attack < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(attack), attack, "Attack cannot be negative.");
+            }
+
+            if (defense < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(defense), defense, "Defense cannot be negative.");
+            }
+
+            if (speed < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(speed), speed, "Speed cannot be negative.");
+            }
+
+            if (basicAttack == null)
+            {
+                throw new ArgumentNullException(nameof(basicAttack));
+            }
+
+            if (ultimate == null)
+            {
+                throw new ArgumentNullException(nameof(ultimate));
+            }
+
+            ValidateOptionalRate(critRate, nameof(critRate));
+            ValidateOptionalRate(critResist, nameof(critResist));
+            ValidateOptionalRate(blockRate, nameof(blockRate));
+            ValidateOptionalRate(pierceRate, nameof(pierceRate));
+            if (maxUltimatePoints.HasValue && maxUltimatePoints.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(maxUltimatePoints),
+                    maxUltimatePoints.Value,
+                    "MaxUltimatePoints must be at least 1.");
+            }
+
+            _schemaVersion = schemaVersion;
+            _unitId = unitId.Trim();
+            _displayName = displayName.Trim();
+            _title = title.Trim();
+            _teamSide = teamSide;
+            _isPlayerRoster = isPlayerRoster ?? (teamSide == TeamSide.Player);
+            _roleType = roleType;
+            _rarity = rarity;
+            _element = element;
+            _maxHp = maxHp;
+            _attack = attack;
+            _defense = defense;
+            _speed = speed;
+            _basicAttack = basicAttack;
+            _ultimate = ultimate;
+            _passive = passive ?? PassiveLayersDto.Empty;
+            _critRate = critRate;
+            _critResist = critResist;
+            _blockRate = blockRate;
+            _pierceRate = pierceRate;
+            _maxUltimatePoints = maxUltimatePoints;
+            _customKeywords = NormalizeCustomKeywords(customKeywords);
+        }
+
+        /// <summary>转换为领域模型 <see cref="CharacterDefinition"/>（自动应用职业默认被动与专有词条校验）。</summary>
+        public CharacterDefinition ToCharacterDefinition()
+        {
+            CharacterCustomKeyword[] customKeywords = null;
+            if (_customKeywords.Count > 0)
+            {
+                customKeywords = new CharacterCustomKeyword[_customKeywords.Count];
+                for (int i = 0; i < _customKeywords.Count; i++)
+                {
+                    customKeywords[i] = _customKeywords[i].ToCustomKeyword();
+                }
+            }
+
+            return new CharacterDefinition(
+                unitId: _unitId,
+                displayName: _displayName,
+                title: _title,
+                roleType: _roleType,
+                rarity: _rarity,
+                maxHp: _maxHp,
+                attack: _attack,
+                defense: _defense,
+                speed: _speed,
+                basicAttackName: _basicAttack.Name,
+                basicAttackDescription: _basicAttack.Description,
+                ultimateName: _ultimate.Name,
+                ultimateDescription: _ultimate.Description,
+                passivePersistentLayer: _passive.PersistentLayer,
+                passiveTriggerLayer: _passive.TriggerLayer,
+                passiveName: _passive.Name,
+                passiveRoleLayer: _passive.RoleLayer,
+                element: _element,
+                basicAttackMultiplier: _basicAttack.Multiplier,
+                ultimateMultiplier: _ultimate.Multiplier,
+                critRate: _critRate,
+                critResist: _critResist,
+                blockRate: _blockRate,
+                pierceRate: _pierceRate,
+                maxUltimatePoints: _maxUltimatePoints,
+                customKeywords: customKeywords);
+        }
+
+        /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
+        public static CharacterProfileDto FromCharacterDefinition(
+            CharacterDefinition definition,
+            TeamSide teamSide = TeamSide.Player,
+            bool? isPlayerRoster = null)
+        {
+            if (definition == null)
+            {
+                throw new ArgumentNullException(nameof(definition));
+            }
+
+            CustomKeywordDto[] customKeywordDtos = null;
+            if (definition.CustomKeywords.Count > 0)
+            {
+                customKeywordDtos = new CustomKeywordDto[definition.CustomKeywords.Count];
+                for (int i = 0; i < definition.CustomKeywords.Count; i++)
+                {
+                    customKeywordDtos[i] = CustomKeywordDto.FromCustomKeyword(definition.CustomKeywords[i]);
+                }
+            }
+
+            string defaultPassiveName = CharacterDefinition.GetDefaultRolePassiveName(definition.RoleType);
+            string defaultRoleLayer = CharacterDefinition.GetDefaultRolePassiveLayerText(definition.RoleType);
+
+            string dtoPassiveName = StringComparer.Ordinal.Equals(definition.PassiveName, defaultPassiveName)
+                ? null
+                : definition.PassiveName;
+            string dtoRoleLayer = StringComparer.Ordinal.Equals(definition.PassiveRoleLayer, defaultRoleLayer)
+                ? null
+                : definition.PassiveRoleLayer;
+
+            return new CharacterProfileDto(
+                unitId: definition.UnitId,
+                displayName: definition.DisplayName,
+                title: definition.Title,
+                roleType: definition.RoleType,
+                rarity: definition.Rarity,
+                maxHp: definition.MaxHp,
+                attack: definition.Attack,
+                defense: definition.Defense,
+                speed: definition.Speed,
+                basicAttack: new BasicAttackDto(
+                    definition.BasicAttackName,
+                    definition.BasicAttackDescription,
+                    definition.BasicAttackMultiplier),
+                ultimate: new UltimateDto(
+                    definition.UltimateName,
+                    definition.UltimateDescription,
+                    definition.UltimateMultiplier),
+                passive: new PassiveLayersDto(
+                    name: dtoPassiveName,
+                    roleLayer: dtoRoleLayer,
+                    persistentLayer: definition.PassivePersistentLayer,
+                    triggerLayer: definition.PassiveTriggerLayer),
+                element: definition.Element,
+                critRate: definition.CritRate,
+                critResist: definition.CritResist,
+                blockRate: definition.BlockRate,
+                pierceRate: definition.PierceRate,
+                maxUltimatePoints: definition.MaxUltimatePoints,
+                customKeywords: customKeywordDtos,
+                teamSide: teamSide,
+                isPlayerRoster: isPlayerRoster,
+                schemaVersion: CurrentSchemaVersion);
+        }
+
+        private static IReadOnlyList<CustomKeywordDto> NormalizeCustomKeywords(IReadOnlyList<CustomKeywordDto> source)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<CustomKeywordDto>();
+            }
+
+            var copy = new CustomKeywordDto[source.Count];
+            var domainList = new CharacterCustomKeyword[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                CustomKeywordDto item = source[i];
+                if (item == null)
+                {
+                    throw new ArgumentException("CustomKeywords cannot contain null entries.", nameof(source));
+                }
+
+                copy[i] = item;
+                domainList[i] = item.ToCustomKeyword();
+            }
+
+            // 复用领域层校验（禁止同角色内重名与全局 KeywordCatalog 冲突）
+            CharacterCustomKeyword.NormalizeAndValidateList(domainList, nameof(source));
+            return Array.AsReadOnly(copy);
+        }
+
+        private static void ValidateOptionalRate(double? rate, string paramName)
+        {
+            if (!rate.HasValue)
+            {
+                return;
+            }
+
+            double value = rate.Value;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 || value > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    paramName,
+                    value,
+                    $"{paramName} must be a finite probability within [0.0, 1.0].");
+            }
+        }
+    }
+}

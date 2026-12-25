@@ -17,7 +17,56 @@ namespace StarGrid.Core.Character
         private readonly IReadOnlyList<string> _playerRosterUnitIds;
 
         /// <summary>默认只读角色档案目录单例。</summary>
-        public static CharacterProfileCatalog Default => DefaultInstance.Value;
+        public static CharacterProfileCatalog Default =>
+            CharacterDatabase.GetInjectedProfileCatalog() ?? DefaultInstance.Value;
+
+        /// <summary>注入外部角色数据库作为默认数据源，并刷新 <see cref="Default"/> 惰性实例。</summary>
+        public static void ConfigureDatabase(ICharacterDatabase database)
+        {
+            CharacterDatabase.ConfigureProfileCatalog(database);
+        }
+
+        /// <summary>清除外部数据库注入，恢复内置默认数据源。</summary>
+        public static void ResetDatabase()
+        {
+            CharacterDatabase.ResetProfileCatalog();
+        }
+
+        /// <summary>从任意 <see cref="ICharacterDatabase"/> 投影构造只读角色档案目录。</summary>
+        public static CharacterProfileCatalog FromDatabase(ICharacterDatabase database)
+        {
+            if (database == null)
+            {
+                throw new ArgumentNullException(nameof(database));
+            }
+
+            IReadOnlyList<CharacterDefinition> all = database.GetAll();
+            var map = new Dictionary<string, CharacterProfile>(all.Count, StringComparer.Ordinal);
+            for (int i = 0; i < all.Count; i++)
+            {
+                CharacterDefinition def = all[i];
+                map.Add(def.UnitId, def.ToCharacterProfile());
+            }
+
+            IReadOnlyList<string> playerRosterIds;
+            if (database is CharacterDatabase concrete)
+            {
+                playerRosterIds = concrete.PlayerRosterUnitIds;
+            }
+            else
+            {
+                IReadOnlyList<Draft.UnitTemplate> templates = database.GetTemplates();
+                var ids = new string[templates.Count];
+                for (int i = 0; i < templates.Count; i++)
+                {
+                    ids[i] = templates[i].UnitId;
+                }
+
+                playerRosterIds = ids.Length == 0 ? Array.Empty<string>() : Array.AsReadOnly(ids);
+            }
+
+            return new CharacterProfileCatalog(map, playerRosterIds);
+        }
 
         /// <summary>全部已登记 UnitId 到档案的只读映射。</summary>
         public IReadOnlyDictionary<string, CharacterProfile> ProfilesByUnitId => _profilesByUnitId;
@@ -170,9 +219,15 @@ namespace StarGrid.Core.Character
             }
         }
 
-        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录（T15.7 三层被动 + T18 单点数据源复用与星级标注）。</summary>
+        /// <summary>创建包含全部我方默认 Roster 与 Stage 1–3 敌方/Boss 的只读角色档案目录（支持注入外部 <see cref="ICharacterDatabase"/>）。</summary>
         public static CharacterProfileCatalog CreateDefault()
         {
+            ICharacterDatabase injected = CharacterDatabase.GetInjectedProfileDatabase();
+            if (injected != null)
+            {
+                return FromDatabase(injected);
+            }
+
             CharacterTemplateCatalog playerCatalog = CharacterTemplateCatalog.Default;
             var map = new Dictionary<string, CharacterProfile>(StringComparer.Ordinal);
 
@@ -183,6 +238,19 @@ namespace StarGrid.Core.Character
                 CharacterDefinition def = playerDefinitions[i];
                 map.Add(def.UnitId, def.ToCharacterProfile());
             }
+
+            IReadOnlyDictionary<string, CharacterProfile> enemyProfiles = CreateBuiltInEnemyProfiles();
+            foreach (KeyValuePair<string, CharacterProfile> entry in enemyProfiles)
+            {
+                map[entry.Key] = entry.Value;
+            }
+
+            return new CharacterProfileCatalog(map, playerCatalog.GetUnitIds());
+        }
+
+        internal static IReadOnlyDictionary<string, CharacterProfile> CreateBuiltInEnemyProfiles()
+        {
+            var map = new Dictionary<string, CharacterProfile>(StringComparer.Ordinal);
 
             // ---- Stage 1 敌方（3 名，1星） ----
             map["S1_铁盾哨兵"] = new CharacterProfile(
@@ -317,7 +385,7 @@ namespace StarGrid.Core.Character
                 passiveTriggerLayer: "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;",
                 rarity: RarityTier.ThreeStar);
 
-            return new CharacterProfileCatalog(map, playerCatalog.GetUnitIds());
+            return new ReadOnlyDictionary<string, CharacterProfile>(map);
         }
 
         private static CharacterProfile CreateFallbackProfile(string unitId, RoleType roleType, TeamSide teamSide)

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S3_核心护盾B",
+  "displayName": "核心护盾·坤",
+  "title": "主脑近卫",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "TwoStar",
+  "element": "None",
+  "maxHp": 165,
+  "attack": 21,
+  "defense": 12,
+  "speed": 9,
+  "basicAttack": {
+    "name": "矩阵截击",
+    "description": "拱卫主脑右翼前排（3号位），借【防御提升-8】稳守防线以延长主脑核心存活时间。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "矩阵援护",
+    "description": "协同干扰我方前排，施加【伤害降低-25】并强化自身【受伤降低-25】（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【防御提升-8】;",
+    "triggerLayer": "回合开始时，使同横排最靠前的我方单位获得【伤害降低-20】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

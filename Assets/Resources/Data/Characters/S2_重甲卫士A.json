@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "S2_重甲卫士A",
+  "displayName": "重甲卫士·左翼",
+  "title": "重甲前卫",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "TwoStar",
+  "element": "None",
+  "maxHp": 175,
+  "attack": 22,
+  "defense": 15,
+  "speed": 9,
+  "basicAttack": {
+    "name": "重钢挥击",
+    "description": "镇守前排上路（1号位），以高额防御与【受伤降低-20】拖慢我方推进。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "重钢镇守",
+    "description": "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
+    "multiplier": 1
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【受伤降低-20】;",
+    "triggerLayer": "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

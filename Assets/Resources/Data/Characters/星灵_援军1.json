@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "unitId": "星灵_援军1",
+  "displayName": "赤霄·曜",
+  "title": "破阵射手",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "DPS",
+  "rarity": "ThreeStar",
+  "element": "None",
+  "maxHp": 120,
+  "attack": 35,
+  "defense": 7,
+  "speed": 14,
+  "basicAttack": {
+    "name": "赤霄贯射",
+    "description": "于中后排锁定敌方同排目标，凭借高攻击与【伤害提升-25】打出稳定压制。",
+    "multiplier": 1
+  },
+  "ultimate": {
+    "name": "曜炎齐射",
+    "description": "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
+    "multiplier": 2
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": null,
+    "persistentLayer": "拥有【暴击提升-15】;",
+    "triggerLayer": "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;"
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

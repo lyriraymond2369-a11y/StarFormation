@@ -19,7 +19,51 @@ namespace StarGrid.Core.Character
         private readonly IReadOnlyDictionary<string, CharacterDefinition> _byUnitId;
 
         /// <summary>默认只读我方角色目录单例。</summary>
-        public static CharacterTemplateCatalog Default => DefaultInstance.Value;
+        public static CharacterTemplateCatalog Default =>
+            CharacterDatabase.GetInjectedTemplateCatalog() ?? DefaultInstance.Value;
+
+        /// <summary>注入外部角色数据库作为默认数据源，并刷新 <see cref="Default"/> 惰性实例。</summary>
+        public static void ConfigureDatabase(ICharacterDatabase database)
+        {
+            CharacterDatabase.ConfigureTemplateCatalog(database);
+        }
+
+        /// <summary>清除外部数据库注入，恢复内置默认数据源。</summary>
+        public static void ResetDatabase()
+        {
+            CharacterDatabase.ResetTemplateCatalog();
+        }
+
+        /// <summary>从任意 <see cref="ICharacterDatabase"/> 投影构造只读我方角色目录。</summary>
+        public static CharacterTemplateCatalog FromDatabase(ICharacterDatabase database)
+        {
+            if (database == null)
+            {
+                throw new ArgumentNullException(nameof(database));
+            }
+
+            if (database is CharacterDatabase concrete)
+            {
+                return new CharacterTemplateCatalog(concrete.GetPlayerDefinitions());
+            }
+
+            IReadOnlyList<UnitTemplate> templates = database.GetTemplates();
+            var definitions = new List<CharacterDefinition>(templates.Count);
+            for (int i = 0; i < templates.Count; i++)
+            {
+                string unitId = templates[i].UnitId;
+                CharacterDefinition def = database.GetById(unitId);
+                if (def == null)
+                {
+                    throw new InvalidOperationException(
+                        $"ICharacterDatabase.GetTemplates() returned '{unitId}' which could not be resolved via GetById.");
+                }
+
+                definitions.Add(def);
+            }
+
+            return new CharacterTemplateCatalog(definitions);
+        }
 
         /// <summary>全部已登记我方角色定义（只读）。</summary>
         public IReadOnlyList<CharacterDefinition> All => _definitions;
@@ -144,9 +188,20 @@ namespace StarGrid.Core.Character
         }
 
         /// <summary>
-        /// 创建默认我方角色目录（7 名我方角色单一事实源：1星 3 名 / 2星 2 名 / 3星 2 名）。
+        /// 创建默认我方角色目录（若已注入外部 <see cref="ICharacterDatabase"/> 则优先使用注入源，否则回退内置 8 名我方角色）。
         /// </summary>
         public static CharacterTemplateCatalog CreateDefault()
+        {
+            ICharacterDatabase injected = CharacterDatabase.GetInjectedTemplateDatabase();
+            if (injected != null)
+            {
+                return FromDatabase(injected);
+            }
+
+            return new CharacterTemplateCatalog(CreateBuiltInDefinitions());
+        }
+
+        internal static IReadOnlyList<CharacterDefinition> CreateBuiltInDefinitions()
         {
             var definitions = new[]
             {
@@ -313,7 +368,7 @@ namespace StarGrid.Core.Character
                     })
             };
 
-            return new CharacterTemplateCatalog(definitions);
+            return Array.AsReadOnly(definitions);
         }
     }
 }

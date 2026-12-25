@@ -5,6 +5,7 @@ using System.Reflection;
 using NUnit.Framework;
 using StarGrid.Core;
 using StarGrid.Core.Character;
+using StarGrid.Core.Config;
 using StarGrid.Core.Keywords;
 
 namespace StarGrid.Tests.EditMode
@@ -19,28 +20,6 @@ namespace StarGrid.Tests.EditMode
     [TestFixture]
     public class T12CharacterAndKeywordTests
     {
-        private static readonly string[] ExpectedProfileUnitIds =
-        {
-            "星灵_铁壁",
-            "星灵_均衡",
-            "星灵_破军",
-            "星灵_疾风",
-            "星灵_重盾",
-            "星灵_援军1",
-            "星灵_援军2",
-            "星灵_磐岩黄金",
-            "S1_铁盾哨兵",
-            "S1_齿轮步兵",
-            "S1_星火射手",
-            "S2_重甲卫士A",
-            "S2_重甲卫士B",
-            "S2_裂隙炮手",
-            "S2_脉冲斥候",
-            "S3_核心护盾A",
-            "S3_核心护盾B",
-            "BOSS_九重齿轮主脑"
-        };
-
         private static readonly string[] ExpectedKeywordIds =
         {
             "kw_dmg_up",
@@ -312,21 +291,23 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void CharacterProfileCatalog_Default_Has18NonEmptyProfilesWithUniqueDisplayNames()
+        public void CharacterProfileCatalog_Default_HasAllRegisteredProfilesWithUniqueDisplayNames()
         {
             CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
             KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
+            ICharacterDatabase database = CharacterDatabase.Default;
 
-            Assert.AreEqual(18, catalog.ProfilesByUnitId.Count);
-            Assert.AreEqual(18, ExpectedProfileUnitIds.Length);
-            Assert.AreEqual(18, CharacterProfileCatalog.Default.ProfilesByUnitId.Count);
-            CollectionAssert.AreEquivalent(ExpectedProfileUnitIds, catalog.ProfilesByUnitId.Keys.ToArray());
+            Assert.Greater(database.Count, 0);
+            Assert.AreEqual(database.Count, catalog.ProfilesByUnitId.Count);
+            Assert.AreEqual(CharacterProfileCatalog.Default.ProfilesByUnitId.Count, catalog.ProfilesByUnitId.Count);
+            Assert.AreEqual(CharacterTemplateCatalog.Default.Count, catalog.PlayerRosterUnitIds.Count);
+            string[] profileUnitIds = catalog.ProfilesByUnitId.Keys.ToArray();
 
             var seenDisplayNames = new HashSet<string>(StringComparer.Ordinal);
             var seenBasicNames = new HashSet<string>(StringComparer.Ordinal);
             var seenUltimateNames = new HashSet<string>(StringComparer.Ordinal);
 
-            foreach (string unitId in ExpectedProfileUnitIds)
+            foreach (string unitId in profileUnitIds)
             {
                 Assert.IsTrue(catalog.ProfilesByUnitId.TryGetValue(unitId, out CharacterProfile profile), "缺少档案：" + unitId);
                 Assert.IsTrue(AllProfileFieldsNonEmpty(profile), "档案字段为空：" + unitId);
@@ -372,19 +353,40 @@ namespace StarGrid.Tests.EditMode
                 }
             }
 
-            Assert.AreEqual(18, seenDisplayNames.Count);
+            Assert.AreEqual(profileUnitIds.Length, seenDisplayNames.Count);
             Assert.IsTrue(seenBasicNames.Count >= 10, "普攻名区分度过低，仅 " + seenBasicNames.Count + " 个不同名称。");
             Assert.IsTrue(seenUltimateNames.Count >= 10, "大招名区分度过低，仅 " + seenUltimateNames.Count + " 个不同名称。");
 
-            // 我方默认 Roster（初始 5 + 关间援军 2 + T24 预置试写角色 1）与目录登记保持一致
-            Assert.AreEqual(8, catalog.PlayerRosterUnitIds.Count);
-            Assert.AreEqual(8, catalog.PlayerRosterUnitIds.Distinct(StringComparer.Ordinal).Count());
+            // 我方默认 Roster 与模板目录及角色数据库登记保持一致
+            Assert.AreEqual(CharacterTemplateCatalog.Default.Count, catalog.PlayerRosterUnitIds.Count);
+            Assert.AreEqual(catalog.PlayerRosterUnitIds.Count, catalog.PlayerRosterUnitIds.Distinct(StringComparer.Ordinal).Count());
             for (int i = 0; i < catalog.PlayerRosterUnitIds.Count; i++)
             {
                 string rosterId = catalog.PlayerRosterUnitIds[i];
                 Assert.IsTrue(catalog.PlayerRosterUnitIds[i].StartsWith("星灵_", StringComparison.Ordinal), "Roster ID 异常：" + rosterId);
                 Assert.IsTrue(catalog.ProfilesByUnitId.ContainsKey(rosterId), "Roster 单位缺少档案：" + rosterId);
             }
+
+            // 默认关卡配置中全部敌方与 Boss 的 UnitId 必须在角色档案目录中存在
+            ConfigDataDto configSnapshot = DefaultConfigSnapshot.Create();
+            int enemyReferenceCount = 0;
+            for (int stageIndex = 0; stageIndex < configSnapshot.Stages.Count; stageIndex++)
+            {
+                IReadOnlyList<EnemySpawnConfigDto> enemies = configSnapshot.Stages[stageIndex].Enemies;
+                for (int enemyIndex = 0; enemyIndex < enemies.Count; enemyIndex++)
+                {
+                    EnemySpawnConfigDto enemy = enemies[enemyIndex];
+                    Assert.IsTrue(
+                        catalog.ProfilesByUnitId.ContainsKey(enemy.UnitId),
+                        "关卡敌方缺少角色档案：" + enemy.UnitId);
+                    enemyReferenceCount++;
+                }
+            }
+
+            Assert.Greater(enemyReferenceCount, 0);
+            Assert.IsTrue(
+                catalog.ProfilesByUnitId.ContainsKey(configSnapshot.BossPhase.BossUnitId),
+                "Boss 阶段配置缺少角色档案：" + configSnapshot.BossPhase.BossUnitId);
 
             // 关键角色可定位（T15.5：效果令牌均带具体数值后缀）
             Assert.AreEqual("铁壁·岳", catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName);
@@ -406,10 +408,11 @@ namespace StarGrid.Tests.EditMode
             CharacterProfileCatalog catalog = CharacterProfileCatalog.CreateDefault();
             KeywordCatalog keywordCatalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(18, catalog.ProfilesByUnitId.Count);
-            Assert.AreEqual(18, ExpectedProfileUnitIds.Length);
+            Assert.AreEqual(CharacterDatabase.Default.Count, catalog.ProfilesByUnitId.Count);
+            string[] profileUnitIds = catalog.ProfilesByUnitId.Keys.ToArray();
+            Assert.Greater(profileUnitIds.Length, 0);
 
-            foreach (string unitId in ExpectedProfileUnitIds)
+            foreach (string unitId in profileUnitIds)
             {
                 Assert.IsTrue(catalog.ProfilesByUnitId.TryGetValue(unitId, out CharacterProfile profile), "缺少档案：" + unitId);
 
@@ -579,8 +582,8 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("【受伤降低-20】", first.Profile.BasicAttackDescription);
             StringAssert.Contains("【受伤降低-30】", first.Profile.UltimateDescription);
 
-            // 覆盖我方初始 Roster / 关间援军 / Stage 1–3 敌方与 Boss 的已知 UnitId
-            foreach (string unitId in ExpectedProfileUnitIds)
+            // 覆盖角色数据库中登记的全部 UnitId
+            foreach (string unitId in CharacterProfileCatalog.Default.ProfilesByUnitId.Keys)
             {
                 TeamSide side = unitId.StartsWith("星灵_", StringComparison.Ordinal) ? TeamSide.Player : TeamSide.Enemy;
                 RoleType role = unitId.StartsWith("BOSS_", StringComparison.Ordinal) ? RoleType.Balanced : RoleType.Tank;
