@@ -248,6 +248,12 @@ namespace StarGrid.UI
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
         private bool _battleSceneHudVisible = true;
+        private ScrollRect _playerBuffScrollRect;
+        private GameObject _playerBuffScrollRoot;
+        private ScrollRect _playerRelicScrollRect;
+        private GameObject _playerRelicScrollRoot;
+        private ScrollRect _enemyBuffScrollRect;
+        private GameObject _enemyBuffScrollRoot;
         private readonly UiMicroShake _boardMicroShake = new UiMicroShake();
         private FloatingCombatTextPool _sharedFloatingTextPool;
         private RectTransform _runtimeFloatingTextLayerRoot;
@@ -411,6 +417,7 @@ namespace StarGrid.UI
             ResolveAndConfigureGridSlots(TeamSide.Enemy, enemyGridRoot, ref enemySlots, _enemySlotByIndex, false, true);
             ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
             ResolveAndConfigureRosterCards();
+            EnsureSideBuffScrollWrappers();
             EnsureSharedFloatingTextPool();
             AttachFeedbackStateToMainSlots();
 
@@ -490,6 +497,9 @@ namespace StarGrid.UI
             SetComponentObjectActiveSafely(playerSpeedText, visible);
             SetComponentObjectActiveSafely(enemySpeedText, visible);
             SetComponentObjectActiveSafely(firstMoverText, visible);
+            SetObjectActiveSafely(_playerBuffScrollRoot, visible);
+            SetObjectActiveSafely(_playerRelicScrollRoot, visible);
+            SetObjectActiveSafely(_enemyBuffScrollRoot, visible);
             SetComponentObjectActiveSafely(playerBuffListText, visible);
             SetComponentObjectActiveSafely(playerRelicListText, visible);
             SetComponentObjectActiveSafely(enemyBuffListText, visible);
@@ -890,6 +900,8 @@ namespace StarGrid.UI
             IReadOnlyList<BuffDefinition> activeBuffs,
             IReadOnlyList<RelicDefinition> ownedRelics)
         {
+            EnsureSideBuffScrollWrappers();
+
             string formattedBuffs = FormatPlayerBuffText(activeBuffs);
             UpdatePlayerRelicBar(ownedRelics);
 
@@ -902,6 +914,7 @@ namespace StarGrid.UI
             if (playerBuffListText != null)
             {
                 playerBuffListText.text = combinedText;
+                RefreshScrollableTextLayout(_playerBuffScrollRect, playerBuffListText);
             }
 
             if (deployBuffListText != null)
@@ -920,7 +933,9 @@ namespace StarGrid.UI
                 return;
             }
 
+            EnsureSideBuffScrollWrappers();
             playerRelicListText.text = FormatPlayerRelicText(ownedRelics);
+            RefreshScrollableTextLayout(_playerRelicScrollRect, playerRelicListText);
         }
 
         /// <summary>
@@ -965,9 +980,12 @@ namespace StarGrid.UI
                 return;
             }
 
+            EnsureSideBuffScrollWrappers();
+
             if (enemyStatuses == null || enemyStatuses.Count == 0)
             {
                 enemyBuffListText.text = "暂无敌方增益";
+                RefreshScrollableTextLayout(_enemyBuffScrollRect, enemyBuffListText);
                 return;
             }
 
@@ -989,6 +1007,7 @@ namespace StarGrid.UI
             }
 
             enemyBuffListText.text = sb.Length > 0 ? sb.ToString() : "暂无敌方增益";
+            RefreshScrollableTextLayout(_enemyBuffScrollRect, enemyBuffListText);
         }
 
         /// <summary>
@@ -2632,6 +2651,194 @@ namespace StarGrid.UI
             if (index >= 0 && index < _buffChoiceIds.Count && !string.IsNullOrEmpty(_buffChoiceIds[index]))
             {
                 BuffChoiceSelected?.Invoke(_buffChoiceIds[index]);
+            }
+        }
+
+        private void EnsureSideBuffScrollWrappers()
+        {
+            EnsureScrollableBuffPool(
+                playerBuffListText,
+                "PlayerBuffScrollView_Runtime",
+                ref _playerBuffScrollRect,
+                ref _playerBuffScrollRoot);
+
+            if (playerRelicListText != null && playerRelicListText != playerBuffListText)
+            {
+                EnsureScrollableBuffPool(
+                    playerRelicListText,
+                    "PlayerRelicScrollView_Runtime",
+                    ref _playerRelicScrollRect,
+                    ref _playerRelicScrollRoot);
+            }
+
+            EnsureScrollableBuffPool(
+                enemyBuffListText,
+                "EnemyBuffScrollView_Runtime",
+                ref _enemyBuffScrollRect,
+                ref _enemyBuffScrollRoot);
+        }
+
+        private static void EnsureScrollableBuffPool(
+            TMP_Text targetText,
+            string scrollViewName,
+            ref ScrollRect cachedScrollRect,
+            ref GameObject cachedScrollRoot)
+        {
+            if (targetText == null || cachedScrollRect != null)
+            {
+                return;
+            }
+
+            RectTransform targetRect = targetText.rectTransform;
+            if (targetRect == null)
+            {
+                return;
+            }
+
+            ScrollRect existingScroll = targetText.GetComponentInParent<ScrollRect>();
+            if (existingScroll != null && existingScroll.content == targetRect)
+            {
+                ConfigureScrollRectDefaults(existingScroll);
+                if (existingScroll.viewport != null && existingScroll.viewport.GetComponent<RectMask2D>() == null)
+                {
+                    existingScroll.viewport.gameObject.AddComponent<RectMask2D>();
+                }
+
+                ConfigureScrollableTextContent(targetText);
+                cachedScrollRect = existingScroll;
+                cachedScrollRoot = existingScroll.gameObject;
+                return;
+            }
+
+            Transform originalParent = targetRect.parent;
+            if (originalParent == null)
+            {
+                return;
+            }
+
+            int originalSiblingIndex = targetRect.GetSiblingIndex();
+
+            var scrollGo = new GameObject(
+                scrollViewName,
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(ScrollRect));
+            scrollGo.transform.SetParent(originalParent, false);
+            scrollGo.transform.SetSiblingIndex(originalSiblingIndex);
+
+            RectTransform scrollRectTransform = scrollGo.GetComponent<RectTransform>();
+            scrollRectTransform.anchorMin = targetRect.anchorMin;
+            scrollRectTransform.anchorMax = targetRect.anchorMax;
+            scrollRectTransform.pivot = targetRect.pivot;
+            scrollRectTransform.anchoredPosition = targetRect.anchoredPosition;
+            scrollRectTransform.sizeDelta = targetRect.sizeDelta;
+            scrollRectTransform.offsetMin = targetRect.offsetMin;
+            scrollRectTransform.offsetMax = targetRect.offsetMax;
+            scrollRectTransform.localScale = Vector3.one;
+            scrollRectTransform.localRotation = Quaternion.identity;
+
+            LayoutElement existingLayout = targetText.GetComponent<LayoutElement>();
+            if (existingLayout != null)
+            {
+                LayoutElement copiedLayout = scrollGo.AddComponent<LayoutElement>();
+                copiedLayout.minWidth = existingLayout.minWidth;
+                copiedLayout.minHeight = existingLayout.minHeight;
+                copiedLayout.preferredWidth = existingLayout.preferredWidth;
+                copiedLayout.preferredHeight = existingLayout.preferredHeight;
+                copiedLayout.flexibleWidth = existingLayout.flexibleWidth;
+                copiedLayout.flexibleHeight = existingLayout.flexibleHeight;
+                copiedLayout.ignoreLayout = existingLayout.ignoreLayout;
+                existingLayout.enabled = false;
+            }
+
+            // 透明底图用于接收整块区域的滚轮与拖拽射线，避免空白处无法滚动
+            Image hitArea = scrollGo.GetComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f);
+            hitArea.raycastTarget = true;
+
+            var viewportGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewportGo.transform.SetParent(scrollGo.transform, false);
+            RectTransform viewportRect = viewportGo.GetComponent<RectTransform>();
+            viewportRect.anchorMin = Vector2.zero;
+            viewportRect.anchorMax = Vector2.one;
+            viewportRect.pivot = new Vector2(0.5f, 1f);
+            viewportRect.offsetMin = Vector2.zero;
+            viewportRect.offsetMax = Vector2.zero;
+            viewportRect.localScale = Vector3.one;
+
+            targetText.transform.SetParent(viewportRect, false);
+            ConfigureScrollableTextContent(targetText);
+
+            ScrollRect scrollRect = scrollGo.GetComponent<ScrollRect>();
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = targetRect;
+            ConfigureScrollRectDefaults(scrollRect);
+
+            cachedScrollRect = scrollRect;
+            cachedScrollRoot = scrollGo;
+        }
+
+        private static void ConfigureScrollRectDefaults(ScrollRect scrollRect)
+        {
+            if (scrollRect == null)
+            {
+                return;
+            }
+
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.inertia = true;
+            scrollRect.decelerationRate = 0.135f;
+            scrollRect.scrollSensitivity = Mathf.Max(scrollRect.scrollSensitivity, 32f);
+        }
+
+        private static void ConfigureScrollableTextContent(TMP_Text targetText)
+        {
+            if (targetText == null)
+            {
+                return;
+            }
+
+            RectTransform rect = targetText.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.offsetMin = new Vector2(0f, rect.offsetMin.y);
+            rect.offsetMax = new Vector2(0f, 0f);
+            rect.localScale = Vector3.one;
+
+            targetText.textWrappingMode = TextWrappingModes.Normal;
+            targetText.overflowMode = TextOverflowModes.Overflow;
+            targetText.raycastTarget = false;
+
+            ContentSizeFitter fitter = targetText.GetComponent<ContentSizeFitter>();
+            if (fitter == null)
+            {
+                fitter = targetText.gameObject.AddComponent<ContentSizeFitter>();
+            }
+
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        private static void RefreshScrollableTextLayout(ScrollRect scrollRect, TMP_Text targetText)
+        {
+            if (targetText == null)
+            {
+                return;
+            }
+
+            if (targetText.gameObject.activeInHierarchy)
+            {
+                targetText.ForceMeshUpdate();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(targetText.rectTransform);
+            }
+
+            if (scrollRect != null)
+            {
+                scrollRect.verticalNormalizedPosition = 1f;
             }
         }
 

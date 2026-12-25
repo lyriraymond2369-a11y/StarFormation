@@ -46,6 +46,7 @@ namespace StarGrid.Core.Combat
         private readonly Dictionary<string, int> _unitMultiHitCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _unitAoeExtraCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
+        private readonly CharacterPassiveRuntime _passiveRuntime = new CharacterPassiveRuntime();
 
         private bool _isInitialized;
         private bool _battleEndedRaised;
@@ -77,6 +78,9 @@ namespace StarGrid.Core.Combat
 
         /// <summary>本场战斗的只读可读性事件流视图（含普攻、0 伤、治疗、Buff 触发、Boss 阶段与过载、阵亡）。</summary>
         public IReadOnlyList<BattleCombatEvent> CombatEvents => _readOnlyCombatEvents;
+
+        /// <summary>本场战斗的角色专有被动运行时状态（含【金盾鎏辉】等激活查询）。</summary>
+        public CharacterPassiveRuntime PassiveRuntime => _passiveRuntime;
 
         /// <summary>是否允许在单位大招点数集满时于管线内自动触发大招结算并扣点（默认 false 以保持基线兼容）。</summary>
         public bool EnableAutoUltimate => _enableAutoUltimate;
@@ -479,6 +483,8 @@ namespace StarGrid.Core.Combat
             long enemySpeedSum = SumAliveSpeed(_enemyUnits);
             _firstMover = playerSpeedSum >= enemySpeedSum ? TeamSide.Player : TeamSide.Enemy;
 
+            _passiveRuntime.InitializeForBattle(_playerUnits, _enemyUnits, _firstMover, EmitCombatEvent);
+
             if (!HasAliveUnit(_playerUnits))
             {
                 _outcome = BattleOutcome.EnemyWin;
@@ -523,6 +529,7 @@ namespace StarGrid.Core.Combat
             _currentRound++;
 
             _buffHook?.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
+            _passiveRuntime.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
 
             List<ICharacterBase> playerQueue = BuildSortedAliveQueue(_playerUnits);
             List<ICharacterBase> enemyQueue = BuildSortedAliveQueue(_enemyUnits);
@@ -881,7 +888,9 @@ namespace StarGrid.Core.Combat
                     isUltimate = true;
                     skillMultiplier = _ultimateHook != null
                         ? _ultimateHook.GetUltimateDamageMultiplier(actor, intendedTarget, _currentRound, _firstMover)
-                        : DefaultUltimateDamageMultiplier;
+                        : (_passiveRuntime.TryResolveStructuredUltimateMultiplier(actor, out double structuredMultiplier)
+                            ? structuredMultiplier
+                            : DefaultUltimateDamageMultiplier);
                     if (triggerTags == null)
                     {
                         triggerTags = new List<string> { "大招" };
@@ -1175,23 +1184,16 @@ namespace StarGrid.Core.Combat
 
             if (targetDefeated)
             {
-                EmitCombatEvent(new BattleCombatEvent(
-                    roundIndex: _currentRound,
-                    turnIndex: turnSequenceInRound,
-                    firstMover: _firstMover,
-                    eventKind: CombatEventKind.UnitDefeated,
+                HandleUnitDefeated(
+                    defeatedUnit: damageReceiver,
                     attackerSide: actor.TeamSide,
                     attackerId: actor.InstanceId,
                     attackerSlot: actor.SlotIndex,
-                    targetSide: damageReceiver.TeamSide,
-                    targetId: damageReceiver.InstanceId,
-                    targetSlot: damageReceiver.SlotIndex,
+                    turnSequenceInRound: turnSequenceInRound,
                     rawAmount: rawDamage,
                     finalAmount: actualDamage,
-                    remainingHp: 0,
-                    maxHp: targetMaxHp,
                     triggerTags: triggerTags,
-                    reactionType: reaction));
+                    reactionType: reaction);
             }
 
             // T21 / T21.1 反应后置效果结算（超导 / 超载 / 感电 / 绽放 / 扩散 / 结晶 / 冻结），二次溅射可递归触发反应（受 MaxReactionRecursionDepth 保护）
@@ -1208,6 +1210,25 @@ namespace StarGrid.Core.Combat
             }
 
             ActionExecuted?.Invoke(record);
+
+            // T25.7 若未传入自定义 ultimateHook，Core 内部默认执行 Schema v2 大招结构化 effects（如【鎏金敕令】）
+            if (isUltimate && _ultimateHook == null)
+            {
+                _passiveRuntime.OnUltimateResolved(
+                    actor,
+                    damageReceiver,
+                    _currentRound,
+                    turnSequenceInRound,
+                    _firstMover,
+                    _playerUnits,
+                    _enemyUnits,
+                    EmitCombatEvent,
+                    (assistActor, preferredTarget) => ExecuteAssistAttack(
+                        assistActor,
+                        preferredTarget,
+                        turnSequenceInRound,
+                        fromReserve: false));
+            }
         }
 
         private void ExecuteAoeExtraStrikes(
@@ -1507,25 +1528,18 @@ namespace StarGrid.Core.Combat
 
                 if (!unit.IsAlive)
                 {
-                    EmitCombatEvent(new BattleCombatEvent(
-                        roundIndex: _currentRound,
-                        turnIndex: turnSequenceInRound,
-                        firstMover: _firstMover,
-                        eventKind: CombatEventKind.UnitDefeated,
+                    HandleUnitDefeated(
+                        defeatedUnit: unit,
                         attackerSide: sourceSide,
                         attackerId: sourceId,
                         attackerSlot: sourceSlot,
-                        targetSide: unit.TeamSide,
-                        targetId: unit.InstanceId,
-                        targetSlot: unit.SlotIndex,
+                        turnSequenceInRound: turnSequenceInRound,
                         rawAmount: tick.ParasiteDamage,
                         finalAmount: actualDamage,
-                        remainingHp: 0,
-                        maxHp: unit.MaxHp,
                         triggerTags: parasiteTags,
-                        detailText: parasiteTag,
                         reactionType: tick.ParasiteReactionType,
-                        isReactionSecondary: true));
+                        detailText: parasiteTag,
+                        isReactionSecondary: true);
                 }
 
                 // 施加该寄生的攻击者若存活则同步获得等量【生命补给-X】，若已阵亡则跳过回血
@@ -2030,25 +2044,18 @@ namespace StarGrid.Core.Combat
 
             if (defeated)
             {
-                EmitCombatEvent(new BattleCombatEvent(
-                    roundIndex: _currentRound,
-                    turnIndex: turnSequenceInRound,
-                    firstMover: _firstMover,
-                    eventKind: CombatEventKind.UnitDefeated,
+                HandleUnitDefeated(
+                    defeatedUnit: damageReceiver,
                     attackerSide: actor.TeamSide,
                     attackerId: actor.InstanceId,
                     attackerSlot: actor.SlotIndex,
-                    targetSide: damageReceiver.TeamSide,
-                    targetId: damageReceiver.InstanceId,
-                    targetSlot: damageReceiver.SlotIndex,
+                    turnSequenceInRound: turnSequenceInRound,
                     rawAmount: safeDamage,
                     finalAmount: actualDamage,
-                    remainingHp: 0,
-                    maxHp: damageReceiver.MaxHp,
                     triggerTags: emittedTags,
-                    detailText: emittedDetail,
                     reactionType: emittedReaction,
-                    isReactionSecondary: true));
+                    detailText: emittedDetail,
+                    isReactionSecondary: true);
             }
 
             if (chainedReaction != ElementReactionType.None)
@@ -2230,6 +2237,12 @@ namespace StarGrid.Core.Combat
                 return overrideElement;
             }
 
+            if (isUltimate
+                && _passiveRuntime.TryResolveStructuredUltimateAttackElement(actor, out ElementType structuredElement))
+            {
+                return structuredElement;
+            }
+
             if (actor is CharacterBase characterBase && characterBase.Profile != null)
             {
                 string skillDesc = isUltimate
@@ -2247,6 +2260,49 @@ namespace StarGrid.Core.Combat
             }
 
             return ElementType.None;
+        }
+
+        private void HandleUnitDefeated(
+            ICharacterBase defeatedUnit,
+            TeamSide attackerSide,
+            string attackerId,
+            int attackerSlot,
+            int turnSequenceInRound,
+            int rawAmount,
+            int finalAmount,
+            IReadOnlyList<string> triggerTags,
+            ElementReactionType reactionType,
+            string detailText = "",
+            bool isReactionSecondary = false)
+        {
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: CombatEventKind.UnitDefeated,
+                attackerSide: attackerSide,
+                attackerId: attackerId,
+                attackerSlot: attackerSlot,
+                targetSide: defeatedUnit.TeamSide,
+                targetId: defeatedUnit.InstanceId,
+                targetSlot: defeatedUnit.SlotIndex,
+                rawAmount: rawAmount,
+                finalAmount: finalAmount,
+                remainingHp: 0,
+                maxHp: defeatedUnit.MaxHp,
+                triggerTags: triggerTags,
+                detailText: detailText,
+                reactionType: reactionType,
+                isReactionSecondary: isReactionSecondary));
+
+            _passiveRuntime.OnUnitDefeated(
+                defeatedUnit,
+                _currentRound,
+                turnSequenceInRound,
+                _firstMover,
+                _playerUnits,
+                _enemyUnits,
+                EmitCombatEvent);
         }
 
         private void EmitCombatEvent(BattleCombatEvent combatEvent)

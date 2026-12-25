@@ -158,7 +158,10 @@ namespace StarGrid.Tests.EditMode
             Assert.IsNotNull(expected);
             Assert.IsNotNull(actual);
 
-            Assert.AreEqual(expected.SchemaVersion, actual.SchemaVersion);
+            // T25.7：内置库按当前 Schema v2 生成 DTO；磁盘上的旧 v1 JSON 允许缺省 effects 并保持 schemaVersion = 1
+            Assert.GreaterOrEqual(actual.SchemaVersion, 1);
+            Assert.LessOrEqual(actual.SchemaVersion, expected.SchemaVersion,
+                "磁盘 JSON 的 schemaVersion 不应高于当前 Schema 版本。");
             Assert.AreEqual(expected.UnitId, actual.UnitId);
             Assert.AreEqual(expected.DisplayName, actual.DisplayName);
             Assert.AreEqual(expected.Title, actual.Title);
@@ -197,6 +200,35 @@ namespace StarGrid.Tests.EditMode
             {
                 Assert.AreEqual(expected.CustomKeywords[i].Name, actual.CustomKeywords[i].Name);
                 Assert.AreEqual(expected.CustomKeywords[i].Description, actual.CustomKeywords[i].Description);
+            }
+
+            AssertEffectListsEqual(expected.Ultimate.Effects, actual.Ultimate.Effects, "ultimate");
+            AssertEffectListsEqual(expected.Passive.Effects, actual.Passive.Effects, "passive");
+            AssertEffectListsEqual(expected.Effects, actual.Effects, "root");
+        }
+
+        private static void AssertEffectListsEqual(
+            IReadOnlyList<CharacterEffectEntryDto> expected,
+            IReadOnlyList<CharacterEffectEntryDto> actual,
+            string context)
+        {
+            Assert.IsNotNull(actual, context + " effects 不应为 null。");
+            Assert.AreEqual(expected.Count, actual.Count, context + " effects 数量不一致。");
+            for (int i = 0; i < expected.Count; i++)
+            {
+                CharacterEffectEntryDto e = expected[i];
+                CharacterEffectEntryDto a = actual[i];
+                Assert.AreEqual(e.Trigger, a.Trigger, $"{context}[{i}].trigger");
+                Assert.AreEqual(e.Condition, a.Condition, $"{context}[{i}].condition");
+                Assert.AreEqual(e.Target, a.Target, $"{context}[{i}].target");
+                Assert.AreEqual(e.Effect, a.Effect, $"{context}[{i}].effect");
+                Assert.AreEqual(e.Value, a.Value, $"{context}[{i}].value");
+                Assert.AreEqual(e.Element, a.Element, $"{context}[{i}].element");
+                Assert.AreEqual(e.Keywords.Count, a.Keywords.Count, $"{context}[{i}].keywords 数量");
+                for (int k = 0; k < e.Keywords.Count; k++)
+                {
+                    Assert.AreEqual(e.Keywords[k], a.Keywords[k], $"{context}[{i}].keywords[{k}]");
+                }
             }
         }
 

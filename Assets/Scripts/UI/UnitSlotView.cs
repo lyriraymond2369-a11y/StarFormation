@@ -80,7 +80,7 @@ namespace StarGrid.UI
         [SerializeField] private Color hpWarningColor = new Color(0.961f, 0.620f, 0.043f, 1.0f);
         [SerializeField] private Color hpCriticalColor = new Color(0.937f, 0.267f, 0.267f, 1.0f);
         [SerializeField] private Color barTrackBackgroundColor = new Color(0.055f, 0.082f, 0.145f, 0.92f); // 深色背景槽 #0E1525
-        [SerializeField] private Color shieldFillColor = new Color(0.220f, 0.882f, 0.973f, 1.0f); // 青蓝护盾条 #38E1F8
+        [SerializeField] private Color shieldFillColor = new Color(0.949f, 0.969f, 1.0f, 0.92f); // 高对比白色护盾覆盖条 #F2F7FF (Alpha 0.92)
         [SerializeField] private bool hideShieldBarWhenEmpty = true;
 
         [Header("Floating Feedback Palette")]
@@ -181,6 +181,14 @@ namespace StarGrid.UI
 
         private void Awake()
         {
+            // 兼容旧场景 YAML 中已序列化的青蓝护盾色，运行时自动升级为高对比白色覆盖条 #F2F7FF (Alpha 0.92)
+            if (Mathf.Abs(shieldFillColor.r - 0.220f) < 0.02f
+                && Mathf.Abs(shieldFillColor.g - 0.882f) < 0.02f
+                && Mathf.Abs(shieldFillColor.b - 0.973f) < 0.02f)
+            {
+                shieldFillColor = new Color(0.949f, 0.969f, 1.0f, 0.92f);
+            }
+
             if (slotButton != null)
             {
                 slotButton.onClick.AddListener(HandleSlotClicked);
@@ -1220,8 +1228,7 @@ namespace StarGrid.UI
             ApplyBarFill(hpFillImage, hpRatio, ResolveHpColor(hpRatio));
 
             bool hasShield = _displayAlive && _displayShield > 0;
-            int shieldDenominator = Mathf.Max(1, Mathf.Max(safeMaxHp, _displayMaxShield));
-            float shieldRatio = hasShield ? Mathf.Clamp01((float)_displayShield / shieldDenominator) : 0f;
+            float shieldRatio = hasShield ? Mathf.Clamp01((float)_displayShield / safeMaxHp) : 0f;
             _displayShieldRatio = shieldRatio;
 
             if (shieldBarBackgroundImage != null)
@@ -1229,7 +1236,8 @@ namespace StarGrid.UI
                 shieldBarBackgroundImage.color = barTrackBackgroundColor;
             }
 
-            bool showShieldBar = hasShield || !hideShieldBarWhenEmpty;
+            // 护盾 <= 0 时自动隐藏白色护盾覆盖条；护盾 >= MaxHp 时严格封顶为 100% 不溢出父容器
+            bool showShieldBar = hasShield;
             SetShieldBarVisible(showShieldBar);
             ApplyBarFill(shieldFillImage, shieldRatio, shieldFillColor);
 
@@ -1347,8 +1355,7 @@ namespace StarGrid.UI
             }
 
             RectTransform hpBgRect = hpFillImage.transform.parent as RectTransform;
-            RectTransform unitRootRect = hpBgRect != null ? hpBgRect.parent as RectTransform : null;
-            if (hpBgRect == null || unitRootRect == null)
+            if (hpBgRect == null)
             {
                 return;
             }
@@ -1358,42 +1365,29 @@ namespace StarGrid.UI
                 hpBarBackgroundImage = hpBgRect.GetComponent<Image>();
             }
 
-            var bgObj = new GameObject("ShieldBarBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            bgObj.transform.SetParent(unitRootRect, false);
-            bgObj.transform.SetSiblingIndex(hpBgRect.GetSiblingIndex() + 1);
-
-            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
-            float gap = 0.015f;
-            float shieldHeight = 0.065f;
-            float maxY = Mathf.Max(shieldHeight + 0.01f, hpBgRect.anchorMin.y - gap);
-            float minY = Mathf.Max(0.01f, maxY - shieldHeight);
-            bgRect.anchorMin = new Vector2(hpBgRect.anchorMin.x, minY);
-            bgRect.anchorMax = new Vector2(hpBgRect.anchorMax.x, maxY);
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
-            bgRect.pivot = new Vector2(0.5f, 0.5f);
-
-            Image bgImage = bgObj.GetComponent<Image>();
-            bgImage.color = barTrackBackgroundColor;
-            bgImage.raycastTarget = false;
-
-            var fillObj = new GameObject("ShieldFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillObj.transform.SetParent(bgObj.transform, false);
+            // 白色护盾覆盖条直接叠加在 HP 填充条之上（同父容器、位于 hpFillImage 之后），避免溢出血条边界
+            var fillObj = new GameObject("ShieldOverlayFill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            fillObj.transform.SetParent(hpBgRect, false);
+            fillObj.transform.SetSiblingIndex(hpFillImage.transform.GetSiblingIndex() + 1);
 
             RectTransform fillRect = fillObj.GetComponent<RectTransform>();
             fillRect.anchorMin = Vector2.zero;
             fillRect.anchorMax = new Vector2(0f, 1f);
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
-            fillRect.pivot = new Vector2(0.5f, 0.5f);
+            fillRect.pivot = new Vector2(0f, 0.5f);
 
             Image fillImage = fillObj.GetComponent<Image>();
+            fillImage.sprite = hpFillImage.sprite;
+            fillImage.type = hpFillImage.type;
+            fillImage.fillMethod = hpFillImage.fillMethod;
+            fillImage.fillOrigin = hpFillImage.fillOrigin;
             fillImage.color = shieldFillColor;
             fillImage.raycastTarget = false;
+            fillObj.SetActive(false);
 
-            _runtimeShieldBarRoot = bgObj;
-            shieldBarRoot = bgObj;
-            shieldBarBackgroundImage = bgImage;
+            _runtimeShieldBarRoot = fillObj;
+            shieldBarRoot = fillObj;
             shieldFillImage = fillImage;
         }
 

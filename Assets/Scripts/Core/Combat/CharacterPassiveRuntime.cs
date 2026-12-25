@@ -1,0 +1,1150 @@
+using System;
+using System.Collections.Generic;
+using StarGrid.Core.Character;
+using StarGrid.Core.Effects;
+using StarGrid.Core.Keywords;
+
+namespace StarGrid.Core.Combat
+{
+    /// <summary>
+    /// 角色专有被动与通用【生命提升-X】/【灵盾-X】战斗运行时挂钩（纯 C#，零 UnityEngine 依赖）：
+    /// 1) 战斗初始化阶段扫描双方存活单位：
+    ///    - 为位于前排第一纵列（槽位 1/2/3，Col == 0）的【磐岩·黄金】（星灵_磐岩黄金）激活【金盾鎏辉】；
+    ///    - 解析角色被动长期层（PassivePersistentLayer）中的【生命提升-X】并同步提升 MaxHp / CurrentHp（严格早于第 1 大回合【灵盾-20】），
+    ///      同时发出携带最新 RemainingHp / MaxHp 的 <see cref="CombatEventKind.BuffTriggered"/> 事件供 UI 快照同步；
+    /// 2) 提供通用【灵盾-X】加盾结算并统一发出携带 ShieldAmount / ShieldMax 的 <see cref="CombatEventKind.BuffTriggered"/> 事件；
+    /// 3) 响应第 1 个【完整大回合】开始与单位阵亡两个触发点，并预留大招后置结算扩展入口。
+    /// </summary>
+    public sealed class CharacterPassiveRuntime
+    {
+        /// <summary>【磐岩·黄金】标准角色 UnitId。</summary>
+        public const string PanYanHuangJinUnitId = "星灵_磐岩黄金";
+
+        /// <summary>【磐岩·黄金】标准展示名称。</summary>
+        public const string PanYanHuangJinDisplayName = "磐岩·黄金";
+
+        /// <summary>【磐岩·黄金】专有词条名称。</summary>
+        public const string GoldenShieldGlowTag = "金盾鎏辉";
+
+        /// <summary>【金盾鎏辉】触发时施加的【灵盾-X】百分比。</summary>
+        public const int GoldenShieldGlowSpiritShieldPercent = 20;
+
+        private readonly HashSet<string> _goldenShieldGlowUnitIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
+
+        /// <summary>当前战斗中是否有任意单位激活了【金盾鎏辉】。</summary>
+        public bool HasAnyActiveGoldenShieldGlow => _goldenShieldGlowUnitIds.Count > 0;
+
+        /// <summary>
+        /// 战斗开始时扫描双方参战单位并初始化本场角色被动激活状态与开战常驻数值被动（向后兼容 2 参重载）。
+        /// </summary>
+        public void InitializeForBattle(
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits)
+        {
+            InitializeForBattle(playerUnits, enemyUnits, TeamSide.Player, emitEvent: null);
+        }
+
+        /// <summary>
+        /// 战斗开始时扫描双方参战单位，初始化本场角色被动激活状态，
+        /// 并在第 1 大回合开始前结算被动长期层（PassivePersistentLayer）中的【生命提升-X】。
+        /// </summary>
+        public void InitializeForBattle(
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            _goldenShieldGlowUnitIds.Clear();
+            ScanTeamForBattleStartPassives(playerUnits);
+            ScanTeamForBattleStartPassives(enemyUnits);
+
+            IReadOnlyList<ICharacterBase> firstTeam = firstMover == TeamSide.Player ? playerUnits : enemyUnits;
+            IReadOnlyList<ICharacterBase> secondTeam = firstMover == TeamSide.Player ? enemyUnits : playerUnits;
+
+            ApplyBattleStartPersistentHpBoostsForTeam(firstTeam, firstMover, emitEvent);
+            ApplyBattleStartPersistentHpBoostsForTeam(secondTeam, firstMover, emitEvent);
+        }
+
+        /// <summary>
+        /// 查询指定单位在本场战斗中是否已激活【金盾鎏辉】。
+        /// </summary>
+        public bool IsGoldenShieldGlowActive(ICharacterBase unit)
+        {
+            return unit != null && IsGoldenShieldGlowActive(unit.InstanceId);
+        }
+
+        /// <summary>
+        /// 按 InstanceId 查询指定单位在本场战斗中是否已激活【金盾鎏辉】。
+        /// </summary>
+        public bool IsGoldenShieldGlowActive(string unitInstanceId)
+        {
+            if (string.IsNullOrWhiteSpace(unitInstanceId))
+            {
+                return false;
+            }
+
+            return _goldenShieldGlowUnitIds.Contains(unitInstanceId);
+        }
+
+        /// <summary>
+        /// 判断目标单位是否为【磐岩·黄金】（按 UnitId/InstanceId 或角色档案展示名识别）。
+        /// </summary>
+        public static bool IsPanYanHuangJin(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return false;
+            }
+
+            if (StringComparer.Ordinal.Equals(unit.InstanceId, PanYanHuangJinUnitId))
+            {
+                return true;
+            }
+
+            if (unit is CharacterBase characterBase
+                && characterBase.Profile != null
+                && StringComparer.Ordinal.Equals(characterBase.Profile.DisplayName, PanYanHuangJinDisplayName))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 从指定文案中提取所有有效【生命提升-X】（X &gt; 0）的累计百分比。
+        /// </summary>
+        public static int ExtractHpBoostPercent(string text, KeywordTextParser parser = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return 0;
+            }
+
+            KeywordTextParser activeParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            KeywordParseResult parsed = activeParser.Parse(text, maxExpandDepth: 0);
+            long totalPercent = 0;
+
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.HpBoost)
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    totalPercent += token.NumericValue.Value;
+                }
+            }
+
+            if (totalPercent <= 0)
+            {
+                return 0;
+            }
+
+            return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 通用【生命提升-X】结算辅助方法：
+        /// 对存活目标调用 <see cref="ICharacterBase.ApplyHpBoostPercent"/> 同步提升 MaxHp 与 CurrentHp，
+        /// 并发出携带最新 RemainingHp / MaxHp / ShieldAmount / ShieldMax 的 BuffTriggered 事件。
+        /// </summary>
+        public static int ApplyHpBoost(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0;
+            }
+
+            int appliedDelta = target.ApplyHpBoostPercent(percent);
+            if (appliedDelta <= 0)
+            {
+                return 0;
+            }
+
+            string hpBoostTag = $"生命提升-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { hpBoostTag }
+                : new[] { sourcePassiveTag, hpBoostTag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? $"{hpBoostTag} +{appliedDelta}"
+                    : $"{sourcePassiveTag} 生命+{appliedDelta}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: appliedDelta,
+                finalAmount: appliedDelta,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return appliedDelta;
+        }
+
+        /// <summary>
+        /// 计算【灵盾-X】的护盾数值：按目标最大生命值的 X% 四舍五入（AwayFromZero）。
+        /// </summary>
+        public static int CalculateSpiritShieldAmount(int maxHp, int percent)
+        {
+            if (maxHp <= 0 || percent <= 0)
+            {
+                return 0;
+            }
+
+            return (int)Math.Round(maxHp * (percent / 100.0), MidpointRounding.AwayFromZero);
+        }
+
+        /// <summary>
+        /// 通用【灵盾-X】加盾结算辅助方法：
+        /// 对存活目标施加按最大生命值百分比计算的护盾，并发出携带最新 ShieldAmount / ShieldMax 的 BuffTriggered 事件。
+        /// </summary>
+        public static int ApplySpiritShield(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0;
+            }
+
+            int shieldGain = CalculateSpiritShieldAmount(target.MaxHp, percent);
+            if (shieldGain <= 0)
+            {
+                return 0;
+            }
+
+            int actualGained = target.GainShield(shieldGain);
+            if (actualGained <= 0)
+            {
+                return 0;
+            }
+
+            string spiritShieldTag = $"灵盾-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { spiritShieldTag }
+                : new[] { sourcePassiveTag, spiritShieldTag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? $"{spiritShieldTag} +{actualGained}"
+                    : $"{sourcePassiveTag} 灵盾+{actualGained}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: shieldGain,
+                finalAmount: actualGained,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return actualGained;
+        }
+
+        /// <summary>
+        /// 大回合开始触发点：仅在第 1 个【完整大回合】开始时触发已激活的【金盾鎏辉】，
+        /// 为己方所有存活单位（含自身）施加【灵盾-20】。
+        /// </summary>
+        public void OnRoundStart(
+            int roundIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            if (roundIndex != 1 || _goldenShieldGlowUnitIds.Count == 0)
+            {
+                return;
+            }
+
+            IReadOnlyList<ICharacterBase> firstTeam = firstMover == TeamSide.Player ? playerUnits : enemyUnits;
+            IReadOnlyList<ICharacterBase> secondTeam = firstMover == TeamSide.Player ? enemyUnits : playerUnits;
+
+            TriggerRoundOneGoldenShieldGlowForTeam(firstTeam, roundIndex, firstMover, emitEvent);
+            TriggerRoundOneGoldenShieldGlowForTeam(secondTeam, roundIndex, firstMover, emitEvent);
+        }
+
+        /// <summary>
+        /// 单位阵亡触发点：在发出 UnitDefeated 之后调用；若阵亡者激活了【金盾鎏辉】，
+        /// 为己方所有存活单位施加【灵盾-20】（阵亡者自身已死不加盾）。
+        /// </summary>
+        public void OnUnitDefeated(
+            ICharacterBase defeatedUnit,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            if (defeatedUnit == null || !IsGoldenShieldGlowActive(defeatedUnit))
+            {
+                return;
+            }
+
+            IReadOnlyList<ICharacterBase> teamUnits = defeatedUnit.TeamSide == TeamSide.Player
+                ? playerUnits
+                : enemyUnits;
+
+            ApplyTeamGoldenShieldGlow(defeatedUnit, teamUnits, roundIndex, turnIndex, firstMover, emitEvent);
+        }
+
+        /// <summary>
+        /// 从角色 Schema v2 结构化大招效果中解析命中附着元素（trigger == OnUltimateHit 且 effect == ApplyElementAttachment）。
+        /// 无需解析中文技能描述；未配置时返回 false。
+        /// </summary>
+        public bool TryResolveStructuredUltimateAttackElement(ICharacterBase actor, out ElementType element)
+        {
+            element = ElementType.None;
+            if (actor == null)
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return false;
+            }
+
+            bool actorHasShield = actor.CurrentShield > 0;
+            if (TryFindStructuredHitElement(profile.UltimateEffects, actor, actorHasShield, out element))
+            {
+                return true;
+            }
+
+            return TryFindStructuredHitElement(profile.Effects, actor, actorHasShield, out element);
+        }
+
+        /// <summary>
+        /// 当角色配置了 Schema v2 结构化大招效果时，返回其大招伤害倍率（用于未注入自定义 ultimateHook 时的默认结算）。
+        /// 未配置结构化效果的 v1 角色返回 false，以保持既有默认倍率兼容。
+        /// </summary>
+        public bool TryResolveStructuredUltimateMultiplier(ICharacterBase actor, out double multiplier)
+        {
+            multiplier = 1.0;
+            if (actor == null)
+            {
+                return false;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null || profile.UltimateEffects.Count == 0)
+            {
+                return false;
+            }
+
+            multiplier = profile.UltimateMultiplier;
+            return true;
+        }
+
+        /// <summary>
+        /// 角色大招结算后置入口（8 参兼容重载，无连携回调）。
+        /// </summary>
+        public void OnUltimateResolved(
+            ICharacterBase actor,
+            ICharacterBase target,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            OnUltimateResolved(
+                actor,
+                target,
+                roundIndex,
+                turnIndex,
+                firstMover,
+                playerUnits,
+                enemyUnits,
+                emitEvent,
+                triggerAssistAttack: null);
+        }
+
+        /// <summary>
+        /// 角色大招结算后置入口：按 Schema v2 结构化 <c>ultimate.effects</c>（及根节点 <c>effects</c>）
+        /// 执行 <c>trigger == OnUltimateResolved</c> 的效果（如【鎏金敕令】有盾给友军【点数储备】+【连携】/无盾自加【灵盾-20】）。
+        /// 找不到符合条件的存活友军时静默跳过，不抛异常。
+        /// </summary>
+        public void OnUltimateResolved(
+            ICharacterBase actor,
+            ICharacterBase target,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+        {
+            if (!IsUnitAlive(actor))
+            {
+                return;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return;
+            }
+
+            bool hasUltimateEffects = profile.UltimateEffects != null && profile.UltimateEffects.Count > 0;
+            bool hasRootEffects = profile.Effects != null && profile.Effects.Count > 0;
+            if (!hasUltimateEffects && !hasRootEffects)
+            {
+                return;
+            }
+
+            bool actorHadShield = actor.CurrentShield > 0;
+            IReadOnlyList<ICharacterBase> allyTeamUnits = actor.TeamSide == TeamSide.Player
+                ? playerUnits
+                : enemyUnits;
+
+            if (hasUltimateEffects)
+            {
+                ExecuteStructuredUltimateResolvedEffects(
+                    profile.UltimateEffects,
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHadShield,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack);
+            }
+
+            if (hasRootEffects)
+            {
+                ExecuteStructuredUltimateResolvedEffects(
+                    profile.Effects,
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHadShield,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack);
+            }
+        }
+
+        private static bool TryFindStructuredHitElement(
+            IReadOnlyList<CharacterEffectEntryDto> effects,
+            ICharacterBase actor,
+            bool actorHasShield,
+            out ElementType element)
+        {
+            element = ElementType.None;
+            if (effects == null || effects.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < effects.Count; i++)
+            {
+                CharacterEffectEntryDto entry = effects[i];
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, "OnUltimateHit"))
+                {
+                    continue;
+                }
+
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Effect, "ApplyElementAttachment"))
+                {
+                    continue;
+                }
+
+                if (entry.Element == ElementType.None)
+                {
+                    continue;
+                }
+
+                if (!EvaluateEffectCondition(entry.Condition, actor, actorHasShield))
+                {
+                    continue;
+                }
+
+                element = entry.Element;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void ExecuteStructuredUltimateResolvedEffects(
+            IReadOnlyList<CharacterEffectEntryDto> effects,
+            string sourceSkillTag,
+            ICharacterBase actor,
+            ICharacterBase primaryTarget,
+            bool actorHadShield,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> allyTeamUnits,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+        {
+            for (int i = 0; i < effects.Count; i++)
+            {
+                CharacterEffectEntryDto entry = effects[i];
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                if (!StringComparer.OrdinalIgnoreCase.Equals(entry.Trigger, "OnUltimateResolved"))
+                {
+                    continue;
+                }
+
+                if (!EvaluateEffectCondition(entry.Condition, actor, actorHadShield))
+                {
+                    continue;
+                }
+
+                List<ICharacterBase> resolvedTargets = ResolveEffectTargets(
+                    entry.Target,
+                    actor,
+                    primaryTarget,
+                    allyTeamUnits);
+
+                if (resolvedTargets.Count == 0)
+                {
+                    continue;
+                }
+
+                for (int t = 0; t < resolvedTargets.Count; t++)
+                {
+                    ICharacterBase effectTarget = resolvedTargets[t];
+                    if (!IsUnitAlive(effectTarget))
+                    {
+                        continue;
+                    }
+
+                    ExecuteSingleStructuredEffect(
+                        entry,
+                        sourceSkillTag,
+                        actor,
+                        effectTarget,
+                        roundIndex,
+                        turnIndex,
+                        firstMover,
+                        emitEvent,
+                        triggerAssistAttack);
+                }
+            }
+        }
+
+        private static bool EvaluateEffectCondition(string condition, ICharacterBase actor, bool actorHadShield)
+        {
+            if (string.IsNullOrWhiteSpace(condition))
+            {
+                return true;
+            }
+
+            string normalized = condition.Trim();
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfHasShield"))
+            {
+                return actorHadShield;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfHasNoShield"))
+            {
+                return !actorHadShield;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfInFrontColumn"))
+            {
+                return actor != null && actor.Col == 0;
+            }
+
+            return false;
+        }
+
+        private static List<ICharacterBase> ResolveEffectTargets(
+            string targetSelector,
+            ICharacterBase actor,
+            ICharacterBase primaryTarget,
+            IReadOnlyList<ICharacterBase> allyTeamUnits)
+        {
+            var targets = new List<ICharacterBase>();
+            if (string.IsNullOrWhiteSpace(targetSelector))
+            {
+                return targets;
+            }
+
+            string normalized = targetSelector.Trim();
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "Self"))
+            {
+                if (IsUnitAlive(actor))
+                {
+                    targets.Add(actor);
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "PrimaryTarget"))
+            {
+                if (IsUnitAlive(primaryTarget))
+                {
+                    targets.Add(primaryTarget);
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "AllAliveAllies"))
+            {
+                return BuildSortedAliveList(allyTeamUnits);
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "NextAliveAllyDpsOrSpeedster")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "NextAliveAllyWithDpsOrSpeedsterPassive"))
+            {
+                ICharacterBase nextAlly = FindNextAliveAllyWithDpsOrSpeedsterPassive(actor, allyTeamUnits);
+                if (nextAlly != null)
+                {
+                    targets.Add(nextAlly);
+                }
+
+                return targets;
+            }
+
+            return targets;
+        }
+
+        private static ICharacterBase FindNextAliveAllyWithDpsOrSpeedsterPassive(
+            ICharacterBase actor,
+            IReadOnlyList<ICharacterBase> allyTeamUnits)
+        {
+            List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+            if (aliveAllies.Count == 0)
+            {
+                return null;
+            }
+
+            int actorSlot = actor != null ? actor.SlotIndex : 0;
+            string actorId = actor != null ? actor.InstanceId : string.Empty;
+
+            // 先按槽位顺位查找位于施法者之后的存活友军
+            for (int i = 0; i < aliveAllies.Count; i++)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex > actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId)
+                    && HasDpsOrSpeedsterPassive(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            // 环绕回头部槽位查找下一顺位存活友军
+            for (int i = 0; i < aliveAllies.Count; i++)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex < actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId)
+                    && HasDpsOrSpeedsterPassive(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool HasDpsOrSpeedsterPassive(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return false;
+            }
+
+            if (unit.RoleType == RoleType.DPS || unit.RoleType == RoleType.Speedster)
+            {
+                return true;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrEmpty(profile.PassiveRoleLayer))
+            {
+                return false;
+            }
+
+            return profile.PassiveRoleLayer.IndexOf("【主攻被动】", StringComparison.Ordinal) >= 0
+                || profile.PassiveRoleLayer.IndexOf("【速攻被动】", StringComparison.Ordinal) >= 0;
+        }
+
+        private static void ExecuteSingleStructuredEffect(
+            CharacterEffectEntryDto entry,
+            string sourceSkillTag,
+            ICharacterBase actor,
+            ICharacterBase effectTarget,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+        {
+            string effectType = entry.Effect;
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "ApplySpiritShield"))
+            {
+                int percent = entry.Value.HasValue
+                    ? (int)Math.Round(entry.Value.Value, MidpointRounding.AwayFromZero)
+                    : 0;
+                if (percent > 0)
+                {
+                    ApplySpiritShield(
+                        source: actor,
+                        target: effectTarget,
+                        percent: percent,
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent,
+                        sourcePassiveTag: sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "ApplyHpBoost"))
+            {
+                int percent = entry.Value.HasValue
+                    ? (int)Math.Round(entry.Value.Value, MidpointRounding.AwayFromZero)
+                    : 0;
+                if (percent > 0)
+                {
+                    ApplyHpBoost(
+                        source: actor,
+                        target: effectTarget,
+                        percent: percent,
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent,
+                        sourcePassiveTag: sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "ApplyBlockPower"))
+            {
+                double percentValue = entry.Value ?? 0.0;
+                if (percentValue > 0.0)
+                {
+                    int displayPercent = (int)Math.Round(percentValue, MidpointRounding.AwayFromZero);
+                    effectTarget.ApplyBlockPower(percentValue / 100.0);
+                    string blockTag = $"格挡之力-{displayPercent}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { blockTag }
+                        : new[] { sourceSkillTag, blockTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? blockTag
+                        : $"{sourceSkillTag} {blockTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: displayPercent,
+                        finalAmount: displayPercent,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(effectType, "GrantKeywords"))
+            {
+                if (entry.Keywords == null || entry.Keywords.Count == 0)
+                {
+                    return;
+                }
+
+                for (int k = 0; k < entry.Keywords.Count; k++)
+                {
+                    string keyword = entry.Keywords[k];
+                    if (string.IsNullOrWhiteSpace(keyword) || !IsUnitAlive(effectTarget))
+                    {
+                        continue;
+                    }
+
+                    GrantStructuredKeyword(
+                        keyword.Trim(),
+                        entry.Value,
+                        sourceSkillTag,
+                        actor,
+                        effectTarget,
+                        roundIndex,
+                        turnIndex,
+                        firstMover,
+                        emitEvent,
+                        triggerAssistAttack);
+                }
+            }
+        }
+
+        private static void GrantStructuredKeyword(
+            string keyword,
+            double? value,
+            string sourceSkillTag,
+            ICharacterBase actor,
+            ICharacterBase effectTarget,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+        {
+            if (StringComparer.Ordinal.Equals(keyword, "点数储备"))
+            {
+                effectTarget.ApplyPointReserve();
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { "点数储备" }
+                    : new[] { sourceSkillTag, "点数储备" };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? "点数储备"
+                    : $"{sourceSkillTag} 点数储备";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: 1,
+                    finalAmount: 1,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "连携"))
+            {
+                triggerAssistAttack?.Invoke(effectTarget, null);
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "连携储备"))
+            {
+                int stacks = value.HasValue
+                    ? Math.Max(1, (int)Math.Round(value.Value, MidpointRounding.AwayFromZero))
+                    : 1;
+                int added = effectTarget.AddAssistReserve(stacks);
+                if (added > 0)
+                {
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { "连携储备" }
+                        : new[] { sourceSkillTag, "连携储备" };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? $"连携储备 +{added}"
+                        : $"{sourceSkillTag} 连携储备+{added}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: stacks,
+                        finalAmount: added,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "枷锁抵抗"))
+            {
+                int stacks = value.HasValue
+                    ? Math.Max(1, (int)Math.Round(value.Value, MidpointRounding.AwayFromZero))
+                    : 1;
+                int added = effectTarget.AddShackleResist(stacks);
+                if (added > 0)
+                {
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { "枷锁抵抗" }
+                        : new[] { sourceSkillTag, "枷锁抵抗" };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? $"枷锁抵抗 +{added}"
+                        : $"{sourceSkillTag} 枷锁抵抗+{added}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: stacks,
+                        finalAmount: added,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+            }
+        }
+
+        private void ApplyBattleStartPersistentHpBoostsForTeam(
+            IReadOnlyList<ICharacterBase> teamUnits,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            List<ICharacterBase> aliveSorted = BuildSortedAliveList(teamUnits);
+            for (int i = 0; i < aliveSorted.Count; i++)
+            {
+                ICharacterBase unit = aliveSorted[i];
+                int boostPercent = ResolvePersistentHpBoostPercent(unit);
+                if (boostPercent <= 0)
+                {
+                    continue;
+                }
+
+                ApplyHpBoost(
+                    source: unit,
+                    target: unit,
+                    percent: boostPercent,
+                    roundIndex: 0,
+                    turnIndex: 0,
+                    firstMover: firstMover,
+                    emitEvent: emitEvent);
+            }
+        }
+
+        private int ResolvePersistentHpBoostPercent(ICharacterBase unit)
+        {
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.PassivePersistentLayer))
+            {
+                return 0;
+            }
+
+            return ExtractHpBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private static CharacterProfile ResolveProfileForPassiveScan(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return null;
+            }
+
+            if (unit is CharacterBase characterBase && characterBase.Profile != null)
+            {
+                return characterBase.Profile;
+            }
+
+            if (CharacterProfileCatalog.Default.TryGetProfile(unit.InstanceId, out CharacterProfile catalogProfile))
+            {
+                return catalogProfile;
+            }
+
+            return null;
+        }
+
+        private void ScanTeamForBattleStartPassives(IReadOnlyList<ICharacterBase> teamUnits)
+        {
+            if (teamUnits == null || teamUnits.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < teamUnits.Count; i++)
+            {
+                ICharacterBase unit = teamUnits[i];
+                if (!IsUnitAlive(unit))
+                {
+                    continue;
+                }
+
+                if (IsPanYanHuangJin(unit) && unit.Col == 0 && !string.IsNullOrWhiteSpace(unit.InstanceId))
+                {
+                    _goldenShieldGlowUnitIds.Add(unit.InstanceId);
+                }
+            }
+        }
+
+        private void TriggerRoundOneGoldenShieldGlowForTeam(
+            IReadOnlyList<ICharacterBase> teamUnits,
+            int roundIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            List<ICharacterBase> aliveSorted = BuildSortedAliveList(teamUnits);
+            for (int i = 0; i < aliveSorted.Count; i++)
+            {
+                ICharacterBase holder = aliveSorted[i];
+                if (!IsGoldenShieldGlowActive(holder))
+                {
+                    continue;
+                }
+
+                ApplyTeamGoldenShieldGlow(holder, teamUnits, roundIndex, turnIndex: 0, firstMover, emitEvent);
+            }
+        }
+
+        private static void ApplyTeamGoldenShieldGlow(
+            ICharacterBase source,
+            IReadOnlyList<ICharacterBase> teamUnits,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            List<ICharacterBase> aliveAllies = BuildSortedAliveList(teamUnits);
+            for (int i = 0; i < aliveAllies.Count; i++)
+            {
+                ICharacterBase ally = aliveAllies[i];
+                ApplySpiritShield(
+                    source: source,
+                    target: ally,
+                    percent: GoldenShieldGlowSpiritShieldPercent,
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    emitEvent: emitEvent,
+                    sourcePassiveTag: GoldenShieldGlowTag);
+            }
+        }
+
+        private static List<ICharacterBase> BuildSortedAliveList(IReadOnlyList<ICharacterBase> units)
+        {
+            if (units == null || units.Count == 0)
+            {
+                return new List<ICharacterBase>(0);
+            }
+
+            var alive = new List<ICharacterBase>(units.Count);
+            for (int i = 0; i < units.Count; i++)
+            {
+                ICharacterBase unit = units[i];
+                if (IsUnitAlive(unit))
+                {
+                    alive.Add(unit);
+                }
+            }
+
+            alive.Sort((a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
+            return alive;
+        }
+
+        private static bool IsUnitAlive(ICharacterBase unit)
+        {
+            return unit != null && unit.IsAlive && unit.CurrentHp > 0;
+        }
+    }
+}

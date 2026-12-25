@@ -50,6 +50,10 @@ namespace StarGrid.Core.Character
             writer.WriteProperty("name", dto.Ultimate.Name);
             writer.WriteProperty("description", dto.Ultimate.Description);
             writer.WriteProperty("multiplier", dto.Ultimate.Multiplier);
+            if (dto.Ultimate.Effects.Count > 0)
+            {
+                WriteEffectsProperty(writer, "effects", dto.Ultimate.Effects);
+            }
             writer.EndObject();
 
             writer.WritePropertyName("passive");
@@ -58,6 +62,10 @@ namespace StarGrid.Core.Character
             writer.WriteNullableProperty("roleLayer", dto.Passive.RoleLayer);
             writer.WriteProperty("persistentLayer", dto.Passive.PersistentLayer);
             writer.WriteProperty("triggerLayer", dto.Passive.TriggerLayer);
+            if (dto.Passive.Effects.Count > 0)
+            {
+                WriteEffectsProperty(writer, "effects", dto.Passive.Effects);
+            }
             writer.EndObject();
 
             writer.WriteNullableProperty("critRate", dto.CritRate);
@@ -78,8 +86,42 @@ namespace StarGrid.Core.Character
             }
             writer.EndArray();
 
+            if (dto.Effects.Count > 0)
+            {
+                WriteEffectsProperty(writer, "effects", dto.Effects);
+            }
+
             writer.EndObject();
             return writer.ToString();
+        }
+
+        private static void WriteEffectsProperty(
+            JsonWriter writer,
+            string propertyName,
+            IReadOnlyList<CharacterEffectEntryDto> effects)
+        {
+            writer.WritePropertyName(propertyName);
+            writer.BeginArray();
+            for (int i = 0; i < effects.Count; i++)
+            {
+                CharacterEffectEntryDto entry = effects[i];
+                writer.BeginObject();
+                writer.WriteProperty("trigger", entry.Trigger);
+                writer.WriteNullableProperty("condition", entry.Condition);
+                writer.WriteProperty("target", entry.Target);
+                writer.WriteProperty("effect", entry.Effect);
+                writer.WriteNullableProperty("value", entry.Value);
+                writer.WriteProperty("element", entry.Element.ToString());
+                writer.WritePropertyName("keywords");
+                writer.BeginArray();
+                for (int k = 0; k < entry.Keywords.Count; k++)
+                {
+                    writer.WriteStringValue(entry.Keywords[k]);
+                }
+                writer.EndArray();
+                writer.EndObject();
+            }
+            writer.EndArray();
         }
 
         /// <summary>从单角色 JSON 文本严格反序列化并校验 <see cref="CharacterProfileDto"/>。</summary>
@@ -273,6 +315,12 @@ namespace StarGrid.Core.Character
                 JoinPath(prefix, "customKeywords"),
                 sourceName);
 
+            IReadOnlyList<CharacterEffectEntryDto> rootEffects = ParseOptionalEffects(
+                root,
+                "effects",
+                JoinPath(prefix, "effects"),
+                sourceName);
+
             try
             {
                 return new CharacterProfileDto(
@@ -297,7 +345,8 @@ namespace StarGrid.Core.Character
                     customKeywords: customKeywords,
                     teamSide: teamSide,
                     isPlayerRoster: isPlayerRoster,
-                    schemaVersion: schemaVersion);
+                    schemaVersion: schemaVersion,
+                    effects: rootEffects);
             }
             catch (ArgumentException ex)
             {
@@ -332,10 +381,15 @@ namespace StarGrid.Core.Character
             string name = RequireString(obj, "name", JoinPath(prefix, "name"), sourceName);
             string description = RequireString(obj, "description", JoinPath(prefix, "description"), sourceName);
             double multiplier = OptionalDouble(obj, "multiplier", 1.0, JoinPath(prefix, "multiplier"), sourceName);
+            IReadOnlyList<CharacterEffectEntryDto> effects = ParseOptionalEffects(
+                obj,
+                "effects",
+                JoinPath(prefix, "effects"),
+                sourceName);
 
             try
             {
-                return new UltimateDto(name, description, multiplier);
+                return new UltimateDto(name, description, multiplier, effects);
             }
             catch (ArgumentException ex)
             {
@@ -359,8 +413,103 @@ namespace StarGrid.Core.Character
             string roleLayer = OptionalNullableString(obj, "roleLayer", JoinPath(prefix, "roleLayer"), sourceName);
             string persistentLayer = OptionalNullableString(obj, "persistentLayer", JoinPath(prefix, "persistentLayer"), sourceName);
             string triggerLayer = OptionalNullableString(obj, "triggerLayer", JoinPath(prefix, "triggerLayer"), sourceName);
+            IReadOnlyList<CharacterEffectEntryDto> effects = ParseOptionalEffects(
+                obj,
+                "effects",
+                JoinPath(prefix, "effects"),
+                sourceName);
 
-            return new PassiveLayersDto(name, roleLayer, persistentLayer, triggerLayer);
+            return new PassiveLayersDto(name, roleLayer, persistentLayer, triggerLayer, effects);
+        }
+
+        private static IReadOnlyList<CharacterEffectEntryDto> ParseOptionalEffects(
+            Dictionary<string, object> parent,
+            string propertyName,
+            string prefix,
+            string sourceName)
+        {
+            if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
+            {
+                return Array.Empty<CharacterEffectEntryDto>();
+            }
+
+            if (!(raw is List<object> array))
+            {
+                throw new CharacterDataValidationException($"Expected JSON array at '{prefix}'.", prefix, sourceName);
+            }
+
+            if (array.Count == 0)
+            {
+                return Array.Empty<CharacterEffectEntryDto>();
+            }
+
+            var list = new CharacterEffectEntryDto[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                string itemPath = $"{prefix}[{i}]";
+                Dictionary<string, object> itemObj = RequireObject(array[i], itemPath, sourceName);
+                string trigger = RequireString(itemObj, "trigger", JoinPath(itemPath, "trigger"), sourceName);
+                string condition = OptionalNullableString(itemObj, "condition", JoinPath(itemPath, "condition"), sourceName);
+                string target = RequireString(itemObj, "target", JoinPath(itemPath, "target"), sourceName);
+                string effect = RequireString(itemObj, "effect", JoinPath(itemPath, "effect"), sourceName);
+                double? value = OptionalNullableDouble(itemObj, "value", JoinPath(itemPath, "value"), sourceName);
+                ElementType element = OptionalEnum(itemObj, "element", ElementType.None, JoinPath(itemPath, "element"), sourceName);
+                IReadOnlyList<string> keywords = ParseOptionalStringArray(itemObj, "keywords", JoinPath(itemPath, "keywords"), sourceName);
+
+                try
+                {
+                    list[i] = new CharacterEffectEntryDto(
+                        trigger: trigger,
+                        target: target,
+                        effect: effect,
+                        condition: condition,
+                        value: value,
+                        element: element,
+                        keywords: keywords);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new CharacterDataValidationException(ex.Message, itemPath, sourceName);
+                }
+            }
+
+            return Array.AsReadOnly(list);
+        }
+
+        private static IReadOnlyList<string> ParseOptionalStringArray(
+            Dictionary<string, object> parent,
+            string propertyName,
+            string prefix,
+            string sourceName)
+        {
+            if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
+            {
+                return Array.Empty<string>();
+            }
+
+            if (!(raw is List<object> array))
+            {
+                throw new CharacterDataValidationException($"Expected JSON array at '{prefix}'.", prefix, sourceName);
+            }
+
+            if (array.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var list = new string[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                string itemPath = $"{prefix}[{i}]";
+                if (!(array[i] is string s) || string.IsNullOrWhiteSpace(s))
+                {
+                    throw new CharacterDataValidationException($"Expected non-empty string at '{itemPath}'.", itemPath, sourceName);
+                }
+
+                list[i] = s.Trim();
+            }
+
+            return Array.AsReadOnly(list);
         }
 
         private static IReadOnlyList<CustomKeywordDto> ParseOptionalCustomKeywords(
@@ -813,6 +962,12 @@ namespace StarGrid.Core.Character
                 WritePropertyName(name);
                 BeforeValue();
                 _sb.Append(value ? "true" : "false");
+            }
+
+            public void WriteStringValue(string value)
+            {
+                BeforeValue();
+                AppendEscapedString(value ?? string.Empty);
             }
 
             public override string ToString()

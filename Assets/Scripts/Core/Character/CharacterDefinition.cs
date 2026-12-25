@@ -37,6 +37,9 @@ namespace StarGrid.Core.Character
         private readonly double? _pierceRate;
         private readonly int? _maxUltimatePoints;
         private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _ultimateEffects;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _passiveEffects;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         public string UnitId => _unitId;
         public string DisplayName => _displayName;
@@ -83,6 +86,15 @@ namespace StarGrid.Core.Character
         /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
         public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
 
+        /// <summary>大招结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> UltimateEffects => _ultimateEffects;
+
+        /// <summary>被动结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> PassiveEffects => _passiveEffects;
+
+        /// <summary>角色根节点结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
+
         public CharacterDefinition(
             string unitId,
             string displayName,
@@ -109,7 +121,10 @@ namespace StarGrid.Core.Character
             double? blockRate = null,
             double? pierceRate = null,
             int? maxUltimatePoints = null,
-            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null,
+            IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
+            IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             if (unitId == null)
             {
@@ -250,6 +265,9 @@ namespace StarGrid.Core.Character
             _pierceRate = pierceRate;
             _maxUltimatePoints = maxUltimatePoints;
             _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
+            _ultimateEffects = CharacterEffectEntryDto.NormalizeList(ultimateEffects, nameof(ultimateEffects));
+            _passiveEffects = CharacterEffectEntryDto.NormalizeList(passiveEffects, nameof(passiveEffects));
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
         }
 
         /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
@@ -527,7 +545,10 @@ namespace StarGrid.Core.Character
                 _blockRate,
                 _pierceRate,
                 _maxUltimatePoints,
-                _customKeywords);
+                _customKeywords,
+                _ultimateEffects,
+                _passiveEffects,
+                _effects);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -559,7 +580,10 @@ namespace StarGrid.Core.Character
                 _blockRate,
                 _pierceRate,
                 _maxUltimatePoints,
-                _customKeywords);
+                _customKeywords,
+                _ultimateEffects,
+                _passiveEffects,
+                _effects);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -591,7 +615,10 @@ namespace StarGrid.Core.Character
                 _blockRate,
                 _pierceRate,
                 _maxUltimatePoints,
-                _customKeywords);
+                _customKeywords,
+                _ultimateEffects,
+                _passiveEffects,
+                _effects);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -632,7 +659,10 @@ namespace StarGrid.Core.Character
                 element: _element,
                 basicAttackMultiplier: _basicAttackMultiplier,
                 ultimateMultiplier: _ultimateMultiplier,
-                customKeywords: _customKeywords);
+                customKeywords: _customKeywords,
+                ultimateEffects: _ultimateEffects,
+                passiveEffects: _passiveEffects,
+                effects: _effects);
         }
 
         private static void ValidateMultiplier(double multiplier, string paramName)

@@ -416,10 +416,14 @@ namespace StarGrid.UI
                     wrap: false);
                 RectTransform tRect = titleTmp.rectTransform;
                 tRect.anchorMin = new Vector2(0f, 0.5f);
-                tRect.anchorMax = new Vector2(0f, 0.5f);
+                tRect.anchorMax = new Vector2(0.40f, 0.5f);
                 tRect.pivot = new Vector2(0f, 0.5f);
-                tRect.anchoredPosition = new Vector2(40f, 13f);
-                tRect.sizeDelta = new Vector2(760f, 38f);
+                tRect.offsetMin = new Vector2(36f, -4f);
+                tRect.offsetMax = new Vector2(-12f, 34f);
+                titleTmp.enableAutoSizing = true;
+                titleTmp.fontSizeMin = 18f;
+                titleTmp.fontSizeMax = 30f;
+                titleTmp.overflowMode = TextOverflowModes.Ellipsis;
                 titleTmp.text = defaultHeader;
                 headerText = titleTmp;
             }
@@ -437,74 +441,151 @@ namespace StarGrid.UI
                     wrap: false);
                 RectTransform sRect = subTmp.rectTransform;
                 sRect.anchorMin = new Vector2(0f, 0.5f);
-                sRect.anchorMax = new Vector2(0f, 0.5f);
+                sRect.anchorMax = new Vector2(0.40f, 0.5f);
                 sRect.pivot = new Vector2(0f, 0.5f);
-                sRect.anchoredPosition = new Vector2(40f, -19f);
-                sRect.sizeDelta = new Vector2(820f, 26f);
+                sRect.offsetMin = new Vector2(36f, -32f);
+                sRect.offsetMax = new Vector2(-12f, -6f);
+                subTmp.enableAutoSizing = true;
+                subTmp.fontSizeMin = 13f;
+                subTmp.fontSizeMax = 18f;
+                subTmp.overflowMode = TextOverflowModes.Ellipsis;
                 subTmp.text = defaultSubtitle;
                 subtitleText = subTmp;
             }
 
-            // 中右状态胶囊：队伍 HP 进度条 + 星尘货币
+            // 顶部右侧信息/按钮组统一收口至 HorizontalLayoutGroup（固定 spacing 与 padding），避免窄窗口下挤压重叠
+            var rightGroupGo = new GameObject("HeaderRightGroup", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            rightGroupGo.transform.SetParent(headerGo.transform, false);
+            RectTransform rightGroupRect = rightGroupGo.GetComponent<RectTransform>();
+            rightGroupRect.anchorMin = new Vector2(0.40f, 0f);
+            rightGroupRect.anchorMax = new Vector2(1f, 1f);
+            rightGroupRect.pivot = new Vector2(1f, 0.5f);
+            rightGroupRect.offsetMin = new Vector2(12f, 0f);
+            rightGroupRect.offsetMax = new Vector2(-28f, 0f);
+
+            HorizontalLayoutGroup rightLayout = rightGroupGo.GetComponent<HorizontalLayoutGroup>();
+            rightLayout.childAlignment = TextAnchor.MiddleRight;
+            rightLayout.spacing = 12f;
+            rightLayout.padding = new RectOffset(8, 8, 16, 16);
+            rightLayout.childControlWidth = true;
+            rightLayout.childControlHeight = false;
+            rightLayout.childForceExpandWidth = false;
+            rightLayout.childForceExpandHeight = false;
+
+            // 状态胶囊：队伍 HP 进度条 + 星尘货币
             hpPillText = CreateStatusPill(
                 "StatusPill_HP",
-                headerGo.transform,
+                rightGroupGo.transform,
                 fontSource,
-                new Vector2(210f, 0f),
-                new Vector2(236f, 44f),
+                Vector2.zero,
+                new Vector2(220f, 44f),
                 EmeraldGlow,
                 "HP 100%  [状态良好]");
+            ConfigureHeaderRightItem(hpPillText.transform.parent.gameObject, 150f, 220f, 44f);
 
             currencyPillText = CreateStatusPill(
                 "StatusPill_Currency",
-                headerGo.transform,
+                rightGroupGo.transform,
                 fontSource,
-                new Vector2(464f, 0f),
-                new Vector2(210f, 44f),
+                Vector2.zero,
+                new Vector2(176f, 44f),
                 AmberBright,
                 "星尘 120");
+            ConfigureHeaderRightItem(currencyPillText.transform.parent.gameObject, 118f, 176f, 44f);
 
             if (settingsButton == null)
             {
                 settingsButton = CreateStyledButton(
                     "Btn_PageSettings",
-                    headerGo.transform,
+                    rightGroupGo.transform,
                     fontSource,
                     "设置",
                     19f,
                     SecondaryButtonBg,
                     SlateBorder,
-                    new Vector2(118f, 46f),
-                    out _,
+                    new Vector2(108f, 46f),
+                    out TextMeshProUGUI settingsLabel,
                     1.5f);
-                RectTransform rect = settingsButton.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(1f, 0.5f);
-                rect.anchorMax = new Vector2(1f, 0.5f);
-                rect.pivot = new Vector2(1f, 0.5f);
-                rect.anchoredPosition = new Vector2(-194f, 0f);
+                ConfigureHeaderButtonLabel(settingsLabel, 14f, 19f);
+                ConfigureHeaderRightItem(settingsButton.gameObject, 84f, 108f, 46f);
             }
 
             if (returnToStartButton == null)
             {
                 returnToStartButton = CreateStyledButton(
                     "Btn_PageReturnStart",
-                    headerGo.transform,
+                    rightGroupGo.transform,
                     fontSource,
                     "返回主界面",
                     19f,
                     SecondaryButtonBg,
                     SlateBorder,
                     new Vector2(142f, 46f),
-                    out _,
+                    out TextMeshProUGUI returnLabel,
                     1.5f);
-                RectTransform rect = returnToStartButton.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(1f, 0.5f);
-                rect.anchorMax = new Vector2(1f, 0.5f);
-                rect.pivot = new Vector2(1f, 0.5f);
-                rect.anchoredPosition = new Vector2(-36f, 0f);
+                ConfigureHeaderButtonLabel(returnLabel, 13f, 19f);
+                ConfigureHeaderRightItem(returnToStartButton.gameObject, 112f, 142f, 46f);
             }
 
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rightGroupRect);
             return headerGo;
+        }
+
+        public static RectTransform GetHeaderRightGroup(GameObject headerGo)
+        {
+            if (headerGo == null)
+            {
+                return null;
+            }
+
+            Transform group = headerGo.transform.Find("HeaderRightGroup");
+            return group as RectTransform;
+        }
+
+        public static LayoutElement ConfigureHeaderRightItem(
+            GameObject itemGo,
+            float minWidth,
+            float preferredWidth,
+            float height = 46f)
+        {
+            if (itemGo == null)
+            {
+                return null;
+            }
+
+            RectTransform rect = itemGo.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.sizeDelta = new Vector2(preferredWidth, height);
+            }
+
+            LayoutElement layout = itemGo.GetComponent<LayoutElement>();
+            if (layout == null)
+            {
+                layout = itemGo.AddComponent<LayoutElement>();
+            }
+
+            layout.minWidth = minWidth;
+            layout.preferredWidth = preferredWidth;
+            layout.minHeight = height;
+            layout.preferredHeight = height;
+            layout.flexibleWidth = 0f;
+            layout.flexibleHeight = 0f;
+            return layout;
+        }
+
+        public static void ConfigureHeaderButtonLabel(TMP_Text label, float minFontSize = 13f, float maxFontSize = 19f)
+        {
+            if (label == null)
+            {
+                return;
+            }
+
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = minFontSize;
+            label.fontSizeMax = maxFontSize;
+            label.overflowMode = TextOverflowModes.Ellipsis;
         }
 
         public static TextMeshProUGUI CreateStatusPill(
@@ -542,6 +623,10 @@ namespace StarGrid.UI
             tRect.anchorMax = Vector2.one;
             tRect.offsetMin = new Vector2(10f, 2f);
             tRect.offsetMax = new Vector2(-8f, -2f);
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 13f;
+            tmp.fontSizeMax = 18f;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
             tmp.text = initialText;
             return tmp;
         }

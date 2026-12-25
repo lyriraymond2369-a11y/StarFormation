@@ -89,6 +89,172 @@ namespace StarGrid.Core.Character
     }
 
     /// <summary>
+    /// 角色结构化战斗效果条目 DTO（Schema v2，不可变只读值对象，零 UnityEngine 依赖）。
+    /// 供运行时直接按结构化字段执行大招/被动/普攻效果，避免解析中文描述文案。
+    /// </summary>
+    public sealed class CharacterEffectEntryDto
+    {
+        private const char ForbiddenTriangleSymbol = '\u25B6';
+
+        private readonly string _trigger;
+        private readonly string _condition;
+        private readonly string _target;
+        private readonly string _effect;
+        private readonly double? _value;
+        private readonly ElementType _element;
+        private readonly IReadOnlyList<string> _keywords;
+
+        /// <summary>触发时机（如 OnUltimateHit / OnUltimateResolved / OnBattleStart / OnRoundStart / OnUnitDefeated）。</summary>
+        public string Trigger => _trigger;
+
+        /// <summary>可选前置条件（如 null / SelfHasShield / SelfHasNoShield / SelfInFrontColumn）。</summary>
+        public string Condition => _condition;
+
+        /// <summary>目标选择器（如 PrimaryTarget / Self / AllAliveAllies / NextAliveAllyDpsOrSpeedster）。</summary>
+        public string Target => _target;
+
+        /// <summary>效果类型（如 ApplyElementAttachment / ApplySpiritShield / GrantKeywords / ApplyHpBoost / ApplyBlockPower）。</summary>
+        public string Effect => _effect;
+
+        /// <summary>可选数值参数（如灵盾百分比 20、生命提升百分比 100；无数值效果时为 null）。</summary>
+        public double? Value => _value;
+
+        /// <summary>可选元素类型参数（如 ElementType.Geo；默认 ElementType.None）。</summary>
+        public ElementType Element => _element;
+
+        /// <summary>可选词条名称列表（不含方括号，如 ["点数储备", "连携"]；默认空只读列表）。</summary>
+        public IReadOnlyList<string> Keywords => _keywords;
+
+        public CharacterEffectEntryDto(
+            string trigger,
+            string target,
+            string effect,
+            string condition = null,
+            double? value = null,
+            ElementType element = ElementType.None,
+            IReadOnlyList<string> keywords = null)
+        {
+            if (trigger == null)
+            {
+                throw new ArgumentNullException(nameof(trigger));
+            }
+
+            if (string.IsNullOrWhiteSpace(trigger))
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Trigger cannot be empty or whitespace.", nameof(trigger));
+            }
+
+            if (trigger.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Trigger cannot contain forbidden symbol U+25B6.", nameof(trigger));
+            }
+
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (string.IsNullOrWhiteSpace(target))
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Target cannot be empty or whitespace.", nameof(target));
+            }
+
+            if (target.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Target cannot contain forbidden symbol U+25B6.", nameof(target));
+            }
+
+            if (effect == null)
+            {
+                throw new ArgumentNullException(nameof(effect));
+            }
+
+            if (string.IsNullOrWhiteSpace(effect))
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Effect cannot be empty or whitespace.", nameof(effect));
+            }
+
+            if (effect.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Effect cannot contain forbidden symbol U+25B6.", nameof(effect));
+            }
+
+            if (!string.IsNullOrWhiteSpace(condition) && condition.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("CharacterEffectEntryDto.Condition cannot contain forbidden symbol U+25B6.", nameof(condition));
+            }
+
+            if (value.HasValue && (double.IsNaN(value.Value) || double.IsInfinity(value.Value)))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value.Value,
+                    "CharacterEffectEntryDto.Value must be a finite number when specified.");
+            }
+
+            ElementTypeUtility.Validate(element, nameof(element));
+
+            _trigger = trigger.Trim();
+            _condition = string.IsNullOrWhiteSpace(condition) ? null : condition.Trim();
+            _target = target.Trim();
+            _effect = effect.Trim();
+            _value = value;
+            _element = element;
+            _keywords = NormalizeKeywords(keywords);
+        }
+
+        internal static IReadOnlyList<CharacterEffectEntryDto> NormalizeList(
+            IReadOnlyList<CharacterEffectEntryDto> source,
+            string paramName)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<CharacterEffectEntryDto>();
+            }
+
+            var copy = new CharacterEffectEntryDto[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (source[i] == null)
+                {
+                    throw new ArgumentException($"{paramName} cannot contain null entries.", paramName);
+                }
+
+                copy[i] = source[i];
+            }
+
+            return Array.AsReadOnly(copy);
+        }
+
+        private static IReadOnlyList<string> NormalizeKeywords(IReadOnlyList<string> source)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var copy = new string[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                string item = source[i];
+                if (string.IsNullOrWhiteSpace(item))
+                {
+                    throw new ArgumentException("CharacterEffectEntryDto.Keywords cannot contain null or whitespace entries.", nameof(source));
+                }
+
+                if (item.IndexOf(ForbiddenTriangleSymbol) >= 0)
+                {
+                    throw new ArgumentException("CharacterEffectEntryDto.Keywords cannot contain forbidden symbol U+25B6.", nameof(source));
+                }
+
+                copy[i] = item.Trim();
+            }
+
+            return Array.AsReadOnly(copy);
+        }
+    }
+
+    /// <summary>
     /// 大招技能 DTO（不可变只读值对象，对应 JSON 中的 ultimate 节点）。
     /// </summary>
     public sealed class UltimateDto
@@ -96,12 +262,18 @@ namespace StarGrid.Core.Character
         private readonly string _name;
         private readonly string _description;
         private readonly double _multiplier;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         public string Name => _name;
         public string Description => _description;
         public double Multiplier => _multiplier;
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
-        public UltimateDto(string name, string description, double multiplier = 1.0)
+        public UltimateDto(
+            string name,
+            string description,
+            double multiplier = 1.0,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             if (name == null)
             {
@@ -134,6 +306,7 @@ namespace StarGrid.Core.Character
             _name = name.Trim();
             _description = description.Trim();
             _multiplier = multiplier;
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
         }
     }
 
@@ -149,6 +322,7 @@ namespace StarGrid.Core.Character
         private readonly string _roleLayer;
         private readonly string _persistentLayer;
         private readonly string _triggerLayer;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         /// <summary>被动技能名称；null 表示回退到职业默认被动名。</summary>
         public string Name => _name;
@@ -162,16 +336,21 @@ namespace StarGrid.Core.Character
         /// <summary>被动第三层（条件触发专属层）；未填写时为空字符串。</summary>
         public string TriggerLayer => _triggerLayer;
 
+        /// <summary>被动结构化效果列表（Schema v2 可选字段，默认空只读列表）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
+
         public PassiveLayersDto(
             string name = null,
             string roleLayer = null,
             string persistentLayer = null,
-            string triggerLayer = null)
+            string triggerLayer = null,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             _name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
             _roleLayer = string.IsNullOrWhiteSpace(roleLayer) ? null : roleLayer.Trim();
             _persistentLayer = string.IsNullOrWhiteSpace(persistentLayer) ? string.Empty : persistentLayer.Trim();
             _triggerLayer = string.IsNullOrWhiteSpace(triggerLayer) ? string.Empty : triggerLayer.Trim();
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
         }
     }
 
@@ -215,7 +394,7 @@ namespace StarGrid.Core.Character
     /// </summary>
     public sealed class CharacterProfileDto
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         private readonly int _schemaVersion;
         private readonly string _unitId;
@@ -239,6 +418,7 @@ namespace StarGrid.Core.Character
         private readonly double? _pierceRate;
         private readonly int? _maxUltimatePoints;
         private readonly IReadOnlyList<CustomKeywordDto> _customKeywords;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         public int SchemaVersion => _schemaVersion;
         public string UnitId => _unitId;
@@ -262,6 +442,7 @@ namespace StarGrid.Core.Character
         public double? PierceRate => _pierceRate;
         public int? MaxUltimatePoints => _maxUltimatePoints;
         public IReadOnlyList<CustomKeywordDto> CustomKeywords => _customKeywords;
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
         public CharacterProfileDto(
             string unitId,
@@ -285,7 +466,8 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CustomKeywordDto> customKeywords = null,
             TeamSide teamSide = TeamSide.Player,
             bool? isPlayerRoster = null,
-            int schemaVersion = CurrentSchemaVersion)
+            int schemaVersion = CurrentSchemaVersion,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             if (schemaVersion < 1)
             {
@@ -399,6 +581,7 @@ namespace StarGrid.Core.Character
             _pierceRate = pierceRate;
             _maxUltimatePoints = maxUltimatePoints;
             _customKeywords = NormalizeCustomKeywords(customKeywords);
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
         }
 
         /// <summary>转换为领域模型 <see cref="CharacterDefinition"/>（自动应用职业默认被动与专有词条校验）。</summary>
@@ -440,7 +623,10 @@ namespace StarGrid.Core.Character
                 blockRate: _blockRate,
                 pierceRate: _pierceRate,
                 maxUltimatePoints: _maxUltimatePoints,
-                customKeywords: customKeywords);
+                customKeywords: customKeywords,
+                ultimateEffects: _ultimate.Effects,
+                passiveEffects: _passive.Effects,
+                effects: _effects);
         }
 
         /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
@@ -491,12 +677,14 @@ namespace StarGrid.Core.Character
                 ultimate: new UltimateDto(
                     definition.UltimateName,
                     definition.UltimateDescription,
-                    definition.UltimateMultiplier),
+                    definition.UltimateMultiplier,
+                    definition.UltimateEffects),
                 passive: new PassiveLayersDto(
                     name: dtoPassiveName,
                     roleLayer: dtoRoleLayer,
                     persistentLayer: definition.PassivePersistentLayer,
-                    triggerLayer: definition.PassiveTriggerLayer),
+                    triggerLayer: definition.PassiveTriggerLayer,
+                    effects: definition.PassiveEffects),
                 element: definition.Element,
                 critRate: definition.CritRate,
                 critResist: definition.CritResist,
@@ -506,7 +694,8 @@ namespace StarGrid.Core.Character
                 customKeywords: customKeywordDtos,
                 teamSide: teamSide,
                 isPlayerRoster: isPlayerRoster,
-                schemaVersion: CurrentSchemaVersion);
+                schemaVersion: CurrentSchemaVersion,
+                effects: definition.Effects);
         }
 
         private static IReadOnlyList<CustomKeywordDto> NormalizeCustomKeywords(IReadOnlyList<CustomKeywordDto> source)

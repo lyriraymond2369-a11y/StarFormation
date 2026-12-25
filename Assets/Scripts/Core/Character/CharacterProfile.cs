@@ -27,6 +27,9 @@ namespace StarGrid.Core.Character
         private readonly double _basicAttackMultiplier;
         private readonly double _ultimateMultiplier;
         private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _ultimateEffects;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _passiveEffects;
+        private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -82,6 +85,15 @@ namespace StarGrid.Core.Character
         /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
         public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
 
+        /// <summary>大招结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> UltimateEffects => _ultimateEffects;
+
+        /// <summary>被动结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> PassiveEffects => _passiveEffects;
+
+        /// <summary>角色根节点结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
+
         /// <summary>按专有词条名（不含方括号）精确查找当前角色的专有词条。</summary>
         public bool TryGetCustomKeyword(string name, out CharacterCustomKeyword keyword)
         {
@@ -120,7 +132,10 @@ namespace StarGrid.Core.Character
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
             double ultimateMultiplier = 1.0,
-            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null,
+            IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
+            IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
+            IReadOnlyList<CharacterEffectEntryDto> effects = null)
         {
             if (displayName == null)
             {
@@ -202,6 +217,9 @@ namespace StarGrid.Core.Character
             _basicAttackMultiplier = basicAttackMultiplier;
             _ultimateMultiplier = ultimateMultiplier;
             _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
+            _ultimateEffects = CharacterEffectEntryDto.NormalizeList(ultimateEffects, nameof(ultimateEffects));
+            _passiveEffects = CharacterEffectEntryDto.NormalizeList(passiveEffects, nameof(passiveEffects));
+            _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {

@@ -347,7 +347,7 @@ namespace StarGrid.Core.Character
                     basicAttackName: "岩锤重击",
                     basicAttackDescription: "挥动岩锤攻击目标，造成 100% 攻击力伤害。",
                     ultimateName: "鎏金敕令",
-                    ultimateDescription: "造成伤害并附加【元素附着-岩】；若自身存在任意【护盾】，则使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，否则自身获得【灵盾-20】（大招·待实装）。",
+                    ultimateDescription: "造成伤害并附加【元素附着-岩】；若自身存在任意【护盾】，则使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，否则自身获得【灵盾-20】。",
                     passivePersistentLayer: "拥有【生命提升-100】;",
                     passiveTriggerLayer: "若自身处于第一纵列（前排1/2/3），则获得【金盾鎏辉】;",
                     passiveName: null,
@@ -365,6 +365,33 @@ namespace StarGrid.Core.Character
                         new CharacterCustomKeyword(
                             "金盾鎏辉",
                             "第一个【完整大回合】开始时和自身死亡时，使己方所有角色（包括自身）获得【灵盾-20】。")
+                    },
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Geo,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "NextAliveAllyDpsOrSpeedster",
+                            effect: "GrantKeywords",
+                            condition: "SelfHasShield",
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数储备", "连携" }),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "Self",
+                            effect: "ApplySpiritShield",
+                            condition: "SelfHasNoShield",
+                            value: 20,
+                            element: ElementType.None,
+                            keywords: null)
                     })
             };
 

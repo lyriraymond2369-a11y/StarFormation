@@ -273,26 +273,43 @@ namespace StarGrid.UI
                     currencyText = topCurrencyPill;
                 }
 
-                // 顶部卡组/队伍入口按钮
+                // 顶部卡组/队伍入口按钮统一纳入 HeaderRightGroup HorizontalLayoutGroup（顺序：HP | 星尘 | 编队 | 设置 | 返回主界面）
+                RectTransform rightGroup = TacticalUiTheme.GetHeaderRightGroup(headerGo);
+                Transform deckParent = rightGroup != null ? (Transform)rightGroup : headerGo.transform;
                 _deckEntryButton = TacticalUiTheme.CreateStyledButton(
                     "Btn_ShopDeckEntry",
-                    headerGo.transform,
+                    deckParent,
                     fontSourceText,
                     "星灵编队",
                     18f,
                     TacticalUiTheme.SecondaryButtonBg,
                     TacticalUiTheme.CyanSoft,
-                    new Vector2(128f, 46f),
-                    out _,
+                    new Vector2(124f, 46f),
+                    out TextMeshProUGUI deckLabel,
                     1.5f);
-                RectTransform dRect = _deckEntryButton.GetComponent<RectTransform>();
-                dRect.anchorMin = new Vector2(1f, 0.5f);
-                dRect.anchorMax = new Vector2(1f, 0.5f);
-                dRect.pivot = new Vector2(1f, 0.5f);
-                dRect.anchoredPosition = new Vector2(-328f, 0f);
+                TacticalUiTheme.ConfigureHeaderButtonLabel(deckLabel, 13f, 18f);
+                TacticalUiTheme.ConfigureHeaderRightItem(_deckEntryButton.gameObject, 96f, 124f, 46f);
+
+                if (rightGroup != null)
+                {
+                    if (settingsButton != null && settingsButton.transform.parent == rightGroup)
+                    {
+                        _deckEntryButton.transform.SetSiblingIndex(settingsButton.transform.GetSiblingIndex());
+                    }
+
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(rightGroup);
+                }
+                else
+                {
+                    RectTransform dRect = _deckEntryButton.GetComponent<RectTransform>();
+                    dRect.anchorMin = new Vector2(1f, 0.5f);
+                    dRect.anchorMax = new Vector2(1f, 0.5f);
+                    dRect.pivot = new Vector2(1f, 0.5f);
+                    dRect.anchoredPosition = new Vector2(-328f, 0f);
+                }
             }
 
-            // 行 1：上排 5 张商品卡货架
+            // 行 1：上排 5 张商品卡货架（增大顶栏底边与第一排货架标题的垂直安全间距至 40px）
             if (itemsContainer == null)
             {
                 CreateShelfSectionLabel(
@@ -300,7 +317,7 @@ namespace StarGrid.UI
                     "ShelfLabel_Goods",
                     "SUPPLY GOODS // 补给商品货架（5 槽）",
                     TacticalUiTheme.CyanGlow,
-                    -(TacticalUiTheme.TopBarHeight + 16f));
+                    -(TacticalUiTheme.TopBarHeight + 40f));
 
                 var containerGo = new GameObject("ShopItemsContainer", typeof(RectTransform));
                 containerGo.transform.SetParent(rootObj.transform, false);
@@ -308,7 +325,7 @@ namespace StarGrid.UI
                 itemsContainer.anchorMin = new Vector2(0.5f, 1f);
                 itemsContainer.anchorMax = new Vector2(0.5f, 1f);
                 itemsContainer.pivot = new Vector2(0.5f, 1f);
-                itemsContainer.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 48f));
+                itemsContainer.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 76f));
                 itemsContainer.sizeDelta = new Vector2(1780f, 304f);
 
                 // 行 2：中排 3 件遗物卡货架
@@ -317,9 +334,9 @@ namespace StarGrid.UI
                     "ShelfLabel_Relics",
                     "RARE RELICS // 稀有遗物陈列（3 槽）",
                     TacticalUiTheme.AmberBright,
-                    -(TacticalUiTheme.TopBarHeight + 370f));
+                    -(TacticalUiTheme.TopBarHeight + 402f));
 
-                BuildRelicsRow(rootObj.transform, -(TacticalUiTheme.TopBarHeight + 402f));
+                BuildRelicsRow(rootObj.transform, -(TacticalUiTheme.TopBarHeight + 436f));
 
                 // 行 3：下排 3 项服务条（移除 / 升级 / 刷新）
                 CreateShelfSectionLabel(
@@ -327,9 +344,9 @@ namespace StarGrid.UI
                     "ShelfLabel_Services",
                     "OUTPOST SERVICES // 站点整备服务（移除 / 升级 / 刷新）",
                     TacticalUiTheme.EmeraldGlow,
-                    -(TacticalUiTheme.TopBarHeight + 612f));
+                    -(TacticalUiTheme.TopBarHeight + 646f));
 
-                BuildServicesRow(rootObj.transform, -(TacticalUiTheme.TopBarHeight + 644f));
+                BuildServicesRow(rootObj.transform, -(TacticalUiTheme.TopBarHeight + 680f));
             }
 
             // 底部状态栏 + 右下 LEAVE SHOP >

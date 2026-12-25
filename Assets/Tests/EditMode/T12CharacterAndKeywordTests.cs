@@ -329,7 +329,16 @@ namespace StarGrid.Tests.EditMode
                 seenBasicNames.Add(profile.BasicAttackName);
                 seenUltimateNames.Add(profile.UltimateName);
 
-                StringAssert.Contains("大招·待实装", profile.UltimateDescription, "大招描述应注明待实装：" + unitId);
+                if (profile.UltimateEffects.Count == 0)
+                {
+                    StringAssert.Contains("大招·待实装", profile.UltimateDescription, "未实装结构化大招的角色描述应注明待实装：" + unitId);
+                }
+                else
+                {
+                    Assert.IsFalse(
+                        profile.UltimateDescription.Contains("大招·待实装"),
+                        $"已配置结构化大招效果的角色不应再标注待实装：{unitId}");
+                }
 
                 string combinedDesc = profile.BasicAttackDescription + "\n" + profile.UltimateDescription;
                 foreach (string forbidden in ForbiddenLegacyTerms)
