@@ -57,6 +57,9 @@ namespace StarGrid.UI
         [SerializeField] private BgmController bgmController;
         [SerializeField] private AudioClip mainMenuBgmClip;
 
+        [Header("T25 Attack Trajectory VFX (Optional)")]
+        [SerializeField] private AttackTrajectoryVfx attackTrajectoryVfx;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.22f;
@@ -379,6 +382,7 @@ namespace StarGrid.UI
 
             UnbindNodeMapViewEvents();
             UnbindIndependentPageEvents();
+            attackTrajectoryVfx?.ClearAll();
         }
 
         private void OnDestroy()
@@ -407,6 +411,7 @@ namespace StarGrid.UI
             _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -686,6 +691,7 @@ namespace StarGrid.UI
             _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -707,6 +713,18 @@ namespace StarGrid.UI
 
             bool isBattleSceneVisible = targetPage == SessionPageType.Battle;
             bool showMainPageRoot = targetPage == SessionPageType.Battle || targetPage == SessionPageType.Result;
+
+            if (targetPage != SessionPageType.Battle)
+            {
+                if (_playbackRoutine != null)
+                {
+                    StopPlaybackIfRunning();
+                    _isBattlePlaying = false;
+                    _skipRequested = false;
+                }
+
+                attackTrajectoryVfx?.ClearAll();
+            }
 
             if (targetPage != SessionPageType.Battle && targetPage != SessionPageType.Result)
             {
@@ -965,6 +983,7 @@ namespace StarGrid.UI
             DeployInitialStarterFormation();
 
             mainBattleView?.HideAllModals();
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
             mainBattleView?.SetCombatHudVisible(false);
@@ -1019,6 +1038,7 @@ namespace StarGrid.UI
             _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
 
             mainBattleView.SetBattleReplayMode(false);
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -1423,6 +1443,7 @@ namespace StarGrid.UI
             if (_isBattlePlaying)
             {
                 _skipRequested = true;
+                attackTrajectoryVfx?.ClearAll();
                 mainBattleView?.ResetAllCombatFeedback();
             }
         }
@@ -1874,7 +1895,33 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(true);
                         }
 
-                        yield return WaitForPlaybackOrSkip(actionHighlightDuration);
+                        if (!_skipRequested
+                            && actorSlot != null
+                            && targetSlot != null
+                            && !ReferenceEquals(actorSlot, targetSlot))
+                        {
+                            AttackTrajectoryVfx trajectoryVfx = EnsureAttackTrajectoryVfx();
+                            if (trajectoryVfx != null)
+                            {
+                                AttackTrajectoryStyle trajectoryStyle = ResolveAttackTrajectoryStyle(e);
+                                Transform overlayHost = mainBattleView != null ? mainBattleView.transform : transform;
+                                yield return trajectoryVfx.PlayTrajectoryRoutine(
+                                    actorSlot,
+                                    targetSlot,
+                                    trajectoryStyle,
+                                    overlayHost,
+                                    () => BattleSpeedMultiplier,
+                                    () => _skipRequested);
+                            }
+                            else
+                            {
+                                yield return WaitForPlaybackOrSkip(actionHighlightDuration);
+                            }
+                        }
+                        else
+                        {
+                            yield return WaitForPlaybackOrSkip(actionHighlightDuration);
+                        }
 
                         if (!_skipRequested && targetSlot != null)
                         {
@@ -2058,6 +2105,7 @@ namespace StarGrid.UI
 
             // 同步所有单位最终状态并彻底复位全部战斗表现反馈（兼容跳过按钮）
             SyncAllSlotsToFinalState();
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.ClearAllActingHighlights();
             mainBattleView.SetBattleReplayMode(false);
@@ -2223,6 +2271,7 @@ namespace StarGrid.UI
             }
 
             mainBattleView.SetBattleReplayMode(false);
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -2246,6 +2295,7 @@ namespace StarGrid.UI
             _activeMapBattleContext = null;
 
             mainBattleView?.HideAllModals();
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -3365,6 +3415,78 @@ namespace StarGrid.UI
             }
         }
 
+        /// <summary>
+        /// 按攻击事件解析 T25 轨迹光束视觉档位：大招/连携使用琥珀金加粗光束，其余按敌我阵营区分。
+        /// </summary>
+        public static AttackTrajectoryStyle ResolveAttackTrajectoryStyle(BattleCombatEvent e)
+        {
+            if (e == null)
+            {
+                return AttackTrajectoryStyle.PlayerBasic;
+            }
+
+            if (e.IsUltimate || IsAssistOrFollowUpEvent(e))
+            {
+                return AttackTrajectoryStyle.UltimateOrAssist;
+            }
+
+            return e.AttackerSide == TeamSide.Enemy
+                ? AttackTrajectoryStyle.EnemyAttack
+                : AttackTrajectoryStyle.PlayerBasic;
+        }
+
+        private static bool IsAssistOrFollowUpEvent(BattleCombatEvent e)
+        {
+            if (e == null)
+            {
+                return false;
+            }
+
+            if (e.TriggerTags != null)
+            {
+                for (int i = 0; i < e.TriggerTags.Count; i++)
+                {
+                    string tag = e.TriggerTags[i];
+                    if (!string.IsNullOrEmpty(tag)
+                        && tag.IndexOf("连携", StringComparison.Ordinal) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return !string.IsNullOrEmpty(e.DetailText)
+                && e.DetailText.IndexOf("连携", StringComparison.Ordinal) >= 0;
+        }
+
+        private AttackTrajectoryVfx EnsureAttackTrajectoryVfx()
+        {
+            if (attackTrajectoryVfx != null)
+            {
+                return attackTrajectoryVfx;
+            }
+
+            attackTrajectoryVfx = GetComponent<AttackTrajectoryVfx>();
+            if (attackTrajectoryVfx != null)
+            {
+                return attackTrajectoryVfx;
+            }
+
+            if (mainBattleView != null)
+            {
+                attackTrajectoryVfx = mainBattleView.GetComponent<AttackTrajectoryVfx>();
+                if (attackTrajectoryVfx == null)
+                {
+                    attackTrajectoryVfx = mainBattleView.gameObject.AddComponent<AttackTrajectoryVfx>();
+                }
+
+                return attackTrajectoryVfx;
+            }
+
+            attackTrajectoryVfx = gameObject.AddComponent<AttackTrajectoryVfx>();
+            return attackTrajectoryVfx;
+        }
+
         private void StopPlaybackIfRunning()
         {
             if (_playbackRoutine != null)
@@ -3373,6 +3495,7 @@ namespace StarGrid.UI
                 _playbackRoutine = null;
             }
 
+            attackTrajectoryVfx?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
         }
 
