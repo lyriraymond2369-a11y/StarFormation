@@ -49,4 +49,5 @@
 - **T22** 角色战斗属性可选覆写（暴击/防暴/格挡/破击/大招上限）：`CharacterDefinition -> UnitTemplate -> CharacterBase` 全链路透传、三层非法值校验、UI 属性摘要与悬停属性行一致性：**已完成**（**761/761 全绿**，3/3 变异捕获）
 - **T23** 新增 10 项核心战斗词条与结算机制（连携 / 连携储备 / 连击 / 群攻 / 集中-全体/横向/纵向 / 点数储备 / 灵力枷锁 / 枷锁抵抗 / 固伤提升 / 固伤降低，词条总数 `41 -> 51`、效果定义 `24 -> 26`）：**已完成**（`T23NewKeywordsTests` 28 项，**789/789 全绿**，4/4 变异捕获；已修复多段攻击/连携击杀最后敌方时 `BattleEnded` 早于 `TurnEnded` 的事件顺序回归）
 - **T23.1** 角色效果比对器 `CharacterKeywordAuditor`（纯 C# 零引擎依赖：【...】令牌三态分类、未知/非法参数令牌别名与编辑距离推荐、裸关键词掩码扫描、禁用符号 `U+25B6` 检测与 `FormatSummary()` 中文报告、`AuditCatalog` 批量审计）：**已完成**（`T231CharacterKeywordAuditorTests` 36 项，**825/825 全绿**，3/3 变异捕获；`FormatSummary()` 对禁用三角符号统一降级为 ASCII `>`）
-- **下一步 → 人工 Play 复测 T23 后按下一阶段新构想推进**
+- **T23.2** 角色专有词条契约 + 双层解释窗 + 审计器联动：`CharacterCustomKeyword` 只读值对象（Trim/非法字符/重名/与全局词条重名校验）、`CharacterDefinition/Profile` 全链路透传 `CustomKeywords`（含 `WithStats/WithRarity/WithElement`）、审计器新增 `RegisteredCustom` 并递归审计专有词条描述、主解释窗右侧自动专有词条卡（按序去重，普通词条维持二级浮窗，无专有词条自动隐藏）、角色创建模板 v2.2：**已完成**（`T232CharacterCustomKeywordsTests` 16 项，**841/841 全绿**，4/4 变异捕获）
+- **下一步 → 人工 Play 复测 T23.2 后按下一阶段新构想推进**

@@ -424,7 +424,46 @@ namespace StarGrid.UI
                     break;
             }
 
-            hoverTooltipView.ShowSkillSlot(slotTitle, slotDescription, screenPosition, _keywordParser);
+            hoverTooltipView.ShowSkillSlot(
+                slotTitle,
+                slotDescription,
+                screenPosition,
+                _keywordParser,
+                profile.CustomKeywords);
+        }
+
+        /// <summary>
+        /// 提取角色指定技能/被动槽位文案中引用的专有词条（按出现顺序去重，不含全局普通词条）。
+        /// </summary>
+        public static IReadOnlyList<CharacterCustomKeyword> ExtractSlotCustomKeywords(
+            CharacterProfile profile,
+            SkillSlotKind kind)
+        {
+            if (profile == null || profile.CustomKeywords == null || profile.CustomKeywords.Count == 0)
+            {
+                return Array.Empty<CharacterCustomKeyword>();
+            }
+
+            switch (kind)
+            {
+                case SkillSlotKind.BasicAttack:
+                    return CharacterCustomKeyword.ExtractReferencedFromTexts(
+                        profile.CustomKeywords,
+                        profile.BasicAttackDescription,
+                        profile.BasicAttackName);
+
+                case SkillSlotKind.Passive:
+                    return CharacterCustomKeyword.ExtractReferencedFromTexts(
+                        profile.CustomKeywords,
+                        profile.PassiveDescription,
+                        profile.PassiveName);
+
+                default:
+                    return CharacterCustomKeyword.ExtractReferencedFromTexts(
+                        profile.CustomKeywords,
+                        profile.UltimateDescription,
+                        profile.UltimateName);
+            }
         }
 
         /// <summary>

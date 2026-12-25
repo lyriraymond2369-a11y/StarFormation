@@ -1,7 +1,7 @@
-# StarFormation 新角色创建模板 v2.1（对齐 T21.1 元素反应与 T22 全属性可选覆写）
+# StarFormation 新角色创建模板 v2.2（对齐 T21.1 元素反应、T22 全属性覆写与 T23.2 角色专有词条）
 
 > **用途**：新开一个专门用来设计角色的对话时，直接复制第 1 节提示词（或把本文件发给任意 AI），即可按项目最新口径产出可直接粘贴进 `Assets/Scripts/Core/Character/CharacterTemplateCatalog.cs` 的角色条目。
-> **当前基准**：T22（含 7 元素枚举、`【元素附着】`、冻结联动、`【生命补给】`/`【生命恢复】`拆分、普攻/大招倍率显示、以及暴击/防暴/格挡/破击/大招点数上限可选显式覆盖）。
+> **当前基准**：T23.2（含 7 元素枚举、`【元素附着】`、冻结联动、`【生命补给】`/`【生命恢复】`拆分、普攻/大招倍率显示、暴击/防暴/格挡/破击/大招点数上限可选覆写、以及角色自带 `customKeywords` 专有词条与双层解释窗）。
 
 ---
 
@@ -53,6 +53,11 @@
    - blockRate（double?）：格挡率覆写，范围 [0.0, 1.0]；不填（null）则走职业基础+默认。
    - pierceRate（double?）：破击率覆写，范围 [0.0, 1.0]；不填（null）则走职业基础+默认。
    - maxUltimatePoints（int?）：大招点数上限覆写，必须 >= 1；不填（null）则走职业基础+默认。
+10. 角色专有词条（T23.2 新增，选填，默认 null）：
+   - customKeywords（IReadOnlyList<CharacterCustomKeyword>）：用于登记角色独自创新的专有机制词条，仍使用 【专有词条名】 在技能/被动文案中引用。
+   - 写法：new[] { new CharacterCustomKeyword("星辉余烬", "行动结束时获得【护盾-200】，下次受击后消耗。") }
+   - 约束：Name 非空且不含括号或 \u25B6；同一角色内禁重名；禁止与全局 KeywordCatalog（51 项）重名；Description 允许引用全局普通词条。
+   - 界面表现：打开技能/被动解释窗时，被引用的专有词条自动在主解释窗右侧并排展开；普通词条维持悬停/点击二级小浮窗。
 ```
 
 ---
@@ -104,20 +109,28 @@ new CharacterDefinition(
     critResist: null,         // 可选覆写 [0.0, 1.0]，不填则走职业基础+默认
     blockRate: null,          // 可选覆写 [0.0, 1.0]，不填则走职业基础+默认
     pierceRate: null,         // 可选覆写 [0.0, 1.0]，不填则走职业基础+默认
-    maxUltimatePoints: null), // 可选覆写 >= 1，不填则走职业基础+默认
+    maxUltimatePoints: null,  // 可选覆写 >= 1，不填则走职业基础+默认
+    customKeywords: new[]     // 可选角色专有词条，不需要时可省略或传 null
+    {
+        new CharacterCustomKeyword(
+            name: "星辉余烬",
+            description: "命中【冻结】目标时叠加 1 层，满 2 层消耗并获得【护盾-200】。")
+    }),
 ```
 
 > 提醒：
 > - 若不需要自定义暴击/防暴/格挡/破击/大招上限，以上 5 个参数均可省略或显式传 `null`，运行时与界面会自动回退到对应职业的基础默认值。
-> - 便捷工厂方法 `CreateTank` / `CreateBalanced` / `CreateDps` / `CreateSpeedster` 同样支持上述全部可选参数（默认 `ElementType.None`、倍率 `1.0`、进阶覆写均为 `null`）。
+> - 若不需要角色专有词条，`customKeywords` 可省略或传 `null`（自动转为空只读集合）；若填写，名称不得含括号或 `\u25B6`，不得在同一角色内重名，也不得与全局 `KeywordCatalog`（51 项）重名。
+> - 便捷工厂方法 `CreateTank` / `CreateBalanced` / `CreateDps` / `CreateSpeedster` 同样支持上述全部可选参数（默认 `ElementType.None`、倍率 `1.0`、进阶覆写与 `customKeywords` 均为 `null`）。
 
 ---
 
 ## 4. 录入后的快速校验
 
 1. 将生成的代码粘贴至 `Assets/Scripts/Core/Character/CharacterTemplateCatalog.cs` 的 `CreateDefault()` 列表中。
-2. 运行 EditMode 测试（`T18RarityDraftRewardsAndRelicsTests` 与 `T21ElementReactionsAndMultiplierTests`），会自动检查：
+2. 运行 EditMode 测试（`T18RarityDraftRewardsAndRelicsTests`、`T21ElementReactionsAndMultiplierTests`、`T231CharacterKeywordAuditorTests` 与 `T232CharacterCustomKeywordsTests`），会自动检查：
    - `UnitId` / `DisplayName` 唯一性
    - 四维非负、星级合法（1–3）、元素枚举合法、倍率合法
    - 可选概率覆写位于 `[0.0, 1.0]`（非 NaN / Infinity）、可选大招点数上限 `>= 1`
-   - 所有 `【词条-数值】` 令牌可被 `KeywordTextParser` 正确解析
+   - 角色专有词条无空值、无括号/禁用符号、无重名且不与全局词条冲突
+   - 所有 `【词条-数值】` 令牌及专有词条描述内部令牌均可通过 `KeywordTextParser` 与 `CharacterKeywordAuditor` 校验

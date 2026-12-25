@@ -202,10 +202,14 @@ namespace StarGrid.UI
         private Canvas _parentCanvas;
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private readonly List<KeywordDefinition> _activeSideKeywords = new List<KeywordDefinition>(MaxVisibleKeywordCards);
+        private readonly List<CharacterCustomKeyword> _activeCustomSideKeywords = new List<CharacterCustomKeyword>();
+        private readonly List<KeywordTooltipCardView> _runtimeSideCardPool = new List<KeywordTooltipCardView>();
         private readonly List<KeywordLinkHoverRelay> _linkHoverRelays = new List<KeywordLinkHoverRelay>();
 
         private KeywordTextParser _activeKeywordParser;
         private KeywordTooltipCardView _runtimeHoveredKeywordCard;
+        private RectTransform _runtimeCustomCardContainer;
+        private RectTransform _activeSideContainerRect;
         private string _activeHoveredKeywordTokenText = string.Empty;
         private bool _hasVisibleKeywordCards;
         private bool _sideCardsPlacedOnRight = true;
@@ -218,6 +222,7 @@ namespace StarGrid.UI
         private bool _isPointerInSelf;
         private bool _isPointerInTooltipBody;
         private bool _isPointerInSideContainer;
+        private bool _isPointerInRuntimeSideContainer;
         private bool _isPointerInHoveredKeywordPopup;
         private bool _pendingHide;
         private float _hideDelayRemaining;
@@ -225,8 +230,20 @@ namespace StarGrid.UI
         /// <summary>浮窗当前是否处于显示状态。</summary>
         public bool IsVisible => tooltipRoot != null ? tooltipRoot.activeSelf : gameObject.activeSelf;
 
-        /// <summary>当前展示的侧边角色专有词条列表（只读）。</summary>
+        /// <summary>当前展示的侧边全局专属词条列表（只读）。</summary>
         public IReadOnlyList<KeywordDefinition> ActiveSideKeywords => _activeSideKeywords;
+
+        /// <summary>当前在主解释窗右侧自动并排展示的角色专有词条列表（按出现顺序去重，只读）。</summary>
+        public IReadOnlyList<CharacterCustomKeyword> ActiveCustomSideKeywords => _activeCustomSideKeywords;
+
+        /// <summary>当前右侧侧边词条卡容器是否处于显示状态。</summary>
+        public bool IsSideCardContainerVisible =>
+            _hasVisibleKeywordCards
+            && _activeSideContainerRect != null
+            && _activeSideContainerRect.gameObject.activeSelf;
+
+        /// <summary>当前激活的右侧侧边词条卡容器 RectTransform（无可见侧边卡时为 null）。</summary>
+        public RectTransform ActiveSideContainerRect => IsSideCardContainerVisible ? _activeSideContainerRect : null;
 
         /// <summary>指针当前是否位于触发源区域内。</summary>
         public bool IsPointerInTrigger => _isPointerInTrigger;
@@ -236,6 +253,7 @@ namespace StarGrid.UI
             _isPointerInSelf
             || _isPointerInTooltipBody
             || _isPointerInSideContainer
+            || _isPointerInRuntimeSideContainer
             || _isPointerInHoveredKeywordPopup;
 
         /// <summary>当前是否处于离开双区域后的延迟隐藏倒计时中。</summary>
@@ -358,9 +376,9 @@ namespace StarGrid.UI
             }
 
             if (_hasVisibleKeywordCards
-                && keywordCardContainerRect != null
-                && keywordCardContainerRect.gameObject.activeInHierarchy
-                && IsScreenPointInExpandedRect(keywordCardContainerRect, screenPosition, margin))
+                && _activeSideContainerRect != null
+                && _activeSideContainerRect.gameObject.activeInHierarchy
+                && IsScreenPointInExpandedRect(_activeSideContainerRect, screenPosition, margin))
             {
                 return true;
             }
@@ -422,6 +440,38 @@ namespace StarGrid.UI
 
                 _runtimeHoveredKeywordCard = null;
             }
+
+            if (_runtimeCustomCardContainer != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeCustomCardContainer.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeCustomCardContainer.gameObject);
+                }
+
+                _runtimeCustomCardContainer = null;
+            }
+
+            for (int i = 0; i < _runtimeSideCardPool.Count; i++)
+            {
+                KeywordTooltipCardView runtimeCard = _runtimeSideCardPool[i];
+                if (runtimeCard != null)
+                {
+                    if (Application.isPlaying)
+                    {
+                        Destroy(runtimeCard.gameObject);
+                    }
+                    else
+                    {
+                        DestroyImmediate(runtimeCard.gameObject);
+                    }
+                }
+            }
+
+            _runtimeSideCardPool.Clear();
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -610,11 +660,13 @@ namespace StarGrid.UI
                 ? parser.Parse(profile.UltimateDescription)
                 : null;
 
+            IReadOnlyList<CharacterCustomKeyword> profileCustomKeywords = profile?.CustomKeywords;
+
             string highlightedBasicDesc = basicParseResult != null
-                ? KeywordTooltipCardView.FormatRichText(basicParseResult)
+                ? KeywordTooltipCardView.FormatRichText(basicParseResult, profileCustomKeywords)
                 : string.Empty;
             string highlightedPassiveDesc = passiveParseResult != null
-                ? KeywordTooltipCardView.FormatRichText(passiveParseResult)
+                ? KeywordTooltipCardView.FormatRichText(passiveParseResult, profileCustomKeywords)
                 : string.Empty;
             string highlightedUltimateDesc = FormatUltimateDescription(profile, ultimateParseResult);
 
@@ -820,6 +872,14 @@ namespace StarGrid.UI
                 buffLines,
                 parser);
 
+            IReadOnlyList<CharacterCustomKeyword> customSideKeywords = profile != null
+                ? CharacterCustomKeyword.ExtractReferencedFromTexts(
+                    profile.CustomKeywords,
+                    profile.PassiveDescription,
+                    profile.BasicAttackDescription,
+                    profile.UltimateDescription)
+                : Array.Empty<CharacterCustomKeyword>();
+
             if (tooltipRoot != null)
             {
                 tooltipRoot.SetActive(true);
@@ -827,23 +887,25 @@ namespace StarGrid.UI
 
             EnsureInteractiveCanvasGroups(tooltipRect);
             BringToFront();
-            BindKeywordSideCards(sideKeywords, parser);
+            BindSideCards(sideKeywords, customSideKeywords, parser);
             ForceRebuildTooltipLayout();
             UpdatePosition(screenPosition);
         }
 
         /// <summary>
-        /// T12.6 / T14.6 / T15.5 / T15.6 单技能槽悬停显示入口：
+        /// T12.6 / T14.6 / T15.5 / T15.6 / T23.2 单技能槽悬停显示入口：
         /// 仅展示该技能标题、带链接高亮的 【效果名-数值】 描述；
-        /// 跳过通用职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）的自动侧边卡；
-        /// 仅角色专属词条自动侧边展示，或鼠标悬停具体效果词条时右侧并列弹出解释卡。
+        /// 1) 角色自带专有词条（customKeywords）按出现顺序去重后，自动在主解释窗右侧并排展示解释卡（多条纵向排布，无则隐藏）；
+        /// 2) 跳过通用职业被动（【主攻被动】/【坦克被动】/【速攻被动】/【均衡被动】）的自动侧边卡；
+        /// 3) 全局普通词条保持悬停/点击二级小浮窗机制（支持在主解释窗及右侧专有词条卡文案内触发）。
         /// 出现时定位一次，取消跟随鼠标。
         /// </summary>
         public void ShowSkillSlot(
             string skillTitle,
             string skillDescription,
             Vector2 screenPosition,
-            KeywordTextParser keywordParser = null)
+            KeywordTextParser keywordParser = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             EnsureInitialized();
             if (IsHoverLocked(screenPosition))
@@ -869,7 +931,7 @@ namespace StarGrid.UI
             if (titleText != null)
             {
                 titleText.text = titleParseResult != null
-                    ? KeywordTooltipCardView.FormatRichText(titleParseResult)
+                    ? KeywordTooltipCardView.FormatRichText(titleParseResult, customKeywords)
                     : rawTitle;
             }
 
@@ -878,7 +940,7 @@ namespace StarGrid.UI
                 ? parser.Parse(rawDescription)
                 : null;
             string highlightedDescription = parseResult != null
-                ? KeywordTooltipCardView.FormatRichText(parseResult)
+                ? KeywordTooltipCardView.FormatRichText(parseResult, customKeywords)
                 : rawDescription;
 
             if (skillNameText != null)
@@ -934,6 +996,9 @@ namespace StarGrid.UI
             AppendExclusiveKeywords(parseResult, seen, collected);
             AppendExclusiveKeywords(titleParseResult, seen, collected);
 
+            IReadOnlyList<CharacterCustomKeyword> referencedCustomKeywords =
+                CharacterCustomKeyword.ExtractReferencedFromTexts(customKeywords, rawDescription, rawTitle);
+
             if (tooltipRoot != null)
             {
                 tooltipRoot.SetActive(true);
@@ -941,7 +1006,7 @@ namespace StarGrid.UI
 
             EnsureInteractiveCanvasGroups(tooltipRect);
             BringToFront();
-            int boundSideCards = BindKeywordSideCards(collected, parser);
+            int boundSideCards = BindSideCards(collected, referencedCustomKeywords, parser);
 
             if (buffListText != null)
             {
@@ -1036,6 +1101,7 @@ namespace StarGrid.UI
             ResetPointerStates();
             ResetLinkHoverRelays();
             _activeSideKeywords.Clear();
+            _activeCustomSideKeywords.Clear();
 
             if (tooltipRoot != null)
             {
@@ -1136,6 +1202,18 @@ namespace StarGrid.UI
             EvaluateHideState();
         }
 
+        private void HandleRuntimeSideContainerPointerEnter()
+        {
+            _isPointerInRuntimeSideContainer = true;
+            CancelPendingHide();
+        }
+
+        private void HandleRuntimeSideContainerPointerExit()
+        {
+            _isPointerInRuntimeSideContainer = false;
+            EvaluateHideState();
+        }
+
         private void HandleHoveredKeywordPopupPointerEnter()
         {
             _isPointerInHoveredKeywordPopup = true;
@@ -1198,6 +1276,7 @@ namespace StarGrid.UI
             _isPointerInSelf = false;
             _isPointerInTooltipBody = false;
             _isPointerInSideContainer = false;
+            _isPointerInRuntimeSideContainer = false;
             _isPointerInHoveredKeywordPopup = false;
             CancelPendingHide();
         }
@@ -1560,7 +1639,7 @@ namespace StarGrid.UI
                 return string.Empty;
             }
 
-            string formatted = KeywordTooltipCardView.FormatRichText(ultimateParseResult);
+            string formatted = KeywordTooltipCardView.FormatRichText(ultimateParseResult, profile.CustomKeywords);
             if (!string.IsNullOrEmpty(profile.UltimateDescription)
                 && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0)
             {
@@ -1625,64 +1704,221 @@ namespace StarGrid.UI
             }
         }
 
-        private int BindKeywordSideCards(IReadOnlyList<KeywordDefinition> keywords, KeywordTextParser parser)
+        private int BindSideCards(
+            IReadOnlyList<KeywordDefinition> exclusiveKeywords,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords,
+            KeywordTextParser parser)
         {
-            _hasVisibleKeywordCards = false;
+            HideKeywordSideCards();
             _activeSideKeywords.Clear();
+            _activeCustomSideKeywords.Clear();
 
-            if (keywords != null)
+            if (customKeywords != null)
             {
-                int copyCount = Mathf.Min(MaxVisibleKeywordCards, keywords.Count);
-                for (int i = 0; i < copyCount; i++)
+                for (int i = 0; i < customKeywords.Count; i++)
                 {
-                    if (ShouldShowAsAutoSideCard(keywords[i]))
+                    if (customKeywords[i] != null)
                     {
-                        _activeSideKeywords.Add(keywords[i]);
+                        _activeCustomSideKeywords.Add(customKeywords[i]);
                     }
                 }
             }
 
-            if (keywordCardViews == null || keywordCardViews.Length == 0 || _activeSideKeywords.Count == 0)
+            if (exclusiveKeywords != null)
             {
-                HideKeywordSideCards();
+                int copyCount = Mathf.Min(MaxVisibleKeywordCards, exclusiveKeywords.Count);
+                for (int i = 0; i < copyCount; i++)
+                {
+                    if (ShouldShowAsAutoSideCard(exclusiveKeywords[i]))
+                    {
+                        _activeSideKeywords.Add(exclusiveKeywords[i]);
+                    }
+                }
+            }
+
+            int totalDesired = _activeCustomSideKeywords.Count + _activeSideKeywords.Count;
+            if (totalDesired == 0)
+            {
                 return 0;
             }
 
-            int limit = Mathf.Min(MaxVisibleKeywordCards, Mathf.Min(keywordCardViews.Length, _activeSideKeywords.Count));
-            int boundCount = 0;
+            // 若仅有旧全局专属词条且未预连线侧边卡槽，沿用原有 inline fallback 行为；
+            // 若存在角色专有词条（T23.2），即使场景未预连线侧边容器也自动创建运行时右侧解释卡容器。
+            bool hasCustomKeywords = _activeCustomSideKeywords.Count > 0;
+            bool hasPrewiredSideContainer = keywordCardContainerRect != null
+                && (tooltipRect == null || keywordCardContainerRect.parent == tooltipRect.parent);
+            bool hasPrewiredSideCards = keywordCardViews != null && keywordCardViews.Length > 0;
 
-            for (int i = 0; i < keywordCardViews.Length; i++)
+            if (!hasCustomKeywords && !hasPrewiredSideCards)
             {
-                KeywordTooltipCardView card = keywordCardViews[i];
+                return 0;
+            }
+
+            RectTransform targetContainer = hasPrewiredSideContainer
+                ? keywordCardContainerRect
+                : ResolveOrCreateRuntimeSideContainer();
+
+            if (targetContainer == null)
+            {
+                return 0;
+            }
+
+            int boundCount = 0;
+            int prewiredIndex = 0;
+            int runtimePoolIndex = 0;
+            bool canReusePrewired = hasPrewiredSideContainer && hasPrewiredSideCards;
+
+            // 1) 优先纵向排布角色自带专有词条卡
+            for (int i = 0; i < _activeCustomSideKeywords.Count; i++)
+            {
+                KeywordTooltipCardView card = AcquireSideCard(
+                    targetContainer,
+                    canReusePrewired,
+                    ref prewiredIndex,
+                    ref runtimePoolIndex);
                 if (card == null)
                 {
                     continue;
                 }
 
-                if (i < limit)
+                card.BindCustomKeyword(_activeCustomSideKeywords[i], parser);
+                EnsureAreaRaycastable(card.transform as RectTransform, 10f);
+                AttachKeywordLinkHoverRelay(card.DescriptionText);
+                boundCount++;
+            }
+
+            // 2) 其次补充旧版全局专属侧边词条卡（兼容既有行为）
+            for (int i = 0; i < _activeSideKeywords.Count; i++)
+            {
+                KeywordTooltipCardView card = AcquireSideCard(
+                    targetContainer,
+                    canReusePrewired,
+                    ref prewiredIndex,
+                    ref runtimePoolIndex);
+                if (card == null)
                 {
-                    card.Bind(_activeSideKeywords[i], parser);
-                    EnsureAreaRaycastable(card.transform as RectTransform, 10f);
-                    boundCount++;
+                    continue;
                 }
-                else
-                {
-                    card.Hide();
-                }
+
+                card.Bind(_activeSideKeywords[i], parser);
+                EnsureAreaRaycastable(card.transform as RectTransform, 10f);
+                AttachKeywordLinkHoverRelay(card.DescriptionText);
+                boundCount++;
             }
 
             _hasVisibleKeywordCards = boundCount > 0;
-            if (keywordCardContainerRect != null)
+            _activeSideContainerRect = _hasVisibleKeywordCards ? targetContainer : null;
+
+            if (_hasVisibleKeywordCards)
             {
-                keywordCardContainerRect.gameObject.SetActive(_hasVisibleKeywordCards);
-                if (_hasVisibleKeywordCards)
+                targetContainer.gameObject.SetActive(true);
+                EnsureAreaRaycastable(targetContainer, EffectiveHoverRetentionMargin);
+                if (targetContainer.gameObject.activeInHierarchy)
                 {
-                    EnsureAreaRaycastable(keywordCardContainerRect, EffectiveHoverRetentionMargin);
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(keywordCardContainerRect);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(targetContainer);
                 }
+
+                BringToFront();
             }
 
             return boundCount;
+        }
+
+        private KeywordTooltipCardView AcquireSideCard(
+            RectTransform container,
+            bool canReusePrewired,
+            ref int prewiredIndex,
+            ref int runtimePoolIndex)
+        {
+            if (canReusePrewired && keywordCardViews != null)
+            {
+                while (prewiredIndex < keywordCardViews.Length)
+                {
+                    KeywordTooltipCardView prewired = keywordCardViews[prewiredIndex++];
+                    if (prewired != null)
+                    {
+                        return prewired;
+                    }
+                }
+            }
+
+            while (runtimePoolIndex < _runtimeSideCardPool.Count)
+            {
+                KeywordTooltipCardView pooled = _runtimeSideCardPool[runtimePoolIndex++];
+                if (pooled != null)
+                {
+                    if (pooled.transform.parent != container)
+                    {
+                        pooled.transform.SetParent(container, false);
+                    }
+
+                    return pooled;
+                }
+            }
+
+            TMP_Text fontSource = skillDescriptionText != null
+                ? skillDescriptionText
+                : (titleText != null ? titleText : statsText);
+
+            KeywordTooltipCardView created = KeywordTooltipCardView.CreateRuntimeFallbackCard(
+                container,
+                fontSource,
+                $"CustomKeywordSideCard_{_runtimeSideCardPool.Count + 1}");
+
+            _runtimeSideCardPool.Add(created);
+            runtimePoolIndex = _runtimeSideCardPool.Count;
+            return created;
+        }
+
+        private RectTransform ResolveOrCreateRuntimeSideContainer()
+        {
+            if (_runtimeCustomCardContainer != null)
+            {
+                return _runtimeCustomCardContainer;
+            }
+
+            Transform parent = tooltipRect != null && tooltipRect.parent != null
+                ? tooltipRect.parent
+                : (_parentCanvas != null ? _parentCanvas.transform : transform.parent);
+            if (parent == null)
+            {
+                parent = transform;
+            }
+
+            var containerGo = new GameObject(
+                "CustomKeywordSideContainer_Runtime",
+                typeof(RectTransform),
+                typeof(VerticalLayoutGroup),
+                typeof(ContentSizeFitter));
+            containerGo.transform.SetParent(parent, false);
+
+            RectTransform rect = containerGo.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = new Vector2(KeywordTooltipCardView.DefaultCardWidth, 0f);
+
+            VerticalLayoutGroup vlg = containerGo.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter fitter = containerGo.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            AttachAreaHoverRelay(
+                rect,
+                skipIfSameAsSelf: false,
+                onEnter: HandleRuntimeSideContainerPointerEnter,
+                onExit: HandleRuntimeSideContainerPointerExit);
+
+            containerGo.SetActive(false);
+            _runtimeCustomCardContainer = rect;
+            return _runtimeCustomCardContainer;
         }
 
         private void BringToFront()
@@ -1702,6 +1938,12 @@ namespace StarGrid.UI
                 && keywordCardContainerRect.parent.GetComponent<LayoutGroup>() == null)
             {
                 keywordCardContainerRect.SetAsLastSibling();
+            }
+
+            if (_runtimeCustomCardContainer != null && _runtimeCustomCardContainer.parent != null
+                && _runtimeCustomCardContainer.parent.GetComponent<LayoutGroup>() == null)
+            {
+                _runtimeCustomCardContainer.SetAsLastSibling();
             }
 
             KeywordTooltipCardView hoveredCard = ResolveExistingHoveredKeywordCard();
@@ -1937,6 +2179,8 @@ namespace StarGrid.UI
         {
             _hasVisibleKeywordCards = false;
             _isPointerInSideContainer = false;
+            _isPointerInRuntimeSideContainer = false;
+            _activeSideContainerRect = null;
 
             if (keywordCardViews != null)
             {
@@ -1946,9 +2190,19 @@ namespace StarGrid.UI
                 }
             }
 
+            for (int i = 0; i < _runtimeSideCardPool.Count; i++)
+            {
+                _runtimeSideCardPool[i]?.Hide();
+            }
+
             if (keywordCardContainerRect != null)
             {
                 keywordCardContainerRect.gameObject.SetActive(false);
+            }
+
+            if (_runtimeCustomCardContainer != null)
+            {
+                _runtimeCustomCardContainer.gameObject.SetActive(false);
             }
         }
 
@@ -1959,18 +2213,30 @@ namespace StarGrid.UI
             Vector2 mainSize,
             Vector2 mainPivot)
         {
-            if (!_hasVisibleKeywordCards || keywordCardContainerRect == null)
+            RectTransform sideContainer = _activeSideContainerRect != null
+                ? _activeSideContainerRect
+                : keywordCardContainerRect;
+
+            if (!_hasVisibleKeywordCards || sideContainer == null)
             {
                 return;
             }
 
-            if (keywordCardContainerRect.parent != tooltipRect.parent)
+            if (sideContainer.parent != tooltipRect.parent)
             {
                 return;
             }
 
-            Vector2 sideSize = keywordCardContainerRect.rect.size;
-            Vector2 sidePivot = keywordCardContainerRect.pivot;
+            if (sideContainer.gameObject.activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(sideContainer);
+            }
+
+            Vector2 sideSize = ResolveEffectiveSize(
+                sideContainer,
+                KeywordTooltipCardView.DefaultCardWidth,
+                KeywordTooltipCardView.DefaultMinCardHeight);
+            Vector2 sidePivot = sideContainer.pivot;
             float effectiveGap = EffectiveKeywordCardGap;
             float effectiveEdge = EffectiveEdgePadding;
 
@@ -2004,7 +2270,7 @@ namespace StarGrid.UI
 
             float anchoredX = chosenLeft + sideSize.x * sidePivot.x;
             float anchoredY = chosenTop - sideSize.y * (1f - sidePivot.y);
-            keywordCardContainerRect.anchoredPosition = new Vector2(anchoredX, anchoredY);
+            sideContainer.anchoredPosition = new Vector2(anchoredX, anchoredY);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using StarGrid.Core.Draft;
 
 namespace StarGrid.Core.Character
@@ -35,6 +36,7 @@ namespace StarGrid.Core.Character
         private readonly double? _blockRate;
         private readonly double? _pierceRate;
         private readonly int? _maxUltimatePoints;
+        private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
 
         public string UnitId => _unitId;
         public string DisplayName => _displayName;
@@ -78,6 +80,9 @@ namespace StarGrid.Core.Character
         /// <summary>大招点数上限显式覆写（>= 1；null 表示回退到职业默认值）。</summary>
         public int? MaxUltimatePoints => _maxUltimatePoints;
 
+        /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
+
         public CharacterDefinition(
             string unitId,
             string displayName,
@@ -103,7 +108,8 @@ namespace StarGrid.Core.Character
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             if (unitId == null)
             {
@@ -243,6 +249,7 @@ namespace StarGrid.Core.Character
             _blockRate = blockRate;
             _pierceRate = pierceRate;
             _maxUltimatePoints = maxUltimatePoints;
+            _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
         }
 
         /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
@@ -291,7 +298,8 @@ namespace StarGrid.Core.Character
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -318,7 +326,8 @@ namespace StarGrid.Core.Character
                 critResist: critResist,
                 blockRate: blockRate,
                 pierceRate: pierceRate,
-                maxUltimatePoints: maxUltimatePoints);
+                maxUltimatePoints: maxUltimatePoints,
+                customKeywords: customKeywords);
         }
 
         /// <summary>便捷构造：创建主攻职业角色定义（自动填充主攻被动第一层）。</summary>
@@ -345,7 +354,8 @@ namespace StarGrid.Core.Character
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -372,7 +382,8 @@ namespace StarGrid.Core.Character
                 critResist: critResist,
                 blockRate: blockRate,
                 pierceRate: pierceRate,
-                maxUltimatePoints: maxUltimatePoints);
+                maxUltimatePoints: maxUltimatePoints,
+                customKeywords: customKeywords);
         }
 
         /// <summary>便捷构造：创建均衡职业角色定义（自动填充均衡被动第一层）。</summary>
@@ -399,7 +410,8 @@ namespace StarGrid.Core.Character
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -426,7 +438,8 @@ namespace StarGrid.Core.Character
                 critResist: critResist,
                 blockRate: blockRate,
                 pierceRate: pierceRate,
-                maxUltimatePoints: maxUltimatePoints);
+                maxUltimatePoints: maxUltimatePoints,
+                customKeywords: customKeywords);
         }
 
         /// <summary>便捷构造：创建速攻职业角色定义（自动填充速攻被动第一层）。</summary>
@@ -453,7 +466,8 @@ namespace StarGrid.Core.Character
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             return new CharacterDefinition(
                 unitId,
@@ -480,7 +494,8 @@ namespace StarGrid.Core.Character
                 critResist: critResist,
                 blockRate: blockRate,
                 pierceRate: pierceRate,
-                maxUltimatePoints: maxUltimatePoints);
+                maxUltimatePoints: maxUltimatePoints,
+                customKeywords: customKeywords);
         }
 
         /// <summary>返回更新四维后的新不可变角色定义副本。</summary>
@@ -511,7 +526,8 @@ namespace StarGrid.Core.Character
                 _critResist,
                 _blockRate,
                 _pierceRate,
-                _maxUltimatePoints);
+                _maxUltimatePoints,
+                _customKeywords);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -542,7 +558,8 @@ namespace StarGrid.Core.Character
                 _critResist,
                 _blockRate,
                 _pierceRate,
-                _maxUltimatePoints);
+                _maxUltimatePoints,
+                _customKeywords);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -573,7 +590,8 @@ namespace StarGrid.Core.Character
                 _critResist,
                 _blockRate,
                 _pierceRate,
-                _maxUltimatePoints);
+                _maxUltimatePoints,
+                _customKeywords);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -613,7 +631,8 @@ namespace StarGrid.Core.Character
                 rarity: _rarity,
                 element: _element,
                 basicAttackMultiplier: _basicAttackMultiplier,
-                ultimateMultiplier: _ultimateMultiplier);
+                ultimateMultiplier: _ultimateMultiplier,
+                customKeywords: _customKeywords);
         }
 
         private static void ValidateMultiplier(double multiplier, string paramName)

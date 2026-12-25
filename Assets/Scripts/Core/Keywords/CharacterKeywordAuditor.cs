@@ -18,7 +18,10 @@ namespace StarGrid.Core.Keywords
         RegisteredTextOnly = 1,
 
         /// <summary>未在 KeywordCatalog 中注册，或携带非法参数后缀（判定为错误）。</summary>
-        UnknownToken = 2
+        UnknownToken = 2,
+
+        /// <summary>角色自带的专有词条（已登记于角色 CustomKeywords 中，不报错误）。</summary>
+        RegisteredCustom = 3
     }
 
     /// <summary>
@@ -105,6 +108,7 @@ namespace StarGrid.Core.Keywords
         private readonly int _implementedCount;
         private readonly int _textOnlyCount;
         private readonly int _unknownCount;
+        private readonly int _customCount;
 
         /// <summary>角色唯一 ID（审计纯文本时为空串）。</summary>
         public string UnitId => _unitId;
@@ -130,6 +134,9 @@ namespace StarGrid.Core.Keywords
         /// <summary>未识别或非法参数令牌数。</summary>
         public int UnknownCount => _unknownCount;
 
+        /// <summary>角色自带的专有词条令牌数（RegisteredCustom）。</summary>
+        public int CustomCount => _customCount;
+
         /// <summary>是否存在阻断性错误（存在 UnknownToken 或 ForbiddenSymbolWarnings 时为 true）。</summary>
         public bool HasErrors => _unknownCount > 0 || _forbiddenSymbolWarnings.Count > 0;
 
@@ -153,6 +160,7 @@ namespace StarGrid.Core.Keywords
                 int impl = 0;
                 int textOnly = 0;
                 int unknown = 0;
+                int custom = 0;
                 for (int i = 0; i < findings.Count; i++)
                 {
                     KeywordAuditFinding item = findings[i]
@@ -169,6 +177,9 @@ namespace StarGrid.Core.Keywords
                         case KeywordAuditStatus.UnknownToken:
                             unknown++;
                             break;
+                        case KeywordAuditStatus.RegisteredCustom:
+                            custom++;
+                            break;
                     }
                 }
 
@@ -176,6 +187,7 @@ namespace StarGrid.Core.Keywords
                 _implementedCount = impl;
                 _textOnlyCount = textOnly;
                 _unknownCount = unknown;
+                _customCount = custom;
             }
 
             _bareKeywordWarnings = CopyWarnings(bareKeywordWarnings);
@@ -195,8 +207,14 @@ namespace StarGrid.Core.Keywords
               .Append(" | 已实装:")
               .Append(_implementedCount)
               .Append(" | 仅文案:")
-              .Append(_textOnlyCount)
-              .Append(" | 未识别:")
+              .Append(_textOnlyCount);
+
+            if (_customCount > 0)
+            {
+                sb.Append(" | 专有:").Append(_customCount);
+            }
+
+            sb.Append(" | 未识别:")
               .Append(_unknownCount)
               .Append(" | 裸词提示:")
               .Append(_bareKeywordWarnings.Count)
@@ -255,6 +273,21 @@ namespace StarGrid.Core.Keywords
                   .Append(" (")
                   .Append(finding.KeywordId)
                   .Append(')');
+            }
+
+            for (int i = 0; i < _findings.Count; i++)
+            {
+                KeywordAuditFinding finding = _findings[i];
+                if (finding.Status != KeywordAuditStatus.RegisteredCustom)
+                {
+                    continue;
+                }
+
+                sb.AppendLine();
+                sb.Append("  [专有] ")
+                  .Append(finding.FieldName)
+                  .Append(" > ")
+                  .Append(finding.RawToken);
             }
 
             // 报告文本自身严禁出现禁用三角符号：即使来源角色名/令牌携带也统一降级为 ASCII '>'
@@ -427,15 +460,19 @@ namespace StarGrid.Core.Keywords
             return _implementedKeywordIds.Contains(keywordId.Trim());
         }
 
-        /// <summary>审计单段文本中的词条令牌、裸关键词与禁用符号。</summary>
-        public CharacterKeywordAuditReport AuditText(string text, string fieldName = "文本")
+        /// <summary>审计单段文本中的词条令牌、裸关键词与禁用符号（可选传入角色专有词条）。</summary>
+        public CharacterKeywordAuditReport AuditText(
+            string text,
+            string fieldName = "文本",
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             string normalizedField = string.IsNullOrWhiteSpace(fieldName) ? "文本" : fieldName.Trim();
             var findings = new List<KeywordAuditFinding>();
             var bareWarnings = new List<string>();
             var forbiddenWarnings = new List<string>();
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customMap = BuildCustomKeywordMap(customKeywords);
 
-            AuditField(normalizedField, text, findings, bareWarnings, forbiddenWarnings);
+            AuditField(normalizedField, text, findings, bareWarnings, forbiddenWarnings, customMap);
 
             return new CharacterKeywordAuditReport(
                 unitId: string.Empty,
@@ -445,7 +482,7 @@ namespace StarGrid.Core.Keywords
                 forbiddenSymbolWarnings: forbiddenWarnings);
         }
 
-        /// <summary>审计单个角色单点定义（普攻、大招、三层被动及各名称字段的禁用符号）。</summary>
+        /// <summary>审计单个角色单点定义（普攻、大招、三层被动、专有词条描述及各名称字段的禁用符号）。</summary>
         public CharacterKeywordAuditReport AuditDefinition(CharacterDefinition definition)
         {
             if (definition == null)
@@ -456,6 +493,8 @@ namespace StarGrid.Core.Keywords
             var findings = new List<KeywordAuditFinding>();
             var bareWarnings = new List<string>();
             var forbiddenWarnings = new List<string>();
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customMap =
+                BuildCustomKeywordMap(definition.CustomKeywords);
 
             CheckForbiddenSymbols("名称", definition.DisplayName, forbiddenWarnings);
             CheckForbiddenSymbols("称号", definition.Title, forbiddenWarnings);
@@ -463,11 +502,12 @@ namespace StarGrid.Core.Keywords
             CheckForbiddenSymbols("大招名称", definition.UltimateName, forbiddenWarnings);
             CheckForbiddenSymbols("被动名称", definition.PassiveName, forbiddenWarnings);
 
-            AuditField("普攻", definition.BasicAttackDescription, findings, bareWarnings, forbiddenWarnings);
-            AuditField("大招", definition.UltimateDescription, findings, bareWarnings, forbiddenWarnings);
-            AuditField("被动-职业层", definition.PassiveRoleLayer, findings, bareWarnings, forbiddenWarnings);
-            AuditField("被动-长期层", definition.PassivePersistentLayer, findings, bareWarnings, forbiddenWarnings);
-            AuditField("被动-触发层", definition.PassiveTriggerLayer, findings, bareWarnings, forbiddenWarnings);
+            AuditField("普攻", definition.BasicAttackDescription, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditField("大招", definition.UltimateDescription, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditField("被动-职业层", definition.PassiveRoleLayer, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditField("被动-长期层", definition.PassivePersistentLayer, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditField("被动-触发层", definition.PassiveTriggerLayer, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditCustomKeywordDescriptions(definition.CustomKeywords, findings, bareWarnings, forbiddenWarnings, customMap);
 
             return new CharacterKeywordAuditReport(
                 unitId: definition.UnitId,
@@ -477,7 +517,7 @@ namespace StarGrid.Core.Keywords
                 forbiddenSymbolWarnings: forbiddenWarnings);
         }
 
-        /// <summary>审计单个角色档案快照（普攻、大招与被动文案）。</summary>
+        /// <summary>审计单个角色档案快照（普攻、大招、被动文案与专有词条描述）。</summary>
         public CharacterKeywordAuditReport AuditProfile(string unitId, CharacterProfile profile)
         {
             if (profile == null)
@@ -488,6 +528,8 @@ namespace StarGrid.Core.Keywords
             var findings = new List<KeywordAuditFinding>();
             var bareWarnings = new List<string>();
             var forbiddenWarnings = new List<string>();
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customMap =
+                BuildCustomKeywordMap(profile.CustomKeywords);
 
             CheckForbiddenSymbols("名称", profile.DisplayName, forbiddenWarnings);
             CheckForbiddenSymbols("称号", profile.Title, forbiddenWarnings);
@@ -495,19 +537,21 @@ namespace StarGrid.Core.Keywords
             CheckForbiddenSymbols("大招名称", profile.UltimateName, forbiddenWarnings);
             CheckForbiddenSymbols("被动名称", profile.PassiveName, forbiddenWarnings);
 
-            AuditField("普攻", profile.BasicAttackDescription, findings, bareWarnings, forbiddenWarnings);
-            AuditField("大招", profile.UltimateDescription, findings, bareWarnings, forbiddenWarnings);
+            AuditField("普攻", profile.BasicAttackDescription, findings, bareWarnings, forbiddenWarnings, customMap);
+            AuditField("大招", profile.UltimateDescription, findings, bareWarnings, forbiddenWarnings, customMap);
 
             if (profile.HasStructuredPassive)
             {
-                AuditField("被动-职业层", profile.PassiveRoleLayer, findings, bareWarnings, forbiddenWarnings);
-                AuditField("被动-长期层", profile.PassivePersistentLayer, findings, bareWarnings, forbiddenWarnings);
-                AuditField("被动-触发层", profile.PassiveTriggerLayer, findings, bareWarnings, forbiddenWarnings);
+                AuditField("被动-职业层", profile.PassiveRoleLayer, findings, bareWarnings, forbiddenWarnings, customMap);
+                AuditField("被动-长期层", profile.PassivePersistentLayer, findings, bareWarnings, forbiddenWarnings, customMap);
+                AuditField("被动-触发层", profile.PassiveTriggerLayer, findings, bareWarnings, forbiddenWarnings, customMap);
             }
             else
             {
-                AuditField("被动", profile.PassiveDescription, findings, bareWarnings, forbiddenWarnings);
+                AuditField("被动", profile.PassiveDescription, findings, bareWarnings, forbiddenWarnings, customMap);
             }
+
+            AuditCustomKeywordDescriptions(profile.CustomKeywords, findings, bareWarnings, forbiddenWarnings, customMap);
 
             return new CharacterKeywordAuditReport(
                 unitId: unitId ?? string.Empty,
@@ -535,12 +579,60 @@ namespace StarGrid.Core.Keywords
             return Array.AsReadOnly(reports);
         }
 
+        private void AuditCustomKeywordDescriptions(
+            IReadOnlyList<CharacterCustomKeyword> customKeywords,
+            List<KeywordAuditFinding> findings,
+            List<string> bareWarnings,
+            List<string> forbiddenWarnings,
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customMap)
+        {
+            if (customKeywords == null || customKeywords.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < customKeywords.Count; i++)
+            {
+                CharacterCustomKeyword kw = customKeywords[i];
+                if (kw == null)
+                {
+                    continue;
+                }
+
+                string fieldName = $"专有词条-{kw.Name}";
+                CheckForbiddenSymbols(fieldName, kw.Name, forbiddenWarnings);
+                AuditField(fieldName, kw.Description, findings, bareWarnings, forbiddenWarnings, customMap);
+            }
+        }
+
+        private static IReadOnlyDictionary<string, CharacterCustomKeyword> BuildCustomKeywordMap(
+            IReadOnlyList<CharacterCustomKeyword> customKeywords)
+        {
+            if (customKeywords == null || customKeywords.Count == 0)
+            {
+                return null;
+            }
+
+            var map = new Dictionary<string, CharacterCustomKeyword>(customKeywords.Count, StringComparer.Ordinal);
+            for (int i = 0; i < customKeywords.Count; i++)
+            {
+                CharacterCustomKeyword kw = customKeywords[i];
+                if (kw != null && !map.ContainsKey(kw.Name))
+                {
+                    map[kw.Name] = kw;
+                }
+            }
+
+            return map.Count == 0 ? null : map;
+        }
+
         private void AuditField(
             string fieldName,
             string text,
             List<KeywordAuditFinding> findings,
             List<string> bareWarnings,
-            List<string> forbiddenWarnings)
+            List<string> forbiddenWarnings,
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customKeywords = null)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -594,7 +686,7 @@ namespace StarGrid.Core.Keywords
                 else
                 {
                     // 未被 KeywordTextParser 识别的 【...】 令牌会保留在普通文本片段中
-                    ScanUnknownBracketTokens(fieldName, token.Text, findings);
+                    ScanUnknownBracketTokens(fieldName, token.Text, findings, customKeywords);
                 }
             }
 
@@ -606,7 +698,8 @@ namespace StarGrid.Core.Keywords
         private void ScanUnknownBracketTokens(
             string fieldName,
             string plainSegment,
-            List<KeywordAuditFinding> findings)
+            List<KeywordAuditFinding> findings,
+            IReadOnlyDictionary<string, CharacterCustomKeyword> customKeywords = null)
         {
             if (string.IsNullOrEmpty(plainSegment))
             {
@@ -631,6 +724,22 @@ namespace StarGrid.Core.Keywords
 
                 string rawToken = plainSegment.Substring(index, closeIndex - index + 1);
                 string inner = plainSegment.Substring(index + 1, closeIndex - index - 1).Trim();
+
+                if (customKeywords != null
+                    && inner.Length > 0
+                    && customKeywords.TryGetValue(inner, out CharacterCustomKeyword customKw))
+                {
+                    findings.Add(new KeywordAuditFinding(
+                        fieldName: fieldName,
+                        rawToken: rawToken,
+                        status: KeywordAuditStatus.RegisteredCustom,
+                        keywordId: customKw.Name,
+                        suggestions: null,
+                        message: "已登记的角色专有词条。"));
+                    index = closeIndex + 1;
+                    continue;
+                }
+
                 IReadOnlyList<string> suggestions = BuildSuggestionsForToken(rawToken);
                 string reason = BuildUnknownTokenReason(inner);
 

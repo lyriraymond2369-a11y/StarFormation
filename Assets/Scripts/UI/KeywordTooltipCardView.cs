@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using StarGrid.Core.Character;
 using StarGrid.Core.Keywords;
 using TMPro;
 using UnityEngine;
@@ -21,6 +23,9 @@ namespace StarGrid.UI
         public const string ControlColorHex = "#C084FC";
         public const string SupportColorHex = "#34D399";
         public const string SpecialColorHex = "#FBBF24";
+        public const string CustomKeywordColorHex = "#22D3EE";
+
+        public static Color CustomKeywordAccentColor => new Color(0.133f, 0.827f, 0.933f, 1f); // #22D3EE
 
         public const float DefaultCardWidth = 460f;
         public const float DefaultMinCardHeight = 148f;
@@ -42,9 +47,12 @@ namespace StarGrid.UI
         [SerializeField] private Image categoryAccentImage;
 
         private KeywordDefinition _boundKeyword;
+        private CharacterCustomKeyword _boundCustomKeyword;
         private string _boundRawValueSuffix = string.Empty;
 
         public KeywordDefinition BoundKeyword => _boundKeyword;
+        public CharacterCustomKeyword BoundCustomKeyword => _boundCustomKeyword;
+        public bool IsCustomKeywordBound => _boundCustomKeyword != null;
         public string BoundRawValueSuffix => _boundRawValueSuffix;
         public bool IsVisible => (cardRoot != null ? cardRoot : gameObject).activeSelf;
         public string DisplayedDescription => descriptionText != null ? descriptionText.text : string.Empty;
@@ -59,7 +67,7 @@ namespace StarGrid.UI
 
             ApplyReadabilityStyle();
 
-            if (_boundKeyword == null)
+            if (_boundKeyword == null && _boundCustomKeyword == null)
             {
                 Hide();
             }
@@ -103,6 +111,60 @@ namespace StarGrid.UI
             BindInternal(token.Keyword, token.HasValueSuffix ? token.RawValueSuffix : null, parser);
         }
 
+        /// <summary>
+        /// 绑定角色专有词条并显示说明卡（青色专有标签，正文内嵌的全局普通词条保留可交互 &lt;link&gt; 以触发二级浮窗）；
+        /// 传入 null 时自动隐藏。
+        /// </summary>
+        public void BindCustomKeyword(CharacterCustomKeyword customKeyword, KeywordTextParser parser = null)
+        {
+            if (cardRoot == null)
+            {
+                cardRoot = gameObject;
+            }
+
+            _boundKeyword = null;
+            _boundRawValueSuffix = string.Empty;
+            _boundCustomKeyword = customKeyword;
+
+            if (customKeyword == null)
+            {
+                Hide();
+                return;
+            }
+
+            if (keywordNameText != null)
+            {
+                keywordNameText.text = $"<color={CustomKeywordColorHex}><b>【{customKeyword.Name}】</b></color>";
+            }
+
+            if (categoryBadgeText != null)
+            {
+                categoryBadgeText.text = "[专有词条]";
+                categoryBadgeText.color = CustomKeywordAccentColor;
+            }
+
+            if (descriptionText != null)
+            {
+                KeywordTextParser effectiveParser = parser ?? new KeywordTextParser();
+                KeywordParseResult parsed = effectiveParser.Parse(customKeyword.Description, 0);
+                descriptionText.text = FormatRichText(parsed, includeLinks: true);
+                descriptionText.raycastTarget = true;
+            }
+
+            if (categoryAccentImage != null)
+            {
+                categoryAccentImage.color = CustomKeywordAccentColor;
+            }
+
+            if (cardRoot != null)
+            {
+                cardRoot.SetActive(true);
+            }
+
+            ApplyReadabilityStyle();
+            RefreshCardLayout();
+        }
+
         private void BindInternal(KeywordDefinition definition, string rawValueSuffix, KeywordTextParser parser)
         {
             if (cardRoot == null)
@@ -110,6 +172,7 @@ namespace StarGrid.UI
                 cardRoot = gameObject;
             }
 
+            _boundCustomKeyword = null;
             _boundKeyword = definition;
             _boundRawValueSuffix = string.IsNullOrWhiteSpace(rawValueSuffix) ? string.Empty : rawValueSuffix.Trim();
 
@@ -177,6 +240,7 @@ namespace StarGrid.UI
             }
 
             _boundKeyword = null;
+            _boundCustomKeyword = null;
             _boundRawValueSuffix = string.Empty;
             if (cardRoot != null)
             {
@@ -556,6 +620,18 @@ namespace StarGrid.UI
         /// </summary>
         public static string FormatRichText(KeywordParseResult parseResult, bool includeLinks = true)
         {
+            return FormatRichText(parseResult, null, includeLinks);
+        }
+
+        /// <summary>
+        /// 将 KeywordParseResult 转为带分类色标的 TMP 富文本，并同步高亮角色自带专有词条（【专有词条名】）：
+        /// 全局词条保留 &lt;link&gt; 以触发二级小浮窗；专有词条使用青色加粗高亮（已于主窗右侧自动并排展开）。
+        /// </summary>
+        public static string FormatRichText(
+            KeywordParseResult parseResult,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords,
+            bool includeLinks = true)
+        {
             if (parseResult == null || string.IsNullOrEmpty(parseResult.OriginalText))
             {
                 return string.Empty;
@@ -563,7 +639,7 @@ namespace StarGrid.UI
 
             if (parseResult.Tokens.Count == 0)
             {
-                return parseResult.OriginalText;
+                return HighlightCustomKeywordTokens(parseResult.OriginalText, customKeywords);
             }
 
             var sb = new StringBuilder(parseResult.OriginalText.Length + 64);
@@ -588,8 +664,80 @@ namespace StarGrid.UI
                 }
                 else
                 {
-                    sb.Append(token.Text);
+                    sb.Append(HighlightCustomKeywordTokens(token.Text, customKeywords));
                 }
+            }
+
+            return sb.ToString();
+        }
+
+        private static string HighlightCustomKeywordTokens(
+            string plainText,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords)
+        {
+            if (string.IsNullOrEmpty(plainText)
+                || customKeywords == null
+                || customKeywords.Count == 0
+                || plainText.IndexOf(KeywordTextParser.TokenOpenBracket) < 0)
+            {
+                return plainText ?? string.Empty;
+            }
+
+            var lookup = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < customKeywords.Count; i++)
+            {
+                if (customKeywords[i] != null)
+                {
+                    lookup.Add(customKeywords[i].Name);
+                }
+            }
+
+            if (lookup.Count == 0)
+            {
+                return plainText;
+            }
+
+            var sb = new StringBuilder(plainText.Length + 32);
+            int index = 0;
+            while (index < plainText.Length)
+            {
+                if (plainText[index] == KeywordTextParser.TokenOpenBracket)
+                {
+                    int closeIndex = -1;
+                    for (int j = index + 1; j < plainText.Length; j++)
+                    {
+                        char ch = plainText[j];
+                        if (ch == KeywordTextParser.TokenCloseBracket)
+                        {
+                            closeIndex = j;
+                            break;
+                        }
+
+                        if (ch == KeywordTextParser.TokenOpenBracket)
+                        {
+                            break;
+                        }
+                    }
+
+                    if (closeIndex > index)
+                    {
+                        string rawToken = plainText.Substring(index, closeIndex - index + 1);
+                        string inner = plainText.Substring(index + 1, closeIndex - index - 1).Trim();
+                        if (lookup.Contains(inner))
+                        {
+                            sb.Append("<color=")
+                              .Append(CustomKeywordColorHex)
+                              .Append("><b>")
+                              .Append(rawToken)
+                              .Append("</b></color>");
+                            index = closeIndex + 1;
+                            continue;
+                        }
+                    }
+                }
+
+                sb.Append(plainText[index]);
+                index++;
             }
 
             return sb.ToString();

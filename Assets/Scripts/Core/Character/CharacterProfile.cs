@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -25,6 +26,7 @@ namespace StarGrid.Core.Character
         private readonly ElementType _element;
         private readonly double _basicAttackMultiplier;
         private readonly double _ultimateMultiplier;
+        private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -77,6 +79,31 @@ namespace StarGrid.Core.Character
         /// <summary>大招伤害倍率（默认 1.0，即 100% 攻击力；大招未实装时亦标注设计倍率如 1.5 / 2.0）。</summary>
         public double UltimateMultiplier => _ultimateMultiplier;
 
+        /// <summary>角色自带的专有词条只读集合（默认空只读集合）。</summary>
+        public IReadOnlyList<CharacterCustomKeyword> CustomKeywords => _customKeywords;
+
+        /// <summary>按专有词条名（不含方括号）精确查找当前角色的专有词条。</summary>
+        public bool TryGetCustomKeyword(string name, out CharacterCustomKeyword keyword)
+        {
+            keyword = null;
+            if (string.IsNullOrWhiteSpace(name) || _customKeywords.Count == 0)
+            {
+                return false;
+            }
+
+            string trimmed = name.Trim();
+            for (int i = 0; i < _customKeywords.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_customKeywords[i].Name, trimmed))
+                {
+                    keyword = _customKeywords[i];
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public CharacterProfile(
             string displayName,
             string title,
@@ -92,7 +119,8 @@ namespace StarGrid.Core.Character
             RarityTier rarity = RarityTier.OneStar,
             ElementType element = ElementType.None,
             double basicAttackMultiplier = 1.0,
-            double ultimateMultiplier = 1.0)
+            double ultimateMultiplier = 1.0,
+            IReadOnlyList<CharacterCustomKeyword> customKeywords = null)
         {
             if (displayName == null)
             {
@@ -173,6 +201,7 @@ namespace StarGrid.Core.Character
             _element = element;
             _basicAttackMultiplier = basicAttackMultiplier;
             _ultimateMultiplier = ultimateMultiplier;
+            _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {
