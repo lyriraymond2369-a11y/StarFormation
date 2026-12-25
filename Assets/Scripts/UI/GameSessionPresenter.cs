@@ -53,6 +53,10 @@ namespace StarGrid.UI
         [SerializeField] private ShopPageView shopPageView;
         [SerializeField] private RestPageView restPageView;
 
+        [Header("T26.0 Audio / BGM References (Optional)")]
+        [SerializeField] private BgmController bgmController;
+        [SerializeField] private AudioClip mainMenuBgmClip;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.22f;
@@ -157,6 +161,9 @@ namespace StarGrid.UI
 
         /// <summary>T20 独立休整页视图引用（只读）。</summary>
         public RestPageView RestPage => restPageView;
+
+        /// <summary>T26.0 主页面 BGM 控制器引用（只读，供设置弹窗复用音量/静音接口）。</summary>
+        public BgmController BgmController => bgmController;
 
         /// <summary>当前局已持有的遗物只读列表（防重复获取）。</summary>
         public IReadOnlyList<RelicDefinition> OwnedRelics => _relicInventory != null
@@ -726,10 +733,52 @@ namespace StarGrid.UI
             shopPageView?.SetVisible(targetPage == SessionPageType.Shop);
             restPageView?.SetVisible(targetPage == SessionPageType.Rest);
 
+            UpdateMainMenuBgmForPage(targetPage);
+
             if (previous != targetPage)
             {
                 ActivePageChanged?.Invoke(previous, targetPage);
             }
+        }
+
+        private void UpdateMainMenuBgmForPage(SessionPageType targetPage)
+        {
+            if (targetPage == SessionPageType.Start)
+            {
+                PlayMainMenuBgm();
+            }
+            else
+            {
+                StopMainMenuBgm();
+            }
+        }
+
+        private void PlayMainMenuBgm()
+        {
+            BgmController controller = EnsureBgmController();
+            controller?.PlayBgm(mainMenuBgmClip);
+        }
+
+        private void StopMainMenuBgm()
+        {
+            if (bgmController != null)
+            {
+                bgmController.StopBgm();
+            }
+        }
+
+        private BgmController EnsureBgmController()
+        {
+            if (bgmController == null)
+            {
+                bgmController = GetComponent<BgmController>();
+                if (bgmController == null)
+                {
+                    bgmController = gameObject.AddComponent<BgmController>();
+                }
+            }
+
+            return bgmController;
         }
 
         /// <summary>
@@ -771,6 +820,7 @@ namespace StarGrid.UI
             _lastAppliedBattleSeed = 0;
 
             HideAllIndependentPages();
+            StopMainMenuBgm();
             mainBattleView?.SetBattleSceneHudVisible(false);
             SetMainPageRootVisibleForMap(false);
             if (nodeMapPageView != null)
