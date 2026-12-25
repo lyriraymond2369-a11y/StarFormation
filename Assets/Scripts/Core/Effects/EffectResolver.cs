@@ -449,8 +449,9 @@ namespace StarGrid.Core.Effects
                 isPierced = RollProbability(Math.Abs(netBlock), randomSource);
             }
 
+            double passiveIncomingReduction = Math.Min(1.0, Math.Max(0.0, defender.DamageTakenDownRate));
             bool isDefaultSkill = Math.Abs(skillMultiplier - 1.0) < 1e-12;
-            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill)
+            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill && passiveIncomingReduction <= 0.0)
             {
                 return modifierResult;
             }
@@ -468,19 +469,40 @@ namespace StarGrid.Core.Effects
                 ? BlockDamageMultiplier
                 : (isPierced ? PierceDamageMultiplier : 1.0);
 
+            double nextIncomingReduction = modifierResult.IncomingReductionPercent + passiveIncomingReduction;
+            double nextIncomingMultiplier = passiveIncomingReduction > 0.0
+                ? Math.Max(
+                    DamageModifierContext.MinMultiplier,
+                    1.0 + modifierResult.IncomingBonusPercent - nextIncomingReduction)
+                : modifierResult.IncomingMultiplier;
+            double baseNetMultiplier = passiveIncomingReduction > 0.0
+                ? Math.Max(
+                    DamageModifierContext.MinMultiplier,
+                    modifierResult.OutgoingMultiplier * nextIncomingMultiplier)
+                : modifierResult.NetMultiplier;
+
             double totalMultiplier = Math.Max(
                 DamageModifierContext.MinMultiplier,
-                modifierResult.NetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
+                baseNetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
 
             int multipliedDamage = ComputeFinalDamage(modifierResult.EffectiveBaseDamage, totalMultiplier);
             int preShieldDamage = ApplyFlatDamageModifiers(multipliedDamage, modifierResult.FlatDamageUp, modifierResult.FlatDamageDown);
             int shieldAbsorbed = Math.Min(preShieldDamage, modifierResult.ShieldAmount);
             int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
-            var tags = new List<string>(modifierResult.AppliedTags.Count + 3);
+            var tags = new List<string>(modifierResult.AppliedTags.Count + 4);
             for (int i = 0; i < modifierResult.AppliedTags.Count; i++)
             {
                 AddUniqueTag(tags, modifierResult.AppliedTags[i]);
+            }
+
+            if (passiveIncomingReduction > 0.0)
+            {
+                int reductionPercent = (int)Math.Round(passiveIncomingReduction * 100.0, MidpointRounding.AwayFromZero);
+                if (reductionPercent > 0)
+                {
+                    AddUniqueTag(tags, $"受伤降低-{reductionPercent}");
+                }
             }
 
             if (isCrit)
@@ -501,13 +523,13 @@ namespace StarGrid.Core.Effects
                 baseDamage: modifierResult.BaseDamage,
                 finalDamage: finalDamage,
                 outgoingMultiplier: modifierResult.OutgoingMultiplier,
-                incomingMultiplier: modifierResult.IncomingMultiplier,
+                incomingMultiplier: nextIncomingMultiplier,
                 netMultiplier: totalMultiplier,
                 outgoingBonusPercent: modifierResult.OutgoingBonusPercent,
                 outgoingReductionPercent: modifierResult.OutgoingReductionPercent,
                 incomingBonusPercent: modifierResult.IncomingBonusPercent,
-                incomingReductionPercent: modifierResult.IncomingReductionPercent,
-                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill,
+                incomingReductionPercent: nextIncomingReduction,
+                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill || passiveIncomingReduction > 0.0,
                 appliedTags: tags,
                 critDamageBonusPercent: modifierResult.CritDamageBonusPercent,
                 isCrit: isCrit,
@@ -577,7 +599,18 @@ namespace StarGrid.Core.Effects
                 throw new ArgumentOutOfRangeException(nameof(amount), amount, "Point loss amount must be non-negative.");
             }
 
-            int lost = amount == 0 ? 0 : target.LoseUltimatePoints(amount);
+            if (amount == 0 || target.IsImmuneToPointLoss)
+            {
+                return new UltimatePointEffectResult(
+                    keywordId: KeywordEffectIds.PointLoss,
+                    displayName: "点数降低",
+                    requestedAmount: amount,
+                    sourcePointsGained: 0,
+                    targetPointsLost: 0,
+                    fallbackGainAttempted: 0);
+            }
+
+            int lost = target.LoseUltimatePoints(amount);
             return new UltimatePointEffectResult(
                 keywordId: KeywordEffectIds.PointLoss,
                 displayName: "点数降低",
@@ -613,7 +646,7 @@ namespace StarGrid.Core.Effects
                 throw new ArgumentOutOfRangeException(nameof(amount), amount, "Point drain amount must be non-negative.");
             }
 
-            if (amount == 0 || !source.IsAlive)
+            if (amount == 0 || !source.IsAlive || target.IsImmuneToPointDrain)
             {
                 return new UltimatePointEffectResult(
                     keywordId: KeywordEffectIds.PointDrain,

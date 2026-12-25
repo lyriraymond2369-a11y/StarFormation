@@ -224,6 +224,165 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
+        /// 从指定文案中提取所有有效【受伤降低-X】（X &gt; 0）的累计百分比。
+        /// </summary>
+        public static int ExtractDamageTakenDownPercent(string text, KeywordTextParser parser = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return 0;
+            }
+
+            KeywordTextParser activeParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            KeywordParseResult parsed = activeParser.Parse(text, maxExpandDepth: 0);
+            long totalPercent = 0;
+
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.DamageTakenDown)
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    totalPercent += token.NumericValue.Value;
+                }
+            }
+
+            if (totalPercent <= 0)
+            {
+                return 0;
+            }
+
+            return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 检测文案中是否声明了对指定词条的免疫（如“免疫【点数汲取】【点数降低】”、“免疫【点数汲取】、【点数降低】”）。
+        /// </summary>
+        public static bool HasImmunityToKeyword(string text, string keywordName)
+        {
+            if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(keywordName))
+            {
+                return false;
+            }
+
+            string targetKeyword = keywordName.Trim();
+            int searchIndex = 0;
+            while (searchIndex < text.Length)
+            {
+                int immunePos = text.IndexOf("免疫", searchIndex, StringComparison.Ordinal);
+                if (immunePos < 0)
+                {
+                    return false;
+                }
+
+                int cursor = immunePos + 2;
+                while (cursor < text.Length)
+                {
+                    char c = text[cursor];
+                    if (char.IsWhiteSpace(c) || c == '、' || c == '/' || c == '和' || c == '与' || c == '及')
+                    {
+                        cursor++;
+                        continue;
+                    }
+
+                    if (c == '【')
+                    {
+                        int closeIndex = text.IndexOf('】', cursor + 1);
+                        if (closeIndex < 0)
+                        {
+                            break;
+                        }
+
+                        string tokenContent = text.Substring(cursor + 1, closeIndex - cursor - 1).Trim();
+                        if (StringComparer.Ordinal.Equals(tokenContent, targetKeyword))
+                        {
+                            return true;
+                        }
+
+                        cursor = closeIndex + 1;
+                        continue;
+                    }
+
+                    break;
+                }
+
+                searchIndex = immunePos + 2;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 通用常驻【受伤降低-X】结算辅助方法：
+        /// 对存活目标调用 <see cref="ICharacterBase.ApplyDamageTakenDownPercent"/> 叠加受击减伤比例，
+        /// 并发出 BuffTriggered 事件。
+        /// </summary>
+        public static double ApplyDamageTakenDown(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double appliedDelta = target.ApplyDamageTakenDownPercent(percent);
+            if (appliedDelta <= 0.0)
+            {
+                return 0.0;
+            }
+
+            int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+            string tag = $"受伤降低-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { tag }
+                : new[] { sourcePassiveTag, tag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? tag
+                    : $"{sourcePassiveTag} {tag}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: percent,
+                finalAmount: appliedPercent,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return appliedDelta;
+        }
+
+        /// <summary>
         /// 通用【破击提升-X】结算辅助方法：
         /// 对存活目标调用 <see cref="ICharacterBase.ApplyPierceRateBoostPercent"/> 常驻提升破击率，
         /// 并发出 BuffTriggered 事件。
@@ -519,7 +678,8 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
-        /// 当角色配置了 Schema v2 结构化普攻效果时，返回其普攻伤害倍率；未配置时返回 false 以保持基线兼容。
+        /// 解析角色档案中的普攻伤害倍率：不再要求 basicAttack.effects 非空；
+        /// 只要显式配置了大于 0 的有限倍率即返回 true，无档案或 <= 0 时回退 1.0 并返回 false。
         /// </summary>
         public bool TryResolveStructuredBasicAttackMultiplier(ICharacterBase actor, out double multiplier)
         {
@@ -530,7 +690,10 @@ namespace StarGrid.Core.Combat
             }
 
             CharacterProfile profile = ResolveProfileForPassiveScan(actor);
-            if (profile == null || profile.BasicAttackEffects.Count == 0)
+            if (profile == null
+                || double.IsNaN(profile.BasicAttackMultiplier)
+                || double.IsInfinity(profile.BasicAttackMultiplier)
+                || profile.BasicAttackMultiplier <= 0.0)
             {
                 return false;
             }
@@ -635,7 +798,85 @@ namespace StarGrid.Core.Combat
                     firstMover,
                     allyTeamUnits,
                     emitEvent,
-                    triggerAssistAttack: null);
+                    triggerAssistAttack: null,
+                    applySpiritShackle: null);
+            }
+        }
+
+        /// <summary>
+        /// 角色大招命中后置入口：执行 Schema v2 结构化 <c>trigger == OnUltimateHit</c> 效果（如给受击方附加【灵力枷锁】）。
+        /// </summary>
+        public void OnUltimateHit(
+            ICharacterBase actor,
+            ICharacterBase target,
+            bool isPierced,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            Action<BattleCombatEvent> emitEvent,
+            Func<ICharacterBase, ICharacterBase, bool> applySpiritShackle = null)
+        {
+            if (actor == null || !IsUnitAlive(target))
+            {
+                return;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(actor);
+            if (profile == null)
+            {
+                return;
+            }
+
+            bool hasUltimateEffects = profile.UltimateEffects != null && profile.UltimateEffects.Count > 0;
+            bool hasRootEffects = profile.Effects != null && profile.Effects.Count > 0;
+            if (!hasUltimateEffects && !hasRootEffects)
+            {
+                return;
+            }
+
+            bool actorHasShield = actor.CurrentShield > 0;
+            IReadOnlyList<ICharacterBase> allyTeamUnits = actor.TeamSide == TeamSide.Player
+                ? playerUnits
+                : enemyUnits;
+
+            if (hasUltimateEffects)
+            {
+                ExecuteStructuredTriggeredEffects(
+                    profile.UltimateEffects,
+                    "OnUltimateHit",
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHasShield,
+                    isPierced,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack: null,
+                    applySpiritShackle: applySpiritShackle);
+            }
+
+            if (hasRootEffects)
+            {
+                ExecuteStructuredTriggeredEffects(
+                    profile.Effects,
+                    "OnUltimateHit",
+                    profile.UltimateName,
+                    actor,
+                    target,
+                    actorHasShield,
+                    isPierced,
+                    roundIndex,
+                    turnIndex,
+                    firstMover,
+                    allyTeamUnits,
+                    emitEvent,
+                    triggerAssistAttack: null,
+                    applySpiritShackle: applySpiritShackle);
             }
         }
 
@@ -916,7 +1157,8 @@ namespace StarGrid.Core.Combat
             TeamSide firstMover,
             IReadOnlyList<ICharacterBase> allyTeamUnits,
             Action<BattleCombatEvent> emitEvent,
-            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack,
+            Func<ICharacterBase, ICharacterBase, bool> applySpiritShackle = null)
         {
             for (int i = 0; i < effects.Count; i++)
             {
@@ -964,7 +1206,8 @@ namespace StarGrid.Core.Combat
                         turnIndex,
                         firstMover,
                         emitEvent,
-                        triggerAssistAttack);
+                        triggerAssistAttack,
+                        applySpiritShackle);
                 }
             }
         }
@@ -991,7 +1234,8 @@ namespace StarGrid.Core.Combat
                 return !actorHadShield;
             }
 
-            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfInFrontColumn"))
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SelfInFrontColumn")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "InColumn1"))
             {
                 return actor != null && actor.Col == 0;
             }
@@ -1130,7 +1374,8 @@ namespace StarGrid.Core.Combat
             int turnIndex,
             TeamSide firstMover,
             Action<BattleCombatEvent> emitEvent,
-            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack,
+            Func<ICharacterBase, ICharacterBase, bool> applySpiritShackle = null)
         {
             string effectType = entry.Effect;
 
@@ -1281,7 +1526,8 @@ namespace StarGrid.Core.Combat
                         turnIndex,
                         firstMover,
                         emitEvent,
-                        triggerAssistAttack);
+                        triggerAssistAttack,
+                        applySpiritShackle);
                 }
             }
         }
@@ -1296,7 +1542,8 @@ namespace StarGrid.Core.Combat
             int turnIndex,
             TeamSide firstMover,
             Action<BattleCombatEvent> emitEvent,
-            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack)
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack,
+            Func<ICharacterBase, ICharacterBase, bool> applySpiritShackle = null)
         {
             if (StringComparer.Ordinal.Equals(keyword, "点数储备"))
             {
@@ -1413,6 +1660,73 @@ namespace StarGrid.Core.Combat
                         shieldAbsorbed: 0,
                         shieldMax: effectTarget.MaxShield));
                 }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "灵力枷锁"))
+            {
+                if (applySpiritShackle != null)
+                {
+                    applySpiritShackle(actor, effectTarget);
+                    return;
+                }
+
+                bool hadResist = effectTarget.ShackleResistStacks > 0;
+                bool applied = effectTarget.ApplySpiritShackle();
+                if (!applied && hadResist)
+                {
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: 0,
+                        finalAmount: 0,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: new[] { "枷锁抵抗", "灵力枷锁" },
+                        detailText: "枷锁抵抗",
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+                else if (applied)
+                {
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { "灵力枷锁" }
+                        : new[] { sourceSkillTag, "灵力枷锁" };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? "灵力枷锁"
+                        : $"{sourceSkillTag} 灵力枷锁";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
             }
         }
 
@@ -1450,6 +1764,75 @@ namespace StarGrid.Core.Combat
                         firstMover: firstMover,
                         emitEvent: emitEvent);
                 }
+
+                int damageTakenDownPercent = ResolvePersistentDamageTakenDownPercent(unit);
+                if (damageTakenDownPercent > 0)
+                {
+                    ApplyDamageTakenDown(
+                        source: unit,
+                        target: unit,
+                        percent: damageTakenDownPercent,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent);
+                }
+
+                CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+                if (profile != null)
+                {
+                    string persistentText = profile.HasStructuredPassive
+                        ? profile.PassivePersistentLayer
+                        : profile.PassiveDescription;
+                    if (HasImmunityToKeyword(persistentText, "点数汲取"))
+                    {
+                        unit.SetPointDrainImmunity(true);
+                    }
+
+                    if (HasImmunityToKeyword(persistentText, "点数降低"))
+                    {
+                        unit.SetPointLossImmunity(true);
+                    }
+
+                    bool unitHasShield = unit.CurrentShield > 0;
+                    if (profile.PassiveEffects != null && profile.PassiveEffects.Count > 0)
+                    {
+                        ExecuteStructuredTriggeredEffects(
+                            profile.PassiveEffects,
+                            "OnBattleStart",
+                            profile.PassiveName,
+                            unit,
+                            unit,
+                            unitHasShield,
+                            isPierced: false,
+                            roundIndex: 0,
+                            turnIndex: 0,
+                            firstMover: firstMover,
+                            allyTeamUnits: teamUnits,
+                            emitEvent: emitEvent,
+                            triggerAssistAttack: null,
+                            applySpiritShackle: null);
+                    }
+
+                    if (profile.Effects != null && profile.Effects.Count > 0)
+                    {
+                        ExecuteStructuredTriggeredEffects(
+                            profile.Effects,
+                            "OnBattleStart",
+                            profile.PassiveName,
+                            unit,
+                            unit,
+                            unitHasShield,
+                            isPierced: false,
+                            roundIndex: 0,
+                            turnIndex: 0,
+                            firstMover: firstMover,
+                            allyTeamUnits: teamUnits,
+                            emitEvent: emitEvent,
+                            triggerAssistAttack: null,
+                            applySpiritShackle: null);
+                    }
+                }
             }
         }
 
@@ -1473,6 +1856,17 @@ namespace StarGrid.Core.Combat
             }
 
             return ExtractPierceRateBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private int ResolvePersistentDamageTakenDownPercent(ICharacterBase unit)
+        {
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.PassivePersistentLayer))
+            {
+                return 0;
+            }
+
+            return ExtractDamageTakenDownPercent(profile.PassivePersistentLayer, _keywordParser);
         }
 
         private static bool HasTriggerPassiveToken(ICharacterBase unit, string keywordName)

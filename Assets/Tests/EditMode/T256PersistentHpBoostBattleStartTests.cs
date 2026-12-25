@@ -203,7 +203,15 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(deadUnit.IsAlive);
             Assert.AreEqual(200, deadUnit.MaxHp);
             Assert.AreEqual(0, deadUnit.CurrentHp);
-            Assert.AreEqual(0, pipeline.CombatEvents.Count);
+            // T25.9 起长期层【受伤降低-20】会在开战初始化结算 1 次 BuffTriggered 事件；触发层【生命提升-50】仍不参与开战结算
+            Assert.AreEqual(1, pipeline.CombatEvents.Count,
+                "仅长期层【受伤降低-20】应在开战结算 1 次；触发层【生命提升-50】不得在开战初始化结算。");
+            BattleCombatEvent damageTakenDownEvent = pipeline.CombatEvents[0];
+            Assert.AreEqual(CombatEventKind.BuffTriggered, damageTakenDownEvent.EventKind);
+            Assert.AreEqual("trigger_only", damageTakenDownEvent.TargetId);
+            Assert.AreEqual(20, damageTakenDownEvent.FinalAmount);
+            Assert.AreEqual(0.20, triggerOnlyUnit.DamageTakenDownRate, 1e-12);
+            Assert.AreEqual(0.0, deadUnit.DamageTakenDownRate, 1e-12, "阵亡单位不应获得开战常驻被动。");
         }
     }
 }

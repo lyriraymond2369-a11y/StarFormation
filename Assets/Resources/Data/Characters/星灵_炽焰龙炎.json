@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "unitId": "星灵_炽焰龙炎",
+  "displayName": "炽焰·龙炎",
+  "title": "烈焰狮王",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "Balanced",
+  "rarity": "TwoStar",
+  "element": "Pyro",
+  "maxHp": 150,
+  "attack": 26,
+  "defense": 12,
+  "speed": 12,
+  "basicAttack": {
+    "name": "万兽俯首",
+    "description": "造成 120% 攻击力伤害。",
+    "multiplier": 1.2
+  },
+  "ultimate": {
+    "name": "融金裂石",
+    "description": "造成 150% 攻击力伤害并附加【元素附着-火】，给受击方附加【灵力枷锁】。",
+    "multiplier": 1.5,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "灵力枷锁"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "燎原狮王",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "免疫【点数汲取】【点数降低】，获得【受伤降低-20】。",
+    "triggerLayer": "游戏开始时，若处在第一纵列（前排1/2/3），则获得【生命提升-60】。",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": "SelfInFrontColumn",
+        "target": "Self",
+        "effect": "ApplyHpBoost",
+        "value": 60,
+        "element": "None",
+        "keywords": []
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

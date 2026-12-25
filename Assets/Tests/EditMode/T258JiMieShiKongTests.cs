@@ -370,7 +370,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(HasTag(action, "元素附着-雷"), "普攻应附着雷元素标签。");
             Assert.AreEqual(ElementType.Electro, enemyAttachedAtActionTime, "命中瞬间目标应附着 Electro（完整大回合结束后按【元素摆脱-1】清除）。");
 
-            // 旧角色（未配置 basicAttack.effects）：保持 1.0x，不读取结构化倍率/元素
+            // 旧角色（未配置 basicAttack.effects 且未覆写倍率）：保持默认 1.0x，不读取结构化元素
             var legacyProfile = new CharacterProfile(
                 displayName: "T258 旧版角色",
                 title: "旧版测试",
@@ -380,8 +380,7 @@ namespace StarGrid.Tests.EditMode
                 ultimateDescription: "旧大招（大招·待实装）。",
                 passiveRoleLayer: "拥有【主攻被动】;",
                 passivePersistentLayer: string.Empty,
-                passiveTriggerLayer: string.Empty,
-                basicAttackMultiplier: 2.0);
+                passiveTriggerLayer: string.Empty);
             CharacterBase legacy = CreateSimpleUnit(
                 "T258_C_LEGACY",
                 TeamSide.Player,
@@ -405,8 +404,11 @@ namespace StarGrid.Tests.EditMode
             };
             legacyPipeline.Initialize(new ICharacterBase[] { legacy }, new ICharacterBase[] { legacyEnemy });
 
-            Assert.IsFalse(legacyPipeline.PassiveRuntime.TryResolveStructuredBasicAttackMultiplier(legacy, out _),
-                "未配置 basicAttack.effects 的旧角色不应走结构化普攻倍率。");
+            // T25.9 起普攻倍率解析不再要求 basicAttack.effects 非空：旧角色未覆写倍率时解析为默认 1.0x
+            Assert.IsTrue(
+                legacyPipeline.PassiveRuntime.TryResolveStructuredBasicAttackMultiplier(legacy, out double legacyMultiplier),
+                "T25.9 起未配置 basicAttack.effects 的角色仍应解析普攻倍率（默认 1.0x）。");
+            Assert.AreEqual(1.0, legacyMultiplier, 1e-12, "旧角色未覆写倍率时应保持 1.0x。");
             Assert.IsFalse(legacyPipeline.PassiveRuntime.TryResolveStructuredBasicAttackElement(legacy, out _),
                 "未配置 basicAttack.effects 的旧角色不应读取结构化普攻元素。");
 
@@ -414,7 +416,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, legacyActions.Count);
             BattleActionRecord legacyAction = legacyActions[0];
             Assert.IsFalse(legacyAction.IsUltimate);
-            Assert.AreEqual(36, legacyAction.RawDamage, "旧角色普攻应保持 1.0x（36），不受结构化 2.0x 倍率影响。");
+            Assert.AreEqual(36, legacyAction.RawDamage, "旧角色普攻应保持默认 1.0x（36）。");
             Assert.AreEqual(36, legacyAction.ActualDamage);
             Assert.AreEqual(ElementType.None, legacyAction.AttachedElement);
             Assert.AreEqual(ElementType.None, legacyEnemy.AttachedElement);

@@ -1,5 +1,6 @@
 using System;
 using StarGrid.Core.Character;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 using StarGrid.Core.Keywords;
 
@@ -59,6 +60,9 @@ namespace StarGrid.Core
         private int _shackleResistStacks;
         private double _blockPowerBonusRate;
         private double _pierceChargeBonusRate;
+        private double _damageTakenDownRate;
+        private bool _isImmuneToPointDrain;
+        private bool _isImmuneToPointLoss;
         private bool _deathRaised;
 
         /// <summary>实体唯一实例标识。</summary>
@@ -115,6 +119,15 @@ namespace StarGrid.Core
 
         /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         public double CritDamageBonus => _critDamageBonus;
+
+        /// <summary>常驻【受伤降低-X】减伤比例（小数形式，如 0.20 代表受击伤害降低 20%，默认 0）。</summary>
+        public double DamageTakenDownRate => _damageTakenDownRate;
+
+        /// <summary>是否免疫【点数汲取】。</summary>
+        public bool IsImmuneToPointDrain => _isImmuneToPointDrain;
+
+        /// <summary>是否免疫【点数降低】。</summary>
+        public bool IsImmuneToPointLoss => _isImmuneToPointLoss;
 
         /// <summary>当前累计大招点数（运行时状态，初始 0）。</summary>
         public int CurrentUltimatePoints => _currentUltimatePoints;
@@ -334,6 +347,9 @@ namespace StarGrid.Core
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            _damageTakenDownRate = 0.0;
+            _isImmuneToPointDrain = ResolveInitialKeywordImmunity(_profile, "点数汲取");
+            _isImmuneToPointLoss = ResolveInitialKeywordImmunity(_profile, "点数降低");
             _currentHp = _maxHp;
             _deathRaised = false;
         }
@@ -594,6 +610,35 @@ namespace StarGrid.Core
 
             _pierceChargeBonusRate = 0.0;
             return true;
+        }
+
+        /// <summary>
+        /// 施加常驻【受伤降低-X】：仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 1.0]，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyDamageTakenDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageTakenDownRate;
+            double next = Math.Min(1.0, Math.Max(0.0, _damageTakenDownRate + (percent / 100.0)));
+            _damageTakenDownRate = next;
+            return Math.Max(0.0, _damageTakenDownRate - previous);
+        }
+
+        /// <summary>设置是否免疫【点数汲取】。</summary>
+        public void SetPointDrainImmunity(bool immune)
+        {
+            _isImmuneToPointDrain = immune;
+        }
+
+        /// <summary>设置是否免疫【点数降低】。</summary>
+        public void SetPointLossImmunity(bool immune)
+        {
+            _isImmuneToPointLoss = immune;
         }
 
         /// <summary>
@@ -1437,6 +1482,19 @@ namespace StarGrid.Core
             }
 
             return ElementReactionResolver.DefaultElementClearTurns;
+        }
+
+        private static bool ResolveInitialKeywordImmunity(CharacterProfile profile, string keywordName)
+        {
+            if (profile == null || string.IsNullOrWhiteSpace(keywordName))
+            {
+                return false;
+            }
+
+            string text = profile.HasStructuredPassive
+                ? profile.PassivePersistentLayer
+                : profile.PassiveDescription;
+            return CharacterPassiveRuntime.HasImmunityToKeyword(text, keywordName);
         }
 
         private static int ResolveStat(

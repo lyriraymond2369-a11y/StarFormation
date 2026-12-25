@@ -53,6 +53,15 @@ namespace StarGrid.Core
         /// <summary>暴击伤害加成（小数形式，直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         double CritDamageBonus => 0.0;
 
+        /// <summary>常驻【受伤降低-X】减伤比例（小数形式，如 0.20 代表受击伤害降低 20%，默认 0）。</summary>
+        double DamageTakenDownRate => 0.0;
+
+        /// <summary>是否免疫【点数汲取】（默认 false）。</summary>
+        bool IsImmuneToPointDrain => false;
+
+        /// <summary>是否免疫【点数降低】（默认 false）。</summary>
+        bool IsImmuneToPointLoss => false;
+
         /// <summary>当前累计大招点数（运行时状态，默认 0）。</summary>
         int CurrentUltimatePoints => 0;
 
@@ -172,6 +181,17 @@ namespace StarGrid.Core
         /// 若原本存在临时加成则返回 true，否则返回 false。
         /// </summary>
         bool ConsumePierceChargeOnAttack() => false;
+
+        /// <summary>
+        /// 施加常驻【受伤降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyDamageTakenDownPercent(int percent) => 0.0;
+
+        /// <summary>设置是否免疫【点数汲取】。</summary>
+        void SetPointDrainImmunity(bool immune) { }
+
+        /// <summary>设置是否免疫【点数降低】。</summary>
+        void SetPointLossImmunity(bool immune) { }
 
         /// <summary>施加或刷新超导【受伤提升-50】持续状态（默认 4 个己方小回合）。</summary>
         void ApplySuperconductVulnerability(int durationTurns = ElementReactionResolver.SuperconductDurationTurns) { }

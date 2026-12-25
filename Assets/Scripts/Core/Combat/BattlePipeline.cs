@@ -1283,6 +1283,22 @@ namespace StarGrid.Core.Combat
                 ExecuteSpacetimeRuptureFollowUp(actor, damageReceiver, actualDamage, turnSequenceInRound);
             }
 
+            // T25.9 大招命中结构化效果（如【融金裂石】给受击方附加【灵力枷锁】）
+            if (isUltimate && IsUnitAlive(damageReceiver))
+            {
+                _passiveRuntime.OnUltimateHit(
+                    actor,
+                    damageReceiver,
+                    finalResolution.IsPierced,
+                    _currentRound,
+                    turnSequenceInRound,
+                    _firstMover,
+                    _playerUnits,
+                    _enemyUnits,
+                    EmitCombatEvent,
+                    (shackleSource, shackleTarget) => ApplySpiritShackle(shackleSource, shackleTarget));
+            }
+
             // T25.8【时空流转】：己方单位受击时，若其正后方（同横排下一列）有存活的【时空流转】持有者，对其施加【点数汲取-1】
             ICharacterBase spacetimeFlowHolder = null;
             bool spacetimeFlowHolderReachedFullPoints = false;
@@ -2488,6 +2504,11 @@ namespace StarGrid.Core.Combat
             List<ICharacterBase> teamUnits = GetTeamUnits(hitFrontUnit.TeamSide);
             ICharacterBase behindUnit = FindAliveUnitAt(teamUnits, row, col + 1);
             if (!IsUnitAlive(behindUnit) || !_passiveRuntime.IsSpacetimeFlowActive(behindUnit))
+            {
+                return;
+            }
+
+            if (hitFrontUnit.IsImmuneToPointDrain)
             {
                 return;
             }
