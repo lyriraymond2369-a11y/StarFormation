@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using StarGrid.Core.Character;
 using StarGrid.Core.Effects;
 using StarGrid.Core.Keywords;
@@ -1578,6 +1579,51 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
+            if (StringComparer.Ordinal.Equals(keyword, "点数汲取")
+                || keyword.StartsWith("点数汲取-", StringComparison.Ordinal))
+            {
+                int drainAmount = ParseStructuredPointDrainAmount(keyword, value);
+                if (drainAmount <= 0
+                    || actor == null
+                    || !IsUnitAlive(actor)
+                    || effectTarget == null
+                    || effectTarget.IsImmuneToPointDrain)
+                {
+                    return;
+                }
+
+                UltimatePointEffectResult drainResult = EffectResolver.ResolvePointDrain(actor, effectTarget, drainAmount);
+                string drainTag = $"点数汲取-{drainAmount}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { drainTag }
+                    : new[] { sourceSkillTag, drainTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? drainTag
+                    : $"{sourceSkillTag} {drainTag}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: drainAmount,
+                    finalAmount: drainResult.SourcePointsGained,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
             if (StringComparer.Ordinal.Equals(keyword, "连携"))
             {
                 triggerAssistAttack?.Invoke(effectTarget, null);
@@ -1728,6 +1774,27 @@ namespace StarGrid.Core.Combat
                         shieldMax: effectTarget.MaxShield));
                 }
             }
+        }
+
+        private static int ParseStructuredPointDrainAmount(string keyword, double? value)
+        {
+            const string Prefix = "点数汲取-";
+            if (!string.IsNullOrEmpty(keyword) && keyword.StartsWith(Prefix, StringComparison.Ordinal))
+            {
+                string suffix = keyword.Substring(Prefix.Length).Trim();
+                if (int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                {
+                    return parsed > 0 ? parsed : 0;
+                }
+            }
+
+            if (value.HasValue)
+            {
+                int rounded = (int)Math.Round(value.Value, MidpointRounding.AwayFromZero);
+                return rounded > 0 ? rounded : 0;
+            }
+
+            return 1;
         }
 
         private void ApplyBattleStartPersistentPassivesForTeam(
