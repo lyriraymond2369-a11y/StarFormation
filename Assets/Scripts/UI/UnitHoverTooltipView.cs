@@ -809,7 +809,7 @@ namespace StarGrid.UI
                     var statsSb = new StringBuilder();
                     if (!string.IsNullOrWhiteSpace(statsLine))
                     {
-                        statsSb.AppendLine(FormatTextWithKeywordLinks(statsLine, parser));
+                        statsSb.AppendLine(FormatStatsLineWithKeywordLinks(statsLine, parser));
                     }
 
                     statsSb.Append("> 普攻（").Append(profile.BasicAttackName).Append("）：")
@@ -831,7 +831,7 @@ namespace StarGrid.UI
                 }
                 else
                 {
-                    statsText.text = FormatTextWithKeywordLinks(statsLine ?? string.Empty, parser);
+                    statsText.text = FormatStatsLineWithKeywordLinks(statsLine ?? string.Empty, parser);
                 }
             }
 
@@ -1324,6 +1324,7 @@ namespace StarGrid.UI
                 return;
             }
 
+            text.richText = true;
             text.raycastTarget = true;
             KeywordLinkHoverRelay relay = text.GetComponent<KeywordLinkHoverRelay>();
             if (relay == null)
@@ -1628,6 +1629,82 @@ namespace StarGrid.UI
 
             KeywordParseResult parsed = parser.Parse(text, 0);
             return KeywordTooltipCardView.FormatRichText(parsed);
+        }
+
+        private static readonly string[] ConceptTermsForStatsLine =
+        {
+            "七元法则",
+            "星频",
+            "星律",
+            "星御",
+            "共振"
+        };
+
+        /// <summary>
+        /// 为悬停属性行补全【星御】/【星频】/【星律】/【七元法则】/【共振】概念词条链接（不修改 BuildUnitStatsLine 纯文本签名）。
+        /// </summary>
+        private static string FormatStatsLineWithKeywordLinks(string text, KeywordTextParser parser)
+        {
+            if (string.IsNullOrEmpty(text) || parser == null)
+            {
+                return text ?? string.Empty;
+            }
+
+            string promoted = PromoteBareConceptTerms(text);
+            return FormatTextWithKeywordLinks(promoted, parser);
+        }
+
+        private static string PromoteBareConceptTerms(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            string result = text;
+            for (int i = 0; i < ConceptTermsForStatsLine.Length; i++)
+            {
+                string term = ConceptTermsForStatsLine[i];
+                if (result.IndexOf(term, StringComparison.Ordinal) < 0)
+                {
+                    continue;
+                }
+
+                var sb = new StringBuilder(result.Length + 8);
+                int idx = 0;
+                while (idx < result.Length)
+                {
+                    int found = result.IndexOf(term, idx, StringComparison.Ordinal);
+                    if (found < 0)
+                    {
+                        sb.Append(result, idx, result.Length - idx);
+                        break;
+                    }
+
+                    sb.Append(result, idx, found - idx);
+                    bool alreadyBracketed = found > 0
+                        && result[found - 1] == KeywordTextParser.TokenOpenBracket
+                        && (found + term.Length) < result.Length
+                        && result[found + term.Length] == KeywordTextParser.TokenCloseBracket;
+
+                    if (alreadyBracketed)
+                    {
+                        sb.Append(term);
+                    }
+                    else
+                    {
+                        sb.Append(KeywordTextParser.TokenOpenBracket)
+                          .Append(term)
+                          .Append(KeywordTextParser.TokenCloseBracket);
+                    }
+
+                    idx = found + term.Length;
+                }
+
+                result = sb.ToString();
+            }
+
+            return result;
         }
 
         private static string FormatUltimateDescription(

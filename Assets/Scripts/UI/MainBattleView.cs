@@ -1989,6 +1989,11 @@ namespace StarGrid.UI
                 insideLayoutGroup = true;
                 siblingIndex = characterInfoButton.transform.GetSiblingIndex() + 1;
             }
+            else if (combatHudRoot != null)
+            {
+                // 归入战斗 HUD 根节点下，避免覆盖在角色信息等独立全屏覆盖页之上
+                buttonParent = combatHudRoot.transform;
+            }
             else if (enemyGridRoot != null && enemyGridRoot.parent != null)
             {
                 buttonParent = enemyGridRoot.parent;

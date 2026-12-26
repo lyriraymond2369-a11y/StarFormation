@@ -1520,7 +1520,9 @@ namespace StarGrid.UI
             }
 
             UnitHoverTooltipView sharedTooltip = mainBattleView != null ? mainBattleView.HoverTooltipView : null;
+            // 仅当共享浮窗与敌人详情页处于同一父节点下时才注入，避免跨父级（MainPageRoot vs MainCanvas）被全屏背景遮挡
             if (sharedTooltip != null
+                && sharedTooltip.transform.parent == enemyDetailPageView.transform.parent
                 && (sharedTooltip.transform.parent == null || sharedTooltip.transform.parent.gameObject.activeInHierarchy))
             {
                 enemyDetailPageView.SetHoverTooltipViewIfMissing(sharedTooltip);
