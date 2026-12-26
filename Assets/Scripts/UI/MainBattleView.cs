@@ -1496,7 +1496,7 @@ namespace StarGrid.UI
                 sb.Append(" [").Append(buff.ScopeText).Append(']');
                 if (!string.IsNullOrWhiteSpace(buff.Description))
                 {
-                    sb.Append("\n  ").Append(buff.Description);
+                    sb.Append("\n  ").Append(KeywordDisplayGlossary.ApplyDisplayTextReplacements(buff.Description));
                 }
             }
 

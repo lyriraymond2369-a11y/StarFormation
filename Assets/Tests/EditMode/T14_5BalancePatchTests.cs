@@ -352,9 +352,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(53, catalog.Count);
-            Assert.AreEqual(53, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
-            Assert.AreEqual(53, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(58, catalog.Count);
+            Assert.AreEqual(58, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(58, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
 
             foreach (string id in NewCombatEffectIds)
             {
@@ -400,7 +400,7 @@ namespace StarGrid.Tests.EditMode
                     "职业被动描述应包含明确关联 【效果名】 引用：" + id);
                 StringAssert.Contains("默认暴击", def.ShortDescription);
                 StringAssert.Contains("%", def.ShortDescription);
-                StringAssert.Contains("大招上限", def.ShortDescription);
+                StringAssert.Contains("星律", def.ShortDescription);
             }
 
             // 4 核心乘区 + 12 新效果 + 6 属性与护盾效果 + 3 大招点数效果 + 4 回合概念 + 4 职业被动 = 33 项，全部可被 【效果名】 令牌精确解析

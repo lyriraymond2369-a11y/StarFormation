@@ -74,7 +74,12 @@ namespace StarGrid.Tests.EditMode
             "kw_flat_dmg_up",
             "kw_flat_dmg_down",
             "kw_hp_boost",
-            "kw_block_power"
+            "kw_block_power",
+            "kw_concept_star_freq",
+            "kw_concept_star_law",
+            "kw_concept_star_aegis",
+            "kw_concept_seven_elements",
+            "kw_concept_resonance"
         };
 
         private static readonly string[] ExpectedKeywordDisplayNames =
@@ -131,7 +136,12 @@ namespace StarGrid.Tests.EditMode
             "固伤提升",
             "固伤降低",
             "生命提升",
-            "格挡之力"
+            "格挡之力",
+            "星频",
+            "星律",
+            "星御",
+            "七元法则",
+            "共振"
         };
 
         private static readonly string[] ForbiddenLegacyTerms =
@@ -778,9 +788,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(53, catalog.Count);
-            Assert.AreEqual(53, catalog.All.Count);
-            Assert.AreEqual(53, KeywordCatalog.Default.Count);
+            Assert.AreEqual(58, catalog.Count);
+            Assert.AreEqual(58, catalog.All.Count);
+            Assert.AreEqual(58, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -802,13 +812,14 @@ namespace StarGrid.Tests.EditMode
                     || StringComparer.Ordinal.Equals(def.Id, "kw_focus_redirect")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_point_reserve")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_spirit_shackle");
-                if (!isTurnConcept)
+                bool isConceptKeyword = def.Id.StartsWith("kw_concept_", StringComparison.Ordinal);
+                if (!isTurnConcept && !isConceptKeyword)
                 {
                     Assert.IsTrue(def.ShortDescription.Contains("【") && def.ShortDescription.Contains("】"),
                         "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 }
 
-                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着及 T21/T23 不可叠层词条不可叠层：" + def.Id);
+                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable && !isConceptKeyword, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着、T21/T23 及 T26.3 概念词条不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -865,7 +876,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(53, catalog.Count);
+            Assert.AreEqual(58, catalog.Count);
 
             var expected = new[]
             {
@@ -873,7 +884,7 @@ namespace StarGrid.Tests.EditMode
                 ("kw_atk_down", "攻击降低", KeywordCategory.Control, "攻击力降低"),
                 ("kw_def_up", "防御提升", KeywordCategory.Defense, "防御力提升"),
                 ("kw_def_down", "防御降低", KeywordCategory.Control, "防御力降低"),
-                ("kw_shield", "护盾", KeywordCategory.Defense, "护盾")
+                ("kw_shield", "护盾", KeywordCategory.Defense, "星御")
             };
 
             foreach ((string id, string displayName, KeywordCategory category, string descriptionFragment) in expected)
@@ -889,7 +900,7 @@ namespace StarGrid.Tests.EditMode
             }
 
             Assert.IsTrue(catalog.TryGetById("kw_shield", out KeywordDefinition shield));
-            Assert.AreEqual("获得 400 点护盾", shield.FormatDescription(400));
+            Assert.AreEqual("获得 400 点星御", shield.FormatDescription(400));
             Assert.IsTrue(catalog.TryGetById("kw_dmg_taken_up", out KeywordDefinition takenUp));
             Assert.AreEqual("受到的伤害提升 40%", takenUp.FormatDescription(40));
         }
@@ -900,7 +911,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(53, catalog.Count);
+            Assert.AreEqual(58, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));
@@ -911,7 +922,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(string.IsNullOrWhiteSpace(spiritShield.ShortDescription));
             Assert.IsFalse(string.IsNullOrWhiteSpace(spiritShield.ValueDescriptionTemplate), "灵盾缺少动态数值模板。");
             StringAssert.Contains("{0}", spiritShield.ValueDescriptionTemplate);
-            Assert.AreEqual("获得最大生命值 30% 的护盾", spiritShield.FormatDescription(30));
+            Assert.AreEqual("获得最大生命值 30% 的星御", spiritShield.FormatDescription(30));
 
             // 【灵盾-30】 动态解释：渲染结果包含 30% 与“最大生命值”
             KeywordParseResult spiritResult = parser.Parse("【灵盾-30】");
@@ -924,7 +935,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(spiritToken.HasValueSuffix);
             StringAssert.Contains("30%", spiritToken.FormattedDescription);
             StringAssert.Contains("最大生命值", spiritToken.FormattedDescription);
-            StringAssert.Contains("护盾", spiritToken.FormattedDescription);
+            StringAssert.Contains("星御", spiritToken.FormattedDescription);
 
             Assert.AreEqual(spiritToken.FormattedDescription, parser.FormatTokenDescription("【灵盾-30】"));
             Assert.IsTrue(parser.TryFormatTokenDescription(
@@ -1150,7 +1161,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(400, shieldToken.NumericValue);
             Assert.IsTrue(shieldToken.HasValueSuffix);
             StringAssert.Contains("400", shieldToken.FormattedDescription);
-            StringAssert.Contains("护盾", shieldToken.FormattedDescription);
+            StringAssert.Contains("星御", shieldToken.FormattedDescription);
 
             Assert.AreEqual(takenUpToken.FormattedDescription, parser.FormatTokenDescription("【受伤提升-40】"));
             Assert.AreEqual(shieldToken.FormattedDescription, parser.FormatTokenDescription("【护盾-400】"));

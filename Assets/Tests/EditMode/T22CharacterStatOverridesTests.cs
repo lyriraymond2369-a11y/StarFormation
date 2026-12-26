@@ -688,7 +688,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("防暴率：40%", overriddenSummary);
             StringAssert.Contains("格挡率：25%", overriddenSummary);
             StringAssert.Contains("破击率：50%", overriddenSummary);
-            StringAssert.Contains("大招点数上限：8", overriddenSummary);
+            StringAssert.Contains("【星律】：8", overriddenSummary);
 
             // 全部 null：展示职业默认
             CharacterDefinition defaultDefinition = CreateDefinition(RoleType.DPS, unitId: "T22_UI_DEFAULT");
@@ -699,7 +699,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("防暴率：5%", defaultSummary);
             StringAssert.Contains("格挡率：5%", defaultSummary);
             StringAssert.Contains("破击率：20%", defaultSummary);
-            StringAssert.Contains("大招点数上限：6", defaultSummary);
+            StringAssert.Contains("【星律】：6", defaultSummary);
 
             // 部分覆写 + 小数百分比格式化（0.125 -> 12.5%）
             CharacterDefinition partialDefinition = CreateDefinition(
@@ -714,7 +714,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("防暴率：20%", partialSummary);
             StringAssert.Contains("格挡率：25%", partialSummary);
             StringAssert.Contains("破击率：5%", partialSummary);
-            StringAssert.Contains("大招点数上限：7", partialSummary);
+            StringAssert.Contains("【星律】：7", partialSummary);
 
             Assert.AreEqual("12.5%", CharacterInfoPageView.FormatRatePercent(0.125));
             Assert.AreEqual("30%", CharacterInfoPageView.FormatRatePercent(0.30));
@@ -739,8 +739,8 @@ namespace StarGrid.Tests.EditMode
                 1);
 
             string expectedWithShield =
-                "HP 95/120  |  护盾 30  |  ATK 25  |  DEF 8  |  SPD 12\n"
-                + "暴击 30%  |  防暴 40%  |  格挡 25%  |  破击 50%  |  大招 0/8";
+                "HP 95/120  |  星御 30  |  ATK 25  |  DEF 8  |  SPD 12\n"
+                + "暴击 30%  |  防暴 40%  |  格挡 25%  |  破击 50%  |  星频/星律 0/8";
             Assert.AreEqual(
                 expectedWithShield,
                 UnitHoverTooltipView.BuildUnitStatsLine(overriddenUnit, displayHp: 95, displayMaxHp: 120, displayShield: 30));
@@ -749,7 +749,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(8, overriddenUnit.GainUltimatePoints(8));
             string expectedReady =
                 "HP 120/120  |  ATK 25  |  DEF 8  |  SPD 12\n"
-                + "暴击 30%  |  防暴 40%  |  格挡 25%  |  破击 50%  |  大招 8/8";
+                + "暴击 30%  |  防暴 40%  |  格挡 25%  |  破击 50%  |  星频/星律 8/8";
             Assert.AreEqual(
                 expectedReady,
                 UnitHoverTooltipView.BuildUnitStatsLine(overriddenUnit, displayHp: 120, displayMaxHp: 120));
@@ -763,7 +763,7 @@ namespace StarGrid.Tests.EditMode
             string defaultLine = UnitHoverTooltipView.BuildUnitStatsLine(defaultUnit, displayHp: 120, displayMaxHp: 120);
             Assert.AreEqual(
                 "HP 120/120  |  ATK 25  |  DEF 8  |  SPD 12\n"
-                + "暴击 20%  |  防暴 5%  |  格挡 5%  |  破击 20%  |  大招 0/6",
+                + "暴击 20%  |  防暴 5%  |  格挡 5%  |  破击 20%  |  星频/星律 0/6",
                 defaultLine);
 
             // 部分覆写：仅覆盖项变化，其余走职业默认
@@ -772,8 +772,8 @@ namespace StarGrid.Tests.EditMode
                 critResist: 0.35,
                 maxUltimatePoints: 3);
             Assert.AreEqual(
-                "HP 100/100  |  护盾 12  |  ATK 25  |  DEF 8  |  SPD 12\n"
-                + "暴击 15%  |  防暴 35%  |  格挡 8%  |  破击 25%  |  大招 0/3",
+                "HP 100/100  |  星御 12  |  ATK 25  |  DEF 8  |  SPD 12\n"
+                + "暴击 15%  |  防暴 35%  |  格挡 8%  |  破击 25%  |  星频/星律 0/3",
                 UnitHoverTooltipView.BuildUnitStatsLine(partialUnit, displayHp: 100, displayMaxHp: 100, displayShield: 12));
 
             Assert.AreEqual(string.Empty, UnitHoverTooltipView.BuildUnitStatsLine(null, 10, 10));

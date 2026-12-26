@@ -501,7 +501,7 @@ namespace StarGrid.Tests.EditMode
 
             StringAssert.Contains("<color=#22D3EE><b>【星辉余烬】</b></color>", formatted);
             StringAssert.Contains("<link=\"kw_shield", formatted);
-            StringAssert.Contains("【护盾-200】", formatted);
+            StringAssert.Contains("【星御-200】", formatted);
             StringAssert.DoesNotContain("<link=\"kw_custom", formatted);
             StringAssert.DoesNotContain("\u25B6", formatted);
 
@@ -594,7 +594,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(tooltip.ShowHoveredKeywordToken("【护盾-200】", new Vector2(40f, 40f), new KeywordTextParser()));
                 Assert.IsTrue(tooltip.IsHoveredKeywordPopupVisible);
                 Assert.AreEqual("【护盾-200】", tooltip.ActiveHoveredKeywordTokenText);
-                StringAssert.Contains("护盾", tooltip.ActiveHoveredKeywordDescription);
+                StringAssert.Contains("星御", tooltip.ActiveHoveredKeywordDescription);
                 Assert.IsFalse(tooltip.IsSideCardContainerVisible, "二级浮窗弹出不应唤醒右侧专有词条卡。");
 
                 // 不传任何专有词条列表：右侧卡保持隐藏

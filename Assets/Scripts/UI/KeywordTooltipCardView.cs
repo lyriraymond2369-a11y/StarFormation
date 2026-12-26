@@ -134,7 +134,8 @@ namespace StarGrid.UI
 
             if (keywordNameText != null)
             {
-                keywordNameText.text = $"<color={CustomKeywordColorHex}><b>【{customKeyword.Name}】</b></color>";
+                string displayName = KeywordDisplayGlossary.FormatDisplayName(customKeyword.Name);
+                keywordNameText.text = $"<color={CustomKeywordColorHex}><b>【{displayName}】</b></color>";
             }
 
             if (categoryBadgeText != null)
@@ -190,12 +191,14 @@ namespace StarGrid.UI
             {
                 if (hasSuffix)
                 {
-                    keywordNameText.text = $"<color={colorHex}><b>【{definition.DisplayName}-{_boundRawValueSuffix}】</b></color>";
+                    string displayToken = KeywordDisplayGlossary.FormatDisplayToken($"{definition.DisplayName}-{_boundRawValueSuffix}");
+                    keywordNameText.text = $"<color={colorHex}><b>【{displayToken}】</b></color>";
                 }
                 else
                 {
+                    string displayName = KeywordDisplayGlossary.FormatDisplayName(definition.DisplayName);
                     string stackSuffix = definition.IsStackable ? " (可叠层)" : string.Empty;
-                    keywordNameText.text = $"<color={colorHex}><b>【{definition.DisplayName}】</b></color>{stackSuffix}";
+                    keywordNameText.text = $"<color={colorHex}><b>【{displayName}】</b></color>{stackSuffix}";
                 }
             }
 
@@ -655,7 +658,8 @@ namespace StarGrid.UI
                         sb.Append("<link=\"").Append(BuildKeywordLinkId(token)).Append("\">");
                     }
 
-                    sb.Append("<color=").Append(hex).Append("><b>").Append(token.Text).Append("</b></color>");
+                    string displayToken = KeywordDisplayGlossary.FormatDisplayToken(token.Text);
+                    sb.Append("<color=").Append(hex).Append("><b>").Append(displayToken).Append("</b></color>");
 
                     if (emitLink)
                     {
@@ -675,12 +679,16 @@ namespace StarGrid.UI
             string plainText,
             IReadOnlyList<CharacterCustomKeyword> customKeywords)
         {
-            if (string.IsNullOrEmpty(plainText)
-                || customKeywords == null
+            if (string.IsNullOrEmpty(plainText))
+            {
+                return string.Empty;
+            }
+
+            if (customKeywords == null
                 || customKeywords.Count == 0
                 || plainText.IndexOf(KeywordTextParser.TokenOpenBracket) < 0)
             {
-                return plainText ?? string.Empty;
+                return KeywordDisplayGlossary.ApplyDisplayTextReplacements(plainText);
             }
 
             var lookup = new HashSet<string>(StringComparer.Ordinal);
@@ -694,10 +702,11 @@ namespace StarGrid.UI
 
             if (lookup.Count == 0)
             {
-                return plainText;
+                return KeywordDisplayGlossary.ApplyDisplayTextReplacements(plainText);
             }
 
             var sb = new StringBuilder(plainText.Length + 32);
+            int plainStart = 0;
             int index = 0;
             while (index < plainText.Length)
             {
@@ -725,19 +734,31 @@ namespace StarGrid.UI
                         string inner = plainText.Substring(index + 1, closeIndex - index - 1).Trim();
                         if (lookup.Contains(inner))
                         {
+                            if (index > plainStart)
+                            {
+                                sb.Append(KeywordDisplayGlossary.ApplyDisplayTextReplacements(
+                                    plainText.Substring(plainStart, index - plainStart)));
+                            }
+
                             sb.Append("<color=")
                               .Append(CustomKeywordColorHex)
                               .Append("><b>")
-                              .Append(rawToken)
+                              .Append(KeywordDisplayGlossary.FormatDisplayToken(rawToken))
                               .Append("</b></color>");
                             index = closeIndex + 1;
+                            plainStart = index;
                             continue;
                         }
                     }
                 }
 
-                sb.Append(plainText[index]);
                 index++;
+            }
+
+            if (plainStart < plainText.Length)
+            {
+                sb.Append(KeywordDisplayGlossary.ApplyDisplayTextReplacements(
+                    plainText.Substring(plainStart)));
             }
 
             return sb.ToString();

@@ -306,13 +306,13 @@ namespace StarGrid.UI
                 return string.Empty;
             }
 
-            string shieldPart = displayShield > 0 ? $"  |  护盾 {displayShield}" : string.Empty;
+            string shieldPart = displayShield > 0 ? $"  |  星御 {displayShield}" : string.Empty;
             string critRate = CharacterInfoPageView.FormatRatePercent(unit.CritRate);
             string critResist = CharacterInfoPageView.FormatRatePercent(unit.CritResist);
             string blockRate = CharacterInfoPageView.FormatRatePercent(unit.BlockRate);
             string pierceRate = CharacterInfoPageView.FormatRatePercent(unit.PierceRate);
             return $"HP {displayHp}/{displayMaxHp}{shieldPart}  |  ATK {unit.Attack}  |  DEF {unit.Defense}  |  SPD {unit.Speed}\n"
-                + $"暴击 {critRate}  |  防暴 {critResist}  |  格挡 {blockRate}  |  破击 {pierceRate}  |  大招 {unit.CurrentUltimatePoints}/{unit.MaxUltimatePoints}";
+                + $"暴击 {critRate}  |  防暴 {critResist}  |  格挡 {blockRate}  |  破击 {pierceRate}  |  星频/星律 {unit.CurrentUltimatePoints}/{unit.MaxUltimatePoints}";
         }
 
         private static string AppendProfileRarityIfMissing(string title, CharacterProfile profile)

@@ -515,7 +515,7 @@ namespace StarGrid.UI
                 + $"防暴率：{critResist}\n"
                 + $"格挡率：{blockRate}\n"
                 + $"破击率：{pierceRate}\n"
-                + $"大招点数上限：{maxUltimatePoints}";
+                + $"【星律】：{maxUltimatePoints}";
         }
 
         /// <summary>

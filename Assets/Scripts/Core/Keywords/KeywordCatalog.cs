@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 = 53 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 + 5 项 T26.3 世界观概念词条 = 58 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -217,9 +217,9 @@ namespace StarGrid.Core.Keywords
                     id: "kw_pierce_rate_up",
                     displayName: "破击提升",
                     category: KeywordCategory.Attack,
-                    shortDescription: "常驻提高自身破击率对应百分比（如 【破击提升-30】 代表破击率提升 30%，破击命中时伤害 ×110% 且额外 +1 大招点数）。",
+                    shortDescription: "常驻提高自身破击率对应百分比（如 【破击提升-30】 代表破击率提升 30%，破击命中时伤害 ×110% 且额外 +1 星频）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "破击率提升 {0}%（破击命中时伤害 ×110% 且额外 +1 大招点数）"),
+                    valueDescriptionTemplate: "破击率提升 {0}%（破击命中时伤害 ×110% 且额外 +1 星频）"),
 
                 new KeywordDefinition(
                     id: "kw_pierce_rate_down",
@@ -299,42 +299,42 @@ namespace StarGrid.Core.Keywords
                     id: "kw_shield",
                     displayName: "护盾",
                     category: KeywordCategory.Defense,
-                    shortDescription: "获得可吸收等量伤害的护盾值（如 【护盾-400】 代表获得 400 点护盾）。",
+                    shortDescription: "获得可吸收等量伤害的星御值（如 【护盾-400】 代表获得 400 点星御）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "获得 {0} 点护盾"),
+                    valueDescriptionTemplate: "获得 {0} 点星御"),
 
                 new KeywordDefinition(
                     id: "kw_spirit_shield",
                     displayName: "灵盾",
                     category: KeywordCategory.Defense,
-                    shortDescription: "获得按自身最大生命值百分比计算的护盾（如 【灵盾-30】 代表获得最大生命值 30% 的护盾）。",
+                    shortDescription: "获得按自身最大生命值百分比计算的星御（如 【灵盾-30】 代表获得最大生命值 30% 的星御）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "获得最大生命值 {0}% 的护盾"),
+                    valueDescriptionTemplate: "获得最大生命值 {0}% 的星御"),
 
                 // ---- 大招点数效果（T16 新增 3 项） ----
                 new KeywordDefinition(
                     id: "kw_point_gain",
                     displayName: "点数获取",
                     category: KeywordCategory.Support,
-                    shortDescription: "获得对应数量的大招点数，受职业大招点数上限夹紧不溢出（如 【点数获取-2】 代表获得 2 点大招点数）。",
+                    shortDescription: "获得对应数量的星频，受职业星律上限夹紧不溢出（如 【点数获取-2】 代表获得 2 点星频）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "获得 {0} 点大招点数"),
+                    valueDescriptionTemplate: "获得 {0} 点星频"),
 
                 new KeywordDefinition(
                     id: "kw_point_loss",
                     displayName: "点数降低",
                     category: KeywordCategory.Control,
-                    shortDescription: "使目标降低对应数量的大招点数，最低降至 0（如 【点数降低-2】 代表目标降低 2 点大招点数）。",
+                    shortDescription: "使目标降低对应数量的星频，最低降至 0（如 【点数降低-2】 代表目标降低 2 点星频）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "目标降低 {0} 点大招点数"),
+                    valueDescriptionTemplate: "目标降低 {0} 点星频"),
 
                 new KeywordDefinition(
                     id: "kw_point_drain",
                     displayName: "点数汲取",
                     category: KeywordCategory.Control,
-                    shortDescription: "汲取目标对应数量的大招点数转移给自身；若目标无点数则改为自身获取折半向下取整的点数（如 【点数汲取-2】 代表汲取目标 2 点大招点数，目标无点数时改为自身获得 1 点）。",
+                    shortDescription: "汲取目标对应数量的星频转移给自身；若目标无星频则改为自身获取折半向下取整的星频（如 【点数汲取-2】 代表汲取目标 2 点星频，目标无星频时改为自身获得 1 点）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "汲取目标 {0} 点大招点数；若目标无点数则改为自身获取折半向下取整的点数"),
+                    valueDescriptionTemplate: "汲取目标 {0} 点星频；若目标无星频则改为自身获取折半向下取整的星频"),
 
                 // ---- 回合概念关键词（T15.8 新增 4 项） ----
                 new KeywordDefinition(
@@ -370,7 +370,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_dps",
                     displayName: "主攻被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "主攻职业固有特性：默认暴击 20%、防暴 5%、格挡 5%、破击 20%，大招上限 6 点；擅长借助 【暴击提升-15】 与 【暴伤提升-30】 倾泻爆发。",
+                    shortDescription: "主攻职业固有特性：默认暴击 20%、防暴 5%、格挡 5%、破击 20%，星律 6 点；擅长借助 【暴击提升-15】 与 【暴伤提升-30】 倾泻爆发。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
@@ -378,7 +378,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_tank",
                     displayName: "坦克被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，大招上限 5 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
+                    shortDescription: "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，星律 5 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
@@ -386,7 +386,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_balanced",
                     displayName: "均衡被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，大招上限 5 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
+                    shortDescription: "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，星律 5 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
@@ -394,7 +394,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_passive_speedster",
                     displayName: "速攻被动",
                     category: KeywordCategory.Special,
-                    shortDescription: "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，大招上限 4 点；擅长借助 【破击提升-20】 触发破击额外回能并抢占先手节奏。",
+                    shortDescription: "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，星律 4 点；擅长借助 【破击提升-20】 触发破击额外回能并抢占先手节奏。",
                     isStackable: false,
                     isCharacterExclusive: true),
 
@@ -442,9 +442,9 @@ namespace StarGrid.Core.Keywords
                     id: "kw_crystal_shield",
                     displayName: "结晶护盾",
                     category: KeywordCategory.Defense,
-                    shortDescription: "结晶反应触发的防御效果（【结晶护盾】）：攻击者获得本次伤害 50% 的护盾。",
+                    shortDescription: "结晶反应触发的防御效果（【结晶护盾】）：攻击者获得本次伤害 50% 的星御。",
                     isStackable: true,
-                    valueDescriptionTemplate: "获得本次伤害 50% 的护盾"),
+                    valueDescriptionTemplate: "获得本次伤害 50% 的星御"),
 
                 new KeywordDefinition(
                     id: "kw_hp_supply",
@@ -506,7 +506,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_point_reserve",
                     displayName: "点数储备",
                     category: KeywordCategory.Support,
-                    shortDescription: "最多叠加 1 层：在持有者出手前自动消耗 1 层【点数储备】，直接将其大招点数充满至上限。",
+                    shortDescription: "最多叠加 1 层：在持有者出手前自动消耗 1 层【点数储备】，直接将其星频充满至星律上限。",
                     isStackable: false),
 
                 new KeywordDefinition(
@@ -555,7 +555,43 @@ namespace StarGrid.Core.Keywords
                     category: KeywordCategory.Defense,
                     shortDescription: "临时提高自身格挡率对应百分比，受击后立即解除（如 【格挡之力-30】 代表格挡率提升 30%，受击后解除）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "格挡率提升 {0}%，受击后解除")
+                    valueDescriptionTemplate: "格挡率提升 {0}%，受击后解除"),
+
+                // ---- T26.3 世界观只读概念词条（5 项，无战斗钩子） ----
+                new KeywordDefinition(
+                    id: "kw_concept_star_freq",
+                    displayName: "星频",
+                    category: KeywordCategory.Special,
+                    shortDescription: "释放终极技需积攒的同步频率格；随出手、受击、破击与词条效果变动，充满至【星律】即可释放终极技。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_concept_star_law",
+                    displayName: "星律",
+                    category: KeywordCategory.Special,
+                    shortDescription: "每名星灵的固有频率上限（取决于职业定位）；当【星频】达到【星律】时可触发终极技。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_concept_star_aegis",
+                    displayName: "星御",
+                    category: KeywordCategory.Special,
+                    shortDescription: "由九宫棋阵在格位外侧投影的几何能量护壁，受到伤害时优先消耗【星御】吸收。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_concept_seven_elements",
+                    displayName: "七元法则",
+                    category: KeywordCategory.Special,
+                    shortDescription: "火、水、雷、冰、风、岩、草七种基础能量相态，彼此干涉叠加触发元素反应。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_concept_resonance",
+                    displayName: "共振",
+                    category: KeywordCategory.Special,
+                    shortDescription: "星灵与七元能量达成同频爆发时的关键状态，对应终极技或元素反应的高光结算。",
+                    isStackable: false)
             };
 
             return new KeywordCatalog(definitions);
