@@ -131,14 +131,37 @@ namespace StarGrid.UI
         /// </summary>
         public static void ApplyToUnity(IGameSettings settings)
         {
+            ApplyToUnity(settings, null, null);
+        }
+
+        /// <summary>
+        /// 将已规范化的设置实时应用到 Unity 运行时，并同步 BGM / SFX 控制器音量。
+        /// </summary>
+        public static void ApplyToUnity(IGameSettings settings, BgmController bgmController, SfxController sfxController)
+        {
             GameSettings sanitized = GameSettingsValidator.Sanitize(settings);
-            AudioListener.volume = sanitized.MasterVolume;
+            ApplyAudioToControllers(sanitized, bgmController, sfxController);
 
             FullScreenMode fullScreenMode = sanitized.IsFullscreen
                 ? FullScreenMode.FullScreenWindow
                 : FullScreenMode.Windowed;
 
             Screen.SetResolution(sanitized.ResolutionWidth, sanitized.ResolutionHeight, fullScreenMode);
+        }
+
+        /// <summary>
+        /// 仅将音频设置（Master / BGM / SFX 音量）同步到 Unity AudioListener 与音控组件，
+        /// 适用于设置草稿滑条实时试听与控制器初始化。
+        /// </summary>
+        public static void ApplyAudioToControllers(
+            IGameSettings settings,
+            BgmController bgmController,
+            SfxController sfxController)
+        {
+            GameSettings sanitized = GameSettingsValidator.Sanitize(settings);
+            AudioListener.volume = sanitized.MasterVolume;
+            bgmController?.SetVolume(sanitized.BgmVolume);
+            sfxController?.SetVolume(sanitized.SfxVolume);
         }
     }
 }

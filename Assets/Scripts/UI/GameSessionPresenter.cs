@@ -53,9 +53,10 @@ namespace StarGrid.UI
         [SerializeField] private ShopPageView shopPageView;
         [SerializeField] private RestPageView restPageView;
 
-        [Header("T26.0 Audio / BGM References (Optional)")]
+        [Header("T26.0 Audio / BGM & SFX References (Optional)")]
         [SerializeField] private BgmController bgmController;
         [SerializeField] private AudioClip mainMenuBgmClip;
+        [SerializeField] private SfxController sfxController;
 
         [Header("T25 Attack Trajectory VFX (Optional)")]
         [SerializeField] private AttackTrajectoryVfx attackTrajectoryVfx;
@@ -168,6 +169,9 @@ namespace StarGrid.UI
         /// <summary>T26.0 主页面 BGM 控制器引用（只读，供设置弹窗复用音量/静音接口）。</summary>
         public BgmController BgmController => bgmController;
 
+        /// <summary>T26.4 表现层 SFX 控制器引用（只读，供设置弹窗与外部复用音量/静音接口）。</summary>
+        public SfxController SfxController => sfxController;
+
         /// <summary>当前局已持有的遗物只读列表（防重复获取）。</summary>
         public IReadOnlyList<RelicDefinition> OwnedRelics => _relicInventory != null
             ? _relicInventory.OwnedRelics
@@ -247,7 +251,7 @@ namespace StarGrid.UI
 
             _settingsStorage = new GameSettingsStorage();
             _currentSettings = _settingsStorage.Load();
-            GameSettingsStorage.ApplyToUnity(_currentSettings);
+            GameSettingsStorage.ApplyToUnity(_currentSettings, bgmController, sfxController);
         }
 
         private void OnEnable()
@@ -290,6 +294,7 @@ namespace StarGrid.UI
             {
                 settingsPanelView.SaveRequested += HandleSettingsSaveRequested;
                 settingsPanelView.CloseRequested += HandleSettingsCloseRequested;
+                settingsPanelView.DraftChanged += HandleSettingsDraftChanged;
             }
 
             if (characterInfoPageView != null)
@@ -299,6 +304,7 @@ namespace StarGrid.UI
 
             BindNodeMapViewEvents();
             BindIndependentPageEvents();
+            AttachUiButtonSfxToAllViews();
         }
 
         private void Start()
@@ -322,6 +328,8 @@ namespace StarGrid.UI
             nodeMapPageView?.SetVisible(false);
             EnsureIndependentPagesIfNeeded();
             HideAllIndependentPages();
+            EnsureSfxController();
+            AttachUiButtonSfxToAllViews();
 
             if (startPageView != null)
             {
@@ -373,6 +381,7 @@ namespace StarGrid.UI
             {
                 settingsPanelView.SaveRequested -= HandleSettingsSaveRequested;
                 settingsPanelView.CloseRequested -= HandleSettingsCloseRequested;
+                settingsPanelView.DraftChanged -= HandleSettingsDraftChanged;
             }
 
             if (characterInfoPageView != null)
@@ -383,6 +392,7 @@ namespace StarGrid.UI
             UnbindNodeMapViewEvents();
             UnbindIndependentPageEvents();
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
         }
 
         private void OnDestroy()
@@ -412,6 +422,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -443,6 +454,7 @@ namespace StarGrid.UI
         public void CloseSettings()
         {
             settingsPanelView?.Close();
+            GameSettingsStorage.ApplyAudioToControllers(_currentSettings, bgmController, sfxController);
         }
 
         /// <summary>
@@ -460,7 +472,7 @@ namespace StarGrid.UI
         public bool ApplyAndSaveSettings(IGameSettings settings)
         {
             _currentSettings = GameSettingsValidator.Sanitize(settings);
-            GameSettingsStorage.ApplyToUnity(_currentSettings);
+            GameSettingsStorage.ApplyToUnity(_currentSettings, bgmController, sfxController);
             mainBattleView?.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
 
             if (_settingsStorage == null)
@@ -692,6 +704,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -724,6 +737,7 @@ namespace StarGrid.UI
                 }
 
                 attackTrajectoryVfx?.ClearAll();
+                sfxController?.ClearAll();
             }
 
             if (targetPage != SessionPageType.Battle && targetPage != SessionPageType.Result)
@@ -751,7 +765,7 @@ namespace StarGrid.UI
             shopPageView?.SetVisible(targetPage == SessionPageType.Shop);
             restPageView?.SetVisible(targetPage == SessionPageType.Rest);
 
-            UpdateMainMenuBgmForPage(targetPage);
+            UpdateBgmForPage(targetPage);
 
             if (previous != targetPage)
             {
@@ -759,30 +773,69 @@ namespace StarGrid.UI
             }
         }
 
-        private void UpdateMainMenuBgmForPage(SessionPageType targetPage)
+        private void UpdateBgmForPage(SessionPageType targetPage, MapNodeType? explicitNodeType = null)
         {
-            if (targetPage == SessionPageType.Start)
+            MapNodeType? nodeType = explicitNodeType ?? ResolveCurrentNodeTypeForBgm(targetPage);
+            BgmTrackId? track = BgmController.ResolveTrackForPage(targetPage, nodeType);
+            if (!track.HasValue)
             {
-                PlayMainMenuBgm();
+                return;
             }
-            else
+
+            BgmController controller = EnsureBgmController();
+            if (controller == null)
             {
-                StopMainMenuBgm();
+                return;
             }
+
+            if (track.Value == BgmTrackId.MainMenu && mainMenuBgmClip != null)
+            {
+                controller.PlayBgm(mainMenuBgmClip);
+                return;
+            }
+
+            controller.PlayTrack(track);
         }
 
-        private void PlayMainMenuBgm()
+        private void PlayResultStinger(bool isVictory)
         {
             BgmController controller = EnsureBgmController();
-            controller?.PlayBgm(mainMenuBgmClip);
+            controller?.PlayStinger(isVictory ? BgmTrackId.StingerVictory : BgmTrackId.StingerDefeat);
         }
 
-        private void StopMainMenuBgm()
+        private MapNodeType? ResolveCurrentNodeTypeForBgm(SessionPageType targetPage)
         {
-            if (bgmController != null)
+            if (targetPage != SessionPageType.Battle)
             {
-                bgmController.StopBgm();
+                return _activeMapNode != null ? (MapNodeType?)_activeMapNode.NodeType : null;
             }
+
+            if (_activeMapNode != null)
+            {
+                return _activeMapNode.NodeType;
+            }
+
+            if (_activeMapBattleContext != null)
+            {
+                if (_activeMapBattleContext.IsBoss)
+                {
+                    return MapNodeType.Boss;
+                }
+
+                if (_activeMapBattleContext.IsElite)
+                {
+                    return MapNodeType.Elite;
+                }
+
+                return MapNodeType.Battle;
+            }
+
+            if (_stageManager != null && _config != null && _stageManager.CurrentStageIndex >= _config.TotalStages)
+            {
+                return MapNodeType.Boss;
+            }
+
+            return MapNodeType.Battle;
         }
 
         private BgmController EnsureBgmController()
@@ -796,7 +849,51 @@ namespace StarGrid.UI
                 }
             }
 
+            if (bgmController != null && _currentSettings != null)
+            {
+                bgmController.SetVolume(_currentSettings.BgmVolume);
+            }
+
             return bgmController;
+        }
+
+        private SfxController EnsureSfxController()
+        {
+            if (sfxController == null)
+            {
+                sfxController = GetComponent<SfxController>();
+                if (sfxController == null)
+                {
+                    sfxController = gameObject.AddComponent<SfxController>();
+                }
+            }
+
+            if (sfxController != null && _currentSettings != null)
+            {
+                sfxController.SetVolume(_currentSettings.SfxVolume);
+            }
+
+            return sfxController;
+        }
+
+        private void AttachUiButtonSfxToAllViews()
+        {
+            SfxController sfx = EnsureSfxController();
+            if (sfx == null)
+            {
+                return;
+            }
+
+            SfxController.AttachButtonsUnder(startPageView != null ? startPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(mainBattleView != null ? mainBattleView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(settingsPanelView != null ? settingsPanelView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(characterInfoPageView != null ? characterInfoPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(nodeMapPageView != null ? nodeMapPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(nextNodeChoicePageView != null ? nextNodeChoicePageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(rewardPageView != null ? rewardPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(eventPageView != null ? eventPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(shopPageView != null ? shopPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(restPageView != null ? restPageView.transform : null, sfx);
         }
 
         /// <summary>
@@ -838,7 +935,7 @@ namespace StarGrid.UI
             _lastAppliedBattleSeed = 0;
 
             HideAllIndependentPages();
-            StopMainMenuBgm();
+            UpdateBgmForPage(SessionPageType.NextNodeChoice);
             mainBattleView?.SetBattleSceneHudVisible(false);
             SetMainPageRootVisibleForMap(false);
             if (nodeMapPageView != null)
@@ -883,6 +980,7 @@ namespace StarGrid.UI
                 nodeMapPageView?.SetVisible(false);
                 SetMainPageRootVisibleForMap(true);
                 mainBattleView?.SetBattleSceneHudVisible(true);
+                UpdateBgmForPage(SessionPageType.Battle, node.NodeType);
                 PrepareMapCombatEncounter(context);
                 return true;
             }
@@ -900,12 +998,16 @@ namespace StarGrid.UI
                 mainBattleView?.HideUnitHoverTooltip();
                 mainBattleView?.SetPrimaryButtonsInteractable(false, false);
 
+                UpdateBgmForPage(SessionPageType.Reward, node.NodeType);
                 OpenRewardNodeDraft(node);
                 return true;
             }
 
             _activeMapBattleContext = null;
             nodeMapPageView?.RenderMap(_runMapController);
+            UpdateBgmForPage(
+                node.NodeType == MapNodeType.Shop ? SessionPageType.Shop : SessionPageType.Event,
+                node.NodeType);
             MapPlaceholderNodeEntered?.Invoke(node);
             nodeMapPageView?.ShowPlaceholderModal(node);
             return true;
@@ -934,6 +1036,7 @@ namespace StarGrid.UI
             _activeMapNode = null;
             nodeMapPageView?.HidePlaceholderModal();
             nodeMapPageView?.RenderMap(_runMapController);
+            UpdateBgmForPage(SessionPageType.NextNodeChoice);
             return true;
         }
 
@@ -984,6 +1087,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
             mainBattleView?.SetCombatHudVisible(false);
@@ -1006,6 +1110,7 @@ namespace StarGrid.UI
                 case StageState.Win:
                     _pendingNextStageAfterResultModal = false;
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                    PlayResultStinger(true);
                     mainBattleView.ShowResultModal(
                         true,
                         $"已击破【九重齿轮主脑】并完成全部 {_config.TotalStages} 关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}  |  已持有遗物：{OwnedRelics.Count}",
@@ -1015,6 +1120,7 @@ namespace StarGrid.UI
                 case StageState.GameOver:
                     _pendingNextStageAfterResultModal = false;
                     mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                    PlayResultStinger(false);
                     mainBattleView.ShowResultModal(
                         false,
                         $"在第 {_stageManager.CurrentStageIndex} 关战败。\n点击“重新开始”再次挑战，或返回主界面。",
@@ -1030,6 +1136,10 @@ namespace StarGrid.UI
             _pendingNextStageAfterResultModal = false;
             _selectedRosterUnitId = null;
             _displayedOverloadStacks = 0;
+
+            UpdateBgmForPage(
+                SessionPageType.Battle,
+                _config != null && stageIndex >= _config.TotalStages ? MapNodeType.Boss : MapNodeType.Battle);
 
             _playerFormationStorage.UnlockFormation();
 
@@ -1444,6 +1554,7 @@ namespace StarGrid.UI
             {
                 _skipRequested = true;
                 attackTrajectoryVfx?.ClearAll();
+                sfxController?.ClearAll();
                 mainBattleView?.ResetAllCombatFeedback();
             }
         }
@@ -1594,6 +1705,11 @@ namespace StarGrid.UI
         private void HandleSettingsCloseRequested()
         {
             CloseSettings();
+        }
+
+        private void HandleSettingsDraftChanged(GameSettings draftSettings)
+        {
+            GameSettingsStorage.ApplyAudioToControllers(draftSettings, bgmController, sfxController);
         }
 
         private void HandleQuitGameRequested()
@@ -1895,6 +2011,15 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(true);
                         }
 
+                        if (!_skipRequested)
+                        {
+                            SfxId? castSfx = ResolveAttackCastSfx(e);
+                            if (castSfx.HasValue)
+                            {
+                                EnsureSfxController()?.Play(castSfx.Value);
+                            }
+                        }
+
                         if (!_skipRequested
                             && actorSlot != null
                             && targetSlot != null
@@ -1966,6 +2091,30 @@ namespace StarGrid.UI
                                     FloatingFeedbackKind.BuffTag);
                             }
 
+                            SfxController sfx = EnsureSfxController();
+                            if (sfx != null)
+                            {
+                                if (!isBossPhaseDodge)
+                                {
+                                    sfx.PlayHitSfx(e.IsCrit, e.IsPierced, e.IsBlocked);
+                                }
+
+                                if (e.ShieldAbsorbed > 0 && e.ShieldAmount <= 0)
+                                {
+                                    sfx.Play(SfxId.ShieldBreak);
+                                }
+
+                                if (!e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
+                                {
+                                    sfx.Play(SfxId.ElementReaction);
+                                }
+
+                                if (HasFreqGainTag(e))
+                                {
+                                    sfx.Play(SfxId.FreqGain, 0.85f);
+                                }
+                            }
+
                             if (isHeavyImpact)
                             {
                                 float shakeAmp = e.IsUltimate ? 9f : (e.IsCrit ? 8f : 7f);
@@ -2005,6 +2154,12 @@ namespace StarGrid.UI
                             {
                                 slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
                             }
+                        }
+
+                        SfxId? buffSfx = ResolveBuffTriggeredSfx(e);
+                        if (buffSfx.HasValue)
+                        {
+                            EnsureSfxController()?.Play(buffSfx.Value);
                         }
 
                         break;
@@ -2062,6 +2217,19 @@ namespace StarGrid.UI
                             {
                                 targetSlot.PlayCategorizedFloatingText($"护盾 -{e.ShieldAbsorbed}", FloatingFeedbackKind.ShieldAbsorb);
                             }
+
+                            SfxController overloadSfx = EnsureSfxController();
+                            if (overloadSfx != null)
+                            {
+                                if (e.ShieldAbsorbed > 0 && e.ShieldAmount <= 0)
+                                {
+                                    overloadSfx.Play(SfxId.ShieldBreak);
+                                }
+                                else
+                                {
+                                    overloadSfx.Play(SfxId.HitNormal, 0.75f);
+                                }
+                            }
                         }
 
                         yield return WaitForPlaybackOrSkip(actionHighlightDuration * 0.6f);
@@ -2070,6 +2238,8 @@ namespace StarGrid.UI
 
                     case CombatEventKind.UnitDefeated:
                     {
+                        EnsureSfxController()?.Play(SfxId.UnitDefeat);
+
                         UnitSlotView defeatedSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
                         if (defeatedSlot != null)
                         {
@@ -2106,6 +2276,10 @@ namespace StarGrid.UI
             // 同步所有单位最终状态并彻底复位全部战斗表现反馈（兼容跳过按钮）
             SyncAllSlotsToFinalState();
             attackTrajectoryVfx?.ClearAll();
+            if (_skipRequested)
+            {
+                sfxController?.ClearAll();
+            }
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.ClearAllActingHighlights();
             mainBattleView.SetBattleReplayMode(false);
@@ -2158,6 +2332,7 @@ namespace StarGrid.UI
                         mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
                         mainBattleView.SetPrimaryButtonsInteractable(false, false);
                         SwitchActivePage(SessionPageType.Result);
+                        PlayResultStinger(true);
                         mainBattleView.ShowResultModal(
                             true,
                             $"已击破【九重齿轮主脑】并完成全部 {_runStepController?.TotalLayers ?? NextNodeChoiceConfig.DefaultTotalLayers} 层星阵闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
@@ -2173,6 +2348,7 @@ namespace StarGrid.UI
                     int layerNum = _activeMapNode != null ? _activeMapNode.LayerIndex + 1 : 1;
                     int totalLayers = _runStepController != null ? _runStepController.TotalLayers : NextNodeChoiceConfig.DefaultTotalLayers;
                     SwitchActivePage(SessionPageType.Result);
+                    PlayResultStinger(true);
                     mainBattleView.ShowResultModal(
                         true,
                         $"已通过第 {layerNum} / {totalLayers} 层（{stepTypeLabel}）。\n点击“下一关”前往独立奖励页领取强化。",
@@ -2183,6 +2359,7 @@ namespace StarGrid.UI
                 _pendingNextStageAfterResultModal = false;
                 mainBattleView.SetPrimaryButtonsInteractable(false, false);
                 SwitchActivePage(SessionPageType.Result);
+                PlayResultStinger(false);
                 mainBattleView.ShowResultModal(
                     false,
                     $"在节点 {_activeMapNode?.NodeId ?? string.Empty} 战败。\n点击“重新开始”再次挑战，或返回主界面。",
@@ -2207,6 +2384,7 @@ namespace StarGrid.UI
                         _pendingNextStageAfterResultModal = false;
                         mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
                         mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                        PlayResultStinger(true);
                         mainBattleView.ShowResultModal(
                             true,
                             $"已击破【九重齿轮主脑】并完成本次航图闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
@@ -2219,6 +2397,7 @@ namespace StarGrid.UI
                     string nodeTypeLabel = _activeMapNode != null
                         ? NodeMapPageView.FormatNodeTypeLabel(_activeMapNode.NodeType)
                         : "战斗";
+                    PlayResultStinger(true);
                     mainBattleView.ShowResultModal(
                         true,
                         $"已通过节点 {_activeMapNode?.NodeId ?? string.Empty}（{nodeTypeLabel}）。\n点击“下一关”领取节点奖励并返回航图。",
@@ -2228,6 +2407,7 @@ namespace StarGrid.UI
 
                 _pendingNextStageAfterResultModal = false;
                 mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                PlayResultStinger(false);
                 mainBattleView.ShowResultModal(
                     false,
                     $"在节点 {_activeMapNode?.NodeId ?? string.Empty} 战败。\n点击“重新开始”再次挑战，或返回主界面。",
@@ -2241,6 +2421,7 @@ namespace StarGrid.UI
             {
                 _pendingNextStageAfterResultModal = true;
                 mainBattleView.SetPrimaryButtonsInteractable(false, false);
+                PlayResultStinger(true);
                 mainBattleView.ShowResultModal(
                     true,
                     $"已通过第 {stageIndex} 关。\n点击“下一关”选择 1 项永久 Buff。",
@@ -2296,6 +2477,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
@@ -2456,6 +2638,7 @@ namespace StarGrid.UI
             }
 
             BindIndependentPageEvents();
+            AttachUiButtonSfxToAllViews();
         }
 
         private T CreateRuntimePage<T>(string objectName, Transform parent, TMP_Text fontSource) where T : MonoBehaviour
@@ -3435,6 +3618,110 @@ namespace StarGrid.UI
                 : AttackTrajectoryStyle.PlayerBasic;
         }
 
+        /// <summary>
+        /// 按攻击事件解析出手起手音效（大招 / 连携 / 普攻；元素反应二次溅射返回 null）。
+        /// </summary>
+        public static SfxId? ResolveAttackCastSfx(BattleCombatEvent e)
+        {
+            if (e == null || e.IsReactionSecondary)
+            {
+                return null;
+            }
+
+            if (e.IsUltimate)
+            {
+                return SfxId.UltimateCast;
+            }
+
+            if (IsAssistOrFollowUpEvent(e))
+            {
+                return SfxId.AssistTrigger;
+            }
+
+            return SfxId.AttackCast;
+        }
+
+        /// <summary>
+        /// 按 BuffTriggered 事件解析对应音效（护盾获得 / 星频获取汲取 / 连携触发 / 元素反应）。
+        /// </summary>
+        public static SfxId? ResolveBuffTriggeredSfx(BattleCombatEvent e)
+        {
+            if (e == null)
+            {
+                return null;
+            }
+
+            if (ContainsAnyEventText(e, "星御", "曜盾", "护盾", "灵盾", "结晶护盾")
+                || (e.ShieldAmount > 0 && e.ShieldAbsorbed == 0))
+            {
+                return SfxId.ShieldGain;
+            }
+
+            if (HasFreqGainTag(e))
+            {
+                return SfxId.FreqGain;
+            }
+
+            if (IsAssistOrFollowUpEvent(e))
+            {
+                return SfxId.AssistTrigger;
+            }
+
+            if (e.ReactionType != ElementReactionType.None
+                || ContainsAnyEventText(e, "元素反应", "结晶"))
+            {
+                return SfxId.ElementReaction;
+            }
+
+            return null;
+        }
+
+        private static bool HasFreqGainTag(BattleCombatEvent e)
+        {
+            return ContainsAnyEventText(e, "星频", "点数获取", "点数汲取", "点数储备", "大招点数");
+        }
+
+        private static bool ContainsAnyEventText(BattleCombatEvent e, params string[] keywords)
+        {
+            if (e == null || keywords == null || keywords.Length == 0)
+            {
+                return false;
+            }
+
+            if (e.TriggerTags != null)
+            {
+                for (int i = 0; i < e.TriggerTags.Count; i++)
+                {
+                    string tag = e.TriggerTags[i];
+                    if (string.IsNullOrEmpty(tag))
+                    {
+                        continue;
+                    }
+
+                    for (int k = 0; k < keywords.Length; k++)
+                    {
+                        if (tag.IndexOf(keywords[k], StringComparison.Ordinal) >= 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(e.DetailText))
+            {
+                for (int k = 0; k < keywords.Length; k++)
+                {
+                    if (e.DetailText.IndexOf(keywords[k], StringComparison.Ordinal) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         private static bool IsAssistOrFollowUpEvent(BattleCombatEvent e)
         {
             if (e == null)
@@ -3496,6 +3783,7 @@ namespace StarGrid.UI
             }
 
             attackTrajectoryVfx?.ClearAll();
+            sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
         }
 

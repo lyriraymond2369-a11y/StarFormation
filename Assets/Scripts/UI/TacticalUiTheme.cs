@@ -362,6 +362,7 @@ namespace StarGrid.UI
             lRect.offsetMax = new Vector2(-12f, -6f);
             labelText.text = label ?? string.Empty;
 
+            SfxController.AttachButtonSfx(btn);
             return btn;
         }
 
