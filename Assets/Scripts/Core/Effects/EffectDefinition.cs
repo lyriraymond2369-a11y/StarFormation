@@ -93,8 +93,17 @@ namespace StarGrid.Core.Effects
         /// <summary>速攻职业被动词条 ID。</summary>
         public const string PassiveSpeedster = "kw_passive_speedster";
 
-        /// <summary>元素附着：给当前攻击附着指定元素，命中目标时给予对方对应元素附着。</summary>
+        /// <summary>元素附着：给当前攻击附着自身局内当前属性（默认原生元素，受【元素转化】影响）。</summary>
         public const string ElementAttach = "kw_element_attach";
+
+        /// <summary>元素转化：将自身局内当前属性临时转化为指定元素（持续 1 个完整大回合）。</summary>
+        public const string ElementConvert = "kw_element_convert";
+
+        /// <summary>死亡复生：可叠加多层（FIFO），致死伤害后拦截阵亡并按最大生命值百分比恢复 HP。</summary>
+        public const string DeathRevive = "kw_death_revive";
+
+        /// <summary>战役激增（单次）：本次攻击结算时攻击力倍率增加 X%，出手后自动移除。</summary>
+        public const string BattleSurge = "kw_battle_surge";
 
         /// <summary>元素摆脱：附着元素后，经过指定数量的完整大回合自动清除当前元素。</summary>
         public const string ElementClear = "kw_element_clear";
@@ -285,13 +294,13 @@ namespace StarGrid.Core.Effects
         }
 
         /// <summary>
-        /// 基于 KeywordCatalog 创建全部 26 项战斗效果（4 核心乘区 + 8 常驻效果 + 4 单次效果 + 5 属性与护盾效果 + 3 大招点数效果 + 2 固伤加减效果）的只读效果定义表。
+        /// 基于 KeywordCatalog 创建全部 27 项战斗效果（4 核心乘区 + 8 常驻效果 + 5 单次效果 + 5 属性与护盾效果 + 3 大招点数效果 + 2 固伤加减效果）的只读效果定义表。
         /// </summary>
         public static IReadOnlyDictionary<string, EffectDefinition> CreateAllEffectDefinitions(KeywordCatalog catalog = null)
         {
             KeywordCatalog source = catalog ?? KeywordCatalog.Default;
 
-            var dict = new Dictionary<string, EffectDefinition>(26, StringComparer.Ordinal)
+            var dict = new Dictionary<string, EffectDefinition>(27, StringComparer.Ordinal)
             {
                 { KeywordEffectIds.DamageUp, BuildFromKeyword(source, KeywordEffectIds.DamageUp, "伤害提升", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DamageDown, BuildFromKeyword(source, KeywordEffectIds.DamageDown, "伤害降低", DamageModifierChannel.OutgoingDamage) },
@@ -309,6 +318,7 @@ namespace StarGrid.Core.Effects
                 { KeywordEffectIds.CritFatigue, BuildFromKeyword(source, KeywordEffectIds.CritFatigue, "暴击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
                 { KeywordEffectIds.PierceCharge, BuildFromKeyword(source, KeywordEffectIds.PierceCharge, "破击蓄力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
                 { KeywordEffectIds.PierceFatigue, BuildFromKeyword(source, KeywordEffectIds.PierceFatigue, "破击乏力", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
+                { KeywordEffectIds.BattleSurge, BuildFromKeyword(source, KeywordEffectIds.BattleSurge, "战役激增", DamageModifierChannel.OutgoingDamage, isOneShot: true) },
                 { KeywordEffectIds.AttackUp, BuildFromKeyword(source, KeywordEffectIds.AttackUp, "攻击提升", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.AttackDown, BuildFromKeyword(source, KeywordEffectIds.AttackDown, "攻击降低", DamageModifierChannel.OutgoingDamage) },
                 { KeywordEffectIds.DefenseUp, BuildFromKeyword(source, KeywordEffectIds.DefenseUp, "防御提升", DamageModifierChannel.IncomingDamage) },

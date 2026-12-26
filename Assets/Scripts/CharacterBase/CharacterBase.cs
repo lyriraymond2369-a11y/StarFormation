@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
@@ -26,6 +27,7 @@ namespace StarGrid.Core
 
         private readonly string _instanceId;
         private readonly RoleType _roleType;
+        private readonly AdvancedRoleFlags _advancedRoleFlags;
         private readonly TeamSide _teamSide;
         private readonly CharacterProfile _profile;
 
@@ -47,6 +49,12 @@ namespace StarGrid.Core
         private int _currentShield;
         private int _maxShield;
         private ElementType _attachedElement;
+        private ElementType _convertedElement;
+        private int _elementConvertRemainingRounds;
+        private readonly Queue<int> _deathRevivePercents = new Queue<int>();
+        private bool _hasPendingDeathRevive;
+        private int _pendingDeathRevivePercent;
+        private int _pendingDeathReviveRestoredHp;
         private bool _isFrozen;
         private int _elementClearMaxTurns;
         private int _elementClearRemainingTurns;
@@ -70,6 +78,9 @@ namespace StarGrid.Core
 
         /// <summary>职业定位。</summary>
         public RoleType RoleType => _roleType;
+
+        /// <summary>高级职业位掩码（可与 RoleType 叠加，默认 None）。</summary>
+        public AdvancedRoleFlags AdvancedRoleFlags => _advancedRoleFlags;
 
         /// <summary>所属阵营。</summary>
         public TeamSide TeamSide => _teamSide;
@@ -146,6 +157,21 @@ namespace StarGrid.Core
 
         /// <summary>角色天生元素属性（来源于只读档案，默认 ElementType.None）。</summary>
         public ElementType Element => _profile != null ? _profile.Element : ElementType.None;
+
+        /// <summary>【元素转化-X】赋予的临时转化元素（未转化时为 ElementType.None）。</summary>
+        public ElementType ConvertedElement => _convertedElement;
+
+        /// <summary>【元素转化-X】剩余完整大回合数（未转化时为 0，默认 1）。</summary>
+        public int ElementConvertRemainingRounds => _elementConvertRemainingRounds;
+
+        /// <summary>运行时有效元素：存在【元素转化】时优先返回转化元素，否则返回原生元素。</summary>
+        public ElementType EffectiveElement => _convertedElement != ElementType.None ? _convertedElement : Element;
+
+        /// <summary>当前持有的【死亡复生-X】层数（先进先出队列）。</summary>
+        public int DeathReviveStacks => _deathRevivePercents.Count;
+
+        /// <summary>当前是否持有【死亡复生-X】保护层。</summary>
+        public bool HasDeathRevive => _deathRevivePercents.Count > 0;
 
         /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None，仅水/火/雷/草可直接附着）。</summary>
         public ElementType AttachedElement => _attachedElement;
@@ -276,7 +302,8 @@ namespace StarGrid.Core
             double? blockRate = null,
             double? pierceRate = null,
             double critDamageBonus = 0.0,
-            int? maxUltimatePointsOverride = null)
+            int? maxUltimatePointsOverride = null,
+            AdvancedRoleFlags? advancedRoleFlags = null)
         {
             if (!Enum.IsDefined(typeof(RoleType), roleType))
             {
@@ -316,6 +343,9 @@ namespace StarGrid.Core
             _roleType = roleType;
             _teamSide = teamSide;
             _profile = profile ?? CharacterProfileCatalog.Default.Resolve(_instanceId, _roleType, _teamSide);
+            AdvancedRoleFlags resolvedAdvancedFlags = advancedRoleFlags ?? (_profile != null ? _profile.AdvancedRoleFlags : AdvancedRoleFlags.None);
+            AdvancedRoleFlagsUtility.Validate(resolvedAdvancedFlags, nameof(advancedRoleFlags));
+            _advancedRoleFlags = resolvedAdvancedFlags;
             _slotIndex = slotIndex;
             _isSlotLocked = false;
 
@@ -334,6 +364,11 @@ namespace StarGrid.Core
             _currentShield = 0;
             _maxShield = 0;
             _attachedElement = ElementType.None;
+            _convertedElement = ElementType.None;
+            _elementConvertRemainingRounds = 0;
+            _hasPendingDeathRevive = false;
+            _pendingDeathRevivePercent = 0;
+            _pendingDeathReviveRestoredHp = 0;
             _isFrozen = false;
             _elementClearMaxTurns = ResolveInitialElementClearTurns(_profile);
             _elementClearRemainingTurns = 0;
@@ -392,7 +427,8 @@ namespace StarGrid.Core
                 blockRate: template.BlockRate,
                 pierceRate: template.PierceRate,
                 critDamageBonus: critDamageBonus,
-                maxUltimatePointsOverride: template.MaxUltimatePoints);
+                maxUltimatePointsOverride: template.MaxUltimatePoints,
+                advancedRoleFlags: template.AdvancedRoleFlags);
         }
 
         /// <summary>
@@ -422,6 +458,20 @@ namespace StarGrid.Core
             if (appliedDamage != 0)
             {
                 HpChanged?.Invoke(this, previousHp, _currentHp);
+            }
+
+            if (_currentHp == 0 && _deathRevivePercents.Count > 0)
+            {
+                int restorePercent = _deathRevivePercents.Dequeue();
+                int computedHp = ElementReactionResolver.ScaleReactionAmount(_maxHp, restorePercent / 100.0);
+                int restoredHp = Math.Min(_maxHp, Math.Max(1, computedHp));
+                _currentHp = restoredHp;
+                _deathRaised = false;
+                _hasPendingDeathRevive = true;
+                _pendingDeathRevivePercent = restorePercent;
+                _pendingDeathReviveRestoredHp = restoredHp;
+                HpChanged?.Invoke(this, 0, _currentHp);
+                return appliedDamage;
             }
 
             RaiseDeathIfNeeded();
@@ -1189,10 +1239,114 @@ namespace StarGrid.Core
             return true;
         }
 
-        /// <summary>清空全部元素附着与元素反应持续状态（附着、冻结、超导、电流感应、寄生）。</summary>
+        /// <summary>
+        /// 施加【元素转化-X】（仅存活单位生效；重新施加覆盖为新元素并刷新完整大回合数，默认 1；传入 None 等价于解除转化）。
+        /// </summary>
+        public void ApplyElementConvert(ElementType element, int durationRounds = 1)
+        {
+            ElementTypeUtility.Validate(element, nameof(element));
+            if (durationRounds <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(durationRounds),
+                    durationRounds,
+                    "ElementConvert durationRounds must be at least 1.");
+            }
+
+            if (element == ElementType.None)
+            {
+                ClearElementConvert();
+                return;
+            }
+
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _convertedElement = element;
+            _elementConvertRemainingRounds = durationRounds;
+        }
+
+        /// <summary>显式解除【元素转化】状态。</summary>
+        public void ClearElementConvert()
+        {
+            _convertedElement = ElementType.None;
+            _elementConvertRemainingRounds = 0;
+        }
+
+        /// <summary>
+        /// 完整大回合结束时独立递减【元素转化】剩余回合数并在归零时解除（不与【元素摆脱】共用计时器）；
+        /// 若本次解除转化则返回 true，否则返回 false。
+        /// </summary>
+        public bool TickElementConvertFullRoundEnd()
+        {
+            if (!IsAlive || _convertedElement == ElementType.None)
+            {
+                return false;
+            }
+
+            if (_elementConvertRemainingRounds > 1)
+            {
+                _elementConvertRemainingRounds--;
+                return false;
+            }
+
+            ClearElementConvert();
+            return true;
+        }
+
+        /// <summary>叠加 1 层【死亡复生-X】（先进先出队列；restorePercent 需为正整数，仅存活单位生效）。</summary>
+        public void AddDeathRevive(int restorePercent)
+        {
+            if (restorePercent <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(restorePercent),
+                    restorePercent,
+                    "DeathRevive restorePercent must be positive.");
+            }
+
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _deathRevivePercents.Enqueue(restorePercent);
+        }
+
+        /// <summary>清空全部【死亡复生-X】层数与待消费拦截记录。</summary>
+        public void ClearDeathRevive()
+        {
+            _deathRevivePercents.Clear();
+            _hasPendingDeathRevive = false;
+            _pendingDeathRevivePercent = 0;
+            _pendingDeathReviveRestoredHp = 0;
+        }
+
+        /// <summary>读取并消费最近一次致死伤害触发的【死亡复生-X】拦截记录。</summary>
+        public bool TryConsumePendingDeathRevive(out int restorePercent, out int restoredHp)
+        {
+            if (!_hasPendingDeathRevive)
+            {
+                restorePercent = 0;
+                restoredHp = 0;
+                return false;
+            }
+
+            restorePercent = _pendingDeathRevivePercent;
+            restoredHp = _pendingDeathReviveRestoredHp;
+            _hasPendingDeathRevive = false;
+            _pendingDeathRevivePercent = 0;
+            _pendingDeathReviveRestoredHp = 0;
+            return true;
+        }
+
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、转化、冻结、超导、电流感应、寄生）。</summary>
         public void ClearAllElementalStatuses()
         {
             ClearElementAttachment();
+            ClearElementConvert();
             ClearFreeze();
             _superconductVulnerabilityTurns = 0;
             _hasElectroChargedMark = false;
@@ -1425,6 +1579,7 @@ namespace StarGrid.Core
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            ClearDeathRevive();
         }
 
         /// <summary>

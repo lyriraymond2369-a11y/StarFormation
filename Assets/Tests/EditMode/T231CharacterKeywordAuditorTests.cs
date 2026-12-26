@@ -27,7 +27,7 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [TestCase("【护盾-200】", "kw_shield", "护盾")]
-        [TestCase("【元素附着-水】", "kw_element_attach", "元素附着")]
+        [TestCase("【元素附着】", "kw_element_attach", "元素附着")]
         [TestCase("【集中-全体】", "kw_focus_redirect", "集中")]
         [TestCase("【连携】", "kw_assist_attack", "连携")]
         [TestCase("【生命补给-20】", "kw_hp_supply", "生命补给")]
@@ -61,7 +61,7 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void AuditText_CombinedImplementedTokens_AllCountedImplemented()
         {
-            const string text = "造成伤害并为自身施加【护盾-200】，附魔【元素附着-水】，以【集中-全体】护卫友军，" +
+            const string text = "造成伤害并为自身施加【护盾-200】，附魔【元素附着】，以【集中-全体】护卫友军，" +
                                 "触发【连携】并恢复【生命补给-20】。";
 
             CharacterKeywordAuditReport report = CharacterKeywordAuditor.Default.AuditText(text, "大招");
@@ -187,7 +187,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, elementReport.Findings.Count);
             Assert.AreEqual(KeywordAuditStatus.UnknownToken, elementReport.Findings[0].Status);
             Assert.IsTrue(elementReport.HasErrors);
-            CollectionAssert.Contains(elementReport.Findings[0].Suggestions, "元素附着-水");
+            CollectionAssert.Contains(elementReport.Findings[0].Suggestions, "元素附着");
             CollectionAssert.DoesNotContain(elementReport.Findings[0].Suggestions, "元素附着-土");
             StringAssert.Contains("元素附着", elementReport.Findings[0].Message);
 
@@ -305,7 +305,7 @@ namespace StarGrid.Tests.EditMode
         public void AuditText_ForbiddenTriangleSymbol_WarnsAndMarksErrors()
         {
             CharacterKeywordAuditReport report = CharacterKeywordAuditor.Default.AuditText(
-                "对全体敌人造成伤害\u25B6并附加【元素附着-水】。",
+                "对全体敌人造成伤害\u25B6并附加【元素附着】。",
                 fieldName: "大招");
 
             Assert.AreEqual(1, report.ForbiddenSymbolWarnings.Count);
@@ -474,7 +474,7 @@ namespace StarGrid.Tests.EditMode
                 basicAttackName: "重击\u25B6",
                 basicAttackDescription: "造成\u25B6伤害并施加【护盾-200】。",
                 ultimateName: "壁垒",
-                ultimateDescription: "附加【元素附着-水】并施加【集中-全体】。",
+                ultimateDescription: "附加【元素附着】并施加【集中-全体】。",
                 passivePersistentLayer: "拥有【连携-水】。",
                 passiveTriggerLayer: "每 3 个己方小回合触发【回血-20】。",
                 passiveName: "测试被动",
@@ -526,7 +526,7 @@ namespace StarGrid.Tests.EditMode
                 basicAttackName: "测试普攻",
                 basicAttackDescription: "获得【护盾-200】。",
                 ultimateName: "测试大招",
-                ultimateDescription: "释放【元素附着-水】。",
+                ultimateDescription: "释放【元素附着】。",
                 passiveName: "测试被动",
                 passiveDescription: "每 3 个己方小回合触发【回血-20】。");
 
@@ -557,7 +557,7 @@ namespace StarGrid.Tests.EditMode
                 basicAttackName: "测试普攻",
                 basicAttackDescription: "获得【护盾-200】。",
                 ultimateName: "测试大招",
-                ultimateDescription: "释放【元素附着-水】。",
+                ultimateDescription: "释放【元素附着】。",
                 passiveName: "测试被动",
                 passiveRoleLayer: "持有【坦克被动】。",
                 passivePersistentLayer: "拥有【连携】。",

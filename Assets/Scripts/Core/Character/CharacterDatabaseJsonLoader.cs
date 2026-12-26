@@ -31,6 +31,10 @@ namespace StarGrid.Core.Character
             writer.WriteProperty("teamSide", dto.TeamSide.ToString());
             writer.WriteProperty("isPlayerRoster", dto.IsPlayerRoster);
             writer.WriteProperty("roleType", dto.RoleType.ToString());
+            if (dto.AdvancedRoleFlags != AdvancedRoleFlags.None)
+            {
+                writer.WriteProperty("advancedRoleFlags", dto.AdvancedRoleFlags.ToString());
+            }
             writer.WriteProperty("rarity", dto.Rarity.ToString());
             writer.WriteProperty("element", dto.Element.ToString());
             writer.WriteProperty("maxHp", dto.MaxHp);
@@ -283,6 +287,11 @@ namespace StarGrid.Core.Character
             TeamSide teamSide = OptionalEnum(root, "teamSide", TeamSide.Player, JoinPath(prefix, "teamSide"), sourceName);
             bool? isPlayerRoster = OptionalNullableBool(root, "isPlayerRoster", JoinPath(prefix, "isPlayerRoster"), sourceName);
             RoleType roleType = RequireEnum<RoleType>(root, "roleType", JoinPath(prefix, "roleType"), sourceName);
+            AdvancedRoleFlags advancedRoleFlags = OptionalAdvancedRoleFlags(
+                root,
+                "advancedRoleFlags",
+                JoinPath(prefix, "advancedRoleFlags"),
+                sourceName);
             RarityTier rarity = OptionalRarity(root, "rarity", RarityTier.OneStar, JoinPath(prefix, "rarity"), sourceName);
             ElementType element = OptionalEnum(root, "element", ElementType.None, JoinPath(prefix, "element"), sourceName);
 
@@ -350,7 +359,8 @@ namespace StarGrid.Core.Character
                     teamSide: teamSide,
                     isPlayerRoster: isPlayerRoster,
                     schemaVersion: schemaVersion,
-                    effects: rootEffects);
+                    effects: rootEffects,
+                    advancedRoleFlags: advancedRoleFlags);
             }
             catch (ArgumentException ex)
             {
@@ -777,6 +787,93 @@ namespace StarGrid.Core.Character
             }
 
             return parsed;
+        }
+
+        private static AdvancedRoleFlags OptionalAdvancedRoleFlags(
+            Dictionary<string, object> obj,
+            string key,
+            string path,
+            string sourceName)
+        {
+            if (!obj.TryGetValue(key, out object raw) || raw == null)
+            {
+                return AdvancedRoleFlags.None;
+            }
+
+            if (raw is string text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return AdvancedRoleFlags.None;
+                }
+
+                if (!Enum.TryParse(text.Trim(), ignoreCase: true, out AdvancedRoleFlags parsed)
+                    || !AdvancedRoleFlagsUtility.IsValid(parsed))
+                {
+                    throw new CharacterDataValidationException(
+                        $"Invalid AdvancedRoleFlags value '{text}'.",
+                        path,
+                        sourceName);
+                }
+
+                return parsed;
+            }
+
+            if (raw is List<object> array)
+            {
+                AdvancedRoleFlags combined = AdvancedRoleFlags.None;
+                for (int i = 0; i < array.Count; i++)
+                {
+                    string itemPath = $"{path}[{i}]";
+                    if (!(array[i] is string flagText) || string.IsNullOrWhiteSpace(flagText))
+                    {
+                        throw new CharacterDataValidationException(
+                            $"Expected non-empty AdvancedRoleFlags string at '{itemPath}'.",
+                            itemPath,
+                            sourceName);
+                    }
+
+                    if (!Enum.TryParse(flagText.Trim(), ignoreCase: true, out AdvancedRoleFlags flag)
+                        || !AdvancedRoleFlagsUtility.IsValid(flag))
+                    {
+                        throw new CharacterDataValidationException(
+                            $"Invalid AdvancedRoleFlags value '{flagText}'.",
+                            itemPath,
+                            sourceName);
+                    }
+
+                    combined |= flag;
+                }
+
+                return combined;
+            }
+
+            if (raw is JsonNumber num && num.IsInteger)
+            {
+                if (!int.TryParse(num.Raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mask))
+                {
+                    throw new CharacterDataValidationException(
+                        $"Invalid AdvancedRoleFlags integer '{num.Raw}'.",
+                        path,
+                        sourceName);
+                }
+
+                var flags = (AdvancedRoleFlags)mask;
+                if (!AdvancedRoleFlagsUtility.IsValid(flags))
+                {
+                    throw new CharacterDataValidationException(
+                        $"Invalid AdvancedRoleFlags bitmask '{mask}'.",
+                        path,
+                        sourceName);
+                }
+
+                return flags;
+            }
+
+            throw new CharacterDataValidationException(
+                $"Property '{key}' must be a string, string array, integer bitmask, or null.",
+                path,
+                sourceName);
         }
 
         private static RarityTier OptionalRarity(

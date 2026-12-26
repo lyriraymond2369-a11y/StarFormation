@@ -410,6 +410,7 @@ namespace StarGrid.Core.Character
         private readonly TeamSide _teamSide;
         private readonly bool _isPlayerRoster;
         private readonly RoleType _roleType;
+        private readonly AdvancedRoleFlags _advancedRoleFlags;
         private readonly RarityTier _rarity;
         private readonly ElementType _element;
         private readonly int _maxHp;
@@ -434,6 +435,7 @@ namespace StarGrid.Core.Character
         public TeamSide TeamSide => _teamSide;
         public bool IsPlayerRoster => _isPlayerRoster;
         public RoleType RoleType => _roleType;
+        public AdvancedRoleFlags AdvancedRoleFlags => _advancedRoleFlags;
         public RarityTier Rarity => _rarity;
         public ElementType Element => _element;
         public int MaxHp => _maxHp;
@@ -474,7 +476,8 @@ namespace StarGrid.Core.Character
             TeamSide teamSide = TeamSide.Player,
             bool? isPlayerRoster = null,
             int schemaVersion = CurrentSchemaVersion,
-            IReadOnlyList<CharacterEffectEntryDto> effects = null)
+            IReadOnlyList<CharacterEffectEntryDto> effects = null,
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
         {
             if (schemaVersion < 1)
             {
@@ -523,6 +526,7 @@ namespace StarGrid.Core.Character
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            AdvancedRoleFlagsUtility.Validate(advancedRoleFlags, nameof(advancedRoleFlags));
 
             if (maxHp < 0)
             {
@@ -573,6 +577,7 @@ namespace StarGrid.Core.Character
             _teamSide = teamSide;
             _isPlayerRoster = isPlayerRoster ?? (teamSide == TeamSide.Player);
             _roleType = roleType;
+            _advancedRoleFlags = advancedRoleFlags;
             _rarity = rarity;
             _element = element;
             _maxHp = maxHp;
@@ -634,7 +639,8 @@ namespace StarGrid.Core.Character
                 ultimateEffects: _ultimate.Effects,
                 passiveEffects: _passive.Effects,
                 effects: _effects,
-                basicAttackEffects: _basicAttack.Effects);
+                basicAttackEffects: _basicAttack.Effects,
+                advancedRoleFlags: _advancedRoleFlags);
         }
 
         /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
@@ -704,7 +710,8 @@ namespace StarGrid.Core.Character
                 teamSide: teamSide,
                 isPlayerRoster: isPlayerRoster,
                 schemaVersion: CurrentSchemaVersion,
-                effects: definition.Effects);
+                effects: definition.Effects,
+                advancedRoleFlags: definition.AdvancedRoleFlags);
         }
 
         private static IReadOnlyList<CustomKeywordDto> NormalizeCustomKeywords(IReadOnlyList<CustomKeywordDto> source)

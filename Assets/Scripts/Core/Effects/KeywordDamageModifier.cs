@@ -84,7 +84,10 @@ namespace StarGrid.Core.Effects
         FlatDamageUp = 24,
 
         /// <summary>kw_flat_dmg_down：乘区结算后固定降低伤害点数，最低钳制为 0（如 【固伤降低-15】）。</summary>
-        FlatDamageDown = 25
+        FlatDamageDown = 25,
+
+        /// <summary>kw_battle_surge（单次）：本次攻击结算时攻击力倍率增加 X%，本次出手结束后自动移除（如 【战役激增-25】）。</summary>
+        BattleSurge = 26
     }
 
     /// <summary>
@@ -367,6 +370,9 @@ namespace StarGrid.Core.Effects
                 case KeywordDamageModifierKind.FlatDamageDown:
                     context.AddFlatDamageDown(ToFlatInt(contribution), _displayName);
                     break;
+                case KeywordDamageModifierKind.BattleSurge:
+                    context.AddAttackMultiplierBonusPercent(contribution, _displayName);
+                    break;
             }
         }
 
@@ -464,6 +470,12 @@ namespace StarGrid.Core.Effects
         public static KeywordDamageModifier PierceFatigue(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
         {
             return new KeywordDamageModifier(KeywordDamageModifierKind.PierceFatigue, unitInstanceId, percentPerStack, stacks, priority);
+        }
+
+        /// <summary>创建单体单次「战役激增」(kw_battle_surge) 修饰器（percentPerStack 如 0.25 代表 +25% 攻击力倍率）。</summary>
+        public static KeywordDamageModifier BattleSurge(string unitInstanceId, double percentPerStack, int stacks = 1, int priority = 0)
+        {
+            return new KeywordDamageModifier(KeywordDamageModifierKind.BattleSurge, unitInstanceId, percentPerStack, stacks, priority);
         }
 
         /// <summary>创建单体「攻击提升」(kw_atk_up) 固定值修饰器。</summary>
@@ -601,7 +613,8 @@ namespace StarGrid.Core.Effects
             return kind == KeywordDamageModifierKind.CritCharge
                 || kind == KeywordDamageModifierKind.CritFatigue
                 || kind == KeywordDamageModifierKind.PierceCharge
-                || kind == KeywordDamageModifierKind.PierceFatigue;
+                || kind == KeywordDamageModifierKind.PierceFatigue
+                || kind == KeywordDamageModifierKind.BattleSurge;
         }
 
         /// <summary>按词条 ID 创建单体修饰器（支持全部 16 项战斗效果词条 ID）。</summary>
@@ -715,6 +728,9 @@ namespace StarGrid.Core.Effects
                 case KeywordEffectIds.FlatDamageDown:
                     kind = KeywordDamageModifierKind.FlatDamageDown;
                     return true;
+                case KeywordEffectIds.BattleSurge:
+                    kind = KeywordDamageModifierKind.BattleSurge;
+                    return true;
                 default:
                     kind = default;
                     return false;
@@ -778,6 +794,8 @@ namespace StarGrid.Core.Effects
                     return KeywordEffectIds.FlatDamageUp;
                 case KeywordDamageModifierKind.FlatDamageDown:
                     return KeywordEffectIds.FlatDamageDown;
+                case KeywordDamageModifierKind.BattleSurge:
+                    return KeywordEffectIds.BattleSurge;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "Invalid KeywordDamageModifierKind.");
             }
@@ -871,6 +889,8 @@ namespace StarGrid.Core.Effects
                     return "固伤提升";
                 case KeywordDamageModifierKind.FlatDamageDown:
                     return "固伤降低";
+                case KeywordDamageModifierKind.BattleSurge:
+                    return "战役激增";
                 default:
                     return keywordId;
             }

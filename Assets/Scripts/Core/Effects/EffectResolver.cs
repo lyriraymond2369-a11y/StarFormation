@@ -344,7 +344,8 @@ namespace StarGrid.Core.Effects
                 pointDrainAmount: context.PointDrainAmount,
                 attachedElement: context.AttachedElement,
                 flatDamageUp: context.FlatDamageUp,
-                flatDamageDown: context.FlatDamageDown);
+                flatDamageDown: context.FlatDamageDown,
+                attackMultiplierBonusPercent: context.AttackMultiplierBonusPercent);
         }
 
         /// <summary>
@@ -556,7 +557,8 @@ namespace StarGrid.Core.Effects
                 pointDrainAmount: modifierResult.PointDrainAmount,
                 attachedElement: modifierResult.AttachedElement,
                 flatDamageUp: modifierResult.FlatDamageUp,
-                flatDamageDown: modifierResult.FlatDamageDown);
+                flatDamageDown: modifierResult.FlatDamageDown,
+                attackMultiplierBonusPercent: modifierResult.AttackMultiplierBonusPercent);
         }
 
         /// <summary>

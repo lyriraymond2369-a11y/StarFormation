@@ -12,6 +12,7 @@ namespace StarGrid.Core.Draft
     {
         private readonly string _unitId;
         private readonly RoleType _roleType;
+        private readonly AdvancedRoleFlags _advancedRoleFlags;
         private readonly int _maxHp;
         private readonly int _attack;
         private readonly int _defense;
@@ -26,6 +27,9 @@ namespace StarGrid.Core.Draft
 
         public string UnitId => _unitId;
         public RoleType RoleType => _roleType;
+
+        /// <summary>高级职业位掩码（可与 RoleType 叠加，默认 None）。</summary>
+        public AdvancedRoleFlags AdvancedRoleFlags => _advancedRoleFlags;
         public int MaxHp => _maxHp;
         public int Attack => _attack;
         public int Defense => _defense;
@@ -65,7 +69,8 @@ namespace StarGrid.Core.Draft
             double? critResist = null,
             double? blockRate = null,
             double? pierceRate = null,
-            int? maxUltimatePoints = null)
+            int? maxUltimatePoints = null,
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
         {
             if (unitId == null)
             {
@@ -99,6 +104,7 @@ namespace StarGrid.Core.Draft
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            AdvancedRoleFlagsUtility.Validate(advancedRoleFlags, nameof(advancedRoleFlags));
             ValidateOptionalProbabilityRate(critRate, nameof(critRate));
             ValidateOptionalProbabilityRate(critResist, nameof(critResist));
             ValidateOptionalProbabilityRate(blockRate, nameof(blockRate));
@@ -107,6 +113,7 @@ namespace StarGrid.Core.Draft
 
             _unitId = unitId;
             _roleType = roleType;
+            _advancedRoleFlags = advancedRoleFlags;
             _maxHp = maxHp;
             _attack = attack;
             _defense = defense;

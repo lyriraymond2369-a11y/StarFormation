@@ -564,6 +564,9 @@ namespace StarGrid.Core.Combat
             // T21.1 完整大回合（Round）结束：统一清空所有存活单位的元素附着（不解除冻结）
             ProcessFullRoundEndElementClear();
 
+            // T28.1 完整大回合（Round）结束：独立递减【元素转化】剩余回合数并在归零时解除（不与【元素摆脱】共用计时器）
+            ProcessFullRoundEndElementConvert();
+
             EvaluateWipeoutOutcome();
             if (_outcome == BattleOutcome.Ongoing && _config.MaxRounds > 0 && _currentRound >= _config.MaxRounds)
             {
@@ -1047,6 +1050,23 @@ namespace StarGrid.Core.Combat
             int hpDamage = Math.Max(0, rawDamage - unitShieldAbsorbed);
             int actualDamage = damageReceiver.TakeDamage(hpDamage);
 
+            // T28.1【死亡复生-X】致死伤害拦截检查：已于阵亡判定前恢复 HP 并清空阵亡标记，记录清晰标签与事件
+            bool deathReviveTriggered = damageReceiver.TryConsumePendingDeathRevive(
+                out int deathRevivePercent,
+                out int deathReviveRestoredHp);
+            if (deathReviveTriggered)
+            {
+                string reviveTag = $"死亡复生-{deathRevivePercent}";
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string> { reviveTag };
+                }
+                else
+                {
+                    AddUniqueTag(triggerTags, reviveTag);
+                }
+            }
+
             // T23.3【格挡之力】单次受击结算完成后立即解除（无论本次是否格挡成功或伤害是否为 0）
             intendedTarget.ConsumeBlockPowerOnHit();
             if (isFocusRedirected)
@@ -1224,6 +1244,11 @@ namespace StarGrid.Core.Combat
                 attachedElement: attackElement,
                 reactionType: reaction,
                 isReactionSecondary: false));
+
+            if (deathReviveTriggered)
+            {
+                EmitDeathReviveEvent(damageReceiver, deathRevivePercent, deathReviveRestoredHp, turnSequenceInRound);
+            }
 
             _buffHook?.OnAttackResolved(
                 actor,
@@ -1615,8 +1640,13 @@ namespace StarGrid.Core.Combat
                 int sourceSlot = source != null ? source.SlotIndex : 0;
 
                 int actualDamage = unit.TakeDamage(tick.ParasiteDamage);
+                bool parasiteRevived = unit.TryConsumePendingDeathRevive(
+                    out int parasiteRevivePct,
+                    out int parasiteReviveHp);
                 string parasiteTag = $"寄生-{tick.ParasiteDamage}";
-                var parasiteTags = new[] { parasiteTag };
+                var parasiteTags = parasiteRevived
+                    ? new[] { parasiteTag, $"死亡复生-{parasiteRevivePct}" }
+                    : new[] { parasiteTag };
 
                 EmitCombatEvent(new BattleCombatEvent(
                     roundIndex: _currentRound,
@@ -1641,6 +1671,11 @@ namespace StarGrid.Core.Combat
                     attachedElement: ElementType.None,
                     reactionType: tick.ParasiteReactionType,
                     isReactionSecondary: true));
+
+                if (parasiteRevived)
+                {
+                    EmitDeathReviveEvent(unit, parasiteRevivePct, parasiteReviveHp, turnSequenceInRound);
+                }
 
                 if (!unit.IsAlive)
                 {
@@ -1713,6 +1748,56 @@ namespace StarGrid.Core.Combat
                     unit.TickFullRoundEnd();
                 }
             }
+        }
+
+        private void ProcessFullRoundEndElementConvert()
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (IsUnitAlive(unit))
+                {
+                    unit.TickElementConvertFullRoundEnd();
+                }
+            }
+
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                ICharacterBase unit = _enemyUnits[i];
+                if (IsUnitAlive(unit))
+                {
+                    unit.TickElementConvertFullRoundEnd();
+                }
+            }
+        }
+
+        private void EmitDeathReviveEvent(
+            ICharacterBase unit,
+            int restorePercent,
+            int restoredHp,
+            int turnSequenceInRound)
+        {
+            string reviveTag = $"死亡复生-{restorePercent}";
+            EmitCombatEvent(new BattleCombatEvent(
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                eventKind: CombatEventKind.Heal,
+                attackerSide: unit.TeamSide,
+                attackerId: unit.InstanceId,
+                attackerSlot: unit.SlotIndex,
+                targetSide: unit.TeamSide,
+                targetId: unit.InstanceId,
+                targetSlot: unit.SlotIndex,
+                rawAmount: restoredHp,
+                finalAmount: restoredHp,
+                remainingHp: unit.CurrentHp,
+                maxHp: unit.MaxHp,
+                triggerTags: new[] { reviveTag },
+                detailText: $"{reviveTag} +{restoredHp}",
+                shieldAmount: unit.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: unit.MaxShield));
         }
 
         private void ExecutePostHitReactionEffects(
@@ -2076,6 +2161,9 @@ namespace StarGrid.Core.Combat
             int shieldAbsorbed = damageReceiver.AbsorbDamageWithShield(safeDamage);
             int hpDamage = Math.Max(0, safeDamage - shieldAbsorbed);
             int actualDamage = damageReceiver.TakeDamage(hpDamage);
+            bool secondaryRevived = damageReceiver.TryConsumePendingDeathRevive(
+                out int secondaryRevivePct,
+                out int secondaryReviveHp);
             bool defeated = !damageReceiver.IsAlive;
 
             if (chainedReaction != ElementReactionType.None)
@@ -2096,9 +2184,9 @@ namespace StarGrid.Core.Combat
                 : reaction;
             IReadOnlyList<string> emittedTags = tags;
             string emittedDetail = detailText;
-            if (chainedReaction != ElementReactionType.None || victimSuperconductTakenUp > 0.0 || focusRedirected)
+            if (chainedReaction != ElementReactionType.None || victimSuperconductTakenUp > 0.0 || focusRedirected || secondaryRevived)
             {
-                var mergedTags = new List<string>((tags != null ? tags.Count : 0) + 3);
+                var mergedTags = new List<string>((tags != null ? tags.Count : 0) + 4);
                 if (tags != null)
                 {
                     for (int i = 0; i < tags.Count; i++)
@@ -2110,6 +2198,11 @@ namespace StarGrid.Core.Combat
                 if (focusRedirected)
                 {
                     AddUniqueTag(mergedTags, "集中转移");
+                }
+
+                if (secondaryRevived)
+                {
+                    AddUniqueTag(mergedTags, $"死亡复生-{secondaryRevivePct}");
                 }
 
                 if (victimSuperconductTakenUp > 0.0)
@@ -2157,6 +2250,11 @@ namespace StarGrid.Core.Combat
                 attachedElement: secondaryAttachment,
                 reactionType: emittedReaction,
                 isReactionSecondary: true));
+
+            if (secondaryRevived)
+            {
+                EmitDeathReviveEvent(damageReceiver, secondaryRevivePct, secondaryReviveHp, turnSequenceInRound);
+            }
 
             if (defeated)
             {
@@ -2273,7 +2371,8 @@ namespace StarGrid.Core.Combat
                 pointDrainAmount: baseResolution.PointDrainAmount,
                 attachedElement: baseResolution.AttachedElement,
                 flatDamageUp: baseResolution.FlatDamageUp,
-                flatDamageDown: baseResolution.FlatDamageDown);
+                flatDamageDown: baseResolution.FlatDamageDown,
+                attackMultiplierBonusPercent: baseResolution.AttackMultiplierBonusPercent);
         }
 
         private ICharacterBase FindUnitById(string instanceId)
@@ -2356,13 +2455,17 @@ namespace StarGrid.Core.Combat
             if (isUltimate
                 && _passiveRuntime.TryResolveStructuredUltimateAttackElement(actor, out ElementType structuredElement))
             {
-                return structuredElement;
+                return actor != null && actor.ConvertedElement != ElementType.None
+                    ? actor.EffectiveElement
+                    : structuredElement;
             }
 
             if (!isUltimate
                 && _passiveRuntime.TryResolveStructuredBasicAttackElement(actor, out ElementType structuredBasicElement))
             {
-                return structuredBasicElement;
+                return actor != null && actor.ConvertedElement != ElementType.None
+                    ? actor.EffectiveElement
+                    : structuredBasicElement;
             }
 
             if (actor is CharacterBase characterBase && characterBase.Profile != null)
@@ -2370,15 +2473,15 @@ namespace StarGrid.Core.Combat
                 string skillDesc = isUltimate
                     ? characterBase.Profile.UltimateDescription
                     : characterBase.Profile.BasicAttackDescription;
-                if (_keywordParser.TryExtractElementAttachment(skillDesc, out ElementType skillElement))
+                if (_keywordParser.HasElementAttachmentKeyword(skillDesc) && actor.EffectiveElement != ElementType.None)
                 {
-                    return skillElement;
+                    return actor.EffectiveElement;
                 }
             }
 
-            if (actor != null && actor.Element != ElementType.None)
+            if (actor != null && actor.EffectiveElement != ElementType.None)
             {
-                return actor.Element;
+                return actor.EffectiveElement;
             }
 
             return ElementType.None;
@@ -2411,11 +2514,23 @@ namespace StarGrid.Core.Combat
             int shieldAbsorbed = damageReceiver.AbsorbDamageWithShield(followUpDamage);
             int hpDamage = Math.Max(0, followUpDamage - shieldAbsorbed);
             int actualDamage = damageReceiver.TakeDamage(hpDamage);
+            bool ruptureRevived = damageReceiver.TryConsumePendingDeathRevive(
+                out int ruptureRevivePct,
+                out int ruptureReviveHp);
             bool defeated = !damageReceiver.IsAlive;
 
-            string[] tags = focusRedirected
-                ? new[] { CharacterPassiveRuntime.SpacetimeRuptureTag, "集中转移" }
-                : new[] { CharacterPassiveRuntime.SpacetimeRuptureTag };
+            var tagList = new List<string>(3) { CharacterPassiveRuntime.SpacetimeRuptureTag };
+            if (focusRedirected)
+            {
+                tagList.Add("集中转移");
+            }
+
+            if (ruptureRevived)
+            {
+                tagList.Add($"死亡复生-{ruptureRevivePct}");
+            }
+
+            string[] tags = tagList.ToArray();
 
             int remainingShield = damageReceiver.CurrentShield;
             int maxShield = remainingShield > 0
@@ -2445,6 +2560,11 @@ namespace StarGrid.Core.Combat
                 attachedElement: ElementType.None,
                 reactionType: ElementReactionType.None,
                 isReactionSecondary: true));
+
+            if (ruptureRevived)
+            {
+                EmitDeathReviveEvent(damageReceiver, ruptureRevivePct, ruptureReviveHp, turnSequenceInRound);
+            }
 
             if (defeated)
             {

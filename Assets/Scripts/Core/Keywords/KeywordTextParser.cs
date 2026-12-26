@@ -31,7 +31,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>解析出的整数数值（如 【受伤提升-40】 为 40，【护盾-400】 为 400；无整数后缀时为 null）。</summary>
         public int? NumericValue => _numericValue;
 
-        /// <summary>解析出的元素参数（如 【元素附着-水】 为 ElementType.Hydro；无元素后缀时为 ElementType.None）。</summary>
+        /// <summary>解析出的元素参数（如 【元素转化-火】 为 ElementType.Pyro；无元素后缀时为 ElementType.None）。</summary>
         public ElementType ElementValue => _elementValue;
 
         /// <summary>当前令牌是否携带有效七元素参数。</summary>
@@ -43,7 +43,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>当前令牌是否携带有效【集中】范围参数。</summary>
         public bool HasFocusMode => _focusMode != FocusMode.None;
 
-        /// <summary>当前令牌是否携带参数后缀（【效果名-数值】、【元素附着-水】 或 【集中-全体】）。</summary>
+        /// <summary>当前令牌是否携带参数后缀（【效果名-数值】、【元素转化-火】 或 【集中-全体】）。</summary>
         public bool HasValueSuffix => !string.IsNullOrEmpty(_rawValueSuffix);
 
         /// <summary>
@@ -425,9 +425,34 @@ namespace StarGrid.Core.Keywords
         }
 
         /// <summary>
-        /// 尝试从技能/效果描述文本中提取首个有效的 【元素附着-水/火/风/雷/冰/草/岩】 附着元素。
+        /// 检测技能/效果描述文本中是否包含无后缀【元素附着】词条。
         /// </summary>
-        public bool TryExtractElementAttachment(string text, out ElementType element)
+        public bool HasElementAttachmentKeyword(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            KeywordParseResult parsed = Parse(text, maxExpandDepth: 0);
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_element_attach")
+                    && !token.HasValueSuffix)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 尝试从技能/效果描述文本中提取首个有效的 【元素转化-水/火/风/雷/冰/草/岩】 转化元素。
+        /// </summary>
+        public bool TryExtractElementConvert(string text, out ElementType element)
         {
             element = ElementType.None;
             if (string.IsNullOrWhiteSpace(text))
@@ -440,7 +465,7 @@ namespace StarGrid.Core.Keywords
             {
                 KeywordTextToken token = parsed.Tokens[i];
                 if (token.IsKeyword
-                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_element_attach")
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, "kw_element_convert")
                     && token.HasElementValue)
                 {
                     element = token.ElementValue;
@@ -448,6 +473,15 @@ namespace StarGrid.Core.Keywords
                 }
             }
 
+            return false;
+        }
+
+        /// <summary>
+        /// 已收紧（T28.1）：【元素附着】已改为无后缀词条，不再支持【元素附着-X】解析，始终返回 false。
+        /// </summary>
+        public bool TryExtractElementAttachment(string text, out ElementType element)
+        {
+            element = ElementType.None;
             return false;
         }
 
@@ -530,7 +564,7 @@ namespace StarGrid.Core.Keywords
                 return true;
             }
 
-            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 / 【元素附着-水】 / 【集中-全体】 的带参数后缀令牌解析
+            // 支持形如 【暴击蓄力-100】 / 【受伤提升-40】 / 【护盾-400】 / 【攻击提升-16%】 / 【元素转化-火】 / 【集中-全体】 的带参数后缀令牌解析
             int dashIndex = candidateName.IndexOf('-');
             if (dashIndex > 0 && dashIndex < candidateName.Length - 1)
             {
@@ -540,7 +574,14 @@ namespace StarGrid.Core.Keywords
                     && !string.IsNullOrEmpty(suffix)
                     && _catalog.TryGetByDisplayName(baseName, out definition))
                 {
+                    // T28.1：【元素附着】已取消元素后缀，旧写法【元素附着-X】不再作为合法词条令牌解析
                     if (StringComparer.Ordinal.Equals(definition.Id, "kw_element_attach"))
+                    {
+                        definition = null;
+                        return false;
+                    }
+
+                    if (StringComparer.Ordinal.Equals(definition.Id, "kw_element_convert"))
                     {
                         if (ElementTypeUtility.TryParseChinese(suffix, out ElementType parsedElement))
                         {

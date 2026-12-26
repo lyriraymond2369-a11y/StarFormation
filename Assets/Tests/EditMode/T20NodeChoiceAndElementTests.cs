@@ -781,50 +781,62 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(58, catalog.Count);
+            Assert.AreEqual(63, catalog.Count);
             Assert.AreEqual("kw_element_attach", KeywordEffectIds.ElementAttach);
             Assert.IsTrue(catalog.TryGetById("kw_element_attach", out KeywordDefinition attachDef));
             Assert.AreEqual("元素附着", attachDef.DisplayName);
             Assert.AreEqual(KeywordCategory.Special, attachDef.Category);
             Assert.IsFalse(attachDef.IsStackable);
-            StringAssert.Contains("元素附着", attachDef.ValueDescriptionTemplate);
-            StringAssert.Contains("{0}", attachDef.ValueDescriptionTemplate);
+            StringAssert.Contains("元素转化", attachDef.ShortDescription);
             Assert.IsTrue(catalog.TryGetByDisplayName("元素附着", out KeywordDefinition byName));
             Assert.AreSame(attachDef, byName);
 
+            // T28.1：无后缀【元素附着】为合法词条令牌，旧写法【元素附着-X】不再解析为词条
+            const string attachSource = "攻击造成伤害并【元素附着】，随后触发其他效果。";
+            KeywordParseResult attachParsed = parser.Parse(attachSource, maxExpandDepth: 0);
+            Assert.AreEqual(attachSource, attachParsed.OriginalText);
+            Assert.AreEqual(attachSource, string.Concat(attachParsed.Tokens.Select(t => t.Text)));
+            Assert.AreEqual(1, attachParsed.Keywords.Count);
+            Assert.AreEqual("kw_element_attach", attachParsed.Keywords[0].Id);
+            Assert.IsTrue(parser.HasElementAttachmentKeyword(attachSource));
+
             foreach ((string chinese, ElementType expected) in SevenElements)
             {
-                string tokenText = $"【元素附着-{chinese}】";
-                string source = $"攻击造成伤害并{tokenText}，随后触发其他效果。";
+                string legacyToken = $"【元素附着-{chinese}】";
+                KeywordParseResult legacyParsed = parser.Parse(legacyToken, maxExpandDepth: 0);
+                Assert.AreEqual(0, legacyParsed.Keywords.Count, "旧写法不应被解析为合法词条：" + legacyToken);
+                Assert.IsFalse(parser.TryExtractElementAttachment(legacyToken, out _));
 
-                KeywordParseResult parsed = parser.Parse(source, maxExpandDepth: 0);
-                Assert.AreEqual(source, parsed.OriginalText);
-                Assert.AreEqual(source, string.Concat(parsed.Tokens.Select(t => t.Text)));
-                Assert.AreEqual(1, parsed.Keywords.Count, "Expected one keyword for " + tokenText);
-                Assert.AreEqual("kw_element_attach", parsed.Keywords[0].Id);
+                string convertToken = $"【元素转化-{chinese}】";
+                string convertSource = $"攻击前自身获得{convertToken}，随后触发其他效果。";
+                KeywordParseResult convertParsed = parser.Parse(convertSource, maxExpandDepth: 0);
+                Assert.AreEqual(convertSource, convertParsed.OriginalText);
+                Assert.AreEqual(convertSource, string.Concat(convertParsed.Tokens.Select(t => t.Text)));
+                Assert.AreEqual(1, convertParsed.Keywords.Count, "Expected one keyword for " + convertToken);
+                Assert.AreEqual("kw_element_convert", convertParsed.Keywords[0].Id);
 
-                KeywordTextToken keywordToken = parsed.Tokens.Single(t => t.IsKeyword);
-                Assert.AreEqual(tokenText, keywordToken.Text);
-                Assert.AreEqual("kw_element_attach", keywordToken.Keyword.Id);
+                KeywordTextToken keywordToken = convertParsed.Tokens.Single(t => t.IsKeyword);
+                Assert.AreEqual(convertToken, keywordToken.Text);
+                Assert.AreEqual("kw_element_convert", keywordToken.Keyword.Id);
                 Assert.AreEqual(expected, keywordToken.ElementValue);
                 Assert.IsTrue(keywordToken.HasElementValue);
-                Assert.IsNull(keywordToken.NumericValue, "Element attachment token must not expose a numeric value.");
+                Assert.IsNull(keywordToken.NumericValue);
                 Assert.AreEqual(chinese, keywordToken.RawValueSuffix);
                 Assert.IsTrue(keywordToken.HasValueSuffix);
 
-                Assert.IsTrue(parser.TryParseSingleToken(tokenText, out KeywordTextToken single));
+                Assert.IsTrue(parser.TryParseSingleToken(convertToken, out KeywordTextToken single));
                 Assert.AreEqual(expected, single.ElementValue);
-                Assert.AreEqual("kw_element_attach", single.Keyword.Id);
+                Assert.AreEqual("kw_element_convert", single.Keyword.Id);
 
-                Assert.IsTrue(parser.TryExtractElementAttachment(source, out ElementType extracted));
+                Assert.IsTrue(parser.TryExtractElementConvert(convertSource, out ElementType extracted));
                 Assert.AreEqual(expected, extracted);
             }
 
-            // 既有整数/百分比令牌解析保持兼容，且可与元素附着令牌混合解析。
-            const string mixed = "获得【护盾-400】并【攻击提升-16%】，同时【元素附着-火】。";
+            // 既有整数/百分比令牌解析保持兼容，且可与【元素附着】/【元素转化-火】混合解析。
+            const string mixed = "获得【护盾-400】并【攻击提升-16%】，同时【元素附着】与【元素转化-火】。";
             KeywordParseResult mixedResult = parser.Parse(mixed, maxExpandDepth: 0);
             Assert.AreEqual(mixed, string.Concat(mixedResult.Tokens.Select(t => t.Text)));
-            Assert.AreEqual(3, mixedResult.Keywords.Count);
+            Assert.AreEqual(4, mixedResult.Keywords.Count);
             KeywordTextToken shieldToken = mixedResult.Tokens.Single(t => t.IsKeyword && t.Keyword.Id == "kw_shield");
             Assert.AreEqual(400, shieldToken.NumericValue);
             Assert.AreEqual("400", shieldToken.RawValueSuffix);
@@ -833,21 +845,21 @@ namespace StarGrid.Tests.EditMode
             KeywordTextToken atkToken = mixedResult.Tokens.Single(t => t.IsKeyword && t.Keyword.Id == "kw_atk_up");
             Assert.AreEqual(16, atkToken.NumericValue);
             Assert.IsFalse(atkToken.HasElementValue);
-            KeywordTextToken elementToken = mixedResult.Tokens.Single(t => t.IsKeyword && t.Keyword.Id == "kw_element_attach");
-            Assert.AreEqual(ElementType.Pyro, elementToken.ElementValue);
-            Assert.IsNull(elementToken.NumericValue);
+            KeywordTextToken convertHitToken = mixedResult.Tokens.Single(t => t.IsKeyword && t.Keyword.Id == "kw_element_convert");
+            Assert.AreEqual(ElementType.Pyro, convertHitToken.ElementValue);
+            Assert.IsNull(convertHitToken.NumericValue);
 
-            // 未知元素后缀不应被误识别为元素附着词条，原文保留。
-            const string invalidElement = "无效令牌【元素附着-光】保持原样";
+            // 未知元素后缀不应被误识别为元素词条，原文保留。
+            const string invalidElement = "无效令牌【元素转化-光】保持原样";
             KeywordParseResult invalidResult = parser.Parse(invalidElement, maxExpandDepth: 0);
             Assert.AreEqual(0, invalidResult.Keywords.Count);
             Assert.IsFalse(invalidResult.Tokens.Any(t => t.IsKeyword));
             Assert.AreEqual(invalidElement, string.Concat(invalidResult.Tokens.Select(t => t.Text)));
-            Assert.IsFalse(parser.TryExtractElementAttachment(invalidElement, out ElementType invalidExtracted));
+            Assert.IsFalse(parser.TryExtractElementConvert(invalidElement, out ElementType invalidExtracted));
             Assert.AreEqual(ElementType.None, invalidExtracted);
-            Assert.IsFalse(parser.TryExtractElementAttachment("【护盾-400】", out ElementType noElement));
+            Assert.IsFalse(parser.TryExtractElementConvert("【护盾-400】", out ElementType noElement));
             Assert.AreEqual(ElementType.None, noElement);
-            Assert.IsFalse(parser.TryExtractElementAttachment(null, out ElementType nullElement));
+            Assert.IsFalse(parser.TryExtractElementConvert(null, out ElementType nullElement));
             Assert.AreEqual(ElementType.None, nullElement);
         }
 
@@ -1096,11 +1108,11 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(ElementType.None, attachedWhenActed[2]);
             Assert.AreEqual(ElementType.None, target.AttachedElement, "No attack element and no prior attachment.");
 
-            // 技能描述中的【元素附着-雷】：无需临时标记即可在命中时附着雷元素。
+            // 技能描述中的【元素附着】：按角色 EffectiveElement（原生雷元素）在命中时附着雷元素。
             CharacterProfile electroProfile = CreateProfile(
-                basicAttackDescription: "造成伤害并【元素附着-雷】。",
-                ultimateDescription: "终结技【元素附着-风】。",
-                element: ElementType.None);
+                basicAttackDescription: "造成伤害并【元素附着】。",
+                ultimateDescription: "终结技【元素附着】。",
+                element: ElementType.Electro);
             CharacterBase skillAttacker = CreateUnit("T20_SKILL_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 300, atk: 20, def: 0, spd: 10, profile: electroProfile);
             CharacterBase skillTarget = CreateUnit("T20_SKILL_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 300, atk: 5, def: 0, spd: 1);
             BattlePipeline skillPipeline = CreateDeterministicPipeline();

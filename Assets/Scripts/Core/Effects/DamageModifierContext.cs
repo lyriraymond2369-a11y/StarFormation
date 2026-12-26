@@ -36,6 +36,7 @@ namespace StarGrid.Core.Effects
         private double _pierceRateReductionPercent;
         private int _attackFlatBonus;
         private int _attackFlatReduction;
+        private double _attackMultiplierBonusPercent;
         private int _defenseFlatBonus;
         private int _defenseFlatReduction;
         private int _shieldAmount;
@@ -104,6 +105,9 @@ namespace StarGrid.Core.Effects
         /// <summary>攻击方累计「攻击降低」固定值总和。</summary>
         public int AttackFlatReduction => _attackFlatReduction;
 
+        /// <summary>攻击方累计「战役激增」(kw_battle_surge) 攻击力倍率加成百分比总和（如 0.25 表示攻击力 ×1.25）。</summary>
+        public double AttackMultiplierBonusPercent => _attackMultiplierBonusPercent;
+
         /// <summary>受击方累计「防御提升」固定值总和。</summary>
         public int DefenseFlatBonus => _defenseFlatBonus;
 
@@ -137,20 +141,24 @@ namespace StarGrid.Core.Effects
         /// <summary>本次攻击通过修饰器附加的附着元素（默认 ElementType.None）。</summary>
         public ElementType AttachedElement => _attachedElement;
 
-        /// <summary>应用攻击/防御固定值修饰后的有效基础伤害（下限 0；无攻防固定修饰时与 BaseDamage 严格一致）。</summary>
+        /// <summary>应用攻击/防御固定值与【战役激增】攻击倍率修饰后的有效基础伤害（下限 0；无攻防修饰时与 BaseDamage 严格一致）。</summary>
         public int EffectiveBaseDamage
         {
             get
             {
                 if (_attackFlatBonus == 0
                     && _attackFlatReduction == 0
+                    && _attackMultiplierBonusPercent == 0.0
                     && _defenseFlatBonus == 0
                     && _defenseFlatReduction == 0)
                 {
                     return _baseDamage;
                 }
 
-                int effectiveAttack = Math.Max(0, _attacker.Attack + _attackFlatBonus - _attackFlatReduction);
+                int flatAdjustedAttack = Math.Max(0, _attacker.Attack + _attackFlatBonus - _attackFlatReduction);
+                int effectiveAttack = _attackMultiplierBonusPercent > 0.0
+                    ? Math.Max(0, (int)Math.Round(flatAdjustedAttack * (1.0 + _attackMultiplierBonusPercent), MidpointRounding.AwayFromZero))
+                    : flatAdjustedAttack;
                 int effectiveDefense = Math.Max(0, _defender.Defense + _defenseFlatBonus - _defenseFlatReduction);
                 int attackDelta = effectiveAttack - _attacker.Attack;
                 int defenseDelta = effectiveDefense - _defender.Defense;
@@ -323,6 +331,15 @@ namespace StarGrid.Core.Effects
             AddTag(tag);
         }
 
+        /// <summary>累加攻击方「战役激增」(kw_battle_surge) 攻击力倍率加成百分比（非负有限小数，如 0.25 表示攻击力 ×1.25）。</summary>
+        public void AddAttackMultiplierBonusPercent(double percent, string tag = null)
+        {
+            ValidateNonNegativeFinite(percent, nameof(percent));
+            _attackMultiplierBonusPercent += percent;
+            _hasAnyModifierApplied = true;
+            AddTag(tag);
+        }
+
         /// <summary>累加受击方「防御提升」固定值（非负整数）。</summary>
         public void AddDefenseFlatBonus(int amount, string tag = null)
         {
@@ -483,6 +500,7 @@ namespace StarGrid.Core.Effects
         private readonly int _effectiveBaseDamage;
         private readonly int _attackFlatBonus;
         private readonly int _attackFlatReduction;
+        private readonly double _attackMultiplierBonusPercent;
         private readonly int _defenseFlatBonus;
         private readonly int _defenseFlatReduction;
         private readonly int _shieldAmount;
@@ -521,6 +539,7 @@ namespace StarGrid.Core.Effects
         public int EffectiveBaseDamage => _effectiveBaseDamage;
         public int AttackFlatBonus => _attackFlatBonus;
         public int AttackFlatReduction => _attackFlatReduction;
+        public double AttackMultiplierBonusPercent => _attackMultiplierBonusPercent;
         public int DefenseFlatBonus => _defenseFlatBonus;
         public int DefenseFlatReduction => _defenseFlatReduction;
         public int ShieldAmount => _shieldAmount;
@@ -576,7 +595,8 @@ namespace StarGrid.Core.Effects
             int pointDrainAmount = 0,
             ElementType attachedElement = ElementType.None,
             int flatDamageUp = 0,
-            int flatDamageDown = 0)
+            int flatDamageDown = 0,
+            double attackMultiplierBonusPercent = 0.0)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             _baseDamage = Math.Max(0, baseDamage);
@@ -599,6 +619,7 @@ namespace StarGrid.Core.Effects
             _pierceRateReductionPercent = Math.Max(0.0, pierceRateReductionPercent);
             _attackFlatBonus = Math.Max(0, attackFlatBonus);
             _attackFlatReduction = Math.Max(0, attackFlatReduction);
+            _attackMultiplierBonusPercent = Math.Max(0.0, attackMultiplierBonusPercent);
             _defenseFlatBonus = Math.Max(0, defenseFlatBonus);
             _defenseFlatReduction = Math.Max(0, defenseFlatReduction);
             _shieldAmount = Math.Max(0, shieldAmount);

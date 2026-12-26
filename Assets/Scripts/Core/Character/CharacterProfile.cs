@@ -24,6 +24,7 @@ namespace StarGrid.Core.Character
         private readonly string _passiveTriggerLayer;
         private readonly RarityTier _rarity;
         private readonly ElementType _element;
+        private readonly AdvancedRoleFlags _advancedRoleFlags;
         private readonly double _basicAttackMultiplier;
         private readonly double _ultimateMultiplier;
         private readonly IReadOnlyList<CharacterCustomKeyword> _customKeywords;
@@ -76,6 +77,9 @@ namespace StarGrid.Core.Character
 
         /// <summary>角色元素属性（默认 ElementType.None）。</summary>
         public ElementType Element => _element;
+
+        /// <summary>高级职业位掩码（可与 RoleType 叠加，默认 None）。</summary>
+        public AdvancedRoleFlags AdvancedRoleFlags => _advancedRoleFlags;
 
         /// <summary>普攻伤害倍率（默认 1.0，即 100% 攻击力）。</summary>
         public double BasicAttackMultiplier => _basicAttackMultiplier;
@@ -140,7 +144,8 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> effects = null,
-            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null)
+            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null,
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
         {
             if (displayName == null)
             {
@@ -204,6 +209,7 @@ namespace StarGrid.Core.Character
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            AdvancedRoleFlagsUtility.Validate(advancedRoleFlags, nameof(advancedRoleFlags));
             ValidateMultiplier(basicAttackMultiplier, nameof(basicAttackMultiplier));
             ValidateMultiplier(ultimateMultiplier, nameof(ultimateMultiplier));
 
@@ -219,6 +225,7 @@ namespace StarGrid.Core.Character
             _passiveTriggerLayer = string.IsNullOrWhiteSpace(passiveTriggerLayer) ? string.Empty : passiveTriggerLayer.Trim();
             _rarity = rarity;
             _element = element;
+            _advancedRoleFlags = advancedRoleFlags;
             _basicAttackMultiplier = basicAttackMultiplier;
             _ultimateMultiplier = ultimateMultiplier;
             _customKeywords = CharacterCustomKeyword.NormalizeAndValidateList(customKeywords, nameof(customKeywords));

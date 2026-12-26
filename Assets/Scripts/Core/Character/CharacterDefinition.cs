@@ -15,6 +15,7 @@ namespace StarGrid.Core.Character
         private readonly string _displayName;
         private readonly string _title;
         private readonly RoleType _roleType;
+        private readonly AdvancedRoleFlags _advancedRoleFlags;
         private readonly RarityTier _rarity;
         private readonly int _maxHp;
         private readonly int _attack;
@@ -46,6 +47,10 @@ namespace StarGrid.Core.Character
         public string DisplayName => _displayName;
         public string Title => _title;
         public RoleType RoleType => _roleType;
+
+        /// <summary>高级职业位掩码（可与 RoleType 叠加，默认 None）。</summary>
+        public AdvancedRoleFlags AdvancedRoleFlags => _advancedRoleFlags;
+
         public RarityTier Rarity => _rarity;
         public int MaxHp => _maxHp;
         public int Attack => _attack;
@@ -129,7 +134,8 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CharacterEffectEntryDto> ultimateEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> effects = null,
-            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null)
+            IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null,
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
         {
             if (unitId == null)
             {
@@ -168,6 +174,7 @@ namespace StarGrid.Core.Character
 
             RarityTierUtility.Validate(rarity, nameof(rarity));
             ElementTypeUtility.Validate(element, nameof(element));
+            AdvancedRoleFlagsUtility.Validate(advancedRoleFlags, nameof(advancedRoleFlags));
             ValidateMultiplier(basicAttackMultiplier, nameof(basicAttackMultiplier));
             ValidateMultiplier(ultimateMultiplier, nameof(ultimateMultiplier));
             ValidateOptionalProbabilityRate(critRate, nameof(critRate));
@@ -240,6 +247,7 @@ namespace StarGrid.Core.Character
             _displayName = displayName.Trim();
             _title = title.Trim();
             _roleType = roleType;
+            _advancedRoleFlags = advancedRoleFlags;
             _rarity = rarity;
             _maxHp = maxHp;
             _attack = attack;
@@ -555,7 +563,8 @@ namespace StarGrid.Core.Character
                 _ultimateEffects,
                 _passiveEffects,
                 _effects,
-                _basicAttackEffects);
+                _basicAttackEffects,
+                _advancedRoleFlags);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -591,7 +600,8 @@ namespace StarGrid.Core.Character
                 _ultimateEffects,
                 _passiveEffects,
                 _effects,
-                _basicAttackEffects);
+                _basicAttackEffects,
+                _advancedRoleFlags);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -627,7 +637,8 @@ namespace StarGrid.Core.Character
                 _ultimateEffects,
                 _passiveEffects,
                 _effects,
-                _basicAttackEffects);
+                _basicAttackEffects,
+                _advancedRoleFlags);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -646,7 +657,8 @@ namespace StarGrid.Core.Character
                 critResist: _critResist,
                 blockRate: _blockRate,
                 pierceRate: _pierceRate,
-                maxUltimatePoints: _maxUltimatePoints);
+                maxUltimatePoints: _maxUltimatePoints,
+                advancedRoleFlags: _advancedRoleFlags);
         }
 
         /// <summary>投影为只读 <see cref="CharacterProfile"/> 身份与技能档案。</summary>
@@ -672,7 +684,8 @@ namespace StarGrid.Core.Character
                 ultimateEffects: _ultimateEffects,
                 passiveEffects: _passiveEffects,
                 effects: _effects,
-                basicAttackEffects: _basicAttackEffects);
+                basicAttackEffects: _basicAttackEffects,
+                advancedRoleFlags: _advancedRoleFlags);
         }
 
         private static void ValidateMultiplier(double multiplier, string paramName)

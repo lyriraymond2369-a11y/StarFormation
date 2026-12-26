@@ -45,8 +45,8 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_RegistersTenT23Keywords_Total53AndEffectDefinitions26()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(58, catalog.Count);
-            Assert.AreEqual(58, KeywordCatalog.Default.Count);
+            Assert.AreEqual(63, catalog.Count);
+            Assert.AreEqual(63, KeywordCatalog.Default.Count);
 
             foreach ((string id, string displayName, KeywordCategory category, bool stackable) in ExpectedT23Keywords)
             {
@@ -72,7 +72,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("kw_flat_dmg_down", KeywordEffectIds.FlatDamageDown);
 
             IReadOnlyDictionary<string, EffectDefinition> defs = EffectDefinition.CreateAllEffectDefinitions();
-            Assert.AreEqual(26, defs.Count);
+            Assert.AreEqual(27, defs.Count);
             Assert.IsTrue(defs.ContainsKey(KeywordEffectIds.FlatDamageUp), "缺少固伤提升效果定义");
             Assert.IsTrue(defs.ContainsKey(KeywordEffectIds.FlatDamageDown), "缺少固伤降低效果定义");
             Assert.AreEqual("固伤提升", defs[KeywordEffectIds.FlatDamageUp].DisplayName);

@@ -126,7 +126,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 4 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 + 5 项 T26.3 世界观概念词条 = 58 项）。</summary>
+        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 5 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 + 5 项 T26.3 世界观概念词条 + 2 项 T28.1 死亡复生/元素转化词条 + 2 项 T28.1 高级职业概念词条 = 63 项）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -261,6 +261,14 @@ namespace StarGrid.Core.Keywords
                     shortDescription: "单次效果：下次出手前临时降低破击率对应百分比，本次出手结束后自动移除（如 【破击乏力-100】 代表本次出手破击率降低 100%）。",
                     isStackable: true,
                     valueDescriptionTemplate: "下次出手破击率降低 {0}%（单次效果，出手后移除）"),
+
+                new KeywordDefinition(
+                    id: "kw_battle_surge",
+                    displayName: "战役激增",
+                    category: KeywordCategory.Attack,
+                    shortDescription: "单次效果：本次攻击结算时攻击力倍率增加对应百分比，本次出手结束后自动移除（如 【战役激增-25】 代表本次攻击力倍率增加 25%）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "本次攻击结算时攻击力倍率增加 {0}%（单次效果，出手后移除）"),
 
                 // ---- 属性与护盾效果（6 项） ----
                 new KeywordDefinition(
@@ -403,9 +411,17 @@ namespace StarGrid.Core.Keywords
                     id: "kw_element_attach",
                     displayName: "元素附着",
                     category: KeywordCategory.Special,
-                    shortDescription: "给当前攻击附着指定元素以触发元素反应；其中水/火/雷/草命中未反应目标时可直接附着，风/岩/冰仅用于触发反应而不会直接附着（如 【元素附着-水】）。",
+                    shortDescription: "给当前攻击附着自身局内当前属性（默认原生元素，受【元素转化】影响）；水/火/雷/草直接附着，风/岩/冰仅触发反应。",
                     isStackable: false,
-                    valueDescriptionTemplate: "给当前攻击附着 {0} 元素，命中敌人时给予对方 {0} 元素附着"),
+                    relatedKeywordIds: new[] { "kw_element_convert" }),
+
+                new KeywordDefinition(
+                    id: "kw_element_convert",
+                    displayName: "元素转化",
+                    category: KeywordCategory.Special,
+                    shortDescription: "将自身局内当前属性临时转化为指定元素，持续 1 个【完整大回合】（重新施加覆盖并刷新回合；如 【元素转化-火】）。",
+                    isStackable: false,
+                    valueDescriptionTemplate: "将自身局内当前属性临时转化为 {0} 元素，持续 1 个完整大回合"),
 
                 new KeywordDefinition(
                     id: "kw_element_clear",
@@ -557,6 +573,15 @@ namespace StarGrid.Core.Keywords
                     isStackable: true,
                     valueDescriptionTemplate: "格挡率提升 {0}%，受击后解除"),
 
+                // ---- T28.1 新增词条（死亡复生） ----
+                new KeywordDefinition(
+                    id: "kw_death_revive",
+                    displayName: "死亡复生",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "允许叠加多层（先进先出）：受到致死伤害时消耗 1 层拦截阵亡，将生命值恢复至最大生命值的对应百分比且至少 1 点（如 【死亡复生-30】 代表恢复至 30% 最大生命值）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "受到致死伤害时消耗 1 层拦截阵亡，将生命值恢复至最大生命值的 {0}%（至少 1 点）"),
+
                 // ---- T26.3 世界观只读概念词条（5 项，无战斗钩子） ----
                 new KeywordDefinition(
                     id: "kw_concept_star_freq",
@@ -591,6 +616,21 @@ namespace StarGrid.Core.Keywords
                     displayName: "共振",
                     category: KeywordCategory.Special,
                     shortDescription: "星灵与七元能量达成同频爆发时的关键状态，对应终极技或元素反应的高光结算。",
+                    isStackable: false),
+
+                // ---- T28.1 高级职业只读概念词条（2 项，占位说明，无战斗钩子） ----
+                new KeywordDefinition(
+                    id: "kw_concept_star_awakener",
+                    displayName: "星启",
+                    category: KeywordCategory.Special,
+                    shortDescription: "高级职业特性（占位说明）：收集星辰能量触发星启，转换形态。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_concept_star_seer",
+                    displayName: "星视",
+                    category: KeywordCategory.Special,
+                    shortDescription: "高级职业特性（占位说明）：上阵并存活时给队友带来永久增益。",
                     isStackable: false)
             };
 

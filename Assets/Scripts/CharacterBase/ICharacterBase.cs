@@ -14,6 +14,9 @@ namespace StarGrid.Core
         /// <summary>职业定位。</summary>
         RoleType RoleType { get; }
 
+        /// <summary>高级职业位掩码（可与 RoleType 叠加，默认 None）。</summary>
+        AdvancedRoleFlags AdvancedRoleFlags => AdvancedRoleFlags.None;
+
         /// <summary>所属阵营。</summary>
         TeamSide TeamSide { get; }
 
@@ -90,6 +93,50 @@ namespace StarGrid.Core
 
         /// <summary>角色天生元素属性（默认 ElementType.None）。</summary>
         ElementType Element => ElementType.None;
+
+        /// <summary>【元素转化-X】赋予的临时转化元素（未转化时为 ElementType.None）。</summary>
+        ElementType ConvertedElement => ElementType.None;
+
+        /// <summary>【元素转化-X】剩余完整大回合数（未转化时为 0，默认 1）。</summary>
+        int ElementConvertRemainingRounds => 0;
+
+        /// <summary>运行时有效元素：存在【元素转化】时优先返回转化元素，否则返回原生元素。</summary>
+        ElementType EffectiveElement => ConvertedElement != ElementType.None ? ConvertedElement : Element;
+
+        /// <summary>施加【元素转化-X】（仅存活单位生效；重新施加覆盖为新元素并刷新完整大回合数，默认 1）。</summary>
+        void ApplyElementConvert(ElementType element, int durationRounds = 1) { }
+
+        /// <summary>显式解除【元素转化】状态。</summary>
+        void ClearElementConvert() { }
+
+        /// <summary>
+        /// 完整大回合结束时独立递减【元素转化】剩余回合数并在归零时解除（不与【元素摆脱】共用计时器）；
+        /// 若本次解除转化则返回 true，否则返回 false。
+        /// </summary>
+        bool TickElementConvertFullRoundEnd() => false;
+
+        /// <summary>当前持有的【死亡复生-X】层数（先进先出队列）。</summary>
+        int DeathReviveStacks => 0;
+
+        /// <summary>当前是否持有【死亡复生-X】保护层。</summary>
+        bool HasDeathRevive => DeathReviveStacks > 0;
+
+        /// <summary>叠加 1 层【死亡复生-X】（restorePercent 需为正整数，如 30 代表恢复至最大生命值 30%）。</summary>
+        void AddDeathRevive(int restorePercent) { }
+
+        /// <summary>清空全部【死亡复生-X】层数。</summary>
+        void ClearDeathRevive() { }
+
+        /// <summary>
+        /// 读取并消费最近一次致死伤害触发的【死亡复生-X】拦截记录（供 BattlePipeline 写入日志/标签与事件）；
+        /// 若存在待消费记录则返回 true 并输出触发百分比与恢复后的 HP。
+        /// </summary>
+        bool TryConsumePendingDeathRevive(out int restorePercent, out int restoredHp)
+        {
+            restorePercent = 0;
+            restoredHp = 0;
+            return false;
+        }
 
         /// <summary>当前附着在单位身上的实时元素状态（初始为 ElementType.None，仅水/火/雷/草可直接附着）。</summary>
         ElementType AttachedElement => ElementType.None;

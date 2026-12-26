@@ -345,10 +345,11 @@ namespace StarGrid.Core.Keywords
         private const int MaxSuggestionsPerToken = 4;
         private const int MaxLevenshteinDistance = 2;
 
-        /// <summary>已在 BattlePipeline / CharacterBase 落地的内置机制词条 ID 集合（不含 EffectDefinition 26 项）。</summary>
+        /// <summary>已在 BattlePipeline / CharacterBase 落地的内置机制词条 ID 集合（不含 EffectDefinition 27 项）。</summary>
         private static readonly string[] BuiltInImplementedKeywordIds =
         {
             KeywordEffectIds.ElementAttach,
+            KeywordEffectIds.ElementConvert,
             KeywordEffectIds.ElementClear,
             KeywordEffectIds.Freeze,
             KeywordEffectIds.ElectroCharged,
@@ -365,7 +366,8 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.SpiritShackle,
             KeywordEffectIds.ShackleResist,
             KeywordEffectIds.HpBoost,
-            KeywordEffectIds.BlockPower
+            KeywordEffectIds.BlockPower,
+            KeywordEffectIds.DeathRevive
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>
@@ -411,13 +413,18 @@ namespace StarGrid.Core.Keywords
 
         private static readonly string[] ValidElementAttachExamples =
         {
-            "元素附着-水",
-            "元素附着-火",
-            "元素附着-风",
-            "元素附着-雷",
-            "元素附着-冰",
-            "元素附着-草",
-            "元素附着-岩"
+            "元素附着"
+        };
+
+        private static readonly string[] ValidElementConvertExamples =
+        {
+            "元素转化-水",
+            "元素转化-火",
+            "元素转化-风",
+            "元素转化-雷",
+            "元素转化-冰",
+            "元素转化-草",
+            "元素转化-岩"
         };
 
         private static readonly string[] ValidFocusModeExamples =
@@ -651,7 +658,7 @@ namespace StarGrid.Core.Keywords
                 if (token.IsKeyword)
                 {
                     bool hasValidElementSuffix = token.HasElementValue
-                        && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.ElementAttach);
+                        && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.ElementConvert);
                     bool hasValidFocusSuffix = token.HasFocusMode
                         && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.FocusRedirect);
                     bool hasInvalidSuffix = token.HasValueSuffix
@@ -659,16 +666,31 @@ namespace StarGrid.Core.Keywords
                         && !hasValidElementSuffix
                         && !hasValidFocusSuffix;
 
-                    if (hasInvalidSuffix)
+                    bool requiresPositiveInt =
+                        StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.DeathRevive)
+                        || StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.BattleSurge);
+                    bool missingOrNonPositiveInt = requiresPositiveInt
+                        && (!token.HasValueSuffix || !token.NumericValue.HasValue || token.NumericValue.Value <= 0);
+
+                    bool missingElementConvertSuffix =
+                        StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.ElementConvert)
+                        && !token.HasElementValue;
+
+                    if (hasInvalidSuffix || missingOrNonPositiveInt || missingElementConvertSuffix)
                     {
                         IReadOnlyList<string> suffixSuggestions = BuildSuggestionsForToken(token.Text);
+                        string errorMsg = missingOrNonPositiveInt
+                            ? $"词条【{token.Keyword.DisplayName}】要求携带正数参数后缀（如 【{token.Keyword.DisplayName}-30】）。"
+                            : (missingElementConvertSuffix
+                                ? "词条【元素转化】要求携带七元素参数后缀（如 【元素转化-火】）。"
+                                : $"词条【{token.Keyword.DisplayName}】的参数后缀 '{token.RawValueSuffix}' 格式无效。");
                         findings.Add(new KeywordAuditFinding(
                             fieldName: fieldName,
                             rawToken: token.Text,
                             status: KeywordAuditStatus.UnknownToken,
                             keywordId: string.Empty,
                             suggestions: suffixSuggestions,
-                            message: $"词条【{token.Keyword.DisplayName}】的参数后缀 '{token.RawValueSuffix}' 格式无效。"));
+                            message: errorMsg));
                         continue;
                     }
 
@@ -773,7 +795,12 @@ namespace StarGrid.Core.Keywords
                 {
                     if (StringComparer.Ordinal.Equals(def.Id, KeywordEffectIds.ElementAttach))
                     {
-                        return $"【元素附着】的元素参数 '{suffix}' 非法（仅支持 水/火/风/雷/冰/草/岩）。";
+                        return $"【元素附着】已取消元素后缀，请直接写作【元素附着】（按自身局内当前属性附着），不再支持旧写法【元素附着-{suffix}】。";
+                    }
+
+                    if (StringComparer.Ordinal.Equals(def.Id, KeywordEffectIds.ElementConvert))
+                    {
+                        return $"【元素转化】的元素参数 '{suffix}' 非法（仅支持 水/火/风/雷/冰/草/岩）。";
                     }
 
                     if (StringComparer.Ordinal.Equals(def.Id, KeywordEffectIds.FocusRedirect))
@@ -821,6 +848,11 @@ namespace StarGrid.Core.Keywords
                 if (StringComparer.Ordinal.Equals(knownDef.Id, KeywordEffectIds.ElementAttach))
                 {
                     return Array.AsReadOnly(ValidElementAttachExamples);
+                }
+
+                if (StringComparer.Ordinal.Equals(knownDef.Id, KeywordEffectIds.ElementConvert))
+                {
+                    return Array.AsReadOnly(ValidElementConvertExamples);
                 }
 
                 if (StringComparer.Ordinal.Equals(knownDef.Id, KeywordEffectIds.FocusRedirect))

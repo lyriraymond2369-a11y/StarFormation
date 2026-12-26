@@ -352,9 +352,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(58, catalog.Count);
-            Assert.AreEqual(58, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
-            Assert.AreEqual(58, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(63, catalog.Count);
+            Assert.AreEqual(63, catalog.All.Select(d => d.Id).Distinct(StringComparer.Ordinal).Count());
+            Assert.AreEqual(63, catalog.All.Select(d => d.DisplayName).Distinct(StringComparer.Ordinal).Count());
 
             foreach (string id in NewCombatEffectIds)
             {
@@ -525,7 +525,7 @@ namespace StarGrid.Tests.EditMode
         public void EffectDefinitions_ExposeAll26CombatEffects_WithOneShotFlagsAndNoPassives()
         {
             IReadOnlyDictionary<string, EffectDefinition> defs = EffectDefinition.CreateAllEffectDefinitions();
-            Assert.AreEqual(26, defs.Count);
+            Assert.AreEqual(27, defs.Count);
             Assert.AreEqual(4, EffectDefinition.CreateCoreDamageDefinitions().Count);
 
             foreach (string id in NewCombatEffectIds)

@@ -1722,7 +1722,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(58, catalog.Count);
+            Assert.AreEqual(63, catalog.Count);
             Assert.AreEqual("kw_element_clear", KeywordEffectIds.ElementClear);
             Assert.AreEqual("kw_freeze", KeywordEffectIds.Freeze);
             Assert.AreEqual("kw_electro_charged", KeywordEffectIds.ElectroCharged);
@@ -1786,13 +1786,13 @@ namespace StarGrid.Tests.EditMode
             // 非法/缺省/无关键词不误判
             Assert.IsFalse(parser.TryExtractElementClearTurns("【元素摆脱-0】", out _));
             Assert.IsFalse(parser.TryExtractElementClearTurns("【元素摆脱】", out _));
-            Assert.IsFalse(parser.TryExtractElementClearTurns("【元素附着-水】与【护盾-400】", out _));
+            Assert.IsFalse(parser.TryExtractElementClearTurns("【元素附着】与【护盾-400】", out _));
             Assert.IsFalse(parser.TryExtractElementClearTurns(null, out _));
             Assert.IsFalse(parser.TryExtractElementClearTurns("   ", out _));
             Assert.IsFalse(parser.TryExtractElementClearTurns(string.Empty, out _));
 
             // 与既有整数令牌共存的文本仍能提取
-            Assert.IsTrue(parser.TryExtractElementClearTurns("获得【护盾-400】并【元素摆脱-3】，同时【元素附着-雷】", out int mixedTurns));
+            Assert.IsTrue(parser.TryExtractElementClearTurns("获得【护盾-400】并【元素摆脱-3】，同时【元素附着】", out int mixedTurns));
             Assert.AreEqual(3, mixedTurns);
         }
 
