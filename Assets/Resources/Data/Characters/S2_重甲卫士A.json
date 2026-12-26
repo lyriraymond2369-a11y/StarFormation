@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S2_重甲卫士A",
   "displayName": "重甲卫士·左翼",
   "title": "重甲前卫",
@@ -7,26 +7,83 @@
   "isPlayerRoster": false,
   "roleType": "Tank",
   "rarity": "TwoStar",
-  "element": "None",
+  "element": "Geo",
   "maxHp": 175,
   "attack": 22,
   "defense": 15,
   "speed": 9,
   "basicAttack": {
     "name": "重钢挥击",
-    "description": "镇守前排上路（1号位），以高额防御与【受伤降低-20】拖慢我方推进。",
-    "multiplier": 1
+    "description": "镇守前排上路（1号位），挥击目标附加【元素附着-岩】，以高额防御与【受伤降低-20】拖慢我方推进。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "重钢镇守",
-    "description": "强化左翼装甲，获得【防御提升-6】与【受伤降低-25】稳固防线（大招·待实装）。",
-    "multiplier": 1
+    "description": "强化左翼装甲并重击目标附加【元素附着-岩】，自身获得【防御提升-6】与【受伤降低-25】稳固防线。",
+    "multiplier": 1.15,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 6,
+        "element": "None",
+        "keywords": [
+          "防御提升"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "受伤降低"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【坦克被动】",
     "persistentLayer": "拥有【受伤降低-20】;",
-    "triggerLayer": "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;"
+    "triggerLayer": "回合开始时，若右翼护卫存活，自身获得【格挡强化-15】;",
+    "effects": [
+      {
+        "trigger": "OnRoundStart",
+        "condition": "PartnerAlive",
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "格挡强化"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

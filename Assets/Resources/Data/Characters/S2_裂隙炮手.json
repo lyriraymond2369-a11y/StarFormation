@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S2_裂隙炮手",
   "displayName": "裂隙炮手·轰",
   "title": "中排重火",
@@ -7,26 +7,72 @@
   "isPlayerRoster": false,
   "roleType": "DPS",
   "rarity": "TwoStar",
-  "element": "None",
+  "element": "Cryo",
   "maxHp": 115,
   "attack": 34,
   "defense": 8,
   "speed": 13,
   "basicAttack": {
     "name": "裂隙炮击",
-    "description": "从中排（5号位）发射高能炮弹，依靠高攻击与【伤害提升-25】压制我方前排。",
-    "multiplier": 1
+    "description": "从中排（5号位）发射高能炮弹并附加【元素附着-冰】，依靠高攻击与【伤害提升-25】压制我方前排。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "裂隙轰鸣",
-    "description": "轰出高能震荡炮，令目标陷入【受伤提升-40】状态（大招·待实装）。",
-    "multiplier": 1
+    "description": "轰出高能震荡炮并附加【元素附着-冰】，令目标陷入【受伤提升-40】状态。",
+    "multiplier": 1.35,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "受伤提升"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【主攻被动】",
     "persistentLayer": "拥有【暴伤提升-25】;",
-    "triggerLayer": "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;"
+    "triggerLayer": "前排护卫存活期间，每回合开始时获得【暴击蓄力-35】;",
+    "effects": [
+      {
+        "trigger": "OnRoundStart",
+        "condition": "FrontAllyAlive",
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 35,
+        "element": "None",
+        "keywords": [
+          "暴击蓄力"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

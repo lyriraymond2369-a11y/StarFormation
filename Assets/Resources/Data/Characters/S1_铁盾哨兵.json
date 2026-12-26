@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S1_铁盾哨兵",
   "displayName": "铁盾哨兵·甲",
   "title": "前哨重卫",
@@ -7,26 +7,94 @@
   "isPlayerRoster": false,
   "roleType": "Tank",
   "rarity": "OneStar",
-  "element": "None",
+  "element": "Geo",
   "maxHp": 145,
   "attack": 20,
   "defense": 12,
   "speed": 8,
   "basicAttack": {
     "name": "哨盾撞击",
-    "description": "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
-    "multiplier": 1
+    "description": "驻守前排（1/2/3）掩护后方火力，攻击目标并附加【元素附着-岩】，依靠高防御与【受伤降低-20】承受正面冲击。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "哨塔盾墙",
-    "description": "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
-    "multiplier": 1
+    "description": "架起前哨重盾撞击目标并附加【元素附着-岩】，为自身施加【护盾-250】与【受伤降低-25】以拖延推进。",
+    "multiplier": 1.1,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 250,
+        "element": "None",
+        "keywords": [
+          "护盾"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "受伤降低"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【坦克被动】",
     "persistentLayer": "拥有【防御提升-6】;",
-    "triggerLayer": "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;"
+    "triggerLayer": "战斗开始时，自身获得【护盾-120】并获得【受伤降低-15】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 120,
+        "element": "None",
+        "keywords": [
+          "护盾"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "受伤降低"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

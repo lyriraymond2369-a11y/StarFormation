@@ -41,6 +41,7 @@ namespace StarGrid.UI
         [SerializeField] private StartPageView startPageView;
         [SerializeField] private SettingsPanelView settingsPanelView;
         [SerializeField] private CharacterInfoPageView characterInfoPageView;
+        [SerializeField] private EnemyDetailPageView enemyDetailPageView;
         [SerializeField] private GameObject mainPageRoot;
 
         [Header("T17 Node Map Reference")]
@@ -113,6 +114,7 @@ namespace StarGrid.UI
         private bool _eventPageEventsBound;
         private bool _shopPageEventsBound;
         private bool _restPageEventsBound;
+        private bool _enemyDetailEventsBound;
         private int _shopPlaceholderCurrency = 120;
         private bool _combatFeedbackEnabled = true;
 
@@ -165,6 +167,9 @@ namespace StarGrid.UI
 
         /// <summary>T20 独立休整页视图引用（只读）。</summary>
         public RestPageView RestPage => restPageView;
+
+        /// <summary>T27.1 敌方详情独立覆盖页视图引用（只读）。</summary>
+        public EnemyDetailPageView EnemyDetailPage => enemyDetailPageView;
 
         /// <summary>T26.0 主页面 BGM 控制器引用（只读，供设置弹窗复用音量/静音接口）。</summary>
         public BgmController BgmController => bgmController;
@@ -262,6 +267,7 @@ namespace StarGrid.UI
                 mainBattleView.StartBattleRequested += HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested += HandleStageRulesRequested;
                 mainBattleView.CharacterInfoRequested += HandleCharacterInfoRequested;
+                mainBattleView.EnemyDetailRequested += HandleEnemyDetailRequested;
                 mainBattleView.ReturnToStartRequested += HandleReturnToStartRequested;
                 mainBattleView.SettingsRequested += HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested += HandleStageRulesCloseRequested;
@@ -304,6 +310,7 @@ namespace StarGrid.UI
 
             BindNodeMapViewEvents();
             BindIndependentPageEvents();
+            BindEnemyDetailPageEvents();
             AttachUiButtonSfxToAllViews();
         }
 
@@ -323,6 +330,13 @@ namespace StarGrid.UI
             settingsPanelView?.SetVisible(false);
             characterInfoPageView?.InitializeIfNeeded();
             characterInfoPageView?.SetVisible(false);
+            if (enemyDetailPageView != null)
+            {
+                enemyDetailPageView.SetFontSource(mainBattleView.FontSourceText);
+                enemyDetailPageView.InitializeIfNeeded();
+                enemyDetailPageView.Close();
+            }
+
             nodeMapPageView?.SetFontSource(mainBattleView.FontSourceText);
             nodeMapPageView?.InitializeIfNeeded();
             nodeMapPageView?.SetVisible(false);
@@ -349,6 +363,7 @@ namespace StarGrid.UI
                 mainBattleView.StartBattleRequested -= HandleStartBattleRequested;
                 mainBattleView.StageRulesRequested -= HandleStageRulesRequested;
                 mainBattleView.CharacterInfoRequested -= HandleCharacterInfoRequested;
+                mainBattleView.EnemyDetailRequested -= HandleEnemyDetailRequested;
                 mainBattleView.ReturnToStartRequested -= HandleReturnToStartRequested;
                 mainBattleView.SettingsRequested -= HandleSettingsRequested;
                 mainBattleView.StageRulesCloseRequested -= HandleStageRulesCloseRequested;
@@ -391,6 +406,7 @@ namespace StarGrid.UI
 
             UnbindNodeMapViewEvents();
             UnbindIndependentPageEvents();
+            UnbindEnemyDetailPageEvents();
             attackTrajectoryVfx?.ClearAll();
             sfxController?.ClearAll();
         }
@@ -429,6 +445,7 @@ namespace StarGrid.UI
             mainBattleView?.ClearAllActingHighlights();
             settingsPanelView?.Close();
             characterInfoPageView?.Close();
+            enemyDetailPageView?.Close();
             nodeMapPageView?.SetVisible(false);
 
             startPageView?.HideGameRulesModal();
@@ -888,6 +905,7 @@ namespace StarGrid.UI
             SfxController.AttachButtonsUnder(mainBattleView != null ? mainBattleView.transform : null, sfx);
             SfxController.AttachButtonsUnder(settingsPanelView != null ? settingsPanelView.transform : null, sfx);
             SfxController.AttachButtonsUnder(characterInfoPageView != null ? characterInfoPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(enemyDetailPageView != null ? enemyDetailPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(nodeMapPageView != null ? nodeMapPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(nextNodeChoicePageView != null ? nextNodeChoicePageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(rewardPageView != null ? rewardPageView.transform : null, sfx);
@@ -1090,6 +1108,7 @@ namespace StarGrid.UI
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
+            enemyDetailPageView?.Close();
             mainBattleView?.SetCombatHudVisible(false);
             mainBattleView?.HideUnitHoverTooltip();
             mainBattleView?.ClearBattleLog();
@@ -1483,6 +1502,134 @@ namespace StarGrid.UI
         private void HandleCharacterInfoCloseRequested()
         {
             characterInfoPageView?.Close();
+        }
+
+        private void HandleEnemyDetailRequested()
+        {
+            if (_enemyUnits.Count == 0)
+            {
+                mainBattleView?.SetBattleToast("当前暂无在阵敌军可查看。");
+                return;
+            }
+
+            mainBattleView?.HideUnitHoverTooltip();
+            EnsureEnemyDetailPageIfNeeded();
+            if (enemyDetailPageView == null)
+            {
+                return;
+            }
+
+            UnitHoverTooltipView sharedTooltip = mainBattleView != null ? mainBattleView.HoverTooltipView : null;
+            if (sharedTooltip != null
+                && (sharedTooltip.transform.parent == null || sharedTooltip.transform.parent.gameObject.activeInHierarchy))
+            {
+                enemyDetailPageView.SetHoverTooltipViewIfMissing(sharedTooltip);
+            }
+
+            var placements = new List<UnitPlacementInfo>(_enemyUnits.Count);
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                ICharacterBase unit = _enemyUnits[i];
+                if (unit == null)
+                {
+                    continue;
+                }
+
+                bool isBoss = _currentBoss != null && ReferenceEquals(unit, _currentBoss);
+                placements.Add(UnitPlacementInfo.FromCharacter(unit, isBoss: isBoss));
+            }
+
+            string stageTitle = BuildEnemyDetailStageTitle();
+            enemyDetailPageView.Open(stageTitle, placements, ResolveEnemyProfileForDetail);
+        }
+
+        private void HandleEnemyDetailCloseRequested()
+        {
+            enemyDetailPageView?.Close();
+        }
+
+        private void EnsureEnemyDetailPageIfNeeded()
+        {
+            if (enemyDetailPageView == null)
+            {
+                Transform parent = ResolveIndependentPageParent();
+                TMP_Text fontSource = mainBattleView != null ? mainBattleView.FontSourceText : null;
+                var go = new GameObject("EnemyDetailPage_Runtime", typeof(RectTransform));
+                go.SetActive(false);
+                go.transform.SetParent(parent, false);
+
+                if (settingsPanelView != null && settingsPanelView.transform.parent == parent)
+                {
+                    go.transform.SetSiblingIndex(settingsPanelView.transform.GetSiblingIndex());
+                }
+
+                enemyDetailPageView = go.AddComponent<EnemyDetailPageView>();
+                enemyDetailPageView.SetFontSource(fontSource);
+                enemyDetailPageView.InitializeIfNeeded();
+            }
+            else
+            {
+                enemyDetailPageView.SetFontSource(mainBattleView != null ? mainBattleView.FontSourceText : null);
+                enemyDetailPageView.InitializeIfNeeded();
+            }
+
+            BindEnemyDetailPageEvents();
+            AttachUiButtonSfxToAllViews();
+        }
+
+        private void BindEnemyDetailPageEvents()
+        {
+            if (_enemyDetailEventsBound || enemyDetailPageView == null)
+            {
+                return;
+            }
+
+            enemyDetailPageView.CloseRequested += HandleEnemyDetailCloseRequested;
+            _enemyDetailEventsBound = true;
+        }
+
+        private void UnbindEnemyDetailPageEvents()
+        {
+            if (!_enemyDetailEventsBound || enemyDetailPageView == null)
+            {
+                return;
+            }
+
+            enemyDetailPageView.CloseRequested -= HandleEnemyDetailCloseRequested;
+            _enemyDetailEventsBound = false;
+        }
+
+        private string BuildEnemyDetailStageTitle()
+        {
+            if ((_isNodeMapMode || _isStepChoiceMode) && _activeMapNode != null)
+            {
+                string nodeLabel = IndependentPageUiHelper.FormatNodeDisplayName(_activeMapNode.NodeType);
+                return $"第 {_activeMapNode.LayerIndex + 1} 层 · {nodeLabel} · 敌方详情";
+            }
+
+            int stageIndex = _stageManager != null && _stageManager.CurrentStageIndex > 0
+                ? _stageManager.CurrentStageIndex
+                : 1;
+            return $"第 {stageIndex} 关 · 敌方星阵详情";
+        }
+
+        private CharacterProfile ResolveEnemyProfileForDetail(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return null;
+            }
+
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                ICharacterBase unit = _enemyUnits[i];
+                if (unit != null && StringComparer.Ordinal.Equals(unit.InstanceId, unitId))
+                {
+                    return CharacterProfileCatalog.ResolveForUnit(unit);
+                }
+            }
+
+            return CharacterProfileCatalog.Default.Resolve(unitId, RoleType.Balanced, TeamSide.Enemy);
         }
 
         private void HandleStartBattleRequested()

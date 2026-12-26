@@ -253,6 +253,7 @@ namespace StarGrid.Tests.EditMode
                 "Resources 磁盘角色应至少覆盖内置兜底默认角色。");
 
             IReadOnlyList<CharacterProfileDto> diskDtos = diskDatabase.AllDtos;
+            CharacterKeywordAuditor auditor = CharacterKeywordAuditor.Default;
             for (int i = 0; i < diskDtos.Count; i++)
             {
                 CharacterProfileDto dto = diskDtos[i];
@@ -264,7 +265,22 @@ namespace StarGrid.Tests.EditMode
                 CharacterProfileDto builtInDto = builtInDatabase.GetDtoById(dto.UnitId);
                 if (builtInDto != null)
                 {
-                    AssertDtoEqual(builtInDto, dto);
+                    // T27.0：10 名敌人磁盘 JSON 已升级为 Schema v2（对齐职业被动、元素与结构化 effects），
+                    // 内置兜底快照保持 Core 零改动；敌人仅核对稳定身份字段，完整内容由下方往返与审计校验保障。
+                    if (dto.TeamSide == TeamSide.Enemy && dto.SchemaVersion >= CharacterProfileDto.CurrentSchemaVersion)
+                    {
+                        Assert.AreEqual(builtInDto.UnitId, dto.UnitId);
+                        Assert.AreEqual(builtInDto.DisplayName, dto.DisplayName);
+                        Assert.AreEqual(builtInDto.TeamSide, dto.TeamSide);
+                        Assert.AreEqual(builtInDto.IsPlayerRoster, dto.IsPlayerRoster);
+                        Assert.AreEqual(builtInDto.RoleType, dto.RoleType);
+                        Assert.AreEqual(builtInDto.Rarity, dto.Rarity);
+                        Assert.IsFalse(dto.IsPlayerRoster, "Enemy Schema v2 JSON must not belong to player roster.");
+                    }
+                    else
+                    {
+                        AssertDtoEqual(builtInDto, dto);
+                    }
                 }
                 else
                 {
@@ -274,6 +290,13 @@ namespace StarGrid.Tests.EditMode
                         dto.IsPlayerRoster,
                         "Disk-only character must belong to player roster: " + dto.UnitId);
                 }
+
+                CharacterKeywordAuditReport auditReport = auditor.AuditDefinition(dto.ToCharacterDefinition());
+                Assert.IsFalse(
+                    auditReport.HasErrors,
+                    "Audit errors for " + dto.UnitId + ":\n" + auditReport.FormatSummary());
+                Assert.AreEqual(0, auditReport.UnknownCount, "Unknown keyword tokens for " + dto.UnitId);
+                Assert.AreEqual(0, auditReport.ForbiddenSymbolWarnings.Count, "Forbidden symbols for " + dto.UnitId);
 
                 // ToJson -> ParseProfileDto -> ToJson 往返一致性
                 string exportedJson = CharacterDatabaseJsonLoader.ToJson(dto, indented: true);

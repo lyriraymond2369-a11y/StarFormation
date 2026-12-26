@@ -55,6 +55,7 @@ namespace StarGrid.UI
         [SerializeField] private Button startBattleButton;
         [SerializeField] private Button stageRulesButton;
         [SerializeField] private Button characterInfoButton;
+        [SerializeField] private Button enemyDetailButton;
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private Button settingsButton;
 
@@ -243,6 +244,7 @@ namespace StarGrid.UI
         private Image _runtimeDragGhostPortrait;
         private TMP_Text _runtimeDragGhostLabel;
         private Button _runtimeSkipBuffButton;
+        private Button _runtimeEnemyDetailButton;
         private KeywordTooltipCardView _runtimeBuffKeywordPopup;
         private StageRulesLinkHoverRelay _stageRulesLinkRelay;
         private ActiveDeployDrag _activeDeployDrag;
@@ -289,10 +291,14 @@ namespace StarGrid.UI
         /// <summary>当前生效的拒绝/跳过 Buff 按钮（优先返回 Inspector 配置项，未配置时返回运行时兜底创建的按钮）。</summary>
         public Button ResolvedSkipBuffButton => skipBuffButton != null ? skipBuffButton : _runtimeSkipBuffButton;
 
+        /// <summary>当前生效的「敌方详情」入口按钮（优先返回 Inspector 配置项，未配置时返回运行时自动创建的按钮）。</summary>
+        public Button ResolvedEnemyDetailButton => enemyDetailButton != null ? enemyDetailButton : _runtimeEnemyDetailButton;
+
         public event Action DeployRequested;
         public event Action StartBattleRequested;
         public event Action StageRulesRequested;
         public event Action CharacterInfoRequested;
+        public event Action EnemyDetailRequested;
         public event Action ReturnToStartRequested;
         public event Action SettingsRequested;
         public event Action StageRulesCloseRequested;
@@ -384,6 +390,21 @@ namespace StarGrid.UI
                 _runtimeSkipBuffButton = null;
             }
 
+            if (_runtimeEnemyDetailButton != null)
+            {
+                _runtimeEnemyDetailButton.onClick.RemoveListener(HandleEnemyDetailClicked);
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeEnemyDetailButton.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeEnemyDetailButton.gameObject);
+                }
+
+                _runtimeEnemyDetailButton = null;
+            }
+
             if (_runtimeBuffKeywordPopup != null)
             {
                 if (Application.isPlaying)
@@ -420,6 +441,7 @@ namespace StarGrid.UI
             EnsureSideBuffScrollWrappers();
             EnsureSharedFloatingTextPool();
             AttachFeedbackStateToMainSlots();
+            EnsureEnemyDetailButton();
 
             BindButtonListeners();
             HideDeployDragGhost();
@@ -514,6 +536,7 @@ namespace StarGrid.UI
             SetComponentObjectActiveSafely(startBattleButton, visible);
             SetComponentObjectActiveSafely(stageRulesButton, visible);
             SetComponentObjectActiveSafely(characterInfoButton, visible);
+            SetComponentObjectActiveSafely(ResolvedEnemyDetailButton, visible);
             SetComponentObjectActiveSafely(returnToStartButton, visible);
             SetComponentObjectActiveSafely(settingsButton, visible);
 
@@ -1646,6 +1669,12 @@ namespace StarGrid.UI
                 characterInfoButton.onClick.AddListener(HandleCharacterInfoClicked);
             }
 
+            Button resolvedEnemyDetail = ResolvedEnemyDetailButton;
+            if (resolvedEnemyDetail != null)
+            {
+                resolvedEnemyDetail.onClick.AddListener(HandleEnemyDetailClicked);
+            }
+
             if (returnToStartButton != null)
             {
                 returnToStartButton.onClick.AddListener(HandleReturnToStartClicked);
@@ -1754,6 +1783,12 @@ namespace StarGrid.UI
             if (characterInfoButton != null)
             {
                 characterInfoButton.onClick.RemoveListener(HandleCharacterInfoClicked);
+            }
+
+            Button resolvedEnemyDetail = ResolvedEnemyDetailButton;
+            if (resolvedEnemyDetail != null)
+            {
+                resolvedEnemyDetail.onClick.RemoveListener(HandleEnemyDetailClicked);
             }
 
             if (returnToStartButton != null)
@@ -1933,6 +1968,66 @@ namespace StarGrid.UI
         private void HandleStartBattleClicked() => StartBattleRequested?.Invoke();
         private void HandleStageRulesClicked() => StageRulesRequested?.Invoke();
         private void HandleCharacterInfoClicked() => CharacterInfoRequested?.Invoke();
+        private void HandleEnemyDetailClicked() => EnemyDetailRequested?.Invoke();
+
+        private void EnsureEnemyDetailButton()
+        {
+            if (enemyDetailButton != null || _runtimeEnemyDetailButton != null)
+            {
+                return;
+            }
+
+            Transform buttonParent = transform;
+            bool insideLayoutGroup = false;
+            int siblingIndex = -1;
+
+            if (characterInfoButton != null
+                && characterInfoButton.transform.parent != null
+                && characterInfoButton.transform.parent.GetComponent<LayoutGroup>() != null)
+            {
+                buttonParent = characterInfoButton.transform.parent;
+                insideLayoutGroup = true;
+                siblingIndex = characterInfoButton.transform.GetSiblingIndex() + 1;
+            }
+            else if (enemyGridRoot != null && enemyGridRoot.parent != null)
+            {
+                buttonParent = enemyGridRoot.parent;
+            }
+
+            _runtimeEnemyDetailButton = TacticalUiTheme.CreateStyledButton(
+                "Btn_EnemyDetail_Runtime",
+                buttonParent,
+                FontSourceText,
+                "敌方详情",
+                19f,
+                new Color(0.247f, 0.094f, 0.118f, 0.96f),
+                new Color(0.976f, 0.451f, 0.086f, 0.95f),
+                new Vector2(144f, 44f),
+                out TextMeshProUGUI label,
+                1.8f);
+            TacticalUiTheme.ConfigureHeaderButtonLabel(label, 14f, 19f);
+
+            if (insideLayoutGroup)
+            {
+                if (siblingIndex >= 0 && siblingIndex <= buttonParent.childCount)
+                {
+                    _runtimeEnemyDetailButton.transform.SetSiblingIndex(siblingIndex);
+                }
+
+                TacticalUiTheme.ConfigureHeaderRightItem(_runtimeEnemyDetailButton.gameObject, 112f, 144f, 44f);
+            }
+            else
+            {
+                RectTransform btnRect = _runtimeEnemyDetailButton.GetComponent<RectTransform>();
+                btnRect.anchorMin = new Vector2(1f, 1f);
+                btnRect.anchorMax = new Vector2(1f, 1f);
+                btnRect.pivot = new Vector2(1f, 1f);
+                btnRect.anchoredPosition = new Vector2(-28f, -104f);
+                btnRect.sizeDelta = new Vector2(144f, 44f);
+            }
+
+            _runtimeEnemyDetailButton.gameObject.SetActive(_battleSceneHudVisible);
+        }
         private void HandleReturnToStartClicked() => ReturnToStartRequested?.Invoke();
         private void HandleSettingsClicked() => SettingsRequested?.Invoke();
         private void HandleStageRulesCloseClicked() => StageRulesCloseRequested?.Invoke();

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S2_重甲卫士B",
   "displayName": "重甲卫士·右翼",
   "title": "重甲前卫",
@@ -7,26 +7,72 @@
   "isPlayerRoster": false,
   "roleType": "Tank",
   "rarity": "TwoStar",
-  "element": "None",
+  "element": "Geo",
   "maxHp": 175,
   "attack": 22,
   "defense": 15,
   "speed": 9,
   "basicAttack": {
     "name": "重钢压制",
-    "description": "镇守前排下路（3号位），依托【防御提升-6】稳固阵线并掩护中后排输出单位。",
-    "multiplier": 1
+    "description": "镇守前排下路（3号位），攻击附加【元素附着-岩】，依托【防御提升-6】稳固阵线并掩护中后排输出单位。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "重钢反震",
-    "description": "震慑正面来敌，对目标施加【伤害降低-25】以减缓我方攻势（大招·待实装）。",
-    "multiplier": 1
+    "description": "震慑正面来敌并附加【元素附着-岩】，对目标施加【伤害降低-25】以减缓我方攻势。",
+    "multiplier": 1.15,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "伤害降低"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【坦克被动】",
     "persistentLayer": "拥有【格挡强化-20】;",
-    "triggerLayer": "受击后，使正面攻击者下一次出手获得【暴击乏力-40】;"
+    "triggerLayer": "受击后，使正面攻击者下一次出手获得【暴击乏力-40】;",
+    "effects": [
+      {
+        "trigger": "OnDamaged",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "暴击乏力"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S1_齿轮步兵",
   "displayName": "齿轮步兵·贰",
   "title": "巡逻构装",
@@ -7,26 +7,72 @@
   "isPlayerRoster": false,
   "roleType": "Balanced",
   "rarity": "OneStar",
-  "element": "None",
+  "element": "Anemo",
   "maxHp": 120,
   "attack": 22,
   "defense": 10,
   "speed": 10,
   "basicAttack": {
     "name": "齿轮突刺",
-    "description": "按标准战阵向前推进，攻击同排目标并借【伤害提升-15】持续施压。",
-    "multiplier": 1
+    "description": "按标准战阵向前推进，攻击同排目标并附加【元素附着-风】，借【伤害提升-15】持续施压。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Anemo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "发条强袭",
-    "description": "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排（大招·待实装）。",
-    "multiplier": 1
+    "description": "加速驱动齿轮，获得【伤害提升-25】并猛击我方前排，命中附加【元素附着-风】。",
+    "multiplier": 1.2,
+    "effects": [
+      {
+        "trigger": "OnUltimateStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "伤害提升"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Anemo",
+        "keywords": []
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【均衡被动】",
     "persistentLayer": "拥有【伤害提升-15】;",
-    "triggerLayer": "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;"
+    "triggerLayer": "回合开始时，若前排存在友方单位，自身获得【破击蓄力-30】;",
+    "effects": [
+      {
+        "trigger": "OnRoundStart",
+        "condition": "FrontAllyAlive",
+        "target": "Self",
+        "effect": "ApplyPierceCharge",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "破击蓄力"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

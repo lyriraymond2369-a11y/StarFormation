@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S2_脉冲斥候",
   "displayName": "脉冲斥候·闪",
   "title": "后排高速",
@@ -7,26 +7,72 @@
   "isPlayerRoster": false,
   "roleType": "Speedster",
   "rarity": "TwoStar",
-  "element": "None",
+  "element": "Electro",
   "maxHp": 100,
   "attack": 25,
   "defense": 7,
   "speed": 20,
   "basicAttack": {
     "name": "脉冲点袭",
-    "description": "潜伏后排（8号位）大幅拉高敌方总速度，借【攻击提升-8】优先出手压低我方血量。",
-    "multiplier": 1
+    "description": "潜伏后排（8号位）大幅拉高敌方总速度，攻击附加【元素附着-雷】并借【攻击提升-8】优先出手压低我方血量。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Electro",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "脉冲干扰",
-    "description": "释放高频脉冲，对目标施加【伤害降低-25】打乱我方节奏（大招·待实装）。",
-    "multiplier": 1
+    "description": "释放高频脉冲打击目标并附加【元素附着-雷】，对目标施加【伤害降低-25】打乱我方节奏。",
+    "multiplier": 1.2,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Electro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "伤害降低"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【速攻被动】",
     "persistentLayer": "拥有【攻击提升-8】;",
-    "triggerLayer": "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;"
+    "triggerLayer": "敌方先手回合开始时，使我方同横排最靠后单位获得【破击乏力-50】;",
+    "effects": [
+      {
+        "trigger": "OnRoundStart",
+        "condition": "EnemyFirstMover",
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 50,
+        "element": "None",
+        "keywords": [
+          "破击乏力"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

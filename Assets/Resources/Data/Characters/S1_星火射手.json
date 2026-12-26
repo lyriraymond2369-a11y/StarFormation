@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S1_星火射手",
   "displayName": "星火射手·烬",
   "title": "中排狙击",
@@ -7,26 +7,72 @@
   "isPlayerRoster": false,
   "roleType": "DPS",
   "rarity": "OneStar",
-  "element": "None",
+  "element": "Pyro",
   "maxHp": 95,
   "attack": 28,
   "defense": 6,
   "speed": 12,
   "basicAttack": {
     "name": "星火点射",
-    "description": "依托中排（4/5/6）掩护持续射击，配合【伤害提升-20】威胁我方前排。",
-    "multiplier": 1
+    "description": "依托中排（4/5/6）掩护持续射击并附加【元素附着-火】，配合【伤害提升-20】威胁我方前排。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "余烬齐射",
-    "description": "集中火力狙击目标，附加【受伤提升-30】放大后续伤害（大招·待实装）。",
-    "multiplier": 1
+    "description": "集中火力狙击目标并附加【元素附着-火】，同时施加【受伤提升-30】放大后续伤害。",
+    "multiplier": 1.3,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "受伤提升"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【主攻被动】",
     "persistentLayer": "拥有【暴击提升-15】;",
-    "triggerLayer": "偶数回合开始时，自身获得【暴击蓄力-40】;"
+    "triggerLayer": "偶数回合开始时，自身获得【暴击蓄力-40】;",
+    "effects": [
+      {
+        "trigger": "OnRoundStart",
+        "condition": "EvenRound",
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "暴击蓄力"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,

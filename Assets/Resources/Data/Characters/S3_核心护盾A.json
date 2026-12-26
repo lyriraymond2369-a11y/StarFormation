@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "unitId": "S3_核心护盾A",
   "displayName": "核心护盾·乾",
   "title": "主脑近卫",
@@ -7,26 +7,83 @@
   "isPlayerRoster": false,
   "roleType": "Tank",
   "rarity": "TwoStar",
-  "element": "None",
+  "element": "Geo",
   "maxHp": 165,
   "attack": 21,
   "defense": 12,
   "speed": 9,
   "basicAttack": {
     "name": "近卫撞击",
-    "description": "拱卫主脑左翼前排（1号位），依托高防御与【受伤降低-25】吸收正面攻势。",
-    "multiplier": 1
+    "description": "拱卫主脑左翼前排（1号位），撞击目标附加【元素附着-岩】，依托高防御与【受伤降低-25】吸收正面攻势。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      }
+    ]
   },
   "ultimate": {
     "name": "核心护幕",
-    "description": "展开左翼屏障，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心（大招·待实装）。",
-    "multiplier": 1
+    "description": "展开左翼屏障并冲击目标附加【元素附着-岩】，强化自身【护盾-300】与【受伤降低-30】掩护主脑核心。",
+    "multiplier": 1.2,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 300,
+        "element": "None",
+        "keywords": [
+          "护盾"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "受伤降低"
+        ]
+      }
+    ]
   },
   "passive": {
     "name": null,
-    "roleLayer": null,
+    "roleLayer": "【坦克被动】",
     "persistentLayer": "拥有【受伤降低-25】;",
-    "triggerLayer": "战斗开始时，自身获得【护盾-220】，并在存活期间为主脑分担正面火力;"
+    "triggerLayer": "战斗开始时，自身获得【护盾-220】，并在存活期间为主脑分担正面火力;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 220,
+        "element": "None",
+        "keywords": [
+          "护盾"
+        ]
+      }
+    ]
   },
   "critRate": null,
   "critResist": null,
