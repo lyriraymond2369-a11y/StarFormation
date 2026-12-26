@@ -27,8 +27,17 @@ namespace StarGrid.UI
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private TMP_Text fontSourceText;
 
+        private const string LeaveButtonLabel = "LEAVE >";
+        private const string ContinueDialogueButtonLabel = "继续 >";
+
         private readonly List<Button> _optionButtons = new List<Button>(4);
         private readonly List<GameObject> _decorativeOptionRows = new List<GameObject>(1);
+        private readonly List<string> _outcomeDialogueLines = new List<string>(4);
+        private GameObject _outcomeRewardBannerRoot;
+        private TMP_Text _outcomeRewardBannerText;
+        private TMP_Text _continueButtonLabel;
+        private int _outcomeLineIndex;
+        private bool _isShowingOutcomeSequence;
         private bool _initialized;
 
         public event Action<int> OptionSelected;
@@ -42,6 +51,11 @@ namespace StarGrid.UI
         public string EventBodyText => eventBodyText != null ? eventBodyText.text : string.Empty;
         public int OptionButtonCount => _optionButtons.Count;
         public Button ContinueButton => continueButton;
+        public bool IsShowingOutcomeSequence => _isShowingOutcomeSequence;
+        public bool HasMoreOutcomeLines => _isShowingOutcomeSequence && _outcomeLineIndex < _outcomeDialogueLines.Count - 1;
+        public string OutcomeRewardBannerText => _outcomeRewardBannerText != null ? _outcomeRewardBannerText.text : string.Empty;
+        public bool IsOutcomeRewardBannerVisible => _outcomeRewardBannerRoot != null && _outcomeRewardBannerRoot.activeSelf;
+        public string ContinueButtonText => _continueButtonLabel != null ? _continueButtonLabel.text : string.Empty;
 
         private void Awake()
         {
@@ -80,6 +94,11 @@ namespace StarGrid.UI
 
             if (continueButton != null)
             {
+                if (_continueButtonLabel == null)
+                {
+                    _continueButtonLabel = continueButton.GetComponentInChildren<TMP_Text>(true);
+                }
+
                 continueButton.onClick.AddListener(HandleContinueClicked);
             }
 
@@ -119,6 +138,7 @@ namespace StarGrid.UI
         {
             InitializeIfNeeded();
             ClearOptionButtons();
+            ResetOutcomeSequenceState();
 
             if (headerText != null)
             {
@@ -219,7 +239,7 @@ namespace StarGrid.UI
             }
         }
 
-        /// <summary>更新事件结果反馈正文（点击选项后调用）。</summary>
+        /// <summary>更新事件结果反馈正文（点击选项后调用，保持旧签名兼容）。</summary>
         public void SetOutcomeBody(string outcomeText, bool disableOptions = true)
         {
             if (eventBodyText != null && !string.IsNullOrWhiteSpace(outcomeText))
@@ -229,13 +249,84 @@ namespace StarGrid.UI
 
             if (disableOptions)
             {
-                for (int i = 0; i < _optionButtons.Count; i++)
+                DisableAllOptionButtons();
+            }
+        }
+
+        /// <summary>
+        /// T26.5 选后多段结果对话队列与底部高亮奖励反馈条：
+        /// 禁用选项条，逐句显示结果对话；若有后续句则右下角主按钮切为“继续 &gt;”，到达末句时恢复为“LEAVE &gt;”。
+        /// </summary>
+        public void ShowOutcomeSequence(IReadOnlyList<string> dialogueLines, string rewardBanner = null)
+        {
+            InitializeIfNeeded();
+            DisableAllOptionButtons();
+
+            _outcomeDialogueLines.Clear();
+            if (dialogueLines != null)
+            {
+                for (int i = 0; i < dialogueLines.Count; i++)
                 {
-                    if (_optionButtons[i] != null)
+                    if (!string.IsNullOrWhiteSpace(dialogueLines[i]))
                     {
-                        _optionButtons[i].interactable = false;
+                        _outcomeDialogueLines.Add(dialogueLines[i]);
                     }
                 }
+            }
+
+            _outcomeLineIndex = 0;
+            _isShowingOutcomeSequence = _outcomeDialogueLines.Count > 0;
+
+            if (_isShowingOutcomeSequence && eventBodyText != null)
+            {
+                eventBodyText.text = _outcomeDialogueLines[0];
+            }
+
+            UpdateOutcomeRewardBanner(rewardBanner);
+            RefreshContinueButtonLabel();
+        }
+
+        private void DisableAllOptionButtons()
+        {
+            for (int i = 0; i < _optionButtons.Count; i++)
+            {
+                if (_optionButtons[i] != null)
+                {
+                    _optionButtons[i].interactable = false;
+                }
+            }
+        }
+
+        private void ResetOutcomeSequenceState()
+        {
+            _outcomeDialogueLines.Clear();
+            _outcomeLineIndex = 0;
+            _isShowingOutcomeSequence = false;
+            UpdateOutcomeRewardBanner(null);
+            RefreshContinueButtonLabel();
+        }
+
+        private void UpdateOutcomeRewardBanner(string rewardBanner)
+        {
+            bool hasBanner = !string.IsNullOrWhiteSpace(rewardBanner);
+            if (_outcomeRewardBannerText != null)
+            {
+                _outcomeRewardBannerText.text = hasBanner ? rewardBanner : string.Empty;
+            }
+
+            if (_outcomeRewardBannerRoot != null)
+            {
+                _outcomeRewardBannerRoot.SetActive(hasBanner);
+            }
+        }
+
+        private void RefreshContinueButtonLabel()
+        {
+            if (_continueButtonLabel != null)
+            {
+                _continueButtonLabel.text = HasMoreOutcomeLines
+                    ? ContinueDialogueButtonLabel
+                    : LeaveButtonLabel;
             }
         }
 
@@ -352,9 +443,46 @@ namespace StarGrid.UI
                     RectTransform bRect = bodyTmp.rectTransform;
                     bRect.anchorMin = Vector2.zero;
                     bRect.anchorMax = Vector2.one;
-                    bRect.offsetMin = new Vector2(28f, 24f);
+                    bRect.offsetMin = new Vector2(28f, 80f);
                     bRect.offsetMax = new Vector2(-28f, -82f);
                     eventBodyText = bodyTmp;
+                }
+
+                // T26.5 底部结果高亮奖励反馈条（默认隐藏，ShowOutcomeSequence 传入 rewardBanner 时亮显）
+                if (_outcomeRewardBannerRoot == null)
+                {
+                    Image bannerBg = TacticalUiTheme.CreatePanel(
+                        "OutcomeRewardBanner",
+                        narrativeBox.transform,
+                        TacticalUiTheme.AmberFill,
+                        TacticalUiTheme.AmberBright,
+                        1.5f);
+                    RectTransform bannerRect = bannerBg.rectTransform;
+                    bannerRect.anchorMin = new Vector2(0f, 0f);
+                    bannerRect.anchorMax = new Vector2(1f, 0f);
+                    bannerRect.pivot = new Vector2(0.5f, 0f);
+                    bannerRect.anchoredPosition = new Vector2(0f, 18f);
+                    bannerRect.sizeDelta = new Vector2(-48f, 48f);
+
+                    TextMeshProUGUI bannerTmp = TacticalUiTheme.CreateText(
+                        "OutcomeRewardBannerText",
+                        bannerBg.transform,
+                        fontSourceText,
+                        19f,
+                        TacticalUiTheme.AmberBright,
+                        TextAlignmentOptions.Left,
+                        true,
+                        false);
+                    RectTransform btRect = bannerTmp.rectTransform;
+                    btRect.anchorMin = Vector2.zero;
+                    btRect.anchorMax = Vector2.one;
+                    btRect.offsetMin = new Vector2(18f, 4f);
+                    btRect.offsetMax = new Vector2(-18f, -4f);
+                    bannerTmp.text = string.Empty;
+
+                    _outcomeRewardBannerRoot = bannerBg.gameObject;
+                    _outcomeRewardBannerText = bannerTmp;
+                    _outcomeRewardBannerRoot.SetActive(false);
                 }
 
                 // 右列容器：4 条选项条
@@ -433,13 +561,14 @@ namespace StarGrid.UI
                         "Btn_EventContinue",
                         bottomBar.transform,
                         fontSourceText,
-                        "LEAVE >",
+                        LeaveButtonLabel,
                         22f,
                         TacticalUiTheme.PrimaryActionBg,
                         TacticalUiTheme.CyanGlow,
                         new Vector2(220f, 54f),
-                        out _,
+                        out TextMeshProUGUI continueLbl,
                         2f);
+                    _continueButtonLabel = continueLbl;
                     RectTransform cRect = continueButton.GetComponent<RectTransform>();
                     cRect.anchorMin = new Vector2(1f, 0.5f);
                     cRect.anchorMax = new Vector2(1f, 0.5f);
@@ -575,6 +704,18 @@ namespace StarGrid.UI
 
         private void HandleContinueClicked()
         {
+            if (HasMoreOutcomeLines)
+            {
+                _outcomeLineIndex++;
+                if (eventBodyText != null && _outcomeLineIndex < _outcomeDialogueLines.Count)
+                {
+                    eventBodyText.text = _outcomeDialogueLines[_outcomeLineIndex];
+                }
+
+                RefreshContinueButtonLabel();
+                return;
+            }
+
             ContinueRequested?.Invoke();
         }
 

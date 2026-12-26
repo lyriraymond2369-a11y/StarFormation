@@ -59,8 +59,19 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text fontSourceText;
 
         private readonly List<BuffCardEntry> _renderedCards = new List<BuffCardEntry>(3);
+        private readonly List<string> _introDialogueLines = new List<string>(4);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
         private bool _initialized;
+
+        private GameObject _rewardListPanelRoot;
+        private GameObject _bottomActionBarRoot;
+        private GameObject _introDialogueRoot;
+        private TMP_Text _introDialogueTitleText;
+        private TMP_Text _introDialogueBodyText;
+        private Button _introContinueButton;
+        private Action _introOnComplete;
+        private int _introDialogueIndex;
+        private bool _isIntroDialogueActive;
 
         private TMP_Text _goldRewardRowText;
         private TMP_Text _recruitRewardRowText;
@@ -80,6 +91,9 @@ namespace StarGrid.UI
         public string BannerText => relicBannerText != null ? relicBannerText.text : string.Empty;
         public int RenderedChoiceCount => _renderedCards.Count;
         public Button SkipButton => skipButton;
+        public bool IsIntroDialogueActive => _isIntroDialogueActive;
+        public string IntroDialogueText => _introDialogueBodyText != null ? _introDialogueBodyText.text : string.Empty;
+        public Button IntroContinueButton => _introContinueButton;
 
         private void Awake()
         {
@@ -111,6 +125,11 @@ namespace StarGrid.UI
             if (_refreshButton != null)
             {
                 _refreshButton.onClick.RemoveListener(HandleRefreshClicked);
+            }
+
+            if (_introContinueButton != null)
+            {
+                _introContinueButton.onClick.RemoveListener(HandleIntroContinueClicked);
             }
 
             ClearCards();
@@ -150,6 +169,11 @@ namespace StarGrid.UI
             {
                 _refreshButton.onClick.AddListener(HandleRefreshClicked);
             }
+
+            if (_introContinueButton != null)
+            {
+                _introContinueButton.onClick.AddListener(HandleIntroContinueClicked);
+            }
         }
 
         public void SetFontSource(TMP_Text source)
@@ -166,6 +190,7 @@ namespace StarGrid.UI
 
         /// <summary>
         /// 渲染独立奖励页的层数标题、上方战后奖励列表条与下方 3 选 1 祝福大卡。
+        /// 可选传入 introDialogue 在展示奖励卡前播放一段居中深空叙事对话（默认 null 保持原直接出卡行为）。
         /// </summary>
         public void RenderRewards(
             int layerNumber,
@@ -174,9 +199,11 @@ namespace StarGrid.UI
             IReadOnlyList<BuffDefinition> choices,
             Func<string, int> stackCountProvider = null,
             RelicDefinition grantedRelic = null,
-            string bannerOverride = null)
+            string bannerOverride = null,
+            string introDialogue = null)
         {
             InitializeIfNeeded();
+            DismissIntroDialogueImmediate();
             ClearCards();
             _highlightedBuffId = null;
 
@@ -260,6 +287,98 @@ namespace StarGrid.UI
             {
                 _footerHintText.text = "> 点击卡片直接领取，或点击底部“确认选择 >”完成祝福装配";
             }
+
+            if (!string.IsNullOrWhiteSpace(introDialogue))
+            {
+                ShowIntroDialogueBeforeRewards(effectiveTitle, new[] { introDialogue });
+            }
+        }
+
+        /// <summary>
+        /// T26.5 奖励 UI 事件化（先对话、后弹奖励卡）：
+        /// 折叠战利品清单与祝福三选一大卡，展示居中深空叙事对话卡；逐句推进完毕后自动展开奖励内容并触发音效。
+        /// </summary>
+        public void ShowIntroDialogueBeforeRewards(
+            string title,
+            IReadOnlyList<string> dialogueLines,
+            Action onComplete = null)
+        {
+            InitializeIfNeeded();
+
+            _introDialogueLines.Clear();
+            if (dialogueLines != null)
+            {
+                for (int i = 0; i < dialogueLines.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(dialogueLines[i]))
+                    {
+                        _introDialogueLines.Add(dialogueLines[i]);
+                    }
+                }
+            }
+
+            if (_introDialogueLines.Count == 0)
+            {
+                DismissIntroDialogueImmediate();
+                onComplete?.Invoke();
+                return;
+            }
+
+            _introDialogueIndex = 0;
+            _introOnComplete = onComplete;
+            _isIntroDialogueActive = true;
+
+            SetRewardsContentVisible(false);
+
+            if (_introDialogueTitleText != null)
+            {
+                _introDialogueTitleText.text = !string.IsNullOrWhiteSpace(title)
+                    ? title.Trim()
+                    : "星轨补给讯号";
+            }
+
+            if (_introDialogueBodyText != null)
+            {
+                _introDialogueBodyText.text = _introDialogueLines[0];
+            }
+
+            if (_introDialogueRoot != null)
+            {
+                _introDialogueRoot.SetActive(true);
+            }
+        }
+
+        private void SetRewardsContentVisible(bool visible)
+        {
+            if (_rewardListPanelRoot != null)
+            {
+                _rewardListPanelRoot.SetActive(visible);
+            }
+
+            if (cardsContainer != null)
+            {
+                cardsContainer.gameObject.SetActive(visible);
+            }
+
+            if (_bottomActionBarRoot != null)
+            {
+                _bottomActionBarRoot.SetActive(visible);
+            }
+        }
+
+        private void DismissIntroDialogueImmediate()
+        {
+            _introDialogueLines.Clear();
+            _introDialogueIndex = 0;
+            _introOnComplete = null;
+            _isIntroDialogueActive = false;
+
+            if (_introDialogueRoot != null)
+            {
+                _introDialogueRoot.SetActive(false);
+            }
+
+            SetRewardsContentVisible(true);
         }
 
         public bool TryGetBuffButton(string buffId, out Button button)
@@ -315,6 +434,7 @@ namespace StarGrid.UI
                     TacticalUiTheme.PanelBg,
                     TacticalUiTheme.SlateBorder,
                     1.5f);
+                _rewardListPanelRoot = listPanel.gameObject;
                 RectTransform lpRect = listPanel.rectTransform;
                 lpRect.anchorMin = new Vector2(0.5f, 1f);
                 lpRect.anchorMax = new Vector2(0.5f, 1f);
@@ -379,6 +499,7 @@ namespace StarGrid.UI
             // 底部三键操作栏：刷新 / 确认选择 / SKIP ALL >
             var bottomBar = new GameObject("RewardBottomActionBar", typeof(RectTransform), typeof(Image));
             bottomBar.transform.SetParent(rootObj.transform, false);
+            _bottomActionBarRoot = bottomBar;
             RectTransform bbRect = bottomBar.GetComponent<RectTransform>();
             bbRect.anchorMin = new Vector2(0f, 0f);
             bbRect.anchorMax = new Vector2(1f, 0f);
@@ -455,6 +576,105 @@ namespace StarGrid.UI
                 sRect.anchorMax = new Vector2(1f, 0.5f);
                 sRect.pivot = new Vector2(1f, 0.5f);
                 sRect.anchoredPosition = new Vector2(-40f, 0f);
+            }
+
+            // T26.5 居中深空叙事前置对话卡（默认隐藏，触发 ShowIntroDialogueBeforeRewards 时亮显）
+            if (_introDialogueRoot == null)
+            {
+                Image introCard = TacticalUiTheme.CreatePanel(
+                    "RewardIntroDialogueCard",
+                    rootObj.transform,
+                    TacticalUiTheme.PanelBg,
+                    TacticalUiTheme.CyanGlow,
+                    2.5f);
+                RectTransform icRect = introCard.rectTransform;
+                icRect.anchorMin = new Vector2(0.5f, 0.5f);
+                icRect.anchorMax = new Vector2(0.5f, 0.5f);
+                icRect.pivot = new Vector2(0.5f, 0.5f);
+                icRect.anchoredPosition = new Vector2(0f, -12f);
+                icRect.sizeDelta = new Vector2(960f, 360f);
+
+                var stripGo = new GameObject("IntroTopStrip", typeof(RectTransform), typeof(Image));
+                stripGo.transform.SetParent(introCard.transform, false);
+                RectTransform stripRect = stripGo.GetComponent<RectTransform>();
+                stripRect.anchorMin = new Vector2(0f, 1f);
+                stripRect.anchorMax = new Vector2(1f, 1f);
+                stripRect.pivot = new Vector2(0.5f, 1f);
+                stripRect.anchoredPosition = Vector2.zero;
+                stripRect.sizeDelta = new Vector2(0f, 6f);
+                Image stripImg = stripGo.GetComponent<Image>();
+                stripImg.color = TacticalUiTheme.CyanGlow;
+                stripImg.raycastTarget = false;
+
+                TextMeshProUGUI signalTag = TacticalUiTheme.CreateText(
+                    "IntroSignalTag",
+                    introCard.transform,
+                    fontSourceText,
+                    16f,
+                    TacticalUiTheme.CyanGlow,
+                    TextAlignmentOptions.Left,
+                    false,
+                    false);
+                RectTransform stRect = signalTag.rectTransform;
+                stRect.anchorMin = new Vector2(0f, 1f);
+                stRect.anchorMax = new Vector2(1f, 1f);
+                stRect.pivot = new Vector2(0.5f, 1f);
+                stRect.anchoredPosition = new Vector2(0f, -24f);
+                stRect.sizeDelta = new Vector2(-72f, 24f);
+                signalTag.text = "BEACON SIGNAL // 深空星阵补给讯号";
+
+                TextMeshProUGUI introTitle = TacticalUiTheme.CreateText(
+                    "IntroDialogueTitle",
+                    introCard.transform,
+                    fontSourceText,
+                    30f,
+                    TacticalUiTheme.TextPrimary,
+                    TextAlignmentOptions.Left,
+                    true,
+                    false);
+                RectTransform itRect = introTitle.rectTransform;
+                itRect.anchorMin = new Vector2(0f, 1f);
+                itRect.anchorMax = new Vector2(1f, 1f);
+                itRect.pivot = new Vector2(0.5f, 1f);
+                itRect.anchoredPosition = new Vector2(0f, -58f);
+                itRect.sizeDelta = new Vector2(-72f, 40f);
+                _introDialogueTitleText = introTitle;
+
+                TextMeshProUGUI introBody = TacticalUiTheme.CreateText(
+                    "IntroDialogueBody",
+                    introCard.transform,
+                    fontSourceText,
+                    22f,
+                    TacticalUiTheme.TextSecondary,
+                    TextAlignmentOptions.TopLeft,
+                    true,
+                    true);
+                RectTransform ibRect = introBody.rectTransform;
+                ibRect.anchorMin = Vector2.zero;
+                ibRect.anchorMax = Vector2.one;
+                ibRect.offsetMin = new Vector2(36f, 92f);
+                ibRect.offsetMax = new Vector2(-36f, -112f);
+                _introDialogueBodyText = introBody;
+
+                _introContinueButton = TacticalUiTheme.CreateStyledButton(
+                    "Btn_RewardIntroContinue",
+                    introCard.transform,
+                    fontSourceText,
+                    "继续 >",
+                    21f,
+                    TacticalUiTheme.PrimaryActionBg,
+                    TacticalUiTheme.CyanGlow,
+                    new Vector2(210f, 52f),
+                    out _,
+                    2f);
+                RectTransform btnRect = _introContinueButton.GetComponent<RectTransform>();
+                btnRect.anchorMin = new Vector2(1f, 0f);
+                btnRect.anchorMax = new Vector2(1f, 0f);
+                btnRect.pivot = new Vector2(1f, 0f);
+                btnRect.anchoredPosition = new Vector2(-36f, 24f);
+
+                _introDialogueRoot = introCard.gameObject;
+                _introDialogueRoot.SetActive(false);
             }
         }
 
@@ -698,7 +918,15 @@ namespace StarGrid.UI
             Button btn = cardGo.GetComponent<Button>();
             btn.targetGraphic = bg;
             string capturedId = buff.BuffId;
-            btn.onClick.AddListener(() => BuffSelected?.Invoke(capturedId));
+            btn.onClick.AddListener(() =>
+            {
+                if (_isIntroDialogueActive)
+                {
+                    DismissIntroDialogueImmediate();
+                }
+
+                BuffSelected?.Invoke(capturedId);
+            });
 
             CardHoverRelay hoverRelay = cardGo.AddComponent<CardHoverRelay>();
             hoverRelay.Bind(() => SetHighlightedCard(capturedId));
@@ -763,6 +991,31 @@ namespace StarGrid.UI
             _renderedCards.Clear();
         }
 
+        private void HandleIntroContinueClicked()
+        {
+            if (!_isIntroDialogueActive)
+            {
+                return;
+            }
+
+            _introDialogueIndex++;
+            if (_introDialogueIndex < _introDialogueLines.Count)
+            {
+                if (_introDialogueBodyText != null)
+                {
+                    _introDialogueBodyText.text = _introDialogueLines[_introDialogueIndex];
+                }
+
+                SfxController.Active?.PlayUiClick();
+                return;
+            }
+
+            Action callback = _introOnComplete;
+            DismissIntroDialogueImmediate();
+            SfxController.Active?.Play(SfxId.FreqGain, 0.85f, 0f);
+            callback?.Invoke();
+        }
+
         private void HandleConfirmClicked()
         {
             if (!string.IsNullOrEmpty(_highlightedBuffId))
@@ -781,6 +1034,11 @@ namespace StarGrid.UI
 
         private void HandleSkipClicked()
         {
+            if (_isIntroDialogueActive)
+            {
+                DismissIntroDialogueImmediate();
+            }
+
             SkipRequested?.Invoke();
         }
 

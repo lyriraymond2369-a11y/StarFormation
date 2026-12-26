@@ -2765,13 +2765,18 @@ namespace StarGrid.UI
 
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
+            string introDialogue = rewardTier == MapNodeType.Reward
+                ? "检测到残存信标补给信号……恒星钟盘已锁定漂浮于星轨间的星尘与祝福核心。"
+                : "敌方阵列已瓦解，恒星钟盘正在回收逸散的星尘与战术祝福……";
+
             rewardPageView?.RenderRewards(
                 layerNumber,
                 totalLayers,
                 pageTitle,
                 _pendingRewardBundle.BuffChoices,
                 _buffSystem.GetStackCount,
-                addedRelic ? grantedRelic : null);
+                addedRelic ? grantedRelic : null,
+                introDialogue: introDialogue);
 
             SwitchActivePage(SessionPageType.Reward);
 
@@ -2946,25 +2951,65 @@ namespace StarGrid.UI
 
         private void HandleEventOptionSelected(int optionIndex)
         {
-            eventPageView?.SetOutcomeBody(
-                $"> 已选择事件分支 {optionIndex + 1}（事件结算基座占位已生效）。\n请点击下方“离开并继续”前往下一层选关页。",
-                disableOptions: true);
+            string[] dialogueLines;
+            string rewardBanner;
+
+            switch (optionIndex)
+            {
+                case 0:
+                    dialogueLines = new[]
+                    {
+                        "> 已选择事件分支 1：恒星钟盘完成共振解码，残存星御阵列向编队同步了旧时代战术铭文。"
+                    };
+                    rewardBanner = "> 获得：战术强化记录（恒星钟盘解析完成）";
+                    break;
+
+                case 1:
+                    dialogueLines = new[]
+                    {
+                        "> 已选择事件分支 2：采集艇沿星轨外缘回收了高纯度星尘结晶，未惊动遗迹防卫脉冲。"
+                    };
+                    rewardBanner = "> 获得：+50 星尘补给记录";
+                    break;
+
+                default:
+                    dialogueLines = new[]
+                    {
+                        $"> 已选择事件分支 {optionIndex + 1}：舰队校准恒星钟盘航向并标记遗迹坐标，维持星御稳态安全绕行。"
+                    };
+                    rewardBanner = "> 状态：编队星御完好，已安全通过星域";
+                    break;
+            }
+
+            eventPageView?.ShowOutcomeSequence(dialogueLines, rewardBanner);
         }
 
         private void HandleShopItemPurchaseRequested(int slotIndex)
         {
-            int price = slotIndex == 0 ? 50 : (slotIndex == 1 ? 90 : 40);
+            int fallbackPrice = slotIndex == 0 ? 50 : (slotIndex == 1 ? 90 : 40);
+            int price = shopPageView != null && shopPageView.GetItemPrice(slotIndex) > 0
+                ? shopPageView.GetItemPrice(slotIndex)
+                : fallbackPrice;
+
+            if (shopPageView != null && shopPageView.GetRemainingStock(slotIndex) <= 0)
+            {
+                shopPageView.SetStatusMessage($"> 商店槽位 {slotIndex + 1} 商品已售罄。");
+                return;
+            }
+
             if (_shopPlaceholderCurrency < price)
             {
                 shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                shopPageView?.SetStatusMessage(
+                    $"> 星尘不足：购买槽位 {slotIndex + 1} 需要 {price} 星尘，当前仅持有 {_shopPlaceholderCurrency} 星尘。");
                 return;
             }
 
             _shopPlaceholderCurrency -= price;
-            shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
             shopPageView?.MarkItemPurchased(
                 slotIndex,
-                $"> 已选购商店槽位 {slotIndex + 1}（消耗 {price} 星尘占位），剩余 {_shopPlaceholderCurrency} 星尘。");
+                $"> 已选购商店槽位 {slotIndex + 1}（消耗 {price} 星尘），剩余 {_shopPlaceholderCurrency} 星尘。");
+            shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
         }
 
         private void HandleRestHealRequested()

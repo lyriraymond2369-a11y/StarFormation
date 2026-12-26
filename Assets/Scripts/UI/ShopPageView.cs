@@ -16,17 +16,27 @@ namespace StarGrid.UI
     /// </summary>
     public sealed class ShopPageView : MonoBehaviour
     {
+        public static readonly Color AffordablePriceColor = Color.white;
+        public static readonly Color UnaffordablePriceColor = new Color(0.973f, 0.443f, 0.443f, 1.0f);
+
         public readonly struct ShopItemSlotData
         {
             public readonly string Title;
             public readonly int Price;
             public readonly string Description;
+            public readonly int Stock;
 
             public ShopItemSlotData(string title, int price, string description)
+                : this(title, price, description, 1)
+            {
+            }
+
+            public ShopItemSlotData(string title, int price, string description, int stock)
             {
                 Title = title ?? string.Empty;
                 Price = price;
                 Description = description ?? string.Empty;
+                Stock = stock < 0 ? 0 : stock;
             }
         }
 
@@ -35,6 +45,10 @@ namespace StarGrid.UI
             public GameObject Root;
             public Button Button;
             public TMP_Text LabelText;
+            public TMP_Text PriceText;
+            public TMP_Text StockText;
+            public int Price;
+            public int RemainingStock;
         }
 
         [Header("Optional Pre-bound References")]
@@ -52,6 +66,7 @@ namespace StarGrid.UI
         private readonly List<RenderedItemSlot> _itemSlots = new List<RenderedItemSlot>(5);
         private readonly List<GameObject> _decorativeShelfCards = new List<GameObject>(2);
         private Button _deckEntryButton;
+        private int _currentCurrency;
         private bool _initialized;
 
         public event Action<int> ItemPurchaseRequested;
@@ -200,13 +215,26 @@ namespace StarGrid.UI
                 float x = startX + (i * (cardWidth + spacing));
                 SpawnLockedShelfCard(i, new Vector2(x, 0f), new Vector2(cardWidth, cardHeight));
             }
+
+            RefreshAllItemAffordability();
         }
 
         public void UpdateCurrencyDisplay(int currencyAmount)
         {
+            _currentCurrency = Mathf.Max(0, currencyAmount);
             if (currencyText != null)
             {
-                currencyText.text = $"星尘货币：{Mathf.Max(0, currencyAmount)}";
+                currencyText.text = $"星尘货币：{_currentCurrency}";
+            }
+
+            RefreshAllItemAffordability();
+        }
+
+        public void SetStatusMessage(string feedbackMessage)
+        {
+            if (statusText != null && !string.IsNullOrWhiteSpace(feedbackMessage))
+            {
+                statusText.text = feedbackMessage;
             }
         }
 
@@ -215,20 +243,133 @@ namespace StarGrid.UI
             if (slotIndex >= 0 && slotIndex < _itemSlots.Count)
             {
                 RenderedItemSlot slot = _itemSlots[slotIndex];
-                if (slot.Button != null)
+                slot.RemainingStock = Mathf.Max(0, slot.RemainingStock - 1);
+
+                if (slot.RemainingStock > 0)
                 {
-                    slot.Button.interactable = false;
+                    if (slot.StockText != null)
+                    {
+                        slot.StockText.text = $"库存：{slot.RemainingStock}";
+                    }
+                }
+                else
+                {
+                    if (slot.StockText != null)
+                    {
+                        slot.StockText.text = "库存：0";
+                    }
+
+                    if (slot.Button != null)
+                    {
+                        slot.Button.interactable = false;
+                    }
+
+                    if (slot.Root != null)
+                    {
+                        slot.Root.SetActive(false);
+                    }
                 }
 
-                if (slot.LabelText != null)
-                {
-                    slot.LabelText.text = $"{slot.LabelText.text}  [已购]";
-                }
+                RefreshAllItemAffordability();
             }
 
-            if (statusText != null && !string.IsNullOrWhiteSpace(feedbackMessage))
+            SetStatusMessage(feedbackMessage);
+        }
+
+        public int GetRemainingStock(int slotIndex)
+        {
+            if (slotIndex >= 0 && slotIndex < _itemSlots.Count)
             {
-                statusText.text = feedbackMessage;
+                return _itemSlots[slotIndex].RemainingStock;
+            }
+
+            return 0;
+        }
+
+        public int GetItemPrice(int slotIndex)
+        {
+            if (slotIndex >= 0 && slotIndex < _itemSlots.Count)
+            {
+                return _itemSlots[slotIndex].Price;
+            }
+
+            return 0;
+        }
+
+        public bool IsItemSlotVisible(int slotIndex)
+        {
+            if (slotIndex >= 0 && slotIndex < _itemSlots.Count && _itemSlots[slotIndex].Root != null)
+            {
+                return _itemSlots[slotIndex].Root.activeSelf;
+            }
+
+            return false;
+        }
+
+        public bool TryGetItemPriceText(int slotIndex, out TMP_Text priceText)
+        {
+            if (slotIndex >= 0 && slotIndex < _itemSlots.Count)
+            {
+                priceText = _itemSlots[slotIndex].PriceText;
+                return priceText != null;
+            }
+
+            priceText = null;
+            return false;
+        }
+
+        public bool TryGetItemStockText(int slotIndex, out TMP_Text stockText)
+        {
+            if (slotIndex >= 0 && slotIndex < _itemSlots.Count)
+            {
+                stockText = _itemSlots[slotIndex].StockText;
+                return stockText != null;
+            }
+
+            stockText = null;
+            return false;
+        }
+
+        private void RefreshAllItemAffordability()
+        {
+            for (int i = 0; i < _itemSlots.Count; i++)
+            {
+                RenderedItemSlot slot = _itemSlots[i];
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                if (slot.RemainingStock <= 0)
+                {
+                    if (slot.Button != null)
+                    {
+                        slot.Button.interactable = false;
+                    }
+
+                    if (slot.Root != null && slot.Root.activeSelf)
+                    {
+                        slot.Root.SetActive(false);
+                    }
+
+                    continue;
+                }
+
+                bool canAfford = _currentCurrency >= slot.Price;
+                if (slot.PriceText != null)
+                {
+                    slot.PriceText.color = canAfford ? AffordablePriceColor : UnaffordablePriceColor;
+                }
+
+                if (slot.StockText != null)
+                {
+                    slot.StockText.text = $"库存：{slot.RemainingStock}";
+                }
+
+                if (slot.Button != null)
+                {
+                    slot.Button.interactable = canAfford;
+                }
             }
         }
 
@@ -434,7 +575,7 @@ namespace StarGrid.UI
 
             var relicSamples = new[]
             {
-                ("星轨棱镜 [★★★]", "160 星尘", "战斗开始时为前排提供额外战术护盾与星能充能（待接入遗物库交易）"),
+                ("星轨棱镜 [★★★]", "160 星尘", "战斗开始时为前排提供额外战术星御与星频充能（待接入遗物库交易）"),
                 ("超频核心 [★★]", "110 星尘", "全队速度与破击率小幅提升，加速首轮爆发节奏（待接入遗物库交易）"),
                 ("稳态陀螺 [★★]", "95 星尘", "受到暴击伤害降低并提升前排格挡稳定性（待接入遗物库交易）")
             };
@@ -621,7 +762,7 @@ namespace StarGrid.UI
                 cardGo.transform,
                 fontSourceText,
                 21f,
-                TacticalUiTheme.AmberBright,
+                _currentCurrency >= item.Price ? AffordablePriceColor : UnaffordablePriceColor,
                 TextAlignmentOptions.Center,
                 false,
                 false);
@@ -629,9 +770,26 @@ namespace StarGrid.UI
             pRect.anchorMin = new Vector2(0f, 1f);
             pRect.anchorMax = new Vector2(1f, 1f);
             pRect.pivot = new Vector2(0.5f, 1f);
-            pRect.anchoredPosition = new Vector2(0f, -68f);
+            pRect.anchoredPosition = new Vector2(0f, -66f);
             pRect.sizeDelta = new Vector2(-32f, 28f);
             priceTmp.text = $"{item.Price} 星尘";
+
+            TextMeshProUGUI stockTmp = TacticalUiTheme.CreateText(
+                "StockTag",
+                cardGo.transform,
+                fontSourceText,
+                16f,
+                TacticalUiTheme.TextMuted,
+                TextAlignmentOptions.Center,
+                false,
+                false);
+            RectTransform stRect = stockTmp.rectTransform;
+            stRect.anchorMin = new Vector2(0f, 1f);
+            stRect.anchorMax = new Vector2(1f, 1f);
+            stRect.pivot = new Vector2(0.5f, 1f);
+            stRect.anchoredPosition = new Vector2(0f, -96f);
+            stRect.sizeDelta = new Vector2(-32f, 22f);
+            stockTmp.text = $"库存：{item.Stock}";
 
             TextMeshProUGUI descTmp = TacticalUiTheme.CreateText(
                 "ItemDesc",
@@ -646,8 +804,8 @@ namespace StarGrid.UI
             dRect.anchorMin = new Vector2(0f, 1f);
             dRect.anchorMax = new Vector2(1f, 1f);
             dRect.pivot = new Vector2(0.5f, 1f);
-            dRect.anchoredPosition = new Vector2(0f, -110f);
-            dRect.sizeDelta = new Vector2(-36f, 96f);
+            dRect.anchoredPosition = new Vector2(0f, -124f);
+            dRect.sizeDelta = new Vector2(-36f, 86f);
             descTmp.text = item.Description;
 
             Image buyBar = TacticalUiTheme.CreatePanel("BuyBar", cardGo.transform, TacticalUiTheme.PrimaryActionBg, TacticalUiTheme.CyanGlow, 1.5f);
@@ -675,7 +833,11 @@ namespace StarGrid.UI
             {
                 Root = cardGo,
                 Button = btn,
-                LabelText = titleTmp
+                LabelText = titleTmp,
+                PriceText = priceTmp,
+                StockText = stockTmp,
+                Price = item.Price,
+                RemainingStock = item.Stock
             });
         }
 
