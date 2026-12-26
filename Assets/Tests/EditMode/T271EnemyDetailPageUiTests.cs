@@ -316,8 +316,151 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
+        // 6. 战斗演算阶段禁用并隐藏备战专属入口（角色信息 / 敌方详情）
+        // ==================================================================
+
+        [Test]
+        public void MainBattleView_CombatHudVisible_HidesAndDisablesPrepOnlyButtons_AndBlocksClickEvents()
+        {
+            GameObject host = null;
+            try
+            {
+                host = new GameObject("T271_MainBattleView_CombatHudHost", typeof(RectTransform));
+                MainBattleView mainView = host.AddComponent<MainBattleView>();
+                Button characterButton = CreateButton("Btn_CharacterInfo_Test", host.transform);
+                Button enemyButton = CreateButton("Btn_EnemyDetail_Test", host.transform);
+                SetPrivateField(mainView, "characterInfoButton", characterButton);
+                SetPrivateField(mainView, "enemyDetailButton", enemyButton);
+                mainView.InitializeIfNeeded();
+
+                int characterRequests = 0;
+                int enemyRequests = 0;
+                mainView.CharacterInfoRequested += () => characterRequests++;
+                mainView.EnemyDetailRequested += () => enemyRequests++;
+
+                // 备战期：两个入口默认显示且可点击
+                Assert.IsTrue(characterButton.gameObject.activeSelf, "备战期角色信息按钮应显示。");
+                Assert.IsTrue(characterButton.interactable, "备战期角色信息按钮应可交互。");
+                Assert.IsTrue(enemyButton.gameObject.activeSelf, "备战期敌方详情按钮应显示。");
+                Assert.IsTrue(enemyButton.interactable, "备战期敌方详情按钮应可交互。");
+                characterButton.onClick.Invoke();
+                enemyButton.onClick.Invoke();
+                Assert.AreEqual(1, characterRequests);
+                Assert.AreEqual(1, enemyRequests);
+
+                // 进入战斗演算阶段：隐藏 + 禁用 + 点击不触发事件
+                mainView.SetCombatHudVisible(true);
+                Assert.IsFalse(characterButton.gameObject.activeSelf, "战斗演算阶段角色信息按钮应隐藏。");
+                Assert.IsFalse(characterButton.interactable, "战斗演算阶段角色信息按钮应禁用。");
+                Assert.IsFalse(enemyButton.gameObject.activeSelf, "战斗演算阶段敌方详情按钮应隐藏。");
+                Assert.IsFalse(enemyButton.interactable, "战斗演算阶段敌方详情按钮应禁用。");
+                characterButton.onClick.Invoke();
+                enemyButton.onClick.Invoke();
+                Assert.AreEqual(1, characterRequests, "战斗演算阶段点击角色信息按钮不得触发事件。");
+                Assert.AreEqual(1, enemyRequests, "战斗演算阶段点击敌方详情按钮不得触发事件。");
+
+                // 非战斗态显式禁用
+                mainView.SetPrimaryButtonsInteractable(false, false);
+                Assert.IsFalse(characterButton.interactable, "SetPrimaryButtonsInteractable(false, false) 后角色信息按钮应禁用。");
+                Assert.IsFalse(enemyButton.interactable, "SetPrimaryButtonsInteractable(false, false) 后敌方详情按钮应禁用。");
+
+                // 退出战斗演算并恢复主按钮：两个入口恢复显示与可点击
+                mainView.SetCombatHudVisible(false);
+                mainView.SetPrimaryButtonsInteractable(true, true);
+                Assert.IsTrue(characterButton.gameObject.activeSelf, "退出战斗演算后角色信息按钮应恢复显示。");
+                Assert.IsTrue(characterButton.interactable, "退出战斗演算后角色信息按钮应恢复可交互。");
+                Assert.IsTrue(enemyButton.gameObject.activeSelf, "退出战斗演算后敌方详情按钮应恢复显示。");
+                Assert.IsTrue(enemyButton.interactable, "退出战斗演算后敌方详情按钮应恢复可交互。");
+                characterButton.onClick.Invoke();
+                enemyButton.onClick.Invoke();
+                Assert.AreEqual(2, characterRequests, "恢复备战期后点击角色信息按钮应再次触发事件。");
+                Assert.AreEqual(2, enemyRequests, "恢复备战期后点击敌方详情按钮应再次触发事件。");
+            }
+            finally
+            {
+                DestroySafe(host);
+            }
+        }
+
+        [Test]
+        public void MainBattleView_RuntimeEnemyDetailButton_UnderMainPageRoot_AndFollowsCombatHudVisibility()
+        {
+            GameObject canvasRoot = null;
+            try
+            {
+                canvasRoot = new GameObject("T271_MainCanvas", typeof(RectTransform), typeof(Canvas));
+                GameObject mainPageRoot = new GameObject("MainPageRoot", typeof(RectTransform));
+                mainPageRoot.transform.SetParent(canvasRoot.transform, false);
+                GameObject combatHudRoot = new GameObject("CombatHudRoot", typeof(RectTransform));
+                combatHudRoot.transform.SetParent(mainPageRoot.transform, false);
+
+                GameObject battleHost = new GameObject("T271_MainBattleView_RuntimeHost", typeof(RectTransform));
+                battleHost.transform.SetParent(mainPageRoot.transform, false);
+                MainBattleView mainView = battleHost.AddComponent<MainBattleView>();
+                SetPrivateField(mainView, "combatHudRoot", combatHudRoot);
+                mainView.InitializeIfNeeded();
+
+                Button runtimeButton = mainView.ResolvedEnemyDetailButton;
+                Assert.IsNotNull(runtimeButton, "未配置 enemyDetailButton 时必须由 EnsureEnemyDetailButton 兜底创建运行时按钮。");
+                Assert.AreEqual("Btn_EnemyDetail_Runtime", runtimeButton.gameObject.name);
+                Assert.AreEqual(mainPageRoot.transform, runtimeButton.transform.parent,
+                    "运行时敌方详情按钮应挂在 MainPageRoot 下，而非 combatHudRoot 下。");
+                Assert.AreNotEqual(combatHudRoot.transform, runtimeButton.transform.parent);
+                Assert.IsTrue(runtimeButton.gameObject.activeSelf, "备战期运行时敌方详情按钮应显示。");
+                Assert.IsTrue(runtimeButton.gameObject.activeInHierarchy, "备战期运行时敌方详情按钮应在层级中处于激活态。");
+                Assert.IsTrue(runtimeButton.interactable, "备战期运行时敌方详情按钮应可交互。");
+                Assert.IsFalse(combatHudRoot.activeSelf, "备战期 combatHudRoot 应保持关闭，但不应影响 MainPageRoot 下的运行时按钮。");
+
+                int requestCount = 0;
+                mainView.EnemyDetailRequested += () => requestCount++;
+                runtimeButton.onClick.Invoke();
+                Assert.AreEqual(1, requestCount);
+
+                mainView.SetCombatHudVisible(true);
+                Assert.IsTrue(combatHudRoot.activeSelf, "战斗演算阶段 combatHudRoot 应开启。");
+                Assert.IsFalse(runtimeButton.gameObject.activeSelf, "战斗演算阶段运行时敌方详情按钮应隐藏。");
+                Assert.IsFalse(runtimeButton.interactable, "战斗演算阶段运行时敌方详情按钮应禁用。");
+                runtimeButton.onClick.Invoke();
+                Assert.AreEqual(1, requestCount, "战斗演算阶段点击运行时敌方详情按钮不得触发事件。");
+
+                mainView.SetPrimaryButtonsInteractable(false, false);
+                Assert.IsFalse(runtimeButton.interactable, "SetPrimaryButtonsInteractable(false, false) 后运行时敌方详情按钮应禁用。");
+
+                mainView.SetCombatHudVisible(false);
+                mainView.SetPrimaryButtonsInteractable(true, true);
+                Assert.IsTrue(runtimeButton.gameObject.activeSelf, "退出战斗演算后运行时敌方详情按钮应恢复显示。");
+                Assert.IsTrue(runtimeButton.gameObject.activeInHierarchy, "退出战斗演算后运行时敌方详情按钮应恢复层级激活。");
+                Assert.IsTrue(runtimeButton.interactable, "退出战斗演算后运行时敌方详情按钮应恢复可交互。");
+                runtimeButton.onClick.Invoke();
+                Assert.AreEqual(2, requestCount, "退出战斗演算后点击运行时敌方详情按钮应再次触发事件。");
+            }
+            finally
+            {
+                DestroySafe(canvasRoot);
+            }
+        }
+
+        // ==================================================================
         // 辅助
         // ==================================================================
+
+        private static Button CreateButton(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            if (parent != null)
+            {
+                go.transform.SetParent(parent, false);
+            }
+
+            return go.GetComponent<Button>();
+        }
+
+        private static void SetPrivateField(object target, string fieldName, object value)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName, PrivateInstance);
+            Assert.IsNotNull(field, "Missing private field: " + fieldName);
+            field.SetValue(target, value);
+        }
 
         private static EnemyDetailPageView CreateDetailView(out GameObject host)
         {

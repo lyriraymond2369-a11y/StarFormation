@@ -250,6 +250,8 @@ namespace StarGrid.UI
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
         private bool _battleSceneHudVisible = true;
+        private bool _combatHudVisible;
+        private bool _canDeployInteractable = true;
         private ScrollRect _playerBuffScrollRect;
         private GameObject _playerBuffScrollRoot;
         private ScrollRect _playerRelicScrollRect;
@@ -502,6 +504,7 @@ namespace StarGrid.UI
 
             if (!visible)
             {
+                _combatHudVisible = false;
                 HideUnitHoverTooltip();
                 ClearAllActingHighlights();
                 if (combatHudRoot != null)
@@ -535,14 +538,13 @@ namespace StarGrid.UI
             SetComponentObjectActiveSafely(deployButton, visible);
             SetComponentObjectActiveSafely(startBattleButton, visible);
             SetComponentObjectActiveSafely(stageRulesButton, visible);
-            SetComponentObjectActiveSafely(characterInfoButton, visible);
-            SetComponentObjectActiveSafely(ResolvedEnemyDetailButton, visible);
             SetComponentObjectActiveSafely(returnToStartButton, visible);
             SetComponentObjectActiveSafely(settingsButton, visible);
+            RefreshPrepOnlyButtonsState();
 
             if (mainPageOnlyObjects != null)
             {
-                bool showMainPageObjects = visible && (combatHudRoot == null || !combatHudRoot.activeSelf);
+                bool showMainPageObjects = visible && !_combatHudVisible;
                 foreach (GameObject mainPageObject in mainPageOnlyObjects)
                 {
                     SetObjectActiveSafely(mainPageObject, showMainPageObjects);
@@ -568,9 +570,11 @@ namespace StarGrid.UI
 
         /// <summary>
         /// 切换 combatpage 专属 HUD（顶部攻击队列、跳过按钮等）显隐。
+        /// 同步在战斗演算阶段隐藏并禁用备战专属入口（角色信息 / 敌方详情）。
         /// </summary>
         public void SetCombatHudVisible(bool visible)
         {
+            _combatHudVisible = visible;
             bool effectiveVisible = visible && _battleSceneHudVisible;
             if (combatHudRoot != null)
             {
@@ -588,13 +592,34 @@ namespace StarGrid.UI
                 HideUnitHoverTooltip();
             }
 
+            RefreshPrepOnlyButtonsState();
+
             if (mainPageOnlyObjects != null)
             {
-                bool showMainPageObjects = _battleSceneHudVisible && !visible;
+                bool showMainPageObjects = _battleSceneHudVisible && !_combatHudVisible;
                 foreach (GameObject mainPageObject in mainPageOnlyObjects)
                 {
                     SetObjectActiveSafely(mainPageObject, showMainPageObjects);
                 }
+            }
+        }
+
+        private void RefreshPrepOnlyButtonsState()
+        {
+            bool showPrepOnlyButtons = _battleSceneHudVisible && !_combatHudVisible;
+            bool canInteract = _canDeployInteractable && !_combatHudVisible;
+
+            SetComponentObjectActiveSafely(characterInfoButton, showPrepOnlyButtons);
+            if (characterInfoButton != null)
+            {
+                characterInfoButton.interactable = canInteract;
+            }
+
+            Button resolvedEnemyDetail = ResolvedEnemyDetailButton;
+            SetComponentObjectActiveSafely(resolvedEnemyDetail, showPrepOnlyButtons);
+            if (resolvedEnemyDetail != null)
+            {
+                resolvedEnemyDetail.interactable = canInteract;
             }
         }
 
@@ -1034,23 +1059,33 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 控制主按钮可交互状态（战斗中禁用布阵与开始战斗）。
+        /// 控制主按钮可交互状态（战斗中禁用布阵、开始战斗、角色信息与敌方详情）。
         /// </summary>
         public void SetPrimaryButtonsInteractable(bool canDeploy, bool canStartBattle)
         {
+            _canDeployInteractable = canDeploy;
+            bool effectiveCanDeploy = canDeploy && !_combatHudVisible;
+            bool effectiveCanStart = canStartBattle && !_combatHudVisible;
+
             if (deployButton != null)
             {
-                deployButton.interactable = canDeploy;
+                deployButton.interactable = effectiveCanDeploy;
             }
 
             if (startBattleButton != null)
             {
-                startBattleButton.interactable = canStartBattle;
+                startBattleButton.interactable = effectiveCanStart;
             }
 
             if (characterInfoButton != null)
             {
-                characterInfoButton.interactable = canDeploy;
+                characterInfoButton.interactable = effectiveCanDeploy;
+            }
+
+            Button resolvedEnemyDetail = ResolvedEnemyDetailButton;
+            if (resolvedEnemyDetail != null)
+            {
+                resolvedEnemyDetail.interactable = effectiveCanDeploy;
             }
         }
 
@@ -1967,8 +2002,25 @@ namespace StarGrid.UI
         private void HandleDeployButtonClicked() => DeployRequested?.Invoke();
         private void HandleStartBattleClicked() => StartBattleRequested?.Invoke();
         private void HandleStageRulesClicked() => StageRulesRequested?.Invoke();
-        private void HandleCharacterInfoClicked() => CharacterInfoRequested?.Invoke();
-        private void HandleEnemyDetailClicked() => EnemyDetailRequested?.Invoke();
+        private void HandleCharacterInfoClicked()
+        {
+            if (_combatHudVisible || !_battleSceneHudVisible)
+            {
+                return;
+            }
+
+            CharacterInfoRequested?.Invoke();
+        }
+
+        private void HandleEnemyDetailClicked()
+        {
+            if (_combatHudVisible || !_battleSceneHudVisible)
+            {
+                return;
+            }
+
+            EnemyDetailRequested?.Invoke();
+        }
 
         private void EnsureEnemyDetailButton()
         {
@@ -1981,22 +2033,25 @@ namespace StarGrid.UI
             bool insideLayoutGroup = false;
             int siblingIndex = -1;
 
-            if (characterInfoButton != null
-                && characterInfoButton.transform.parent != null
-                && characterInfoButton.transform.parent.GetComponent<LayoutGroup>() != null)
+            if (characterInfoButton != null && characterInfoButton.transform.parent != null)
             {
+                // 与角色信息按钮保持同一父节点（如 MainPageRoot 或顶部栏 LayoutGroup），
+                // 避免挂入 combatHudRoot（备战期关闭、战斗期开启的反向生命周期）
                 buttonParent = characterInfoButton.transform.parent;
-                insideLayoutGroup = true;
-                siblingIndex = characterInfoButton.transform.GetSiblingIndex() + 1;
-            }
-            else if (combatHudRoot != null)
-            {
-                // 归入战斗 HUD 根节点下，避免覆盖在角色信息等独立全屏覆盖页之上
-                buttonParent = combatHudRoot.transform;
+                if (buttonParent.GetComponent<LayoutGroup>() != null)
+                {
+                    insideLayoutGroup = true;
+                    siblingIndex = characterInfoButton.transform.GetSiblingIndex() + 1;
+                }
             }
             else if (enemyGridRoot != null && enemyGridRoot.parent != null)
             {
                 buttonParent = enemyGridRoot.parent;
+            }
+            else if (combatHudRoot != null && combatHudRoot.transform.parent != null)
+            {
+                // 归入 combatHudRoot 的父节点（MainPageRoot），避免覆盖在独立全屏页之上且不受 combatHudRoot 战斗期开关反向影响
+                buttonParent = combatHudRoot.transform.parent;
             }
 
             _runtimeEnemyDetailButton = TacticalUiTheme.CreateStyledButton(
@@ -2031,7 +2086,8 @@ namespace StarGrid.UI
                 btnRect.sizeDelta = new Vector2(144f, 44f);
             }
 
-            _runtimeEnemyDetailButton.gameObject.SetActive(_battleSceneHudVisible);
+            _runtimeEnemyDetailButton.gameObject.SetActive(_battleSceneHudVisible && !_combatHudVisible);
+            _runtimeEnemyDetailButton.interactable = _canDeployInteractable && !_combatHudVisible;
         }
         private void HandleReturnToStartClicked() => ReturnToStartRequested?.Invoke();
         private void HandleSettingsClicked() => SettingsRequested?.Invoke();

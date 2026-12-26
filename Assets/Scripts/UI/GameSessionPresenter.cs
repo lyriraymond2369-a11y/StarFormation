@@ -1483,7 +1483,10 @@ namespace StarGrid.UI
 
         private void HandleCharacterInfoRequested()
         {
-            if (_isBattlePlaying || _draftService == null || characterInfoPageView == null)
+            if (_isBattlePlaying
+                || (_playerFormationStorage != null && _playerFormationStorage.IsLocked)
+                || _draftService == null
+                || characterInfoPageView == null)
             {
                 return;
             }
@@ -1506,6 +1509,11 @@ namespace StarGrid.UI
 
         private void HandleEnemyDetailRequested()
         {
+            if (_isBattlePlaying || (_playerFormationStorage != null && _playerFormationStorage.IsLocked))
+            {
+                return;
+            }
+
             if (_enemyUnits.Count == 0)
             {
                 mainBattleView?.SetBattleToast("当前暂无在阵敌军可查看。");
@@ -1651,6 +1659,7 @@ namespace StarGrid.UI
             _skipRequested = false;
             mainBattleView.HideAllModals();
             characterInfoPageView?.Close();
+            enemyDetailPageView?.Close();
             mainBattleView.HideUnitHoverTooltip();
             mainBattleView.ClearBattleLog();
             mainBattleView.SetPrimaryButtonsInteractable(false, false);

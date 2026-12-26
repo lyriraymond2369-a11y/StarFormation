@@ -6,7 +6,9 @@ using System.Reflection;
 using NUnit.Framework;
 using StarGrid.Core;
 using StarGrid.Core.Character;
+using StarGrid.Core.Config;
 using StarGrid.Core.Draft;
+using StarGrid.Core.Grid;
 using StarGrid.Core.Keywords;
 using StarGrid.UI;
 using UnityEngine;
@@ -354,6 +356,119 @@ namespace StarGrid.Tests.EditMode
             finally
             {
                 DestroySafe(canvasRoot);
+            }
+        }
+
+        // ==================================================================
+        // 5. 战斗演算 / 阵型锁定阶段禁止打开备战专属详情页
+        // ==================================================================
+
+        [Test]
+        public void DetailPageRequests_AreBlocked_WhenBattlePlayingOrFormationLocked()
+        {
+            GameObject canvasRoot = null;
+            GameObject infoHost = null;
+            GameObject infoContainer = null;
+            GameObject tooltipHost = null;
+            try
+            {
+                canvasRoot = new GameObject("T266_DetailGate_MainCanvas", typeof(RectTransform), typeof(Canvas));
+                GameObject mainPageRoot = new GameObject("MainPageRoot", typeof(RectTransform));
+                mainPageRoot.transform.SetParent(canvasRoot.transform, false);
+
+                GameObject battleHost = new GameObject("T266_DetailGate_MainBattleView", typeof(RectTransform));
+                battleHost.transform.SetParent(canvasRoot.transform, false);
+                MainBattleView mainBattleView = battleHost.AddComponent<MainBattleView>();
+                // 只需最小配置即可承载处理函数的调用
+                mainBattleView.InitializeIfNeeded();
+
+                CharacterInfoPageView infoView = CreateInfoView(
+                    out infoHost,
+                    out infoContainer,
+                    out UnitHoverTooltipView _,
+                    out tooltipHost);
+                infoContainer.transform.SetParent(canvasRoot.transform, false);
+
+                GameObject presenterHost = new GameObject("T266_DetailGate_Presenter", typeof(RectTransform));
+                presenterHost.transform.SetParent(canvasRoot.transform, false);
+                GameSessionPresenter presenter = presenterHost.AddComponent<GameSessionPresenter>();
+                SetPrivateField(presenter, "mainBattleView", mainBattleView);
+                SetPrivateField(presenter, "mainPageRoot", mainPageRoot);
+                SetPrivateField(presenter, "characterInfoPageView", infoView);
+
+                List<UnitTemplate> roster = LoadRoster(2);
+                SetPrivateField(presenter, "_draftService", new SpriteDraftService(roster, new SeededRandomSource(7), new GameConfig()));
+
+                GridFormation formation = new GridFormation(new GameConfig());
+                SetPrivateField(presenter, "_playerFormationStorage", formation);
+
+                IList enemyUnits = GetPrivateField<object>(presenter, "_enemyUnits") as IList;
+                Assert.IsNotNull(enemyUnits, "Presenter 缺少 _enemyUnits 列表。");
+                enemyUnits.Add(new CharacterBase(
+                    RoleType.Tank,
+                    TeamSide.Enemy,
+                    1,
+                    randomSource: null,
+                    instanceId: "S1_铁盾哨兵",
+                    maxHpOverride: 145,
+                    attackOverride: 20,
+                    defenseOverride: 12,
+                    speedOverride: 8));
+
+                MethodInfo characterHandler = typeof(GameSessionPresenter).GetMethod(
+                    "HandleCharacterInfoRequested",
+                    PrivateInstance);
+                MethodInfo enemyHandler = typeof(GameSessionPresenter).GetMethod(
+                    "HandleEnemyDetailRequested",
+                    PrivateInstance);
+                Assert.IsNotNull(characterHandler, "Missing private method: HandleCharacterInfoRequested");
+                Assert.IsNotNull(enemyHandler, "Missing private method: HandleEnemyDetailRequested");
+
+                // 正向对照：备战期未锁定时两个请求均可打开对应详情页
+                characterHandler.Invoke(presenter, null);
+                Assert.IsTrue(infoView.IsVisible, "备战期未锁定时应可打开角色信息页。");
+                characterHandler.Invoke(presenter, null);
+
+                enemyHandler.Invoke(presenter, null);
+                EnemyDetailPageView detail = presenter.EnemyDetailPage;
+                Assert.IsNotNull(detail, "备战期未锁定时应创建并打开敌人详情页。");
+                Assert.IsTrue(detail.IsVisible, "备战期未锁定时敌人详情页应可见。");
+
+                // 清理：关闭页面，保持干净基线
+                infoView.Close();
+                detail.Close();
+                Assert.IsFalse(infoView.IsVisible);
+                Assert.IsFalse(detail.IsVisible);
+
+                // 1) 战斗演算中（_isBattlePlaying == true）：两个请求均不得打开页面
+                SetPrivateField(presenter, "_isBattlePlaying", true);
+                characterHandler.Invoke(presenter, null);
+                enemyHandler.Invoke(presenter, null);
+                Assert.IsFalse(infoView.IsVisible, "战斗演算中不得打开角色信息页。");
+                Assert.IsFalse(detail.IsVisible, "战斗演算中不得打开敌人详情页。");
+
+                // 2) 阵型锁定中（_playerFormationStorage.IsLocked == true）：两个请求均不得打开页面
+                SetPrivateField(presenter, "_isBattlePlaying", false);
+                formation.LockFormation();
+                Assert.IsTrue(formation.IsLocked);
+                characterHandler.Invoke(presenter, null);
+                enemyHandler.Invoke(presenter, null);
+                Assert.IsFalse(infoView.IsVisible, "阵型锁定时不得打开角色信息页。");
+                Assert.IsFalse(detail.IsVisible, "阵型锁定时不得打开敌人详情页。");
+
+                // 3) 解锁并退出战斗后恢复可打开
+                formation.UnlockFormation();
+                characterHandler.Invoke(presenter, null);
+                enemyHandler.Invoke(presenter, null);
+                Assert.IsTrue(infoView.IsVisible, "解锁后应恢复打开角色信息页。");
+                Assert.IsTrue(detail.IsVisible, "解锁后应恢复打开敌人详情页。");
+            }
+            finally
+            {
+                DestroySafe(canvasRoot);
+                DestroySafe(tooltipHost);
+                DestroySafe(infoHost);
+                DestroySafe(infoContainer);
             }
         }
 
