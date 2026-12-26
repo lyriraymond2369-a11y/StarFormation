@@ -720,7 +720,10 @@ namespace StarGrid.Core.Combat
                     shieldMax: actor.MaxShield,
                     attachedElement: ElementType.None,
                     reactionType: ElementReactionType.Freeze,
-                    isReactionSecondary: true));
+                    isReactionSecondary: true,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: actor.AttachedElement,
+                    targetIsFrozen: actor.IsFrozen));
                 EvaluateWipeoutOutcome();
                 return;
             }
@@ -1243,7 +1246,10 @@ namespace StarGrid.Core.Combat
                 shieldMax: targetMaxShield,
                 attachedElement: attackElement,
                 reactionType: reaction,
-                isReactionSecondary: false));
+                isReactionSecondary: false,
+                hasElementStateSnapshot: true,
+                targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
 
             if (deathReviveTriggered)
             {
@@ -1670,7 +1676,10 @@ namespace StarGrid.Core.Combat
                     shieldMax: unit.MaxShield,
                     attachedElement: ElementType.None,
                     reactionType: tick.ParasiteReactionType,
-                    isReactionSecondary: true));
+                    isReactionSecondary: true,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: unit.IsAlive ? unit.AttachedElement : ElementType.None,
+                    targetIsFrozen: unit.IsAlive && unit.IsFrozen));
 
                 if (parasiteRevived)
                 {
@@ -1731,21 +1740,48 @@ namespace StarGrid.Core.Combat
 
         private void ProcessFullRoundEndElementClear()
         {
-            for (int i = 0; i < _playerUnits.Count; i++)
-            {
-                ICharacterBase unit = _playerUnits[i];
-                if (IsUnitAlive(unit))
-                {
-                    unit.TickFullRoundEnd();
-                }
-            }
+            ProcessTeamFullRoundEndElementClear(_playerUnits);
+            ProcessTeamFullRoundEndElementClear(_enemyUnits);
+        }
 
-            for (int i = 0; i < _enemyUnits.Count; i++)
+        private void ProcessTeamFullRoundEndElementClear(List<ICharacterBase> teamUnits)
+        {
+            for (int i = 0; i < teamUnits.Count; i++)
             {
-                ICharacterBase unit = _enemyUnits[i];
-                if (IsUnitAlive(unit))
+                ICharacterBase unit = teamUnits[i];
+                if (!IsUnitAlive(unit))
                 {
-                    unit.TickFullRoundEnd();
+                    continue;
+                }
+
+                ElementType beforeElement = unit.AttachedElement;
+                bool beforeFrozen = unit.IsFrozen;
+                bool cleared = unit.TickFullRoundEnd();
+                if (cleared || beforeElement != unit.AttachedElement || beforeFrozen != unit.IsFrozen)
+                {
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: _activeTurnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: unit.TeamSide,
+                        attackerId: unit.InstanceId,
+                        attackerSlot: unit.SlotIndex,
+                        targetSide: unit.TeamSide,
+                        targetId: unit.InstanceId,
+                        targetSlot: unit.SlotIndex,
+                        rawAmount: 0,
+                        finalAmount: 0,
+                        remainingHp: 0,
+                        maxHp: 0,
+                        triggerTags: new[] { "元素摆脱" },
+                        detailText: string.Empty,
+                        attachedElement: ElementType.None,
+                        reactionType: ElementReactionType.None,
+                        isReactionSecondary: false,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: unit.AttachedElement,
+                        targetIsFrozen: unit.IsFrozen));
                 }
             }
         }
@@ -1838,7 +1874,10 @@ namespace StarGrid.Core.Combat
                             shieldMax: target.MaxShield,
                             attachedElement: ElementType.None,
                             reactionType: ElementReactionType.Freeze,
-                            isReactionSecondary: true));
+                            isReactionSecondary: true,
+                            hasElementStateSnapshot: true,
+                            targetAttachedElement: target.AttachedElement,
+                            targetIsFrozen: target.IsFrozen));
                     }
 
                     break;
@@ -1871,7 +1910,10 @@ namespace StarGrid.Core.Combat
                             shieldMax: target.MaxShield,
                             attachedElement: ElementType.None,
                             reactionType: ElementReactionType.Superconduct,
-                            isReactionSecondary: true));
+                            isReactionSecondary: true,
+                            hasElementStateSnapshot: true,
+                            targetAttachedElement: target.AttachedElement,
+                            targetIsFrozen: target.IsFrozen));
                     }
 
                     break;
@@ -2065,7 +2107,10 @@ namespace StarGrid.Core.Combat
                             shieldMax: actor.MaxShield,
                             attachedElement: ElementType.None,
                             reactionType: ElementReactionType.Crystallize,
-                            isReactionSecondary: true));
+                            isReactionSecondary: true,
+                            hasElementStateSnapshot: true,
+                            targetAttachedElement: actor.AttachedElement,
+                            targetIsFrozen: actor.IsFrozen));
                     }
 
                     break;
@@ -2249,7 +2294,10 @@ namespace StarGrid.Core.Combat
                 shieldMax: maxShield,
                 attachedElement: secondaryAttachment,
                 reactionType: emittedReaction,
-                isReactionSecondary: true));
+                isReactionSecondary: true,
+                hasElementStateSnapshot: true,
+                targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
 
             if (secondaryRevived)
             {
@@ -2559,7 +2607,10 @@ namespace StarGrid.Core.Combat
                 shieldMax: maxShield,
                 attachedElement: ElementType.None,
                 reactionType: ElementReactionType.None,
-                isReactionSecondary: true));
+                isReactionSecondary: true,
+                hasElementStateSnapshot: true,
+                targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
 
             if (ruptureRevived)
             {
@@ -2738,7 +2789,10 @@ namespace StarGrid.Core.Combat
                 triggerTags: triggerTags,
                 detailText: detailText,
                 reactionType: reactionType,
-                isReactionSecondary: isReactionSecondary));
+                isReactionSecondary: isReactionSecondary,
+                hasElementStateSnapshot: true,
+                targetAttachedElement: ElementType.None,
+                targetIsFrozen: false));
 
             _passiveRuntime.OnUnitDefeated(
                 defeatedUnit,

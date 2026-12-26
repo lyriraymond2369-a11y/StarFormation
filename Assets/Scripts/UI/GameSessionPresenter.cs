@@ -2138,6 +2138,10 @@ namespace StarGrid.UI
                         {
                             string tag = e.TriggerTags.Count > 0 ? e.TriggerTags[0] : "续航";
                             targetSlot.PlayHealFeedback(e.FinalAmount, e.RemainingHp, tag, e.ShieldAmount, e.ShieldMax);
+                            if (e.HasElementStateSnapshot)
+                            {
+                                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                            }
                         }
 
                         yield return WaitForPlaybackOrSkip(actionHighlightDuration * 0.8f);
@@ -2237,6 +2241,11 @@ namespace StarGrid.UI
                                 e.ShieldAbsorbed,
                                 isHeavyImpact);
 
+                            if (e.HasElementStateSnapshot)
+                            {
+                                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                            }
+
                             if (!string.IsNullOrEmpty(secondaryShieldLabel))
                             {
                                 targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
@@ -2308,6 +2317,11 @@ namespace StarGrid.UI
                                 slot.ApplyReplaySnapshot(hp, maxHp, alive, e.ShieldAmount, e.ShieldMax);
                             }
 
+                            if (e.HasElementStateSnapshot)
+                            {
+                                slot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                            }
+
                             if (!string.IsNullOrEmpty(e.DetailText))
                             {
                                 slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
@@ -2371,6 +2385,11 @@ namespace StarGrid.UI
                                 e.ShieldMax,
                                 e.ShieldAbsorbed);
 
+                            if (e.HasElementStateSnapshot)
+                            {
+                                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                            }
+
                             if (!fullyAbsorbed && e.ShieldAbsorbed > 0)
                             {
                                 targetSlot.PlayCategorizedFloatingText($"护盾 -{e.ShieldAbsorbed}", FloatingFeedbackKind.ShieldAbsorb);
@@ -2403,6 +2422,10 @@ namespace StarGrid.UI
                         {
                             int maxHp = e.MaxHp > 0 ? e.MaxHp : defeatedSlot.DisplayMaxHp;
                             defeatedSlot.ApplyReplaySnapshot(0, maxHp, false, 0, 0);
+                            if (e.HasElementStateSnapshot)
+                            {
+                                defeatedSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                            }
                         }
 
                         RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);

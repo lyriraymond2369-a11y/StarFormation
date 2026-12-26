@@ -62,6 +62,9 @@ namespace StarGrid.Core.Combat
         public ElementType AttachedElement { get; }
         public ElementReactionType ReactionType { get; }
         public bool IsReactionSecondary { get; }
+        public bool HasElementStateSnapshot { get; }
+        public ElementType TargetAttachedElement { get; }
+        public bool TargetIsFrozen { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -90,10 +93,14 @@ namespace StarGrid.Core.Combat
             int shieldMax = 0,
             ElementType attachedElement = ElementType.None,
             ElementReactionType reactionType = ElementReactionType.None,
-            bool isReactionSecondary = false)
+            bool isReactionSecondary = false,
+            bool hasElementStateSnapshot = false,
+            ElementType targetAttachedElement = ElementType.None,
+            bool targetIsFrozen = false)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             ElementReactionTypeUtility.Validate(reactionType, nameof(reactionType));
+            ElementTypeUtility.Validate(targetAttachedElement, nameof(targetAttachedElement));
             RoundIndex = roundIndex;
             TurnIndex = turnIndex;
             FirstMover = firstMover;
@@ -121,6 +128,48 @@ namespace StarGrid.Core.Combat
             AttachedElement = attachedElement;
             ReactionType = reactionType;
             IsReactionSecondary = isReactionSecondary;
+            HasElementStateSnapshot = hasElementStateSnapshot;
+            TargetAttachedElement = targetAttachedElement;
+            TargetIsFrozen = targetIsFrozen;
+        }
+
+        /// <summary>
+        /// 返回附带目标当刻元素附着与冻结状态快照的新只读事件实例。
+        /// </summary>
+        public BattleCombatEvent WithElementState(ElementType attachedElement, bool isFrozen)
+        {
+            ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
+            return new BattleCombatEvent(
+                roundIndex: RoundIndex,
+                turnIndex: TurnIndex,
+                firstMover: FirstMover,
+                eventKind: EventKind,
+                attackerSide: AttackerSide,
+                attackerId: AttackerId,
+                attackerSlot: AttackerSlot,
+                targetSide: TargetSide,
+                targetId: TargetId,
+                targetSlot: TargetSlot,
+                rawAmount: RawAmount,
+                finalAmount: FinalAmount,
+                remainingHp: RemainingHp,
+                maxHp: MaxHp,
+                triggerTags: TriggerTags,
+                overloadStacks: OverloadStacks,
+                detailText: DetailText,
+                isCrit: IsCrit,
+                isBlocked: IsBlocked,
+                isPierced: IsPierced,
+                isUltimate: IsUltimate,
+                shieldAmount: ShieldAmount,
+                shieldAbsorbed: ShieldAbsorbed,
+                shieldMax: ShieldMax,
+                attachedElement: AttachedElement,
+                reactionType: ReactionType,
+                isReactionSecondary: IsReactionSecondary,
+                hasElementStateSnapshot: true,
+                targetAttachedElement: attachedElement,
+                targetIsFrozen: isFrozen);
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)

@@ -45,6 +45,7 @@ namespace StarGrid.UI
         [SerializeField] private Button slotButton;
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Image borderImage;
+        [SerializeField] private Image elementBorderOverlay;
         [SerializeField] private Image portraitImage;
         [SerializeField] private Image hpBarBackgroundImage;
         [SerializeField] private Image hpDelayFillImage;
@@ -108,6 +109,25 @@ namespace StarGrid.UI
         [SerializeField, Min(12f)] private float floatingTextRiseDistance = 46f;
         [SerializeField, Range(1.0f, 1.8f)] private float floatingCritScale = 1.32f;
 
+        private const string ElementBorderShaderName = "UI/ElementAttachBorder";
+        public const int ElementBorderModeBreath = 0;
+        public const int ElementBorderModeHydro = 1;
+        public const int ElementBorderModeElectro = 2;
+        public const int ElementBorderModePyro = 3;
+        public const int ElementBorderModeCryo = 4;
+
+        private static readonly Color ElementBorderFrozenColor = new Color32(0xBA, 0xE6, 0xFD, 0xFF); // #BAE6FD
+        private static readonly Color ElementBorderHydroColor = new Color32(0x38, 0xBD, 0xF8, 0xFF);  // #38BDF8
+        private static readonly Color ElementBorderElectroColor = new Color32(0xA8, 0x55, 0xF7, 0xFF); // #A855F7
+        private static readonly Color ElementBorderPyroColor = new Color32(0xF9, 0x73, 0x16, 0xFF);   // #F97316
+        private static readonly Color ElementBorderDendroColor = new Color32(0x4A, 0xDE, 0x80, 0xFF); // #4ADE80
+
+        private static readonly int ElementBorderColorPropId = Shader.PropertyToID("_Color");
+        private static readonly int ElementBorderSecondaryColorPropId = Shader.PropertyToID("_SecondaryColor");
+        private static readonly int ElementBorderWidthPropId = Shader.PropertyToID("_BorderWidth");
+        private static readonly int ElementBorderAnimSpeedPropId = Shader.PropertyToID("_AnimSpeed");
+        private static readonly int ElementBorderPatternModePropId = Shader.PropertyToID("_PatternMode");
+
         private ICharacterBase _boundUnit;
         private string _displayTitleOverride;
         private Sprite _portraitSprite;
@@ -130,6 +150,16 @@ namespace StarGrid.UI
         private GameObject _runtimeShieldBarRoot;
         private GameObject _runtimeHpDelayFillObject;
         private GameObject _runtimeHitFlashOverlayObject;
+        private GameObject _runtimeElementBorderOverlayObject;
+        private Material _elementBorderMaterial;
+        private bool _elementBorderActive;
+        private Color _elementBorderPrimaryColor = Color.clear;
+        private int _elementBorderPatternMode;
+        private float _elementBorderFallbackTime;
+        private bool _forceElementBorderFallback;
+        private bool _hasReplayElementState;
+        private ElementType _replayAttachedElement;
+        private bool _replayIsFrozen;
         private float _feedbackSpeedMultiplier = 1f;
         private float _hpDelayRatio;
         private float _hpDelayHoldTimer;
@@ -165,6 +195,11 @@ namespace StarGrid.UI
         public bool IsMicroShaking => _microShake.IsActive;
         public int LocalActiveFloatingTextCount => _localFloatingTextPool != null ? _localFloatingTextPool.ActiveCount : 0;
         public Image ResolvedHpDelayFillImage => hpDelayFillImage;
+        public Image ResolvedElementBorderOverlay => elementBorderOverlay;
+        public bool IsElementBorderVisible => elementBorderOverlay != null && elementBorderOverlay.gameObject.activeSelf;
+        public Color CurrentElementBorderColor => _elementBorderPrimaryColor;
+        public int CurrentElementBorderPatternMode => _elementBorderPatternMode;
+        public bool IsUsingElementBorderShader => _elementBorderMaterial != null;
         public TMP_Text FloatingFeedbackTemplate => floatingFeedbackText != null
             ? floatingFeedbackText
             : (roleLabelText != null ? roleLabelText : hpText);
@@ -203,6 +238,12 @@ namespace StarGrid.UI
             {
                 hitFlashOverlayImage.raycastTarget = false;
                 hitFlashOverlayImage.gameObject.SetActive(false);
+            }
+
+            if (elementBorderOverlay != null)
+            {
+                elementBorderOverlay.raycastTarget = false;
+                elementBorderOverlay.gameObject.SetActive(false);
             }
 
             RefreshSlotNumberLabel();
@@ -247,6 +288,8 @@ namespace StarGrid.UI
             DestroyRuntimeObject(ref _runtimeShieldBarRoot);
             DestroyRuntimeObject(ref _runtimeHpDelayFillObject);
             DestroyRuntimeObject(ref _runtimeHitFlashOverlayObject);
+            DestroyElementBorderMaterial();
+            DestroyRuntimeObject(ref _runtimeElementBorderOverlayObject);
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -335,10 +378,45 @@ namespace StarGrid.UI
 
         /// <summary>
         /// 设置是否处于战斗回放模式：回放期暂停核心事件的瞬时覆盖，改由事件流逐条驱动表现。
+        /// 切换回放模式时重置回放态元素快照，离开回放时立即恢复实时元素边框。
         /// </summary>
         public void SetReplayMode(bool isReplayMode)
         {
             _replayMode = isReplayMode;
+            _hasReplayElementState = false;
+            _replayAttachedElement = ElementType.None;
+            _replayIsFrozen = false;
+            if (!isReplayMode)
+            {
+                RefreshElementBorderOverlay();
+            }
+        }
+
+        /// <summary>
+        /// 进入战斗回放模式并清空上一轮残留的回放元素快照。
+        /// </summary>
+        public void BeginReplay()
+        {
+            SetReplayMode(true);
+        }
+
+        /// <summary>
+        /// 离开战斗回放模式、清空回放元素快照并立即刷新为绑定单位的实时元素边框状态。
+        /// </summary>
+        public void EndReplay()
+        {
+            SetReplayMode(false);
+        }
+
+        /// <summary>
+        /// 在战斗回放期按当前事件快照同步本槽位的元素附着与冻结动态边框。
+        /// </summary>
+        public void ApplyReplayElementState(ElementType attachedElement, bool isFrozen)
+        {
+            _hasReplayElementState = true;
+            _replayAttachedElement = attachedElement;
+            _replayIsFrozen = isFrozen;
+            RefreshElementBorderOverlay();
         }
 
         /// <summary>
@@ -434,6 +512,12 @@ namespace StarGrid.UI
             }
 
             _localFloatingTextPool?.Tick(safeDt, speed);
+
+            if (_elementBorderActive && _elementBorderMaterial == null && elementBorderOverlay != null)
+            {
+                _elementBorderFallbackTime += safeDt * speed;
+                ApplyElementBorderFallbackTint();
+            }
         }
 
         /// <summary>
@@ -519,6 +603,9 @@ namespace StarGrid.UI
             _displayShieldRatio = 0f;
             _displaySpeed = 0;
             _hasInitializedHpDelay = false;
+            _hasReplayElementState = false;
+            _replayAttachedElement = ElementType.None;
+            _replayIsFrozen = false;
 
             ResetCombatFeedback();
             RefreshVisualState(snapHpDelay: true);
@@ -1058,6 +1145,70 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 强制切换元素附着边框为无 Shader 的纯色 Tint + Alpha 呼吸兜底模式（便于 EditMode 确定性验证与低端兜底）。
+        /// </summary>
+        public void SetForceElementBorderFallback(bool forceFallback)
+        {
+            if (_forceElementBorderFallback == forceFallback)
+            {
+                return;
+            }
+
+            _forceElementBorderFallback = forceFallback;
+            if (forceFallback)
+            {
+                DestroyElementBorderMaterial();
+                if (elementBorderOverlay != null)
+                {
+                    elementBorderOverlay.material = null;
+                }
+            }
+
+            RefreshElementBorderOverlay();
+        }
+
+        /// <summary>
+        /// 按元素附着与冻结状态解析动态边框颜色与模式（冻结优先级最高，无附着返回 false 表示隐藏）。
+        /// </summary>
+        public static bool ResolveElementBorderVisual(
+            ElementType attachedElement,
+            bool isFrozen,
+            out Color primaryColor,
+            out int patternMode)
+        {
+            if (isFrozen)
+            {
+                primaryColor = ElementBorderFrozenColor;
+                patternMode = ElementBorderModeCryo;
+                return true;
+            }
+
+            switch (attachedElement)
+            {
+                case ElementType.Hydro:
+                    primaryColor = ElementBorderHydroColor;
+                    patternMode = ElementBorderModeHydro;
+                    return true;
+                case ElementType.Electro:
+                    primaryColor = ElementBorderElectroColor;
+                    patternMode = ElementBorderModeElectro;
+                    return true;
+                case ElementType.Pyro:
+                    primaryColor = ElementBorderPyroColor;
+                    patternMode = ElementBorderModePyro;
+                    return true;
+                case ElementType.Dendro:
+                    primaryColor = ElementBorderDendroColor;
+                    patternMode = ElementBorderModeBreath;
+                    return true;
+                default:
+                    primaryColor = Color.clear;
+                    patternMode = ElementBorderModeBreath;
+                    return false;
+            }
+        }
+
+        /// <summary>
         /// 格式化当前单位的简洁元素附着与反应状态标签（禁 \u25B6，无状态时返回空串）。
         /// </summary>
         public static string FormatElementalStatusTag(ICharacterBase unit)
@@ -1189,6 +1340,7 @@ namespace StarGrid.UI
                     slotCanvasGroup.alpha = 1f;
                 }
 
+                RefreshElementBorderOverlay();
                 return;
             }
 
@@ -1306,6 +1458,8 @@ namespace StarGrid.UI
                     slotCanvasGroup.alpha = _displayAlive ? 1f : 0.45f;
                 }
             }
+
+            RefreshElementBorderOverlay();
         }
 
         private Color ResolveHpColor(float ratio)
@@ -1601,6 +1755,193 @@ namespace StarGrid.UI
             }
 
             return Vector2.zero;
+        }
+
+        private void EnsureElementBorderOverlayIfNeeded()
+        {
+            if (elementBorderOverlay != null)
+            {
+                elementBorderOverlay.raycastTarget = false;
+                return;
+            }
+
+            var overlayObj = new GameObject(
+                "ElementBorderOverlay_Runtime",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            overlayObj.transform.SetParent(transform, false);
+            overlayObj.transform.SetAsLastSibling();
+
+            RectTransform overlayRect = overlayObj.GetComponent<RectTransform>();
+            overlayRect.anchorMin = Vector2.zero;
+            overlayRect.anchorMax = Vector2.one;
+            overlayRect.offsetMin = Vector2.zero;
+            overlayRect.offsetMax = Vector2.zero;
+            overlayRect.pivot = new Vector2(0.5f, 0.5f);
+
+            Image overlayImg = overlayObj.GetComponent<Image>();
+            overlayImg.color = Color.clear;
+            overlayImg.raycastTarget = false;
+            overlayObj.SetActive(false);
+
+            _runtimeElementBorderOverlayObject = overlayObj;
+            elementBorderOverlay = overlayImg;
+        }
+
+        private void RefreshElementBorderOverlay()
+        {
+            Color primaryColor = Color.clear;
+            int patternMode = ElementBorderModeBreath;
+            ElementType displayElement = _replayMode && _hasReplayElementState
+                ? _replayAttachedElement
+                : (_boundUnit != null ? _boundUnit.AttachedElement : ElementType.None);
+            bool displayFrozen = _replayMode && _hasReplayElementState
+                ? _replayIsFrozen
+                : (_boundUnit != null && _boundUnit.IsFrozen);
+            bool shouldShow = _boundUnit != null
+                && _displayAlive
+                && ResolveElementBorderVisual(
+                    displayElement,
+                    displayFrozen,
+                    out primaryColor,
+                    out patternMode);
+
+            if (!shouldShow)
+            {
+                _elementBorderActive = false;
+                _elementBorderPrimaryColor = Color.clear;
+                _elementBorderPatternMode = ElementBorderModeBreath;
+                if (elementBorderOverlay != null)
+                {
+                    elementBorderOverlay.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
+            EnsureElementBorderOverlayIfNeeded();
+            if (elementBorderOverlay == null)
+            {
+                return;
+            }
+
+            _elementBorderActive = true;
+            _elementBorderPrimaryColor = primaryColor;
+            _elementBorderPatternMode = patternMode;
+
+            Shader borderShader = _forceElementBorderFallback ? null : Shader.Find(ElementBorderShaderName);
+            if (borderShader != null)
+            {
+                if (_elementBorderMaterial == null || _elementBorderMaterial.shader != borderShader)
+                {
+                    DestroyElementBorderMaterial();
+                    _elementBorderMaterial = new Material(borderShader)
+                    {
+                        name = "ElementAttachBorder_RuntimeMat",
+                        hideFlags = HideFlags.DontSave
+                    };
+                }
+
+                _elementBorderMaterial.SetColor(ElementBorderColorPropId, primaryColor);
+                _elementBorderMaterial.SetColor(
+                    ElementBorderSecondaryColorPropId,
+                    ResolveElementBorderSecondaryColor(patternMode, primaryColor));
+                _elementBorderMaterial.SetFloat(ElementBorderWidthPropId, 0.055f);
+                _elementBorderMaterial.SetFloat(ElementBorderAnimSpeedPropId, ResolveElementBorderAnimSpeed(patternMode));
+                _elementBorderMaterial.SetFloat(ElementBorderPatternModePropId, patternMode);
+
+                elementBorderOverlay.material = _elementBorderMaterial;
+                elementBorderOverlay.color = Color.white;
+            }
+            else
+            {
+                DestroyElementBorderMaterial();
+                elementBorderOverlay.material = null;
+                ApplyElementBorderFallbackTint();
+            }
+
+            elementBorderOverlay.raycastTarget = false;
+            elementBorderOverlay.gameObject.SetActive(true);
+        }
+
+        private void ApplyElementBorderFallbackTint()
+        {
+            if (elementBorderOverlay == null)
+            {
+                return;
+            }
+
+            float alpha;
+            if (_elementBorderPatternMode == ElementBorderModeCryo)
+            {
+                alpha = 0.88f;
+            }
+            else
+            {
+                float speed = ResolveElementBorderAnimSpeed(_elementBorderPatternMode);
+                float wave = Mathf.Sin(_elementBorderFallbackTime * speed * 2.4f) * 0.5f + 0.5f;
+                alpha = Mathf.Lerp(0.55f, 0.95f, wave);
+            }
+
+            elementBorderOverlay.color = new Color(
+                _elementBorderPrimaryColor.r,
+                _elementBorderPrimaryColor.g,
+                _elementBorderPrimaryColor.b,
+                alpha);
+        }
+
+        private static Color ResolveElementBorderSecondaryColor(int patternMode, Color primaryColor)
+        {
+            switch (patternMode)
+            {
+                case ElementBorderModeHydro:
+                    return new Color(0.82f, 0.96f, 1.0f, 1.0f);
+                case ElementBorderModeElectro:
+                    return new Color(0.95f, 0.80f, 1.0f, 1.0f);
+                case ElementBorderModePyro:
+                    return new Color(1.0f, 0.86f, 0.42f, 1.0f);
+                case ElementBorderModeCryo:
+                    return new Color(0.96f, 0.99f, 1.0f, 1.0f);
+                default:
+                    return Color.Lerp(primaryColor, Color.white, 0.45f);
+            }
+        }
+
+        private static float ResolveElementBorderAnimSpeed(int patternMode)
+        {
+            switch (patternMode)
+            {
+                case ElementBorderModeHydro:
+                    return 1.8f;
+                case ElementBorderModeElectro:
+                    return 2.6f;
+                case ElementBorderModePyro:
+                    return 1.7f;
+                case ElementBorderModeCryo:
+                    return 0.0f;
+                default:
+                    return 1.4f;
+            }
+        }
+
+        private void DestroyElementBorderMaterial()
+        {
+            if (_elementBorderMaterial == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(_elementBorderMaterial);
+            }
+            else
+            {
+                DestroyImmediate(_elementBorderMaterial);
+            }
+
+            _elementBorderMaterial = null;
         }
 
         private static void DestroyRuntimeObject(ref GameObject runtimeObj)

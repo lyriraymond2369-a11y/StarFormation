@@ -3,6 +3,7 @@ using StarGrid.Core.Keywords;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace StarGrid.UI
 {
@@ -32,6 +33,11 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text titleText;
         [SerializeField] private TMP_Text versionText;
 
+        [Header("Hero Video Background (Optional)")]
+        [SerializeField] private RawImage heroVideoBackground;
+        [SerializeField] private VideoPlayer heroVideoPlayer;
+        [SerializeField] private Image heroLeftGradientScrim;
+
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
         private Button _runtimeGameRulesButton;
         private GameObject _runtimeGameRulesModalRoot;
@@ -46,6 +52,11 @@ namespace StarGrid.UI
         public event Action QuitGameRequested;
 
         public bool IsVisible => ResolveRoot().activeSelf;
+        public bool HasHeroVideoBackground => heroVideoBackground != null;
+        public bool HasHeroVideoPlayer => heroVideoPlayer != null;
+        public bool HasHeroLeftGradientScrim => heroLeftGradientScrim != null;
+        public bool HasHeroVideoBinding => heroVideoBackground != null && heroVideoPlayer != null;
+        public bool IsHeroVideoPlaying => heroVideoPlayer != null && heroVideoPlayer.isPlaying;
 
         public bool IsGameRulesModalVisible
         {
@@ -59,6 +70,14 @@ namespace StarGrid.UI
         private void Awake()
         {
             InitializeIfNeeded();
+        }
+
+        private void OnDisable()
+        {
+            if (heroVideoPlayer != null && heroVideoPlayer.isPlaying)
+            {
+                heroVideoPlayer.Pause();
+            }
         }
 
         private void OnDestroy()
@@ -83,17 +102,33 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示或隐藏标题主界面。
+        /// 显示或隐藏标题主界面，并按显隐状态联动可选主角待机视频播放/暂停。
         /// </summary>
         public void SetVisible(bool visible)
         {
             InitializeIfNeeded();
             if (!visible)
             {
+                if (heroVideoPlayer != null)
+                {
+                    heroVideoPlayer.Pause();
+                }
+
                 HideGameRulesModal();
+                ResolveRoot().SetActive(false);
+                return;
             }
 
-            ResolveRoot().SetActive(visible);
+            ResolveRoot().SetActive(true);
+
+            if (heroVideoPlayer != null)
+            {
+                heroVideoPlayer.isLooping = true;
+                if (heroVideoPlayer.isActiveAndEnabled && !heroVideoPlayer.isPlaying)
+                {
+                    heroVideoPlayer.Play();
+                }
+            }
         }
 
         /// <summary>
