@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S2_裂隙守卫",
+  "displayName": "裂隙守卫",
+  "nodeType": "Elite",
+  "layerMin": 2,
+  "layerMax": 3,
+  "weight": 80,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "裂隙闸门轰然闭合，重装卫队与高能炮手已锁定星阵坐标。",
+  "tags": [
+    "stage2",
+    "rift",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S2_重甲卫士A"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S2_裂隙炮手"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_脉冲斥候"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null
+  }
+}

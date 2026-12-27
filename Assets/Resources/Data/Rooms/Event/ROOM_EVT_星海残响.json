@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_星海残响",
+  "displayName": "星海残响",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 3,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "漂浮在星尘间的古代信标发出微弱脉冲，似在回应队伍的灵力频率。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "redirect_sample"
+  ],
+  "event": {
+    "bodyText": "你在破碎观测台中央发现一枚仍在运转的星海信标。强行汲取残响能量可立即强化星阵，但会反噬生命；若顺着求救频段追踪，则可能直接闯入裂隙守卫的警戒区。",
+    "choices": [
+      {
+        "choiceId": "absorb_echo",
+        "label": "汲取星海残响（获得强化与星尘，承受轻度反噬）",
+        "requirementTag": null,
+        "resultTexts": [
+          "信标外壳在共鸣中剥落，耀眼的星辉涌入全队灵脉。",
+          "过载的脉冲灼伤了前排护甲，但你们从中回收了一批高纯度星尘。"
+        ],
+        "outcomes": [
+          {
+            "kind": "GrantBuff",
+            "targetId": "BUFF_STAR_ECHO",
+            "value": 1
+          },
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 30
+          },
+          {
+            "kind": "DamagePercent",
+            "targetId": null,
+            "value": 0.1
+          }
+        ]
+      },
+      {
+        "choiceId": "trace_rift_signal",
+        "label": "追踪裂隙求救频段（微幅休整后直抵裂隙守卫）",
+        "requirementTag": "has_scout",
+        "resultTexts": [
+          "你校准了信标的跃迁坐标，沿途的星尘微光短暂抚平了队伍疲惫。",
+          "下一刻，空间折跃将你们直接送到了裂隙守卫的防线之前。"
+        ],
+        "outcomes": [
+          {
+            "kind": "HealPercent",
+            "targetId": null,
+            "value": 0.15
+          },
+          {
+            "kind": "RedirectToRoom",
+            "targetId": "ROOM_ELT_S2_裂隙守卫",
+            "value": 0
+          }
+        ]
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "node_intro",
+      "nodes": [
+        {
+          "nodeId": "node_intro",
+          "speakerName": "星海观测信标",
+          "portraitKey": null,
+          "text": "破碎观测台中央的古代信标正在发出低频脉冲：既可强行汲取残响能量，也可顺着求救频段直抵裂隙守卫防线。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "absorb_echo",
+              "label": "汲取星海残响（获得强化与星尘，承受轻度反噬）",
+              "requirementTag": null,
+              "nextNodeId": "node_absorb_result",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "BUFF_STAR_ECHO",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 30
+                },
+                {
+                  "kind": "DamagePercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            },
+            {
+              "choiceId": "trace_rift_signal",
+              "label": "追踪裂隙求救频段（微幅休整后直抵裂隙守卫）",
+              "requirementTag": "has_scout",
+              "nextNodeId": "node_trace_result",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.15
+                },
+                {
+                  "kind": "RedirectToRoom",
+                  "targetId": "ROOM_ELT_S2_裂隙守卫",
+                  "value": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "node_absorb_result",
+          "speakerName": "星海观测信标",
+          "portraitKey": null,
+          "text": "信标外壳在共鸣中剥落，耀眼的星辉涌入全队灵脉；过载脉冲灼伤了前排护甲，但你们回收了一批高纯度星尘。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "node_trace_result",
+          "speakerName": "星海观测信标",
+          "portraitKey": null,
+          "text": "跃迁坐标校准完成，沿途星尘短暂抚平了队伍疲惫；下一刻，空间折跃将你们送抵裂隙守卫防线之前。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

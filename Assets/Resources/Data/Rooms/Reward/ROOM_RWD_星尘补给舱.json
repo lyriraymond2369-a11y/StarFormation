@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_RWD_星尘补给舱",
+  "displayName": "星尘补给舱",
+  "nodeType": "Reward",
+  "layerMin": 1,
+  "layerMax": 3,
+  "weight": 100,
+  "bgmKey": "bgm_reward_cache",
+  "introDialogue": "舱门解锁，三枚封装完好的星阵模组与成箱星尘在冷光下整齐排列。",
+  "tags": [
+    "supply",
+    "reward_cache"
+  ],
+  "reward": {
+    "buffChoiceCount": 3,
+    "relicChance": 0.35,
+    "currencyMin": 25,
+    "currencyMax": 45,
+    "allowSkip": true,
+    "dialogueTree": {
+      "startNodeId": "rwd_open",
+      "nodes": [
+        {
+          "nodeId": "rwd_open",
+          "speakerName": "补给舱终端",
+          "portraitKey": null,
+          "text": "身份核验通过。星尘补给舱已解锁，请选择本次要提取的星阵强化模组或直接跳过。",
+          "nextNodeId": "rwd_ready",
+          "choices": []
+        },
+        {
+          "nodeId": "rwd_ready",
+          "speakerName": "补给舱终端",
+          "portraitKey": null,
+          "text": "三枚封装完好的模组与星尘储罐均已就绪，领取完毕后舱门将自动封闭。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

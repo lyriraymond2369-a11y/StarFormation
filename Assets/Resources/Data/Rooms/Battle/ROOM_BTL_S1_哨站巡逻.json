@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S1_哨站巡逻",
+  "displayName": "哨站巡逻",
+  "nodeType": "Battle",
+  "layerMin": 1,
+  "layerMax": 2,
+  "weight": 100,
+  "bgmKey": "bgm_battle_s1",
+  "introDialogue": "前哨警戒灯骤然亮起，三具巡逻机兵从走廊尽头列阵逼近。",
+  "tags": [
+    "stage1",
+    "patrol",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S1_铁盾哨兵"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S1_齿轮步兵"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S1_星火射手"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null
+  }
+}

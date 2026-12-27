@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarGrid.Core.Combat;
 
 namespace StarGrid.Core.Character
 {
@@ -113,6 +114,9 @@ namespace StarGrid.Core.Character
 
         /// <summary>触发时机（如 OnUltimateHit / OnUltimateResolved / OnBattleStart / OnRoundStart / OnUnitDefeated）。</summary>
         public string Trigger => _trigger;
+
+        /// <summary>将字符串触发时机映射为统一 <see cref="CombatTriggerTiming"/> 枚举（未知值安全降级为 Custom）。</summary>
+        public CombatTriggerTiming TriggerTiming => CombatTriggerTimingHelper.ParseOrCustom(_trigger, out _);
 
         /// <summary>可选前置条件（如 null / SelfHasShield / SelfHasNoShield / SelfInFrontColumn）。</summary>
         public string Condition => _condition;
