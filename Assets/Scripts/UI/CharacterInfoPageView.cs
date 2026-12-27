@@ -107,14 +107,14 @@ namespace StarGrid.UI
         {
             private TMP_Text _targetText;
             private Func<KeywordCatalog> _catalogProvider;
-            private Action<string, Vector2> _onLinkHovered;
+            private Action<TMP_Text, Action, string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
             private string _currentTokenText;
 
             public void Bind(
                 TMP_Text targetText,
                 Func<KeywordCatalog> catalogProvider,
-                Action<string, Vector2> onLinkHovered,
+                Action<TMP_Text, Action, string, Vector2> onLinkHovered,
                 Action onLinkExited)
             {
                 _targetText = targetText;
@@ -124,6 +124,11 @@ namespace StarGrid.UI
             }
 
             public void ResetState()
+            {
+                _currentTokenText = null;
+            }
+
+            public void ResetStateSilent()
             {
                 _currentTokenText = null;
             }
@@ -192,7 +197,7 @@ namespace StarGrid.UI
                         if (forceInvoke || !StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
                         {
                             _currentTokenText = tokenText;
-                            _onLinkHovered?.Invoke(tokenText, eventData.position);
+                            _onLinkHovered?.Invoke(_targetText, ResetStateSilent, tokenText, eventData.position);
                         }
 
                         return;
@@ -308,6 +313,11 @@ namespace StarGrid.UI
 
         // 动态构建的模块引用
         private KeywordTooltipCardView _runtimeConceptKeywordCard;
+        private SkillSlotKind? _activeSkillSlotKind;
+        private TMP_Text _activeKeywordLinkHost;
+        private RectTransform _activeKeywordLinkViewport;
+        private Action _activeKeywordLinkResetSilent;
+        private string _activeKeywordTokenText;
         private TMP_Text _topUnitNameText;
         private TMP_Text _topMetaTagsText;
         private TMP_Text _topCombatRatingText;
@@ -366,10 +376,16 @@ namespace StarGrid.UI
             InitializeIfNeeded();
         }
 
+        private void LateUpdate()
+        {
+            ValidateActiveTooltipsHover();
+        }
+
         private void OnDisable()
         {
             HideSkillSlotTooltip();
             HideConceptKeywordTooltip();
+            ResetLinkHoverRelays();
         }
 
         private void OnDestroy()
@@ -498,8 +514,9 @@ namespace StarGrid.UI
         /// </summary>
         public void Close()
         {
-            hoverTooltipView?.Hide();
+            HideSkillSlotTooltip();
             HideConceptKeywordTooltip();
+            ResetLinkHoverRelays();
 
             if (pageRoot != null)
             {
@@ -532,8 +549,9 @@ namespace StarGrid.UI
         public void BindRoster(IReadOnlyList<UnitTemplate> roster, string selectedUnitId = null)
         {
             InitializeIfNeeded();
-            hoverTooltipView?.Hide();
+            HideSkillSlotTooltip();
             HideConceptKeywordTooltip();
+            ResetLinkHoverRelays();
 
             _roster.Clear();
             if (roster != null)
@@ -569,8 +587,9 @@ namespace StarGrid.UI
         public void SelectUnit(string unitId)
         {
             InitializeIfNeeded();
-            hoverTooltipView?.Hide();
+            HideSkillSlotTooltip();
             HideConceptKeywordTooltip();
+            ResetLinkHoverRelays();
 
             UnitTemplate selected = FindUnit(unitId);
             if (selected == null)
@@ -622,7 +641,7 @@ namespace StarGrid.UI
                 _currentViewMode = LeftViewMode.Stats;
             }
 
-            hoverTooltipView?.Hide();
+            HideSkillSlotTooltip();
             HideConceptKeywordTooltip();
             ResetLinkHoverRelays();
 
@@ -702,6 +721,7 @@ namespace StarGrid.UI
                     break;
             }
 
+            _activeSkillSlotKind = kind;
             hoverTooltipView.ShowSkillSlot(
                 slotTitle,
                 slotDescription,
@@ -733,6 +753,8 @@ namespace StarGrid.UI
                 return false;
             }
 
+            _activeKeywordTokenText = token.Text;
+            card.SetNonInteractiveTooltipMode(true);
             card.BindToken(token, _keywordParser);
             RectTransform cardRect = card.transform as RectTransform;
             if (cardRect != null)
@@ -754,6 +776,13 @@ namespace StarGrid.UI
         /// </summary>
         public void HideConceptKeywordTooltip()
         {
+            Action resetSource = _activeKeywordLinkResetSilent;
+            _activeKeywordLinkHost = null;
+            _activeKeywordLinkViewport = null;
+            _activeKeywordLinkResetSilent = null;
+            _activeKeywordTokenText = null;
+            resetSource?.Invoke();
+
             KeywordTooltipCardView card = ResolveExistingConceptKeywordCard();
             if (card != null)
             {
@@ -893,7 +922,143 @@ namespace StarGrid.UI
         /// </summary>
         public void HideSkillSlotTooltip()
         {
+            _activeSkillSlotKind = null;
             hoverTooltipView?.Hide();
+        }
+
+        /// <summary>
+        /// 每帧离开复检：
+        /// 1) 概念/二级词条解释卡可见时，若宿主 TMP_Text 失活或鼠标不再命中当前 &lt;link&gt;，当帧立即隐藏并静默重置 Relay；
+        /// 2) 技能浮窗可见时，若鼠标既不在触发该浮窗的技能槽上、也不在技能浮窗自身矩形内，当帧立即隐藏技能浮窗及二级词条卡。
+        /// </summary>
+        internal void ValidateActiveTooltipsHover(Vector2? pointerScreenPositionOverride = null)
+        {
+            bool hasConceptPopup = IsConceptKeywordPopupVisible;
+            bool hasSkillTooltip = hoverTooltipView != null && hoverTooltipView.IsVisible && _activeSkillSlotKind.HasValue;
+            if (!hasConceptPopup && !hasSkillTooltip)
+            {
+                return;
+            }
+
+            Vector2 pointerPos = Vector2.zero;
+            bool hasPointer = pointerScreenPositionOverride.HasValue;
+            if (hasPointer)
+            {
+                pointerPos = pointerScreenPositionOverride.Value;
+            }
+            else
+            {
+                hasPointer = KeywordTooltipCardView.TryGetCurrentPointerScreenPosition(out pointerPos);
+            }
+
+            if (hasConceptPopup)
+            {
+                if (_activeKeywordLinkHost == null || !_activeKeywordLinkHost.gameObject.activeInHierarchy)
+                {
+                    HideConceptKeywordTooltip();
+                }
+                else if (hasPointer)
+                {
+                    string rawText = _activeKeywordLinkHost.text;
+                    if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                    {
+                        HideConceptKeywordTooltip();
+                    }
+                    else
+                    {
+                        if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+                        {
+                            _activeKeywordLinkHost.ForceMeshUpdate();
+                        }
+
+                        if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+                        {
+                            HideConceptKeywordTooltip();
+                        }
+                        else
+                        {
+                            Canvas canvas = _activeKeywordLinkHost.canvas;
+                            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                                ? rootCanvas.worldCamera
+                                : null;
+
+                            if (_activeKeywordLinkViewport != null
+                                && !RectTransformUtility.RectangleContainsScreenPoint(_activeKeywordLinkViewport, pointerPos, cam))
+                            {
+                                HideConceptKeywordTooltip();
+                            }
+                            else
+                            {
+                                int linkIndex = TMP_TextUtilities.FindIntersectingLink(_activeKeywordLinkHost, pointerPos, cam);
+                                if (linkIndex < 0 || linkIndex >= _activeKeywordLinkHost.textInfo.linkCount)
+                                {
+                                    HideConceptKeywordTooltip();
+                                }
+                                else
+                                {
+                                    TMP_LinkInfo linkInfo = _activeKeywordLinkHost.textInfo.linkInfo[linkIndex];
+                                    if (!KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), _keywordParser.Catalog, out string tokenText))
+                                    {
+                                        HideConceptKeywordTooltip();
+                                    }
+                                    else if (!StringComparer.Ordinal.Equals(_activeKeywordTokenText, tokenText))
+                                    {
+                                        ShowConceptKeywordTooltip(tokenText, pointerPos);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (hasSkillTooltip && hasPointer)
+            {
+                RectTransform slotRect = ResolveSkillSlotRect(_activeSkillSlotKind.Value);
+                bool inSlot = slotRect != null
+                    && slotRect.gameObject.activeInHierarchy
+                    && IsScreenPointInRect(slotRect, pointerPos);
+                bool inTooltip = hoverTooltipView.IsScreenPointInsideTooltipAreas(pointerPos);
+
+                if (!inSlot && !inTooltip)
+                {
+                    HideSkillSlotTooltip();
+                    HideConceptKeywordTooltip();
+                }
+                else if (hoverTooltipView.IsHoveredKeywordPopupVisible)
+                {
+                    hoverTooltipView.ValidateActiveHoveredKeywordLink(pointerPos);
+                }
+            }
+        }
+
+        private RectTransform ResolveSkillSlotRect(SkillSlotKind kind)
+        {
+            switch (kind)
+            {
+                case SkillSlotKind.BasicAttack:
+                    return basicAttackSlot;
+                case SkillSlotKind.Passive:
+                    return passiveSlot;
+                default:
+                    return ultimateSlot;
+            }
+        }
+
+        private static bool IsScreenPointInRect(RectTransform rect, Vector2 screenPoint)
+        {
+            if (rect == null || !rect.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            Canvas canvas = rect.GetComponentInParent<Canvas>();
+            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? rootCanvas.worldCamera
+                : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, cam);
         }
 
         /// <summary>
@@ -975,8 +1140,22 @@ namespace StarGrid.UI
             hoverTooltipView?.RequestHideFromTrigger();
         }
 
-        private void HandleConceptKeywordHovered(string tokenText, Vector2 screenPosition)
+        private void HandleConceptKeywordHovered(
+            TMP_Text hostText,
+            Action resetSourceSilent,
+            string tokenText,
+            Vector2 screenPosition)
         {
+            if (_activeKeywordLinkResetSilent != null && _activeKeywordLinkResetSilent != resetSourceSilent)
+            {
+                _activeKeywordLinkResetSilent.Invoke();
+            }
+
+            _activeKeywordLinkHost = hostText;
+            _activeKeywordLinkResetSilent = resetSourceSilent;
+            ScrollRect hostScrollRect = hostText != null ? hostText.GetComponentInParent<ScrollRect>() : null;
+            _activeKeywordLinkViewport = hostScrollRect != null ? hostScrollRect.viewport : null;
+
             ShowConceptKeywordTooltip(tokenText, screenPosition);
         }
 
@@ -1033,7 +1212,7 @@ namespace StarGrid.UI
         {
             if (conceptKeywordPopupCard != null)
             {
-                conceptKeywordPopupCard.ApplyReadabilityStyle();
+                conceptKeywordPopupCard.SetNonInteractiveTooltipMode(true);
                 return conceptKeywordPopupCard;
             }
 
@@ -1050,12 +1229,7 @@ namespace StarGrid.UI
                     parent,
                     fontSource,
                     "CharacterInfoKeywordPopup_Runtime");
-
-                Image popupBg = _runtimeConceptKeywordCard.GetComponent<Image>();
-                if (popupBg != null)
-                {
-                    popupBg.raycastTarget = false;
-                }
+                _runtimeConceptKeywordCard.SetNonInteractiveTooltipMode(true);
             }
 
             return _runtimeConceptKeywordCard;

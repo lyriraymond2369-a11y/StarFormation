@@ -1137,17 +1137,58 @@ namespace StarGrid.UI
             }
 
             _activeMapBattleContext = null;
-            nodeMapPageView?.RenderMap(_runMapController);
-            UpdateBgmForPage(
-                node.NodeType == MapNodeType.Shop ? SessionPageType.Shop : SessionPageType.Event,
-                node.NodeType);
-            MapPlaceholderNodeEntered?.Invoke(node);
-            nodeMapPageView?.ShowPlaceholderModal(node);
-            return true;
+            _random = new SeededRandomSource(node.BattleSeed);
+            EnsureIndependentPagesIfNeeded();
+            nodeMapPageView?.HidePlaceholderModal();
+            nodeMapPageView?.SetVisible(false);
+            SetMainPageRootVisibleForMap(false);
+
+            int layerNumber = node.LayerIndex + 1;
+            int totalLayers = _runMapController.Map.LayerCount;
+
+            switch (node.NodeType)
+            {
+                case MapNodeType.Event:
+                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
+                        && _activeEventRoomAdapter != null)
+                    {
+                        eventPageView?.RenderEvent(
+                            layerNumber,
+                            totalLayers,
+                            node,
+                            _activeEventRoomAdapter.RoomTitle,
+                            _activeEventRoomAdapter.CurrentBodyText,
+                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                    }
+                    else
+                    {
+                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    }
+
+                    SwitchActivePage(SessionPageType.Event);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Shop:
+                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    SwitchActivePage(SessionPageType.Shop);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Rest:
+                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    SwitchActivePage(SessionPageType.Rest);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                default:
+                    CompleteActivePlaceholderNode();
+                    return true;
+            }
         }
 
         /// <summary>
-        /// 完成当前处于占位态的非战斗节点（Event / Rest / Shop）并返回可选下一跳状态。
+        /// 完成当前处于非战斗独立页面（Event / Rest / Shop）的大地图节点并返回大地图可选下一跳状态。
         /// </summary>
         public bool CompleteActivePlaceholderNode()
         {
@@ -1166,9 +1207,14 @@ namespace StarGrid.UI
                 return false;
             }
 
+            ClearActiveRoomState();
             _activeMapNode = null;
+            _activeMapBattleContext = null;
+            HideAllIndependentPages();
+            SetMainPageRootVisibleForMap(false);
             nodeMapPageView?.HidePlaceholderModal();
             nodeMapPageView?.RenderMap(_runMapController);
+            nodeMapPageView?.SetVisible(true);
             UpdateBgmForPage(SessionPageType.NextNodeChoice);
             return true;
         }
@@ -3395,6 +3441,12 @@ namespace StarGrid.UI
 
         private void HandleIndependentNonCombatContinueRequested()
         {
+            if (_isNodeMapMode)
+            {
+                CompleteActivePlaceholderNode();
+                return;
+            }
+
             CompleteActiveStepNodeAndShowNextChoices();
         }
 

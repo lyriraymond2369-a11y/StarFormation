@@ -1755,7 +1755,7 @@ namespace StarGrid.Tests.EditMode
                     Assert.AreEqual(1, presenter.RunMapController.GetAvailableNextNodes().Count);
                     Assert.AreEqual("L1_N0", presenter.RunMapController.GetAvailableNextNodes()[0].NodeId);
 
-                    // 进入占位节点：不触发战斗启动，触发占位回调并弹出占位弹窗。
+                    // 进入 Event / Rest / Shop 节点：不触发战斗启动，切入对应独立页面并隐藏大地图。
                     Assert.IsTrue(presenter.TrySelectMapNode("L1_N0"));
                     Assert.IsNotNull(presenter.ActiveMapNode);
                     Assert.AreEqual("L1_N0", presenter.ActiveMapNode.NodeId);
@@ -1766,20 +1766,18 @@ namespace StarGrid.Tests.EditMode
                     Assert.AreEqual(1, placeholderEvents.Count);
                     Assert.AreEqual(targetType, placeholderEvents[0].NodeType);
                     Assert.IsTrue(presenter.RunMapController.IsCurrentNodeInProgress);
-                    Assert.IsTrue(view.IsPlaceholderModalVisible);
+                    Assert.IsFalse(view.IsPlaceholderModalVisible);
+                    Assert.IsFalse(view.IsVisible);
                     Assert.AreEqual(MapNodeState.Current, presenter.RunMapController.GetNodeState("L1_N0"));
-                    Assert.IsTrue(view.TryGetRenderedNodeState("L1_N0", out MapNodeState renderedState));
-                    Assert.AreEqual(MapNodeState.Current, renderedState);
-                    Assert.IsTrue(view.TryGetNodeButton("L1_N0", out Button placeholderButton));
-                    Assert.IsFalse(placeholderButton.interactable);
 
-                    // Event 通过占位弹窗“继续前进”按钮闭环（验证 View -> Presenter 事件桥接）；
+                    // Event 通过独立事件页“继续”按钮闭环（验证 EventPageView -> Presenter 回调桥接）；
                     // Rest / Shop 直接调用 CompleteActivePlaceholderNode 验证公开 API 闭环。
                     if (targetType == MapNodeType.Event)
                     {
-                        var continueButton = GetPrivateField<Button>(view, "_runtimePlaceholderContinueButton");
-                        Assert.IsNotNull(continueButton);
-                        continueButton.onClick.Invoke();
+                        Assert.IsNotNull(presenter.EventPage);
+                        Assert.IsTrue(presenter.EventPage.IsVisible);
+                        Assert.IsNotNull(presenter.EventPage.ContinueButton);
+                        presenter.EventPage.ContinueButton.onClick.Invoke();
                     }
                     else
                     {

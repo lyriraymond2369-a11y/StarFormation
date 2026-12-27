@@ -63,14 +63,14 @@ namespace StarGrid.UI
         {
             private TMP_Text _targetText;
             private Func<KeywordCatalog> _catalogProvider;
-            private Action<string, Vector2> _onLinkHovered;
+            private Action<TMP_Text, Action, string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
             private string _currentTokenText;
 
             public void Bind(
                 TMP_Text targetText,
                 Func<KeywordCatalog> catalogProvider,
-                Action<string, Vector2> onLinkHovered,
+                Action<TMP_Text, Action, string, Vector2> onLinkHovered,
                 Action onLinkExited)
             {
                 _targetText = targetText;
@@ -80,6 +80,11 @@ namespace StarGrid.UI
             }
 
             public void ResetState()
+            {
+                _currentTokenText = null;
+            }
+
+            public void ResetStateSilent()
             {
                 _currentTokenText = null;
             }
@@ -152,7 +157,7 @@ namespace StarGrid.UI
                         if (forceInvoke || !StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
                         {
                             _currentTokenText = tokenText;
-                            _onLinkHovered?.Invoke(tokenText, eventData.position);
+                            _onLinkHovered?.Invoke(_targetText, ResetStateSilent, tokenText, eventData.position);
                         }
 
                         return;
@@ -210,6 +215,9 @@ namespace StarGrid.UI
         private KeywordTooltipCardView _runtimeHoveredKeywordCard;
         private RectTransform _runtimeCustomCardContainer;
         private RectTransform _activeSideContainerRect;
+        private TMP_Text _activeKeywordLinkHost;
+        private RectTransform _activeKeywordLinkViewport;
+        private Action _activeKeywordLinkResetSilent;
         private string _activeHoveredKeywordTokenText = string.Empty;
         private bool _hasVisibleKeywordCards;
         private bool _sideCardsPlacedOnRight = true;
@@ -383,16 +391,10 @@ namespace StarGrid.UI
                 return true;
             }
 
-            KeywordTooltipCardView hoveredCard = ResolveExistingHoveredKeywordCard();
-            if (hoveredCard != null
-                && hoveredCard.IsVisible
-                && IsScreenPointInExpandedRect(hoveredCard.transform as RectTransform, screenPosition, margin))
-            {
-                return true;
-            }
-
             return false;
         }
+
+        internal KeywordTooltipCardView ActiveHoveredKeywordCard => ResolveExistingHoveredKeywordCard();
 
         private void Awake()
         {
@@ -416,6 +418,101 @@ namespace StarGrid.UI
             if (_pendingHide)
             {
                 TickHideDelay(Time.unscaledDeltaTime);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            ValidateActiveHoveredKeywordLink();
+        }
+
+        /// <summary>
+        /// 每帧复检二级词条解释卡宿主文本与指针命中状态，离开链接或宿主失活时当帧立即隐藏并静默重置 Relay。
+        /// </summary>
+        internal void ValidateActiveHoveredKeywordLink(Vector2? pointerScreenPositionOverride = null)
+        {
+            KeywordTooltipCardView card = ResolveExistingHoveredKeywordCard();
+            if (card == null || !card.IsVisible)
+            {
+                return;
+            }
+
+            if (!_isShowing || !IsVisible)
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            if (_activeKeywordLinkHost == null)
+            {
+                return;
+            }
+
+            if (!_activeKeywordLinkHost.gameObject.activeInHierarchy)
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            Vector2 pointerPos;
+            if (pointerScreenPositionOverride.HasValue)
+            {
+                pointerPos = pointerScreenPositionOverride.Value;
+            }
+            else if (!KeywordTooltipCardView.TryGetCurrentPointerScreenPosition(out pointerPos))
+            {
+                return;
+            }
+
+            string rawText = _activeKeywordLinkHost.text;
+            if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+            {
+                _activeKeywordLinkHost.ForceMeshUpdate();
+            }
+
+            if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            Canvas canvas = _activeKeywordLinkHost.canvas;
+            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? rootCanvas.worldCamera
+                : null;
+
+            if (_activeKeywordLinkViewport != null
+                && !RectTransformUtility.RectangleContainsScreenPoint(_activeKeywordLinkViewport, pointerPos, cam))
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            int linkIndex = TMP_TextUtilities.FindIntersectingLink(_activeKeywordLinkHost, pointerPos, cam);
+            if (linkIndex < 0 || linkIndex >= _activeKeywordLinkHost.textInfo.linkCount)
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            TMP_LinkInfo linkInfo = _activeKeywordLinkHost.textInfo.linkInfo[linkIndex];
+            KeywordCatalog catalog = ResolveActiveKeywordCatalog();
+            if (!KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
+            {
+                HideHoveredKeywordToken();
+                return;
+            }
+
+            if (!StringComparer.Ordinal.Equals(_activeHoveredKeywordTokenText, tokenText))
+            {
+                ShowHoveredKeywordToken(tokenText, pointerPos, _activeKeywordParser);
             }
         }
 
@@ -554,12 +651,7 @@ namespace StarGrid.UI
 
             if (hoveredKeywordPopupCard != null)
             {
-                hoveredKeywordPopupCard.ApplyReadabilityStyle();
-                AttachAreaHoverRelay(
-                    hoveredKeywordPopupCard.transform as RectTransform,
-                    skipIfSameAsSelf: true,
-                    onEnter: HandleHoveredKeywordPopupPointerEnter,
-                    onExit: HandleHoveredKeywordPopupPointerExit);
+                hoveredKeywordPopupCard.SetNonInteractiveTooltipMode(true);
             }
 
             AttachKeywordLinkHoverRelay(titleText);
@@ -1051,13 +1143,13 @@ namespace StarGrid.UI
             }
 
             _activeHoveredKeywordTokenText = token.Text;
+            card.SetNonInteractiveTooltipMode(true);
             card.BindToken(token, parser);
             CancelPendingHide();
 
             RectTransform cardRect = card.transform as RectTransform;
             if (cardRect != null)
             {
-                EnsureAreaRaycastable(cardRect, EffectiveHoverRetentionMargin);
                 BringToFront();
 
                 if (cardRect.parent != null && cardRect.parent.GetComponent<LayoutGroup>() == null)
@@ -1081,8 +1173,13 @@ namespace StarGrid.UI
         /// </summary>
         public void HideHoveredKeywordToken()
         {
+            Action resetSource = _activeKeywordLinkResetSilent;
+            _activeKeywordLinkHost = null;
+            _activeKeywordLinkViewport = null;
+            _activeKeywordLinkResetSilent = null;
             _activeHoveredKeywordTokenText = string.Empty;
             _isPointerInHoveredKeywordPopup = false;
+            resetSource?.Invoke();
 
             KeywordTooltipCardView card = ResolveExistingHoveredKeywordCard();
             if (card != null)
@@ -1226,19 +1323,28 @@ namespace StarGrid.UI
             EvaluateHideState();
         }
 
-        private void HandleTextKeywordLinkHovered(string tokenText, Vector2 screenPosition)
+        private void HandleTextKeywordLinkHovered(
+            TMP_Text hostText,
+            Action resetSourceSilent,
+            string tokenText,
+            Vector2 screenPosition)
         {
+            if (_activeKeywordLinkResetSilent != null && _activeKeywordLinkResetSilent != resetSourceSilent)
+            {
+                _activeKeywordLinkResetSilent.Invoke();
+            }
+
+            _activeKeywordLinkHost = hostText;
+            _activeKeywordLinkResetSilent = resetSourceSilent;
+            ScrollRect hostScrollRect = hostText != null ? hostText.GetComponentInParent<ScrollRect>() : null;
+            _activeKeywordLinkViewport = hostScrollRect != null ? hostScrollRect.viewport : null;
+
             ShowHoveredKeywordToken(tokenText, screenPosition, _activeKeywordParser);
         }
 
         private void HandleTextKeywordLinkExited()
         {
-            // 主弹窗显示期间保持并列词条卡不闪烁消失（支持从主弹窗跨缝隙移入右侧词条卡，或悬停另一词条时直接切换）；
-            // 当鼠标完全移出所有弹窗区域后，由 Hide() 统一隐藏主弹窗与词条卡。
-            if (!_isShowing)
-            {
-                HideHoveredKeywordToken();
-            }
+            HideHoveredKeywordToken();
         }
 
         private void EvaluateHideState()
@@ -1398,7 +1504,7 @@ namespace StarGrid.UI
         {
             if (hoveredKeywordPopupCard != null)
             {
-                hoveredKeywordPopupCard.ApplyReadabilityStyle();
+                hoveredKeywordPopupCard.SetNonInteractiveTooltipMode(true);
                 return hoveredKeywordPopupCard;
             }
 
@@ -1415,12 +1521,7 @@ namespace StarGrid.UI
                     parent,
                     fontSource,
                     "HoveredKeywordPopup_Runtime");
-
-                AttachAreaHoverRelay(
-                    _runtimeHoveredKeywordCard.transform as RectTransform,
-                    skipIfSameAsSelf: false,
-                    onEnter: HandleHoveredKeywordPopupPointerEnter,
-                    onExit: HandleHoveredKeywordPopupPointerExit);
+                _runtimeHoveredKeywordCard.SetNonInteractiveTooltipMode(true);
             }
 
             return _runtimeHoveredKeywordCard;

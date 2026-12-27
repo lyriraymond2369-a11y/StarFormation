@@ -242,14 +242,14 @@ namespace StarGrid.UI
         {
             private TMP_Text _targetText;
             private Func<KeywordCatalog> _catalogProvider;
-            private Action<string, Vector2> _onLinkHovered;
+            private Action<TMP_Text, Action, string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
             private string _currentTokenText;
 
             public void Bind(
                 TMP_Text targetText,
                 Func<KeywordCatalog> catalogProvider,
-                Action<string, Vector2> onLinkHovered,
+                Action<TMP_Text, Action, string, Vector2> onLinkHovered,
                 Action onLinkExited)
             {
                 _targetText = targetText;
@@ -259,6 +259,11 @@ namespace StarGrid.UI
             }
 
             public void ResetState()
+            {
+                _currentTokenText = null;
+            }
+
+            public void ResetStateSilent()
             {
                 _currentTokenText = null;
             }
@@ -327,7 +332,7 @@ namespace StarGrid.UI
                         if (forceInvoke || !StringComparer.Ordinal.Equals(_currentTokenText, tokenText))
                         {
                             _currentTokenText = tokenText;
-                            _onLinkHovered?.Invoke(tokenText, eventData.position);
+                            _onLinkHovered?.Invoke(_targetText, ResetStateSilent, tokenText, eventData.position);
                         }
 
                         return;
@@ -413,6 +418,11 @@ namespace StarGrid.UI
         private Func<string, CharacterProfile> _profileResolver;
         private KeywordTooltipCardView _runtimeConceptKeywordCard;
         private KeywordTooltipCardView _runtimeSkillFallbackCard;
+        private SkillSlotKind? _activeSkillSlotKind;
+        private TMP_Text _activeKeywordLinkHost;
+        private RectTransform _activeKeywordLinkViewport;
+        private Action _activeKeywordLinkResetSilent;
+        private string _activeKeywordTokenText;
 
         private bool _initialized;
         private string _stageTitle = string.Empty;
@@ -506,6 +516,11 @@ namespace StarGrid.UI
         private void Awake()
         {
             InitializeIfNeeded();
+        }
+
+        private void LateUpdate()
+        {
+            ValidateActiveTooltipsHover();
         }
 
         private void OnDisable()
@@ -804,6 +819,7 @@ namespace StarGrid.UI
             }
 
             HideConceptKeywordTooltip();
+            _activeSkillSlotKind = kind;
 
             if (hoverTooltipView != null)
             {
@@ -839,6 +855,7 @@ namespace StarGrid.UI
         /// </summary>
         public void HideSkillSlotTooltip()
         {
+            _activeSkillSlotKind = null;
             hoverTooltipView?.Hide();
             if (_runtimeSkillFallbackCard != null)
             {
@@ -853,11 +870,13 @@ namespace StarGrid.UI
         {
             if (string.IsNullOrWhiteSpace(tokenText))
             {
+                HideConceptKeywordTooltip();
                 return;
             }
 
             if (!_keywordParser.TryParseSingleToken(tokenText, out KeywordTextToken parsedToken) || !parsedToken.IsKeyword)
             {
+                HideConceptKeywordTooltip();
                 return;
             }
 
@@ -867,6 +886,8 @@ namespace StarGrid.UI
                 return;
             }
 
+            _activeKeywordTokenText = parsedToken.Text;
+            card.SetNonInteractiveTooltipMode(true);
             card.BindToken(parsedToken, _keywordParser);
             card.transform.SetAsLastSibling();
             PositionPopupCard(card.transform as RectTransform, screenPosition);
@@ -877,11 +898,153 @@ namespace StarGrid.UI
         /// </summary>
         public void HideConceptKeywordTooltip()
         {
+            Action resetSource = _activeKeywordLinkResetSilent;
+            _activeKeywordLinkHost = null;
+            _activeKeywordLinkViewport = null;
+            _activeKeywordLinkResetSilent = null;
+            _activeKeywordTokenText = null;
+            resetSource?.Invoke();
+
             KeywordTooltipCardView card = ResolveExistingConceptKeywordCard();
             if (card != null)
             {
                 card.Hide();
             }
+        }
+
+        /// <summary>
+        /// 每帧离开复检：防止敌人详情页概念词条卡与技能槽浮窗粘屏。
+        /// </summary>
+        internal void ValidateActiveTooltipsHover(Vector2? pointerScreenPositionOverride = null)
+        {
+            bool hasConceptPopup = IsConceptKeywordPopupVisible;
+            bool hasSharedSkillTooltip = hoverTooltipView != null && hoverTooltipView.IsVisible && _activeSkillSlotKind.HasValue;
+            bool hasFallbackSkillTooltip = _runtimeSkillFallbackCard != null && _runtimeSkillFallbackCard.IsVisible && _activeSkillSlotKind.HasValue;
+            if (!hasConceptPopup && !hasSharedSkillTooltip && !hasFallbackSkillTooltip)
+            {
+                return;
+            }
+
+            Vector2 pointerPos = Vector2.zero;
+            bool hasPointer = pointerScreenPositionOverride.HasValue;
+            if (hasPointer)
+            {
+                pointerPos = pointerScreenPositionOverride.Value;
+            }
+            else
+            {
+                hasPointer = KeywordTooltipCardView.TryGetCurrentPointerScreenPosition(out pointerPos);
+            }
+
+            if (hasConceptPopup)
+            {
+                if (_activeKeywordLinkHost == null || !_activeKeywordLinkHost.gameObject.activeInHierarchy)
+                {
+                    HideConceptKeywordTooltip();
+                }
+                else if (hasPointer)
+                {
+                    string rawText = _activeKeywordLinkHost.text;
+                    if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                    {
+                        HideConceptKeywordTooltip();
+                    }
+                    else
+                    {
+                        if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+                        {
+                            _activeKeywordLinkHost.ForceMeshUpdate();
+                        }
+
+                        if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+                        {
+                            HideConceptKeywordTooltip();
+                        }
+                        else
+                        {
+                            Canvas canvas = _activeKeywordLinkHost.canvas;
+                            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                                ? rootCanvas.worldCamera
+                                : null;
+
+                            if (_activeKeywordLinkViewport != null
+                                && !RectTransformUtility.RectangleContainsScreenPoint(_activeKeywordLinkViewport, pointerPos, cam))
+                            {
+                                HideConceptKeywordTooltip();
+                            }
+                            else
+                            {
+                                int linkIndex = TMP_TextUtilities.FindIntersectingLink(_activeKeywordLinkHost, pointerPos, cam);
+                                if (linkIndex < 0 || linkIndex >= _activeKeywordLinkHost.textInfo.linkCount)
+                                {
+                                    HideConceptKeywordTooltip();
+                                }
+                                else
+                                {
+                                    TMP_LinkInfo linkInfo = _activeKeywordLinkHost.textInfo.linkInfo[linkIndex];
+                                    if (!KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), _keywordParser.Catalog, out string tokenText))
+                                    {
+                                        HideConceptKeywordTooltip();
+                                    }
+                                    else if (!StringComparer.Ordinal.Equals(_activeKeywordTokenText, tokenText))
+                                    {
+                                        ShowConceptKeywordTooltip(tokenText, pointerPos);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ((hasSharedSkillTooltip || hasFallbackSkillTooltip) && hasPointer)
+            {
+                RectTransform slotRect = ResolveSkillSlotRect(_activeSkillSlotKind.Value);
+                bool inSlot = slotRect != null
+                    && slotRect.gameObject.activeInHierarchy
+                    && IsScreenPointInRect(slotRect, pointerPos);
+                bool inTooltip = (hasSharedSkillTooltip && hoverTooltipView.IsScreenPointInsideTooltipAreas(pointerPos))
+                    || (hasFallbackSkillTooltip && IsScreenPointInRect(_runtimeSkillFallbackCard.transform as RectTransform, pointerPos));
+
+                if (!inSlot && !inTooltip)
+                {
+                    HideSkillSlotTooltip();
+                    HideConceptKeywordTooltip();
+                }
+                else if (hasSharedSkillTooltip && hoverTooltipView.IsHoveredKeywordPopupVisible)
+                {
+                    hoverTooltipView.ValidateActiveHoveredKeywordLink(pointerPos);
+                }
+            }
+        }
+
+        private RectTransform ResolveSkillSlotRect(SkillSlotKind kind)
+        {
+            switch (kind)
+            {
+                case SkillSlotKind.BasicAttack:
+                    return _basicAttackSlot != null ? _basicAttackSlot.RootRect : null;
+                case SkillSlotKind.Passive:
+                    return _passiveSlot != null ? _passiveSlot.RootRect : null;
+                default:
+                    return _ultimateSlot != null ? _ultimateSlot.RootRect : null;
+            }
+        }
+
+        private static bool IsScreenPointInRect(RectTransform rect, Vector2 screenPoint)
+        {
+            if (rect == null || !rect.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            Canvas canvas = rect.GetComponentInParent<Canvas>();
+            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? rootCanvas.worldCamera
+                : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, cam);
         }
 
         private void HandleCloseClicked()
@@ -920,8 +1083,22 @@ namespace StarGrid.UI
             }
         }
 
-        private void HandleConceptKeywordHovered(string tokenText, Vector2 screenPosition)
+        private void HandleConceptKeywordHovered(
+            TMP_Text hostText,
+            Action resetSourceSilent,
+            string tokenText,
+            Vector2 screenPosition)
         {
+            if (_activeKeywordLinkResetSilent != null && _activeKeywordLinkResetSilent != resetSourceSilent)
+            {
+                _activeKeywordLinkResetSilent.Invoke();
+            }
+
+            _activeKeywordLinkHost = hostText;
+            _activeKeywordLinkResetSilent = resetSourceSilent;
+            ScrollRect hostScrollRect = hostText != null ? hostText.GetComponentInParent<ScrollRect>() : null;
+            _activeKeywordLinkViewport = hostScrollRect != null ? hostScrollRect.viewport : null;
+
             ShowConceptKeywordTooltip(tokenText, screenPosition);
         }
 
@@ -2957,7 +3134,7 @@ namespace StarGrid.UI
         {
             if (conceptKeywordPopupCard != null)
             {
-                conceptKeywordPopupCard.ApplyReadabilityStyle();
+                conceptKeywordPopupCard.SetNonInteractiveTooltipMode(true);
                 return conceptKeywordPopupCard;
             }
 
@@ -2968,11 +3145,7 @@ namespace StarGrid.UI
                     parent,
                     fontSourceText,
                     "EnemyDetailKeywordPopup_Runtime");
-                Image bg = _runtimeConceptKeywordCard.GetComponent<Image>();
-                if (bg != null)
-                {
-                    bg.raycastTarget = false;
-                }
+                _runtimeConceptKeywordCard.SetNonInteractiveTooltipMode(true);
             }
 
             return _runtimeConceptKeywordCard;
