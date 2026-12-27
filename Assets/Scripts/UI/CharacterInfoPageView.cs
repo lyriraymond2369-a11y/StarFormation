@@ -897,7 +897,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 按 UnitId 解析角色立绘 Sprite（优先外部解析器，其次 Inspector 映射表）。
+        /// 按 UnitId 解析角色详情大图 Sprite（优先外部解析器与 Inspector 映射表，未提供时自动回退至 CharacterPortraitLibrary.LoadPortrait）。
         /// </summary>
         public Sprite ResolvePortraitSprite(string unitId)
         {
@@ -906,6 +906,36 @@ namespace StarGrid.UI
                 return null;
             }
 
+            Sprite configured = ResolveConfiguredPortraitSprite(unitId);
+            if (configured != null)
+            {
+                return configured;
+            }
+
+            return CharacterPortraitLibrary.LoadPortrait(unitId);
+        }
+
+        /// <summary>
+        /// 按 UnitId 解析角色列表小头像 Sprite（优先自动加载 CharacterPortraitLibrary.LoadAvatar，未命中时回退显式映射）。
+        /// </summary>
+        public Sprite ResolveAvatarSprite(string unitId)
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+            {
+                return null;
+            }
+
+            Sprite avatar = CharacterPortraitLibrary.LoadAvatar(unitId);
+            if (avatar != null)
+            {
+                return avatar;
+            }
+
+            return ResolveConfiguredPortraitSprite(unitId);
+        }
+
+        private Sprite ResolveConfiguredPortraitSprite(string unitId)
+        {
             if (_externalPortraitResolver != null)
             {
                 Sprite resolved = _externalPortraitResolver(unitId);
@@ -2437,6 +2467,7 @@ namespace StarGrid.UI
 
             if (portraitImage != null)
             {
+                portraitImage.preserveAspect = true;
                 portraitImage.sprite = portrait;
                 portraitImage.gameObject.SetActive(hasPortrait);
             }
@@ -3035,11 +3066,12 @@ namespace StarGrid.UI
             TMP_Text labelText = itemButton.GetComponentInChildren<TMP_Text>(true);
             Image borderImg = itemButton.GetComponent<Image>();
 
-            Sprite portrait = ResolvePortraitSprite(unit.UnitId);
+            Sprite portrait = ResolveAvatarSprite(unit.UnitId);
             bool hasPortrait = portrait != null && portraitImg != null;
 
             if (portraitImg != null)
             {
+                portraitImg.preserveAspect = true;
                 portraitImg.sprite = portrait;
                 portraitImg.gameObject.SetActive(hasPortrait);
             }

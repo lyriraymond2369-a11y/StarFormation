@@ -70,7 +70,7 @@ namespace StarGrid.UI
         [SerializeField] private Color playerBorderColor = new Color(0.220f, 0.741f, 0.973f, 0.95f); // Cyan glow
         [SerializeField] private Color enemyBackgroundColor = new Color(0.290f, 0.133f, 0.204f, 0.90f);
         [SerializeField] private Color enemyBorderColor = new Color(0.984f, 0.443f, 0.522f, 0.95f); // Rose glow
-        [SerializeField] private Color actingHighlightColor = new Color(0.992f, 0.878f, 0.278f, 1.0f); // Gold glow
+        [SerializeField] private Color actingHighlightColor = new Color(0.996f, 0.941f, 0.541f, 1.0f); // #FEF08A 亮金白，便于与火元素边框 #F97316 区分
         [SerializeField] private Color targetHighlightColor = new Color(0.976f, 0.451f, 0.086f, 1.0f); // Orange-crimson target glow
         [SerializeField] private Color selectedHighlightColor = new Color(0.204f, 0.827f, 0.600f, 1.0f); // Emerald glow
         [SerializeField] private Color dropTargetHighlightColor = new Color(0.984f, 0.749f, 0.141f, 1.0f); // Amber drop glow
@@ -147,6 +147,7 @@ namespace StarGrid.UI
         private float _displayHpRatio;
         private float _displayShieldRatio;
         private int _displaySpeed;
+        private GameObject _runtimePortraitImageObject;
         private GameObject _runtimeShieldBarRoot;
         private GameObject _runtimeHpDelayFillObject;
         private GameObject _runtimeHitFlashOverlayObject;
@@ -194,6 +195,7 @@ namespace StarGrid.UI
         public bool IsHitFlashing => _isHitFlashing;
         public bool IsMicroShaking => _microShake.IsActive;
         public int LocalActiveFloatingTextCount => _localFloatingTextPool != null ? _localFloatingTextPool.ActiveCount : 0;
+        public Image ResolvedPortraitImage => portraitImage;
         public Image ResolvedHpDelayFillImage => hpDelayFillImage;
         public Image ResolvedElementBorderOverlay => elementBorderOverlay;
         public bool IsElementBorderVisible => elementBorderOverlay != null && elementBorderOverlay.gameObject.activeSelf;
@@ -227,6 +229,11 @@ namespace StarGrid.UI
             if (slotButton != null)
             {
                 slotButton.onClick.AddListener(HandleSlotClicked);
+            }
+
+            if (portraitImage != null)
+            {
+                portraitImage.preserveAspect = true;
             }
 
             if (floatingFeedbackText != null)
@@ -285,6 +292,7 @@ namespace StarGrid.UI
             _localFloatingTextPool = null;
             _sharedFloatingTextPool = null;
 
+            DestroyRuntimeObject(ref _runtimePortraitImageObject);
             DestroyRuntimeObject(ref _runtimeShieldBarRoot);
             DestroyRuntimeObject(ref _runtimeHpDelayFillObject);
             DestroyRuntimeObject(ref _runtimeHitFlashOverlayObject);
@@ -386,10 +394,7 @@ namespace StarGrid.UI
             _hasReplayElementState = false;
             _replayAttachedElement = ElementType.None;
             _replayIsFrozen = false;
-            if (!isReplayMode)
-            {
-                RefreshElementBorderOverlay();
-            }
+            RefreshElementBorderOverlay();
         }
 
         /// <summary>
@@ -537,7 +542,7 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 绑定角色接口实例并订阅生命周期与血量事件（支持可选角色立绘，无图自动回退 DisplayName）。
+        /// 绑定角色接口实例并订阅生命周期与血量事件（未显式传入立绘时自动按 UnitId 加载头像，无图自动回退 DisplayName）。
         /// </summary>
         public void BindUnit(ICharacterBase unit, string displayTitleOverride = null, Sprite portraitSprite = null)
         {
@@ -545,7 +550,11 @@ namespace StarGrid.UI
 
             _boundUnit = unit;
             _displayTitleOverride = displayTitleOverride;
-            _portraitSprite = portraitSprite;
+            _portraitSprite = portraitSprite != null
+                ? portraitSprite
+                : (_boundUnit != null
+                    ? CharacterPortraitLibrary.LoadAvatar(ResolveUnitPortraitKey(_boundUnit))
+                    : null);
 
             if (_boundUnit == null)
             {
@@ -1251,6 +1260,40 @@ namespace StarGrid.UI
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 解析单位对应的立绘/头像资源键（敌我通用）：优先匹配目录中的 UnitId，其次经 CharacterProfileCatalog 反查，最后回退 InstanceId。
+        /// </summary>
+        public static string ResolveUnitPortraitKey(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return null;
+            }
+
+            string instanceId = string.IsNullOrWhiteSpace(unit.InstanceId) ? null : unit.InstanceId.Trim();
+            CharacterProfileCatalog catalog = CharacterProfileCatalog.Default;
+
+            if (!string.IsNullOrEmpty(instanceId) && catalog.TryGetProfile(instanceId, out _))
+            {
+                return instanceId;
+            }
+
+            CharacterProfile profile = CharacterProfileCatalog.ResolveForUnit(unit);
+            if (profile != null && catalog.ProfilesByUnitId != null)
+            {
+                foreach (var entry in catalog.ProfilesByUnitId)
+                {
+                    if (ReferenceEquals(entry.Value, profile)
+                        || StringComparer.Ordinal.Equals(entry.Value.DisplayName, profile.DisplayName))
+                    {
+                        return entry.Key;
+                    }
+                }
+            }
+
+            return instanceId;
+        }
+
         private void RefreshSlotNumberLabel()
         {
             if (slotNumberText != null)
@@ -1348,9 +1391,11 @@ namespace StarGrid.UI
                 ? _displayTitleOverride
                 : CharacterProfileCatalog.ResolveForUnit(_boundUnit).DisplayName;
 
+            EnsurePortraitImageFallbackIfNeeded();
             bool hasPortrait = portraitImage != null && _portraitSprite != null;
             if (portraitImage != null)
             {
+                portraitImage.preserveAspect = true;
                 portraitImage.sprite = _portraitSprite;
                 portraitImage.gameObject.SetActive(hasPortrait);
             }
@@ -1499,6 +1544,48 @@ namespace StarGrid.UI
             {
                 root.SetActive(visible);
             }
+        }
+
+        private void EnsurePortraitImageFallbackIfNeeded()
+        {
+            if (portraitImage != null || _portraitSprite == null)
+            {
+                return;
+            }
+
+            Transform parent = unitContentRoot != null ? unitContentRoot.transform : transform;
+            var portraitObj = new GameObject(
+                "PortraitImage_Runtime",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            portraitObj.transform.SetParent(parent, false);
+
+            // 置于 backgroundImage 之上，且位于 hpBar / shieldBar / floatingFeedbackText / elementBorderOverlay 之下
+            if (backgroundImage != null && backgroundImage.transform.parent == parent)
+            {
+                portraitObj.transform.SetSiblingIndex(backgroundImage.transform.GetSiblingIndex() + 1);
+            }
+            else
+            {
+                portraitObj.transform.SetAsFirstSibling();
+            }
+
+            RectTransform portraitRect = portraitObj.GetComponent<RectTransform>();
+            // 居中填充立绘区域，底部留出血条与血量文字空间，顶部留出边缘余量
+            portraitRect.anchorMin = new Vector2(0.06f, 0.48f);
+            portraitRect.anchorMax = new Vector2(0.94f, 0.94f);
+            portraitRect.offsetMin = Vector2.zero;
+            portraitRect.offsetMax = Vector2.zero;
+            portraitRect.pivot = new Vector2(0.5f, 0.5f);
+
+            Image img = portraitObj.GetComponent<Image>();
+            img.color = Color.white;
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+
+            _runtimePortraitImageObject = portraitObj;
+            portraitImage = img;
         }
 
         private void EnsureShieldBarFallbackIfNeeded()
@@ -1793,12 +1880,20 @@ namespace StarGrid.UI
         {
             Color primaryColor = Color.clear;
             int patternMode = ElementBorderModeBreath;
-            ElementType displayElement = _replayMode && _hasReplayElementState
-                ? _replayAttachedElement
-                : (_boundUnit != null ? _boundUnit.AttachedElement : ElementType.None);
-            bool displayFrozen = _replayMode && _hasReplayElementState
-                ? _replayIsFrozen
-                : (_boundUnit != null && _boundUnit.IsFrozen);
+            ElementType displayElement;
+            bool displayFrozen;
+            if (_replayMode)
+            {
+                // 回放模式下仅采信当帧显式推送的元素快照，不再回退读取 _boundUnit 终态或残留附着
+                displayElement = _hasReplayElementState ? _replayAttachedElement : ElementType.None;
+                displayFrozen = _hasReplayElementState && _replayIsFrozen;
+            }
+            else
+            {
+                displayElement = _boundUnit != null ? _boundUnit.AttachedElement : ElementType.None;
+                displayFrozen = _boundUnit != null && _boundUnit.IsFrozen;
+            }
+
             bool shouldShow = _boundUnit != null
                 && _displayAlive
                 && ResolveElementBorderVisual(

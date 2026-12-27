@@ -2381,13 +2381,18 @@ namespace StarGrid.UI
                 string starTag = RarityTierUtility.FormatLabel(enemy.Rarity);
                 string bossPrefix = enemy.IsBoss ? "<color=#F59E0B><b>[BOSS]</b></color> " : string.Empty;
 
-                if (enemy.PortraitSprite != null)
+                Sprite cellAvatar = enemy.PortraitSprite != null
+                    ? enemy.PortraitSprite
+                    : CharacterPortraitLibrary.LoadAvatar(enemy.UnitId);
+                if (cellAvatar != null)
                 {
-                    cell.PortraitImage.sprite = enemy.PortraitSprite;
+                    cell.PortraitImage.preserveAspect = true;
+                    cell.PortraitImage.sprite = cellAvatar;
                     cell.PortraitImage.gameObject.SetActive(true);
                 }
                 else
                 {
+                    cell.PortraitImage.sprite = null;
                     cell.PortraitImage.gameObject.SetActive(false);
                 }
 
@@ -2535,9 +2540,13 @@ namespace StarGrid.UI
 
         private void RenderInfoTab(UnitPlacementInfo enemy, CharacterProfile profile, string roleName, string rowLabel)
         {
-            if (enemy.PortraitSprite != null && _infoPortraitImage != null)
+            Sprite detailPortrait = enemy.PortraitSprite != null
+                ? enemy.PortraitSprite
+                : CharacterPortraitLibrary.LoadPortrait(enemy.UnitId);
+            if (detailPortrait != null && _infoPortraitImage != null)
             {
-                _infoPortraitImage.sprite = enemy.PortraitSprite;
+                _infoPortraitImage.preserveAspect = true;
+                _infoPortraitImage.sprite = detailPortrait;
                 _infoPortraitImage.gameObject.SetActive(true);
                 if (_infoPortraitFallbackText != null)
                 {
@@ -2548,6 +2557,7 @@ namespace StarGrid.UI
             {
                 if (_infoPortraitImage != null)
                 {
+                    _infoPortraitImage.sprite = null;
                     _infoPortraitImage.gameObject.SetActive(false);
                 }
 
