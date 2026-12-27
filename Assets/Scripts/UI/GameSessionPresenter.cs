@@ -13,7 +13,9 @@ using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
 using StarGrid.Core.Relic;
 using StarGrid.Core.Reward;
+using StarGrid.Core.Rooms;
 using StarGrid.Core.Stage;
+using StarGrid.UI.Rooms;
 using TMPro;
 using UnityEngine;
 
@@ -117,6 +119,48 @@ namespace StarGrid.UI
         private bool _enemyDetailEventsBound;
         private int _shopPlaceholderCurrency = 120;
         private bool _combatFeedbackEnabled = true;
+        private RoomUiRouter _roomUiRouter;
+        private RoomSession _activeRoomSession;
+        private CombatRoomUiAdapter _activeCombatRoomAdapter;
+        private EventRoomUiAdapter _activeEventRoomAdapter;
+        private RewardRoomUiAdapter _activeRewardRoomAdapter;
+        private string _activeRoomBgmKey;
+        private string _pendingRedirectRoomId;
+
+        /// <summary>T29.3 当前房间 UI 路由器（默认挂载 RoomDatabase.Default 与 RoomRegistry.CreateDefault()）。</summary>
+        public RoomUiRouter RoomUiRouter => GetOrCreateRoomUiRouter();
+
+        /// <summary>T29.3 当前激活的房间会话（无匹配房间回退旧流程时为 null）。</summary>
+        public RoomSession ActiveRoomSession => _activeRoomSession;
+
+        /// <summary>T29.3 当前战斗房间透传适配器（非战斗或未匹配房间时为 null）。</summary>
+        public CombatRoomUiAdapter ActiveCombatRoomAdapter => _activeCombatRoomAdapter;
+
+        /// <summary>T29.3 当前事件房间适配器（非事件或未匹配房间时为 null）。</summary>
+        public EventRoomUiAdapter ActiveEventRoomAdapter => _activeEventRoomAdapter;
+
+        /// <summary>T29.3 当前奖励房间适配器（非奖励或未匹配房间时为 null）。</summary>
+        public RewardRoomUiAdapter ActiveRewardRoomAdapter => _activeRewardRoomAdapter;
+
+        /// <summary>T29.3 当前房间透传的 BGM 键名。</summary>
+        public string ActiveRoomBgmKey => _activeRoomBgmKey;
+
+        /// <summary>T29.3 事件结算产出的重定向目标房间 ID（无重定向时为 null）。</summary>
+        public string PendingRedirectRoomId => _pendingRedirectRoomId;
+
+        /// <summary>T29.3 当前战斗房间的环境规则透传列表（供后续 T31 RoomRuleDispatcher 执行）。</summary>
+        public IReadOnlyList<CombatRoomRuleDefinition> ActiveCombatRoomRules =>
+            _activeCombatRoomAdapter != null ? _activeCombatRoomAdapter.Rules : Array.Empty<CombatRoomRuleDefinition>();
+
+        /// <summary>T29.3 当前战斗房间的 Boss 阶段配置 ID 透传。</summary>
+        public string ActiveBossPhaseProfileId => _activeCombatRoomAdapter?.BossPhaseProfileId;
+
+        /// <summary>可选注入自定义 RoomUiRouter（供单测替换替身数据库或处理器）。</summary>
+        public void SetRoomUiRouter(RoomUiRouter router)
+        {
+            _roomUiRouter = router;
+            ClearActiveRoomState();
+        }
 
         /// <summary>当前生效的玩家设置（只读契约）。</summary>
         public IGameSettings CurrentSettings => _currentSettings;
@@ -521,6 +565,7 @@ namespace StarGrid.UI
             _runStepController = null;
             _activeMapNode = null;
             _activeMapBattleContext = null;
+            ClearActiveRoomState();
             _lastAppliedBattleSeed = 0;
 
             nodeMapPageView?.SetVisible(false);
@@ -623,6 +668,7 @@ namespace StarGrid.UI
             _runStepController = new RunStepController(effectiveConfig);
             _activeMapNode = null;
             _activeMapBattleContext = null;
+            ClearActiveRoomState();
             _lastAppliedBattleSeed = 0;
             _shopPlaceholderCurrency = 120;
 
@@ -656,6 +702,7 @@ namespace StarGrid.UI
                 _activeMapBattleContext = context;
                 _lastAppliedBattleSeed = context.BattleSeed;
                 _random = new SeededRandomSource(context.BattleSeed);
+                TryStartActiveRoom(node.NodeType, node.LayerIndex + 1, context.BattleSeed);
 
                 MapBattleLaunching?.Invoke(context);
 
@@ -674,11 +721,27 @@ namespace StarGrid.UI
             switch (node.NodeType)
             {
                 case MapNodeType.Reward:
+                    TryStartActiveRoom(MapNodeType.Reward, layerNumber, node.BattleSeed);
                     OpenIndependentRewardPage(node.NodeType, layerNumber, totalLayers, "奖励节点", node);
                     return true;
 
                 case MapNodeType.Event:
-                    eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
+                        && _activeEventRoomAdapter != null)
+                    {
+                        eventPageView?.RenderEvent(
+                            layerNumber,
+                            totalLayers,
+                            node,
+                            _activeEventRoomAdapter.RoomTitle,
+                            _activeEventRoomAdapter.CurrentBodyText,
+                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                    }
+                    else
+                    {
+                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    }
+
                     SwitchActivePage(SessionPageType.Event);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -716,6 +779,8 @@ namespace StarGrid.UI
                 return false;
             }
 
+            CompleteActiveCombatRoomIfPending(victory: true);
+            ClearActiveRoomState();
             _activeMapNode = null;
             _activeMapBattleContext = null;
 
@@ -950,6 +1015,7 @@ namespace StarGrid.UI
             _runStepController = null;
             _activeMapNode = null;
             _activeMapBattleContext = null;
+            ClearActiveRoomState();
             _lastAppliedBattleSeed = 0;
 
             HideAllIndependentPages();
@@ -992,6 +1058,7 @@ namespace StarGrid.UI
                 _activeMapBattleContext = context;
                 _lastAppliedBattleSeed = context.BattleSeed;
                 _random = new SeededRandomSource(context.BattleSeed);
+                TryStartActiveRoom(node.NodeType, node.LayerIndex + 1, context.BattleSeed);
 
                 MapBattleLaunching?.Invoke(context);
 
@@ -1007,6 +1074,7 @@ namespace StarGrid.UI
             {
                 _activeMapBattleContext = null;
                 _random = new SeededRandomSource(node.BattleSeed);
+                TryStartActiveRoom(MapNodeType.Reward, node.LayerIndex + 1, node.BattleSeed);
 
                 nodeMapPageView?.SetVisible(false);
                 SetMainPageRootVisibleForMap(true);
@@ -1724,6 +1792,11 @@ namespace StarGrid.UI
                 return;
             }
 
+            if (_activeRewardRoomAdapter != null && !_activeRewardRoomAdapter.IsCompleted)
+            {
+                _activeRewardRoomAdapter.ClaimReward(buffId);
+            }
+
             _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
@@ -1760,6 +1833,12 @@ namespace StarGrid.UI
             }
 
             _buffSystem?.SkipCurrentChoices();
+            if (_activeRewardRoomAdapter != null
+                && !_activeRewardRoomAdapter.IsCompleted
+                && _activeRewardRoomAdapter.AllowSkip)
+            {
+                _activeRewardRoomAdapter.SkipReward();
+            }
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
@@ -2652,6 +2731,8 @@ namespace StarGrid.UI
 
         private void CompleteActiveCombatNodeAndReturnToMap()
         {
+            CompleteActiveCombatRoomIfPending(victory: true);
+            ClearActiveRoomState();
             _runMapController?.CompleteCurrentNode();
             _activeMapNode = null;
             _activeMapBattleContext = null;
@@ -2937,7 +3018,10 @@ namespace StarGrid.UI
             }
             else
             {
-                _pendingRewardBundle = new NodeRewardBundle(rewardTier, _buffSystem.RollChoices(3));
+                int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
+                    ? _activeRewardRoomAdapter.BuffChoiceCount
+                    : 3;
+                _pendingRewardBundle = new NodeRewardBundle(rewardTier, _buffSystem.RollChoices(choiceCount));
             }
 
             RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
@@ -2946,18 +3030,42 @@ namespace StarGrid.UI
 
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
-            string introDialogue = rewardTier == MapNodeType.Reward
-                ? "检测到残存信标补给信号……恒星钟盘已锁定漂浮于星轨间的星尘与祝福核心。"
-                : "敌方阵列已瓦解，恒星钟盘正在回收逸散的星尘与战术祝福……";
+            if (_activeRewardRoomAdapter != null)
+            {
+                IReadOnlyList<string> roomIntroLines = _activeRewardRoomAdapter.ExtractIntroDialogueLines();
+                string effectiveRoomTitle = !string.IsNullOrWhiteSpace(_activeRewardRoomAdapter.RoomTitle)
+                    ? _activeRewardRoomAdapter.RoomTitle
+                    : pageTitle;
 
-            rewardPageView?.RenderRewards(
-                layerNumber,
-                totalLayers,
-                pageTitle,
-                _pendingRewardBundle.BuffChoices,
-                _buffSystem.GetStackCount,
-                addedRelic ? grantedRelic : null,
-                introDialogue: introDialogue);
+                rewardPageView?.RenderRewards(
+                    layerNumber,
+                    totalLayers,
+                    effectiveRoomTitle,
+                    _pendingRewardBundle.BuffChoices,
+                    _buffSystem.GetStackCount,
+                    addedRelic ? grantedRelic : null,
+                    introDialogue: null);
+
+                if (roomIntroLines.Count > 0)
+                {
+                    rewardPageView?.ShowIntroDialogueBeforeRewards(effectiveRoomTitle, roomIntroLines);
+                }
+            }
+            else
+            {
+                string introDialogue = rewardTier == MapNodeType.Reward
+                    ? "检测到残存信标补给信号……恒星钟盘已锁定漂浮于星轨间的星尘与祝福核心。"
+                    : "敌方阵列已瓦解，恒星钟盘正在回收逸散的星尘与战术祝福……";
+
+                rewardPageView?.RenderRewards(
+                    layerNumber,
+                    totalLayers,
+                    pageTitle,
+                    _pendingRewardBundle.BuffChoices,
+                    _buffSystem.GetStackCount,
+                    addedRelic ? grantedRelic : null,
+                    introDialogue: introDialogue);
+            }
 
             SwitchActivePage(SessionPageType.Reward);
 
@@ -3132,6 +3240,22 @@ namespace StarGrid.UI
 
         private void HandleEventOptionSelected(int optionIndex)
         {
+            if (_activeEventRoomAdapter != null && _activeEventRoomAdapter.IsWaitingForChoice)
+            {
+                IReadOnlyList<EventChoiceViewItem> choices = _activeEventRoomAdapter.GetCurrentChoices();
+                if (optionIndex >= 0 && optionIndex < choices.Count)
+                {
+                    EventRoomResolution resolution = _activeEventRoomAdapter.SelectChoice(optionIndex);
+                    if (resolution.HasRedirect)
+                    {
+                        _pendingRedirectRoomId = resolution.RedirectTargetRoomId;
+                    }
+
+                    eventPageView?.ShowOutcomeSequence(resolution.ResultLines, resolution.RewardBanner);
+                    return;
+                }
+            }
+
             string[] dialogueLines;
             string rewardBanner;
 
@@ -3263,7 +3387,10 @@ namespace StarGrid.UI
             }
             else
             {
-                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, _buffSystem.RollChoices(3));
+                int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
+                    ? _activeRewardRoomAdapter.BuffChoiceCount
+                    : 3;
+                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, _buffSystem.RollChoices(choiceCount));
             }
 
             RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
@@ -3272,12 +3399,77 @@ namespace StarGrid.UI
 
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
+            string roomIntro = _activeRoomSession != null
+                ? GetOrCreateRoomUiRouter().ResolveIntroDialogue(_activeRoomSession)
+                : string.Empty;
+
             string toast = addedRelic
                 ? $"> 奖励节点 {node.NodeId}：获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
-                : $"> 奖励节点 {node.NodeId}：请选择 1 项永久强化 Buff";
+                : (!string.IsNullOrWhiteSpace(roomIntro)
+                    ? $"> 奖励节点 {node.NodeId}：{roomIntro}"
+                    : $"> 奖励节点 {node.NodeId}：请选择 1 项永久强化 Buff");
             mainBattleView?.SetBattleToast(toast);
             mainBattleView?.ShowBuffDraftModal(node.LayerIndex + 1, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
             MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
+        }
+
+        private RoomUiRouter GetOrCreateRoomUiRouter()
+        {
+            if (_roomUiRouter == null)
+            {
+                _roomUiRouter = new RoomUiRouter(RoomDatabase.Default, RoomRegistry.CreateDefault());
+            }
+
+            return _roomUiRouter;
+        }
+
+        private void ClearActiveRoomState()
+        {
+            _activeRoomSession = null;
+            _activeCombatRoomAdapter = null;
+            _activeEventRoomAdapter = null;
+            _activeRewardRoomAdapter = null;
+            _activeRoomBgmKey = null;
+            _pendingRedirectRoomId = null;
+        }
+
+        private bool TryStartActiveRoom(MapNodeType nodeType, int layer, int seed, string preferredRoomId = null)
+        {
+            ClearActiveRoomState();
+
+            RoomUiRouter router = GetOrCreateRoomUiRouter();
+            if (!router.TryStartRoom(nodeType, layer, seed, preferredRoomId, out RoomSession session))
+            {
+                return false;
+            }
+
+            _activeRoomSession = session;
+            _activeRoomBgmKey = router.ResolveBgmKey(session);
+
+            if (session.Room.IsCombatRoom)
+            {
+                _activeCombatRoomAdapter = new CombatRoomUiAdapter(session, router);
+            }
+            else if (session.NodeType == MapNodeType.Event)
+            {
+                _activeEventRoomAdapter = new EventRoomUiAdapter(session, router);
+            }
+            else if (session.NodeType == MapNodeType.Reward)
+            {
+                _activeRewardRoomAdapter = new RewardRoomUiAdapter(session, router);
+            }
+
+            return true;
+        }
+
+        private void CompleteActiveCombatRoomIfPending(bool victory)
+        {
+            if (_activeCombatRoomAdapter == null || _activeCombatRoomAdapter.IsCompleted)
+            {
+                return;
+            }
+
+            _activeCombatRoomAdapter.CompleteCombat(victory);
         }
 
         private void OpenPostStageBuffChoice(int clearedStageIndex)
