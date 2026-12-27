@@ -15,7 +15,7 @@ namespace StarGrid.UI.Map
         public const float MinZoom = 0.15f;
         public const float MaxZoom = 4.0f;
         public const float DefaultZoom = 1.0f;
-        public const float DefaultFocusZoom = 1.45f;
+        public const float DefaultFocusZoom = 2.0f;
         public const float ZoomButtonStep = 0.15f;
         public const float WheelZoomSensitivity = 0.16f;
         public const float DragThresholdPx = 6f;

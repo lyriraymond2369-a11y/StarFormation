@@ -105,7 +105,7 @@ namespace StarGrid.UI
         [SerializeField, Range(0f, 20f)] private float hitShakeAmplitude = 6f;
         [SerializeField, Range(0f, 20f)] private float heavyHitShakeAmplitude = 8f;
         [SerializeField, Range(0.04f, 0.30f)] private float hitShakeDuration = 0.12f;
-        [SerializeField, Min(0.15f)] private float floatingTextDuration = 0.78f;
+        [SerializeField, Min(0.15f)] private float floatingTextDuration = 1.35f;
         [SerializeField, Min(12f)] private float floatingTextRiseDistance = 46f;
         [SerializeField, Range(1.0f, 1.8f)] private float floatingCritScale = 1.32f;
 
@@ -935,7 +935,8 @@ namespace StarGrid.UI
             }
 
             int anchorKey = GetInstanceID();
-            float duration = Mathf.Max(0.15f, floatingTextDuration);
+            float effectiveDuration = Mathf.Abs(floatingTextDuration - 0.78f) < 0.001f ? 1.35f : floatingTextDuration;
+            float duration = Mathf.Max(0.15f, effectiveDuration);
 
             if (_sharedFloatingTextPool != null)
             {

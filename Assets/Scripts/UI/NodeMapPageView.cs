@@ -1202,8 +1202,8 @@ namespace StarGrid.UI
             return true;
         }
 
-        /// <summary>快捷视角：定位当前/首推可选节点。</summary>
-        public bool FocusOnCurrentNode(bool immediate = false)
+        /// <summary>快捷视角：定位当前/首推可选节点（默认立即以 200% 倍率居中特写）。</summary>
+        public bool FocusOnCurrentNode(bool immediate = true)
         {
             if (string.IsNullOrEmpty(_currentOrDefaultFocusNodeId))
             {
@@ -1213,8 +1213,8 @@ namespace StarGrid.UI
             return FocusOnNode(_currentOrDefaultFocusNodeId, immediate, MapViewportMath.DefaultFocusZoom);
         }
 
-        /// <summary>快捷视角：定位关底 Boss 节点。</summary>
-        public bool FocusOnBossNode(bool immediate = false)
+        /// <summary>快捷视角：定位关底 Boss 节点（默认立即以 200% 倍率居中特写）。</summary>
+        public bool FocusOnBossNode(bool immediate = true)
         {
             if (string.IsNullOrEmpty(_bossNodeId))
             {
@@ -1311,17 +1311,17 @@ namespace StarGrid.UI
 
         private void HandleFitAllClicked()
         {
-            FitEntireMap(immediate: false);
+            FitEntireMap(immediate: true);
         }
 
         private void HandleFocusCurrentClicked()
         {
-            FocusOnCurrentNode(immediate: false);
+            FocusOnCurrentNode(immediate: true);
         }
 
         private void HandleFocusBossClicked()
         {
-            FocusOnBossNode(immediate: false);
+            FocusOnBossNode(immediate: true);
         }
 
         private void HandleBrushToggleClicked()

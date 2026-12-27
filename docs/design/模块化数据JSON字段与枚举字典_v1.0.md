@@ -201,6 +201,51 @@
 
 [[#目录|↑ 返回目录]]
 
+### 4.5 shop 载荷字段表（ShopRoomPayload）
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `offers` | `ShopItemOfferDefinition[]` | **是** | 无 | 非空数组；`offerId` 唯一 | 商店货架商品与服务列表 |
+| `relicSlotCount` | `int` | 否 | `0` | `>= 0` | 中排遗物槽位数量 |
+| `refreshCost` | `int` | 否 | `0` | `>= 0` | 刷新货架所需货币 |
+| `allowSkip` | `bool` | 否 | `true` | 布尔值 | 是否允许未购买直接离开 |
+| `dialogueTree` | `DialogueTreeDefinition?` | 否 | `null` | 见第 5 节严格图校验 | 可选的进店对话树 |
+
+#### shop.offers 条目字段表（ShopItemOfferDefinition）
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `offerId` | `string` | **是** | 无 | 非空；同商店内唯一 | 货品唯一 ID |
+| `displayName` | `string` | **是** | 无 | 非空 | 货品中文显示名称 |
+| `itemKind` | `string` | **是** | 无 | 非空（推荐 `Consumable` / `Buff` / `Relic` / `Service`） | 货品类型标记 |
+| `targetId` | `string?` | 否 | `null` | 可空 | 关联的具体 Buff/遗物/服务 ID |
+| `price` | `int` | **是** | 无 | `>= 0` | 售价 |
+| `stock` | `int` | 否 | `1` | `>= 0` | 初始库存数量 |
+| `description` | `string?` | 否 | `""` | 可空 | 货品说明文案 |
+
+[[#目录|↑ 返回目录]]
+
+### 4.6 rest 载荷字段表（RestRoomPayload）
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `options` | `RestOptionDefinition[]` | **是** | 无 | 非空数组；`optionId` 唯一 | 休整营地行动选项列表 |
+| `allowSkip` | `bool` | 否 | `true` | 布尔值 | 是否允许跳过休整直接离开 |
+| `dialogueTree` | `DialogueTreeDefinition?` | 否 | `null` | 见第 5 节严格图校验 | 可选的入营对话树 |
+
+#### rest.options 条目字段表（RestOptionDefinition）
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `optionId` | `string` | **是** | 无 | 非空；同营地内唯一 | 选项唯一 ID |
+| `displayName` | `string` | **是** | 无 | 非空 | 选项中文显示名称 |
+| `actionKind` | `string` | **是** | 无 | 非空（推荐 `HealPercent` / `Upgrade` / `Custom`） | 行动类型标记 |
+| `value` | `double?` | 否 | `null` | 可空；非 NaN / Infinity | 数值参数（如回复比例 `0.35`） |
+| `description` | `string?` | 否 | `""` | 可空 | 选项说明文案 |
+| `isEnabled` | `bool` | 否 | `true` | 布尔值 | 是否启用该选项 |
+
+[[#目录|↑ 返回目录]]
+
 ---
 
 ## 5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板

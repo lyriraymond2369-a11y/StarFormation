@@ -21,11 +21,11 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 1. 5 份样例 JSON 全量解析、索引检索与 enemyUnitId 一致性校验
+        // 1. 7 份样例 JSON 全量解析、索引检索与 enemyUnitId 一致性校验
         // ==================================================================
 
         [Test]
-        public void SampleJsons_LoadAllFiveRooms_IndexedAndReferenceValidEnemies()
+        public void SampleJsons_LoadAllSevenRooms_IndexedAndReferenceValidEnemies()
         {
             Assert.IsTrue(
                 Directory.Exists(SampleRoomsDirectory),
@@ -33,7 +33,7 @@ namespace StarGrid.Tests.EditMode
 
             RoomDatabase db = RoomDatabaseJsonLoader.LoadFromDirectory(SampleRoomsDirectory, "*.json", recursive: true);
 
-            Assert.AreEqual(5, db.Count, "Expected exactly 5 sample rooms across Battle/Elite/Boss/Event/Reward.");
+            Assert.AreEqual(7, db.Count, "Expected exactly 7 sample rooms across Battle/Elite/Boss/Event/Reward/Shop/Rest.");
 
             Assert.IsTrue(db.TryGetRoom("ROOM_BTL_S1_哨站巡逻", out RoomDefinition battleRoom));
             Assert.AreEqual(MapNodeType.Battle, battleRoom.NodeType);
@@ -70,6 +70,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, db.GetRoomsByType(MapNodeType.Boss).Count);
             Assert.AreEqual(1, db.GetRoomsByType(MapNodeType.Event).Count);
             Assert.AreEqual(1, db.GetRoomsByType(MapNodeType.Reward).Count);
+            Assert.AreEqual(1, db.GetRoomsByType(MapNodeType.Shop).Count);
+            Assert.AreEqual(1, db.GetRoomsByType(MapNodeType.Rest).Count);
 
             // 若默认 CharacterDatabase 可用，核验所有战斗房引用的 enemyUnitId 均存在
             ICharacterDatabase characterDb = CharacterDatabase.Default;
@@ -105,7 +107,7 @@ namespace StarGrid.Tests.EditMode
 
             Assert.IsTrue(RoomDatabase.HasInjectedDefault);
             Assert.AreSame(loaded, RoomDatabase.Default);
-            Assert.AreEqual(5, RoomDatabase.Default.Count);
+            Assert.AreEqual(7, RoomDatabase.Default.Count);
 
             RoomDatabase.ResetDefault();
             Assert.IsFalse(RoomDatabase.HasInjectedDefault);

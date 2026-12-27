@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_RST_星火营地",
+  "displayName": "星火营地",
+  "nodeType": "Rest",
+  "layerMin": 1,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_rest_camp",
+  "introDialogue": "舷窗外的星云静默流转，临时信标在舱内投下温暖的琥珀色光环。",
+  "tags": [
+    "rest",
+    "camp"
+  ],
+  "rest": {
+    "allowSkip": true,
+    "options": [
+      {
+        "optionId": "RST_OPT_HEAL",
+        "displayName": "休整回复",
+        "actionKind": "HealPercent",
+        "value": 0.35,
+        "description": "整备队形，为全体存活单位恢复 35% 最大生命值。",
+        "isEnabled": true
+      },
+      {
+        "optionId": "RST_OPT_UPGRADE",
+        "displayName": "阵型强化",
+        "actionKind": "Upgrade",
+        "value": 1,
+        "description": "校准核心回路，强化一名已持有单位或战术模组。",
+        "isEnabled": true
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "rst_open",
+      "nodes": [
+        {
+          "nodeId": "rst_open",
+          "speakerName": "营地信标",
+          "portraitKey": null,
+          "text": "安全频段已建立。利用这段空隙回复状态或强化编队吧。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

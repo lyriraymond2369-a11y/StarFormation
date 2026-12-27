@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_SHP_星尘补给市集",
+  "displayName": "星尘补给市集",
+  "nodeType": "Shop",
+  "layerMin": 1,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_shop_market",
+  "introDialogue": "霓虹光幕在星港通道两侧依次点亮，补给商贩正清点着本航段配额的模组与遗物。",
+  "tags": [
+    "shop",
+    "market"
+  ],
+  "shop": {
+    "relicSlotCount": 3,
+    "refreshCost": 25,
+    "allowSkip": true,
+    "offers": [
+      {
+        "offerId": "OFFER_HEAL_PACK",
+        "displayName": "战地维修包",
+        "itemKind": "Consumable",
+        "targetId": null,
+        "price": 40,
+        "stock": 2,
+        "description": "立即为全体存活单位恢复 30% 最大生命值。"
+      },
+      {
+        "offerId": "OFFER_BUFF_SAMPLE",
+        "displayName": "战术强化模组",
+        "itemKind": "Buff",
+        "targetId": null,
+        "price": 65,
+        "stock": 1,
+        "description": "随机解锁一枚可装配的永久战术 Buff。"
+      },
+      {
+        "offerId": "OFFER_RELIC_SAMPLE",
+        "displayName": "星阵遗物封匣",
+        "itemKind": "Relic",
+        "targetId": null,
+        "price": 110,
+        "stock": 1,
+        "description": "随机开启一件未持有的星阵遗物。"
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "shp_open",
+      "nodes": [
+        {
+          "nodeId": "shp_open",
+          "speakerName": "星港补给商",
+          "portraitKey": null,
+          "text": "航段补给已上架。挑好需要的模组或维修包就结账，随时可以继续启程。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

@@ -614,7 +614,249 @@ namespace StarGrid.Core.Rooms
     }
 
     /// <summary>
-    /// 统一房间定义（不可变 DTO），涵盖 Battle / Elite / Boss / Event / Reward 五类房间及其通用元信息。
+    /// 商店单件货品/服务条目定义（不可变 DTO，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class ShopItemOfferDefinition
+    {
+        public string OfferId { get; }
+        public string DisplayName { get; }
+        public string ItemKind { get; }
+        public string TargetId { get; }
+        public int Price { get; }
+        public int Stock { get; }
+        public string Description { get; }
+
+        public ShopItemOfferDefinition(
+            string offerId,
+            string displayName,
+            string itemKind,
+            int price,
+            int stock = 1,
+            string targetId = null,
+            string description = null)
+        {
+            if (string.IsNullOrWhiteSpace(offerId))
+            {
+                throw new RoomDataValidationException(
+                    "Shop offerId cannot be null or whitespace.",
+                    "shop.offers.offerId");
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new RoomDataValidationException(
+                    $"Shop offer '{offerId.Trim()}' displayName cannot be null or whitespace.",
+                    "shop.offers.displayName");
+            }
+
+            if (string.IsNullOrWhiteSpace(itemKind))
+            {
+                throw new RoomDataValidationException(
+                    $"Shop offer '{offerId.Trim()}' itemKind cannot be null or whitespace.",
+                    "shop.offers.itemKind");
+            }
+
+            if (price < 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Shop offer '{offerId.Trim()}' price must be >= 0, got {price}.",
+                    "shop.offers.price");
+            }
+
+            if (stock < 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Shop offer '{offerId.Trim()}' stock must be >= 0, got {stock}.",
+                    "shop.offers.stock");
+            }
+
+            OfferId = offerId.Trim();
+            DisplayName = displayName.Trim();
+            ItemKind = itemKind.Trim();
+            TargetId = string.IsNullOrWhiteSpace(targetId) ? null : targetId.Trim();
+            Price = price;
+            Stock = stock;
+            Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
+        }
+    }
+
+    /// <summary>
+    /// 商店房间（Shop）的不可变数据载荷。
+    /// </summary>
+    public sealed class ShopRoomPayload
+    {
+        public IReadOnlyList<ShopItemOfferDefinition> Offers { get; }
+        public int RelicSlotCount { get; }
+        public int RefreshCost { get; }
+        public bool AllowSkip { get; }
+        public DialogueTreeDefinition DialogueTree { get; }
+
+        public ShopRoomPayload(
+            IReadOnlyList<ShopItemOfferDefinition> offers,
+            int relicSlotCount = 0,
+            int refreshCost = 0,
+            bool allowSkip = true,
+            DialogueTreeDefinition dialogueTree = null)
+        {
+            if (offers == null || offers.Count == 0)
+            {
+                throw new RoomDataValidationException(
+                    "Shop room requires at least one item offer in offers.",
+                    "shop.offers");
+            }
+
+            if (relicSlotCount < 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Shop relicSlotCount must be >= 0, got {relicSlotCount}.",
+                    "shop.relicSlotCount");
+            }
+
+            if (refreshCost < 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Shop refreshCost must be >= 0, got {refreshCost}.",
+                    "shop.refreshCost");
+            }
+
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            var copy = new ShopItemOfferDefinition[offers.Count];
+            for (int i = 0; i < offers.Count; i++)
+            {
+                ShopItemOfferDefinition offer = offers[i];
+                if (offer == null)
+                {
+                    throw new RoomDataValidationException(
+                        $"Shop offer at index {i} cannot be null.",
+                        $"shop.offers[{i}]");
+                }
+
+                if (!seenIds.Add(offer.OfferId))
+                {
+                    throw new RoomDataValidationException(
+                        $"Duplicate shop offerId '{offer.OfferId}'.",
+                        $"shop.offers[{i}].offerId");
+                }
+
+                copy[i] = offer;
+            }
+
+            Offers = Array.AsReadOnly(copy);
+            RelicSlotCount = relicSlotCount;
+            RefreshCost = refreshCost;
+            AllowSkip = allowSkip;
+            DialogueTree = dialogueTree;
+        }
+    }
+
+    /// <summary>
+    /// 休整/营地房间单个行动选项定义（不可变 DTO，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class RestOptionDefinition
+    {
+        public string OptionId { get; }
+        public string DisplayName { get; }
+        public string Description { get; }
+        public string ActionKind { get; }
+        public double? Value { get; }
+        public bool IsEnabled { get; }
+
+        public RestOptionDefinition(
+            string optionId,
+            string displayName,
+            string actionKind,
+            string description = null,
+            double? value = null,
+            bool isEnabled = true)
+        {
+            if (string.IsNullOrWhiteSpace(optionId))
+            {
+                throw new RoomDataValidationException(
+                    "Rest optionId cannot be null or whitespace.",
+                    "rest.options.optionId");
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new RoomDataValidationException(
+                    $"Rest option '{optionId.Trim()}' displayName cannot be null or whitespace.",
+                    "rest.options.displayName");
+            }
+
+            if (string.IsNullOrWhiteSpace(actionKind))
+            {
+                throw new RoomDataValidationException(
+                    $"Rest option '{optionId.Trim()}' actionKind cannot be null or whitespace.",
+                    "rest.options.actionKind");
+            }
+
+            if (value.HasValue && (double.IsNaN(value.Value) || double.IsInfinity(value.Value)))
+            {
+                throw new RoomDataValidationException(
+                    $"Rest option '{optionId.Trim()}' value must be finite.",
+                    "rest.options.value");
+            }
+
+            OptionId = optionId.Trim();
+            DisplayName = displayName.Trim();
+            Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
+            ActionKind = actionKind.Trim();
+            Value = value;
+            IsEnabled = isEnabled;
+        }
+    }
+
+    /// <summary>
+    /// 休整/营地房间（Rest）的不可变数据载荷。
+    /// </summary>
+    public sealed class RestRoomPayload
+    {
+        public IReadOnlyList<RestOptionDefinition> Options { get; }
+        public bool AllowSkip { get; }
+        public DialogueTreeDefinition DialogueTree { get; }
+
+        public RestRoomPayload(
+            IReadOnlyList<RestOptionDefinition> options,
+            bool allowSkip = true,
+            DialogueTreeDefinition dialogueTree = null)
+        {
+            if (options == null || options.Count == 0)
+            {
+                throw new RoomDataValidationException(
+                    "Rest room requires at least one option in options.",
+                    "rest.options");
+            }
+
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            var copy = new RestOptionDefinition[options.Count];
+            for (int i = 0; i < options.Count; i++)
+            {
+                RestOptionDefinition option = options[i];
+                if (option == null)
+                {
+                    throw new RoomDataValidationException(
+                        $"Rest option at index {i} cannot be null.",
+                        $"rest.options[{i}]");
+                }
+
+                if (!seenIds.Add(option.OptionId))
+                {
+                    throw new RoomDataValidationException(
+                        $"Duplicate rest optionId '{option.OptionId}'.",
+                        $"rest.options[{i}].optionId");
+                }
+
+                copy[i] = option;
+            }
+
+            Options = Array.AsReadOnly(copy);
+            AllowSkip = allowSkip;
+            DialogueTree = dialogueTree;
+        }
+    }
+
+    /// <summary>
+    /// 统一房间定义（不可变 DTO），涵盖 Battle / Elite / Boss / Event / Reward / Shop / Rest 七类房间及其通用元信息。
     /// </summary>
     public sealed class RoomDefinition
     {
@@ -634,6 +876,8 @@ namespace StarGrid.Core.Rooms
         public CombatRoomPayload CombatPayload { get; }
         public EventRoomPayload EventPayload { get; }
         public RewardRoomPayload RewardPayload { get; }
+        public ShopRoomPayload ShopPayload { get; }
+        public RestRoomPayload RestPayload { get; }
 
         public bool IsCombatRoom =>
             NodeType == MapNodeType.Battle
@@ -653,7 +897,9 @@ namespace StarGrid.Core.Rooms
             CombatRoomPayload combatPayload = null,
             EventRoomPayload eventPayload = null,
             RewardRoomPayload rewardPayload = null,
-            int schemaVersion = CurrentSchemaVersion)
+            int schemaVersion = CurrentSchemaVersion,
+            ShopRoomPayload shopPayload = null,
+            RestRoomPayload restPayload = null)
         {
             if (schemaVersion < 1)
             {
@@ -716,6 +962,20 @@ namespace StarGrid.Core.Rooms
                     "reward");
             }
 
+            if (nodeType == MapNodeType.Shop && shopPayload == null)
+            {
+                throw new RoomDataValidationException(
+                    $"Shop room '{roomId.Trim()}' requires a non-null ShopRoomPayload.",
+                    "shop");
+            }
+
+            if (nodeType == MapNodeType.Rest && restPayload == null)
+            {
+                throw new RoomDataValidationException(
+                    $"Rest room '{roomId.Trim()}' requires a non-null RestRoomPayload.",
+                    "rest");
+            }
+
             string[] tagCopy;
             if (tags == null || tags.Count == 0)
             {
@@ -748,6 +1008,8 @@ namespace StarGrid.Core.Rooms
             CombatPayload = combatPayload;
             EventPayload = eventPayload;
             RewardPayload = rewardPayload;
+            ShopPayload = shopPayload;
+            RestPayload = restPayload;
         }
     }
 
@@ -842,6 +1104,8 @@ namespace StarGrid.Core.Rooms
         public CombatFormationSnapshot CombatSnapshot { get; }
         public EventRoomPayload EventData { get; }
         public RewardRoomPayload RewardData { get; }
+        public ShopRoomPayload ShopData { get; }
+        public RestRoomPayload RestData { get; }
         public int RolledCurrency { get; }
         public bool RolledRelicEligible { get; }
         public bool IsCompleted => _isCompleted;
@@ -853,7 +1117,9 @@ namespace StarGrid.Core.Rooms
             EventRoomPayload eventData = null,
             RewardRoomPayload rewardData = null,
             int rolledCurrency = 0,
-            bool rolledRelicEligible = false)
+            bool rolledRelicEligible = false,
+            ShopRoomPayload shopData = null,
+            RestRoomPayload restData = null)
         {
             if (string.IsNullOrWhiteSpace(sessionId))
             {
@@ -866,6 +1132,8 @@ namespace StarGrid.Core.Rooms
             CombatSnapshot = combatSnapshot;
             EventData = eventData;
             RewardData = rewardData;
+            ShopData = shopData;
+            RestData = restData;
             RolledCurrency = rolledCurrency;
             RolledRelicEligible = rolledRelicEligible;
         }

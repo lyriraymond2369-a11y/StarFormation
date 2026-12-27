@@ -332,7 +332,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 4. 全部 5 份示例 JSON（含更新后的 Boss / Event / Reward）解析通过
+        // 4. 全部 7 份示例 JSON（含更新后的 Boss / Event / Reward / Shop / Rest）解析通过
         // ==================================================================
 
         [Test]
@@ -346,7 +346,7 @@ namespace StarGrid.Tests.EditMode
                 "*.json",
                 recursive: true);
 
-            Assert.AreEqual(5, result.Database.Count);
+            Assert.AreEqual(7, result.Database.Count);
 
             Assert.IsTrue(result.Database.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
             Assert.AreEqual(1, bossRoom.CombatPayload.Rules.Count);

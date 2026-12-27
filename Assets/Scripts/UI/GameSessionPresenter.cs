@@ -70,9 +70,9 @@ namespace StarGrid.UI
 
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
-        [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.22f;
-        [SerializeField, Min(0.05f)] private float actionIntervalDuration = 0.25f;
-        [SerializeField, Min(0.1f)] private float phaseToastDuration = 0.85f;
+        [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.34f;
+        [SerializeField, Min(0.05f)] private float actionIntervalDuration = 0.46f;
+        [SerializeField, Min(0.1f)] private float phaseToastDuration = 1.05f;
 
         private IGameConfig _config;
         private IRandomSource _random;
@@ -130,6 +130,11 @@ namespace StarGrid.UI
         private RewardRoomUiAdapter _activeRewardRoomAdapter;
         private string _activeRoomBgmKey;
         private string _pendingRedirectRoomId;
+        private BossPhaseProfileCatalog _bossPhaseCatalog;
+        private readonly List<string> _lastRoomRuleDiagnostics = new List<string>();
+        private readonly List<string> _lastRegisteredRoomRuleHookIds = new List<string>();
+        private string _lastAppliedBossPhaseProfileId;
+        private BossPhaseConfigDto _lastAppliedBossPhaseConfig;
 
         /// <summary>T29.3 当前房间 UI 路由器（默认挂载 RoomDatabase.Default 与 RoomRegistry.CreateDefault()）。</summary>
         public RoomUiRouter RoomUiRouter => GetOrCreateRoomUiRouter();
@@ -152,18 +157,36 @@ namespace StarGrid.UI
         /// <summary>T29.3 事件结算产出的重定向目标房间 ID（无重定向时为 null）。</summary>
         public string PendingRedirectRoomId => _pendingRedirectRoomId;
 
-        /// <summary>T29.3 当前战斗房间的环境规则透传列表（供后续 T31 RoomRuleDispatcher 执行）。</summary>
+        /// <summary>T29.3 当前战斗房间的环境规则透传列表（T31.2 由 SimulateCurrentStageBattle 挂载至 RoomRuleDispatcher 执行）。</summary>
         public IReadOnlyList<CombatRoomRuleDefinition> ActiveCombatRoomRules =>
             _activeCombatRoomAdapter != null ? _activeCombatRoomAdapter.Rules : Array.Empty<CombatRoomRuleDefinition>();
 
         /// <summary>T29.3 当前战斗房间的 Boss 阶段配置 ID 透传。</summary>
         public string ActiveBossPhaseProfileId => _activeCombatRoomAdapter?.BossPhaseProfileId;
 
+        /// <summary>T31.2 最近一次战斗模拟产生的房间规则与 Boss 配置档诊断告警。</summary>
+        public IReadOnlyList<string> LastRoomRuleDiagnostics => _lastRoomRuleDiagnostics;
+
+        /// <summary>T31.2 最近一次战斗模拟成功挂载的房间规则钩子 ID 列表。</summary>
+        public IReadOnlyList<string> LastRegisteredRoomRuleHookIds => _lastRegisteredRoomRuleHookIds;
+
+        /// <summary>T31.2 最近一次构建 Boss 时尝试解析的 BossPhaseProfileId。</summary>
+        public string LastAppliedBossPhaseProfileId => _lastAppliedBossPhaseProfileId;
+
+        /// <summary>T31.2 最近一次构建 Boss 时实际注入 BossPhaseController 的配置 DTO（未匹配或回退默认时为 null）。</summary>
+        public BossPhaseConfigDto LastAppliedBossPhaseConfig => _lastAppliedBossPhaseConfig;
+
         /// <summary>可选注入自定义 RoomUiRouter（供单测替换替身数据库或处理器）。</summary>
         public void SetRoomUiRouter(RoomUiRouter router)
         {
             _roomUiRouter = router;
             ClearActiveRoomState();
+        }
+
+        /// <summary>T31.2 可选注入自定义 BossPhaseProfileCatalog（供单测替换配置档目录）。</summary>
+        public void SetBossPhaseCatalog(BossPhaseProfileCatalog catalog)
+        {
+            _bossPhaseCatalog = catalog;
         }
 
         /// <summary>当前生效的玩家设置（只读契约）。</summary>
@@ -2120,6 +2143,9 @@ namespace StarGrid.UI
 
         private BattleResult SimulateCurrentStageBattle()
         {
+            _lastRoomRuleDiagnostics.Clear();
+            _lastRegisteredRoomRuleHookIds.Clear();
+
             BattlePipeline pipeline = null;
             IDamageCalculator damageCalculator = _bossPhaseController != null
                 ? (IDamageCalculator)new BossStageDamageCalculator(_currentBoss, _bossPhaseController, () => pipeline.CurrentRound)
@@ -2138,6 +2164,27 @@ namespace StarGrid.UI
                 _random,
                 ultimateHook: null,
                 enableAutoUltimate: true);
+
+            CombatEffectHookBus roomRuleHookBus = null;
+            RoomRuleDispatcher roomRuleDispatcher = null;
+            IReadOnlyList<CombatRoomRuleDefinition> activeRules = ActiveCombatRoomRules;
+            if (activeRules != null && activeRules.Count > 0)
+            {
+                roomRuleHookBus = new CombatEffectHookBus();
+                roomRuleDispatcher = new RoomRuleDispatcher(message =>
+                {
+                    _lastRoomRuleDiagnostics.Add(message);
+                    Debug.LogWarning(message);
+                });
+
+                IReadOnlyList<string> registeredIds = roomRuleDispatcher.RegisterRules(roomRuleHookBus, activeRules);
+                for (int i = 0; i < registeredIds.Count; i++)
+                {
+                    _lastRegisteredRoomRuleHookIds.Add(registeredIds[i]);
+                }
+
+                pipeline.SetEffectHookBus(roomRuleHookBus);
+            }
 
             Action<BossPhaseTransition> onPhaseChanged = transition =>
             {
@@ -2265,6 +2312,13 @@ namespace StarGrid.UI
                 {
                     _bossPhaseController.PhaseChanged -= onPhaseChanged;
                 }
+
+                if (roomRuleDispatcher != null && roomRuleHookBus != null)
+                {
+                    roomRuleDispatcher.UnregisterAll(roomRuleHookBus);
+                }
+
+                pipeline.SetEffectHookBus(null);
             }
         }
 
@@ -2468,6 +2522,11 @@ namespace StarGrid.UI
                             }
                         }
 
+                        float effectiveInterval = Mathf.Abs(actionIntervalDuration - 0.25f) < 0.001f
+                            ? 0.46f
+                            : actionIntervalDuration;
+                        yield return WaitForPlaybackOrSkip(effectiveInterval);
+
                         if (actorSlot != null)
                         {
                             actorSlot.SetActingHighlight(false);
@@ -2477,8 +2536,6 @@ namespace StarGrid.UI
                         {
                             targetSlot.SetTargetHighlight(false);
                         }
-
-                        yield return WaitForPlaybackOrSkip(actionIntervalDuration);
                         break;
                     }
 
@@ -3726,11 +3783,32 @@ namespace StarGrid.UI
             }
         }
 
+        private BossPhaseConfigDto ResolveBossPhaseConfig(string profileId, out string diagnosticWarning)
+        {
+            diagnosticWarning = null;
+            if (string.IsNullOrWhiteSpace(profileId))
+            {
+                return null;
+            }
+
+            string trimmedId = profileId.Trim();
+            BossPhaseProfileCatalog catalog = _bossPhaseCatalog ?? BossPhaseProfileCatalog.Default;
+            if (catalog != null && catalog.TryGetById(trimmedId, out BossPhaseProfileDefinition profile))
+            {
+                return profile.PhaseConfig;
+            }
+
+            diagnosticWarning = $"[BossPhaseProfile] ProfileId '{trimmedId}' not found in BossPhaseProfileCatalog; falling back to default BossPhaseController thresholds.";
+            return null;
+        }
+
         private void BuildEnemyUnitsForStage(int stageIndex)
         {
             CleanupUnitList(_enemyUnits);
             _currentBoss = null;
             _bossPhaseController = null;
+            _lastAppliedBossPhaseProfileId = null;
+            _lastAppliedBossPhaseConfig = null;
 
             switch (stageIndex)
             {
@@ -3752,7 +3830,16 @@ namespace StarGrid.UI
                     _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 3, _random, "S3_核心护盾B", 165, 21, 12, 9));
                     _currentBoss = new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 5, _random, BossUnitId, 460, 34, 12, 15);
                     _enemyUnits.Add(_currentBoss);
-                    _bossPhaseController = new BossPhaseController(_currentBoss);
+                    string profileId = ActiveBossPhaseProfileId;
+                    BossPhaseConfigDto phaseConfig = ResolveBossPhaseConfig(profileId, out string bossWarning);
+                    _lastAppliedBossPhaseProfileId = !string.IsNullOrWhiteSpace(profileId) ? profileId.Trim() : null;
+                    _lastAppliedBossPhaseConfig = phaseConfig;
+                    if (!string.IsNullOrEmpty(bossWarning))
+                    {
+                        _lastRoomRuleDiagnostics.Add(bossWarning);
+                        Debug.LogWarning(bossWarning);
+                    }
+                    _bossPhaseController = new BossPhaseController(_currentBoss, phaseConfig);
                     break;
             }
         }

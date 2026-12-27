@@ -266,6 +266,8 @@ namespace StarGrid.Core.Rooms
             CombatRoomPayload combatPayload = null;
             EventRoomPayload eventPayload = null;
             RewardRoomPayload rewardPayload = null;
+            ShopRoomPayload shopPayload = null;
+            RestRoomPayload restPayload = null;
 
             switch (nodeType)
             {
@@ -298,6 +300,24 @@ namespace StarGrid.Core.Rooms
                     rewardPayload = ParseRewardPayload(rewardObj, JoinPath(prefix, "reward"), sourceName);
                     break;
 
+                case MapNodeType.Shop:
+                    Dictionary<string, object> shopObj = RequireObjectProperty(
+                        root,
+                        "shop",
+                        JoinPath(prefix, "shop"),
+                        sourceName);
+                    shopPayload = ParseShopPayload(shopObj, JoinPath(prefix, "shop"), sourceName);
+                    break;
+
+                case MapNodeType.Rest:
+                    Dictionary<string, object> restObj = RequireObjectProperty(
+                        root,
+                        "rest",
+                        JoinPath(prefix, "rest"),
+                        sourceName);
+                    restPayload = ParseRestPayload(restObj, JoinPath(prefix, "rest"), sourceName);
+                    break;
+
                 default:
                     throw new RoomDataValidationException(
                         $"Unsupported room nodeType '{nodeType}' in current room schema.",
@@ -320,7 +340,9 @@ namespace StarGrid.Core.Rooms
                     combatPayload: combatPayload,
                     eventPayload: eventPayload,
                     rewardPayload: rewardPayload,
-                    schemaVersion: schemaVersion);
+                    schemaVersion: schemaVersion,
+                    shopPayload: shopPayload,
+                    restPayload: restPayload);
             }
             catch (RoomDataValidationException ex)
             {
@@ -930,6 +952,113 @@ namespace StarGrid.Core.Rooms
             try
             {
                 return new RewardRoomPayload(buffChoiceCount, relicChance, currencyMin, currencyMax, allowSkip, dialogueTree);
+            }
+            catch (RoomDataValidationException ex)
+            {
+                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+            }
+        }
+
+        private static ShopRoomPayload ParseShopPayload(
+            Dictionary<string, object> obj,
+            string prefix,
+            string sourceName)
+        {
+            List<object> offersList = RequireArrayProperty(obj, "offers", JoinPath(prefix, "offers"), sourceName);
+            var offers = new ShopItemOfferDefinition[offersList.Count];
+            for (int i = 0; i < offersList.Count; i++)
+            {
+                string itemPath = $"{JoinPath(prefix, "offers")}[{i}]";
+                if (!(offersList[i] is Dictionary<string, object> offerObj))
+                {
+                    throw new RoomDataValidationException(
+                        $"Shop offer at index {i} must be a JSON object.",
+                        itemPath,
+                        sourceName);
+                }
+
+                string offerId = RequireString(offerObj, "offerId", JoinPath(itemPath, "offerId"), sourceName);
+                string displayName = RequireString(offerObj, "displayName", JoinPath(itemPath, "displayName"), sourceName);
+                string itemKind = RequireString(offerObj, "itemKind", JoinPath(itemPath, "itemKind"), sourceName);
+                string targetId = OptionalNullableString(offerObj, "targetId", JoinPath(itemPath, "targetId"), sourceName);
+                int price = RequireInt(offerObj, "price", JoinPath(itemPath, "price"), sourceName);
+                int stock = OptionalInt(offerObj, "stock", 1, JoinPath(itemPath, "stock"), sourceName);
+                string description = OptionalNullableString(offerObj, "description", JoinPath(itemPath, "description"), sourceName);
+
+                try
+                {
+                    offers[i] = new ShopItemOfferDefinition(offerId, displayName, itemKind, price, stock, targetId, description);
+                }
+                catch (RoomDataValidationException ex)
+                {
+                    throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                }
+            }
+
+            int relicSlotCount = OptionalInt(obj, "relicSlotCount", 0, JoinPath(prefix, "relicSlotCount"), sourceName);
+            int refreshCost = OptionalInt(obj, "refreshCost", 0, JoinPath(prefix, "refreshCost"), sourceName);
+            bool allowSkip = OptionalBool(obj, "allowSkip", true, JoinPath(prefix, "allowSkip"), sourceName);
+            DialogueTreeDefinition dialogueTree = ParseOptionalDialogueTree(
+                obj,
+                "dialogueTree",
+                JoinPath(prefix, "dialogueTree"),
+                sourceName);
+
+            try
+            {
+                return new ShopRoomPayload(offers, relicSlotCount, refreshCost, allowSkip, dialogueTree);
+            }
+            catch (RoomDataValidationException ex)
+            {
+                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+            }
+        }
+
+        private static RestRoomPayload ParseRestPayload(
+            Dictionary<string, object> obj,
+            string prefix,
+            string sourceName)
+        {
+            List<object> optionsList = RequireArrayProperty(obj, "options", JoinPath(prefix, "options"), sourceName);
+            var options = new RestOptionDefinition[optionsList.Count];
+            for (int i = 0; i < optionsList.Count; i++)
+            {
+                string itemPath = $"{JoinPath(prefix, "options")}[{i}]";
+                if (!(optionsList[i] is Dictionary<string, object> optionObj))
+                {
+                    throw new RoomDataValidationException(
+                        $"Rest option at index {i} must be a JSON object.",
+                        itemPath,
+                        sourceName);
+                }
+
+                string optionId = RequireString(optionObj, "optionId", JoinPath(itemPath, "optionId"), sourceName);
+                string displayName = RequireString(optionObj, "displayName", JoinPath(itemPath, "displayName"), sourceName);
+                string actionKind = RequireString(optionObj, "actionKind", JoinPath(itemPath, "actionKind"), sourceName);
+                string description = OptionalNullableString(optionObj, "description", JoinPath(itemPath, "description"), sourceName);
+                double? value = OptionalNullableDouble(optionObj, "value", JoinPath(itemPath, "value"), sourceName);
+                bool isEnabled = OptionalBool(optionObj, "isEnabled", true, JoinPath(itemPath, "isEnabled"), sourceName);
+
+                try
+                {
+                    options[i] = new RestOptionDefinition(optionId, displayName, actionKind, description, value, isEnabled);
+                }
+                catch (RoomDataValidationException ex)
+                {
+                    throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                }
+            }
+
+            bool allowSkip = OptionalBool(obj, "allowSkip", true, JoinPath(prefix, "allowSkip"), sourceName);
+            DialogueTreeDefinition dialogueTree = ParseOptionalDialogueTree(
+                obj,
+                "dialogueTree",
+                JoinPath(prefix, "dialogueTree"),
+                sourceName);
+
+            try
+            {
+                return new RestRoomPayload(options, allowSkip, dialogueTree);
             }
             catch (RoomDataValidationException ex)
             {

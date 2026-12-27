@@ -134,8 +134,8 @@ namespace StarGrid.UI
                         arrowHeadHeight: 16f,
                         pulseSize: 24f,
                         trailLengthRatio: 0.56f,
-                        flightDuration: 0.20f,
-                        impactFadeDuration: 0.11f);
+                        flightDuration: 0.35f,
+                        impactFadeDuration: 0.24f);
 
                 case AttackTrajectoryStyle.UltimateOrAssist:
                     return new AttackTrajectoryStyleSpec(
@@ -149,8 +149,8 @@ namespace StarGrid.UI
                         arrowHeadHeight: 22f,
                         pulseSize: 36f,
                         trailLengthRatio: 0.72f,
-                        flightDuration: 0.26f,
-                        impactFadeDuration: 0.15f);
+                        flightDuration: 0.46f,
+                        impactFadeDuration: 0.32f);
 
                 default: // PlayerBasic
                     return new AttackTrajectoryStyleSpec(
@@ -164,8 +164,8 @@ namespace StarGrid.UI
                         arrowHeadHeight: 16f,
                         pulseSize: 24f,
                         trailLengthRatio: 0.56f,
-                        flightDuration: 0.19f,
-                        impactFadeDuration: 0.11f);
+                        flightDuration: 0.34f,
+                        impactFadeDuration: 0.24f);
             }
         }
 

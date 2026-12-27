@@ -12,9 +12,9 @@ namespace StarGrid.UI
     public sealed class FloatingCombatTextPool
     {
         private const float DefaultFontSize = 26f;
-        private const float PopPhaseRatio = 0.18f;
-        private const float FadeStartRatio = 0.55f;
-        private const float StaggerWindowSeconds = 0.24f;
+        private const float PopPhaseRatio = 0.14f;
+        private const float FadeStartRatio = 0.72f;
+        private const float StaggerWindowSeconds = 0.35f;
         private const float VerticalStaggerStep = 26f;
         private static readonly float[] HorizontalStaggerPattern = { 0f, 22f, -22f, 34f, -34f };
 
@@ -117,7 +117,7 @@ namespace StarGrid.UI
             int anchorKey,
             float scale = 1f,
             float riseDistance = 46f,
-            float duration = 0.78f)
+            float duration = 1.35f)
         {
             Spawn(message, color, localAnchorPosition, anchorKey, scale, riseDistance, duration, null);
         }
@@ -180,7 +180,7 @@ namespace StarGrid.UI
             int anchorKey,
             float scale = 1f,
             float riseDistance = 46f,
-            float duration = 0.78f,
+            float duration = 1.35f,
             TMP_Text styleOverride = null)
         {
             if (_container == null)
