@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
@@ -161,6 +162,24 @@ namespace StarGrid.UI
                 }
             }
 
+            public void ResetStateSilent()
+            {
+                _activeTokenText = null;
+            }
+
+            private void OnDisable()
+            {
+                ResetState();
+            }
+
+            private void Update()
+            {
+                if (_activeTokenText != null && (_targetText == null || !_targetText.gameObject.activeInHierarchy))
+                {
+                    ResetState();
+                }
+            }
+
             public void OnPointerEnter(PointerEventData eventData)
             {
                 EvaluatePointer(eventData);
@@ -180,6 +199,7 @@ namespace StarGrid.UI
             {
                 if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
                 {
+                    ResetState();
                     return;
                 }
 
@@ -238,6 +258,13 @@ namespace StarGrid.UI
         private readonly List<string> _buffChoiceIds = new List<string>();
         private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
+        private readonly Dictionary<BuffChoiceCardView, Action<string, Vector2>> _buffCardHoverHandlers =
+            new Dictionary<BuffChoiceCardView, Action<string, Vector2>>();
+
+        private static bool _pointerReflectionResolved;
+        private static PropertyInfo _inputSystemPointerCurrentProperty;
+        private static PropertyInfo _inputSystemPointerPositionProperty;
+        private static MethodInfo _inputSystemPositionReadValueMethod;
 
         private Canvas _rootCanvas;
         private RectTransform _runtimeDragGhostRoot;
@@ -247,6 +274,15 @@ namespace StarGrid.UI
         private Button _runtimeEnemyDetailButton;
         private KeywordTooltipCardView _runtimeBuffKeywordPopup;
         private StageRulesLinkHoverRelay _stageRulesLinkRelay;
+        private StageRulesLinkHoverRelay _playerBuffLinkRelay;
+        private StageRulesLinkHoverRelay _playerRelicLinkRelay;
+        private StageRulesLinkHoverRelay _enemyBuffLinkRelay;
+        private StageRulesLinkHoverRelay _deployBuffLinkRelay;
+        private TMP_Text _activeKeywordLinkHost;
+        private RectTransform _activeKeywordLinkViewport;
+        private KeywordCatalog _activeKeywordLinkCatalog;
+        private Action _activeKeywordLinkResetSilent;
+        private string _activeKeywordTokenText;
         private ActiveDeployDrag _activeDeployDrag;
         private bool _initialized;
         private bool _battleSceneHudVisible = true;
@@ -331,8 +367,14 @@ namespace StarGrid.UI
             StepCombatFeedback(Time.deltaTime);
         }
 
+        private void LateUpdate()
+        {
+            ValidateActiveKeywordPopupHover();
+        }
+
         private void OnDisable()
         {
+            HideBuffKeywordPopup();
             ResetAllCombatFeedback();
         }
 
@@ -441,6 +483,7 @@ namespace StarGrid.UI
             ResolveAndConfigureGridSlots(TeamSide.Player, deployGridRoot, ref deploySlots, _deploySlotByIndex, true, false);
             ResolveAndConfigureRosterCards();
             EnsureSideBuffScrollWrappers();
+            EnsureSideBuffLinkHoverRelays();
             EnsureSharedFloatingTextPool();
             AttachFeedbackStateToMainSlots();
             EnsureEnemyDetailButton();
@@ -506,6 +549,7 @@ namespace StarGrid.UI
             {
                 _combatHudVisible = false;
                 HideUnitHoverTooltip();
+                HideBuffKeywordPopup();
                 ClearAllActingHighlights();
                 if (combatHudRoot != null)
                 {
@@ -949,6 +993,7 @@ namespace StarGrid.UI
             IReadOnlyList<RelicDefinition> ownedRelics)
         {
             EnsureSideBuffScrollWrappers();
+            EnsureSideBuffLinkHoverRelays();
 
             string formattedBuffs = FormatPlayerBuffText(activeBuffs);
             UpdatePlayerRelicBar(ownedRelics);
@@ -956,17 +1001,21 @@ namespace StarGrid.UI
             string combinedText = formattedBuffs;
             if (playerRelicListText == null && ownedRelics != null && ownedRelics.Count > 0)
             {
-                combinedText = $"{formattedBuffs}\n\n{FormatPlayerRelicText(ownedRelics)}";
+                combinedText = $"{formattedBuffs}\n\n{FormatKeywordRichText(FormatPlayerRelicText(ownedRelics))}";
             }
 
             if (playerBuffListText != null)
             {
+                playerBuffListText.richText = true;
+                playerBuffListText.raycastTarget = true;
                 playerBuffListText.text = combinedText;
                 RefreshScrollableTextLayout(_playerBuffScrollRect, playerBuffListText);
             }
 
             if (deployBuffListText != null)
             {
+                deployBuffListText.richText = true;
+                deployBuffListText.raycastTarget = true;
                 deployBuffListText.text = combinedText;
             }
         }
@@ -982,7 +1031,10 @@ namespace StarGrid.UI
             }
 
             EnsureSideBuffScrollWrappers();
-            playerRelicListText.text = FormatPlayerRelicText(ownedRelics);
+            EnsureKeywordLinkHoverRelay(playerRelicListText, ref _playerRelicLinkRelay);
+            playerRelicListText.richText = true;
+            playerRelicListText.raycastTarget = true;
+            playerRelicListText.text = FormatKeywordRichText(FormatPlayerRelicText(ownedRelics));
             RefreshScrollableTextLayout(_playerRelicScrollRect, playerRelicListText);
         }
 
@@ -1029,6 +1081,9 @@ namespace StarGrid.UI
             }
 
             EnsureSideBuffScrollWrappers();
+            EnsureKeywordLinkHoverRelay(enemyBuffListText, ref _enemyBuffLinkRelay);
+            enemyBuffListText.richText = true;
+            enemyBuffListText.raycastTarget = true;
 
             if (enemyStatuses == null || enemyStatuses.Count == 0)
             {
@@ -1051,7 +1106,7 @@ namespace StarGrid.UI
                     sb.AppendLine();
                 }
 
-                sb.Append("• ").Append(status);
+                sb.Append("• ").Append(FormatKeywordRichText(status));
             }
 
             enemyBuffListText.text = sb.Length > 0 ? sb.ToString() : "暂无敌方增益";
@@ -1094,6 +1149,7 @@ namespace StarGrid.UI
         /// </summary>
         public void SetDeployModalVisible(bool visible)
         {
+            HideBuffKeywordPopup();
             if (!visible)
             {
                 CancelActiveDeployDrag();
@@ -1437,6 +1493,7 @@ namespace StarGrid.UI
         /// </summary>
         public void ShowResultModal(bool isWin, string summary, string primaryButtonText = null)
         {
+            HideBuffKeywordPopup();
             if (resultTitleText != null)
             {
                 resultTitleText.text = isWin ? "战斗结果：Win" : "战斗结果：Lose";
@@ -1509,7 +1566,18 @@ namespace StarGrid.UI
             return total;
         }
 
-        private static string FormatPlayerBuffText(IReadOnlyList<BuffDefinition> activeBuffs)
+        private string FormatKeywordRichText(string rawText)
+        {
+            if (string.IsNullOrEmpty(rawText))
+            {
+                return string.Empty;
+            }
+
+            KeywordParseResult parsed = _keywordParser.Parse(rawText, 0);
+            return KeywordTooltipCardView.FormatRichText(parsed, includeLinks: true);
+        }
+
+        private string FormatPlayerBuffText(IReadOnlyList<BuffDefinition> activeBuffs)
         {
             if (activeBuffs == null || activeBuffs.Count == 0)
             {
@@ -1554,7 +1622,7 @@ namespace StarGrid.UI
                 sb.Append(" [").Append(buff.ScopeText).Append(']');
                 if (!string.IsNullOrWhiteSpace(buff.Description))
                 {
-                    sb.Append("\n  ").Append(KeywordDisplayGlossary.ApplyDisplayTextReplacements(buff.Description));
+                    sb.Append("\n  ").Append(FormatKeywordRichText(buff.Description));
                 }
             }
 
@@ -1764,11 +1832,21 @@ namespace StarGrid.UI
             {
                 for (int i = 0; i < buffChoiceCards.Length; i++)
                 {
-                    if (buffChoiceCards[i] != null)
+                    BuffChoiceCardView card = buffChoiceCards[i];
+                    if (card != null)
                     {
-                        buffChoiceCards[i].Selected += HandleBuffCardSelected;
-                        buffChoiceCards[i].KeywordTokenHovered += HandleBuffCardKeywordHovered;
-                        buffChoiceCards[i].KeywordTokenHoverExited += HandleBuffCardKeywordHoverExited;
+                        BuffChoiceCardView capturedCard = card;
+                        Action<string, Vector2> hoverHandler = (tokenText, screenPos) =>
+                            ShowKeywordLinkPopup(
+                                capturedCard.DescriptionText,
+                                capturedCard.ResetKeywordHoverStateSilent,
+                                capturedCard.ActiveKeywordCatalog,
+                                tokenText,
+                                screenPos);
+                        _buffCardHoverHandlers[capturedCard] = hoverHandler;
+                        capturedCard.Selected += HandleBuffCardSelected;
+                        capturedCard.KeywordTokenHovered += hoverHandler;
+                        capturedCard.KeywordTokenHoverExited += HandleBuffCardKeywordHoverExited;
                     }
                 }
             }
@@ -1880,14 +1958,22 @@ namespace StarGrid.UI
             {
                 for (int i = 0; i < buffChoiceCards.Length; i++)
                 {
-                    if (buffChoiceCards[i] != null)
+                    BuffChoiceCardView card = buffChoiceCards[i];
+                    if (card != null)
                     {
-                        buffChoiceCards[i].Selected -= HandleBuffCardSelected;
-                        buffChoiceCards[i].KeywordTokenHovered -= HandleBuffCardKeywordHovered;
-                        buffChoiceCards[i].KeywordTokenHoverExited -= HandleBuffCardKeywordHoverExited;
+                        card.Selected -= HandleBuffCardSelected;
+                        if (_buffCardHoverHandlers.TryGetValue(card, out Action<string, Vector2> hoverHandler))
+                        {
+                            card.KeywordTokenHovered -= hoverHandler;
+                            _buffCardHoverHandlers.Remove(card);
+                        }
+
+                        card.KeywordTokenHoverExited -= HandleBuffCardKeywordHoverExited;
                     }
                 }
             }
+
+            _buffCardHoverHandlers.Clear();
 
             if (rosterButtons != null)
             {
@@ -2089,14 +2175,39 @@ namespace StarGrid.UI
             _runtimeEnemyDetailButton.gameObject.SetActive(_battleSceneHudVisible && !_combatHudVisible);
             _runtimeEnemyDetailButton.interactable = _canDeployInteractable && !_combatHudVisible;
         }
-        private void HandleReturnToStartClicked() => ReturnToStartRequested?.Invoke();
-        private void HandleSettingsClicked() => SettingsRequested?.Invoke();
-        private void HandleStageRulesCloseClicked() => StageRulesCloseRequested?.Invoke();
+        private void HandleReturnToStartClicked()
+        {
+            HideBuffKeywordPopup();
+            ReturnToStartRequested?.Invoke();
+        }
+
+        private void HandleSettingsClicked()
+        {
+            HideBuffKeywordPopup();
+            SettingsRequested?.Invoke();
+        }
+
+        private void HandleStageRulesCloseClicked()
+        {
+            HideBuffKeywordPopup();
+            StageRulesCloseRequested?.Invoke();
+        }
+
         private void HandleDeployConfirmClicked() => DeployConfirmRequested?.Invoke();
         private void HandleDeployExitClicked() => DeployExitRequested?.Invoke();
         private void HandleSkipBattleClicked() => SkipBattleRequested?.Invoke();
-        private void HandleBuffDraftCloseClicked() => BuffDraftCloseRequested?.Invoke();
-        private void HandleResultReturnMainClicked() => ResultReturnMainRequested?.Invoke();
+
+        private void HandleBuffDraftCloseClicked()
+        {
+            HideBuffKeywordPopup();
+            BuffDraftCloseRequested?.Invoke();
+        }
+
+        private void HandleResultReturnMainClicked()
+        {
+            HideBuffKeywordPopup();
+            ResultReturnMainRequested?.Invoke();
+        }
 
         private void HandleRestartClicked()
         {
@@ -2113,41 +2224,92 @@ namespace StarGrid.UI
             }
         }
 
+        private void EnsureSideBuffLinkHoverRelays()
+        {
+            EnsureKeywordLinkHoverRelay(playerBuffListText, ref _playerBuffLinkRelay);
+            if (playerRelicListText != null && playerRelicListText != playerBuffListText)
+            {
+                EnsureKeywordLinkHoverRelay(playerRelicListText, ref _playerRelicLinkRelay);
+            }
+
+            EnsureKeywordLinkHoverRelay(enemyBuffListText, ref _enemyBuffLinkRelay);
+            EnsureKeywordLinkHoverRelay(deployBuffListText, ref _deployBuffLinkRelay);
+        }
+
         private void EnsureStageRulesLinkHoverRelay()
         {
-            if (stageRulesBodyText == null)
+            EnsureKeywordLinkHoverRelay(stageRulesBodyText, ref _stageRulesLinkRelay);
+        }
+
+        private void EnsureKeywordLinkHoverRelay(TMP_Text targetText, ref StageRulesLinkHoverRelay cachedRelay)
+        {
+            if (targetText == null)
             {
                 return;
             }
 
-            stageRulesBodyText.richText = true;
-            stageRulesBodyText.raycastTarget = true;
+            targetText.richText = true;
+            targetText.raycastTarget = true;
 
-            if (_stageRulesLinkRelay == null)
+            if (cachedRelay == null)
             {
-                _stageRulesLinkRelay = stageRulesBodyText.GetComponent<StageRulesLinkHoverRelay>();
-                if (_stageRulesLinkRelay == null)
+                cachedRelay = targetText.GetComponent<StageRulesLinkHoverRelay>();
+                if (cachedRelay == null)
                 {
-                    _stageRulesLinkRelay = stageRulesBodyText.gameObject.AddComponent<StageRulesLinkHoverRelay>();
+                    cachedRelay = targetText.gameObject.AddComponent<StageRulesLinkHoverRelay>();
                 }
             }
 
-            _stageRulesLinkRelay.Bind(
-                stageRulesBodyText,
+            TMP_Text capturedText = targetText;
+            StageRulesLinkHoverRelay capturedRelay = cachedRelay;
+            cachedRelay.Bind(
+                targetText,
                 () => _keywordParser.Catalog,
-                HandleBuffCardKeywordHovered,
+                (tokenText, screenPosition) => ShowKeywordLinkPopup(
+                    capturedText,
+                    capturedRelay.ResetStateSilent,
+                    _keywordParser.Catalog,
+                    tokenText,
+                    screenPosition),
                 HandleBuffCardKeywordHoverExited);
         }
 
         private void HandleBuffCardKeywordHovered(string tokenText, Vector2 screenPosition)
         {
-            if (!_keywordParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
+            ShowKeywordLinkPopup(null, null, _keywordParser.Catalog, tokenText, screenPosition);
+        }
+
+        private void ShowKeywordLinkPopup(
+            TMP_Text hostText,
+            Action resetSourceSilent,
+            KeywordCatalog catalog,
+            string tokenText,
+            Vector2 screenPosition)
+        {
+            KeywordCatalog effectiveCatalog = catalog ?? _keywordParser.Catalog ?? KeywordCatalog.Default;
+            KeywordTextParser activeParser = ReferenceEquals(effectiveCatalog, _keywordParser.Catalog)
+                ? _keywordParser
+                : new KeywordTextParser(effectiveCatalog);
+
+            if (!activeParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
                 || !token.IsKeyword
                 || KeywordTooltipCardView.IsGenericRolePassiveKeyword(token.Keyword))
             {
                 HideBuffKeywordPopup();
                 return;
             }
+
+            if (_activeKeywordLinkResetSilent != null && _activeKeywordLinkResetSilent != resetSourceSilent)
+            {
+                _activeKeywordLinkResetSilent.Invoke();
+            }
+
+            _activeKeywordLinkHost = hostText;
+            _activeKeywordLinkCatalog = effectiveCatalog;
+            _activeKeywordLinkResetSilent = resetSourceSilent;
+            _activeKeywordTokenText = tokenText;
+            ScrollRect hostScrollRect = hostText != null ? hostText.GetComponentInParent<ScrollRect>() : null;
+            _activeKeywordLinkViewport = hostScrollRect != null ? hostScrollRect.viewport : null;
 
             if (_runtimeBuffKeywordPopup == null)
             {
@@ -2161,23 +2323,23 @@ namespace StarGrid.UI
                     : (panelBuffDraft != null ? panelBuffDraft.transform : transform);
                 TMP_Text fontSource = stageRulesBodyText != null
                     ? stageRulesBodyText
-                    : (buffDraftTitleText != null
-                        ? buffDraftTitleText
-                        : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null));
+                    : (playerBuffListText != null
+                        ? playerBuffListText
+                        : (buffDraftTitleText != null
+                            ? buffDraftTitleText
+                            : (buffChoiceLabels != null && buffChoiceLabels.Length > 0 ? buffChoiceLabels[0] : null)));
 
                 _runtimeBuffKeywordPopup = KeywordTooltipCardView.CreateRuntimeFallbackCard(
                     parent,
                     fontSource,
                     "BuffKeywordPopup_Runtime");
-
-                Image popupBg = _runtimeBuffKeywordPopup.GetComponent<Image>();
-                if (popupBg != null)
-                {
-                    popupBg.raycastTarget = false;
-                }
+                _runtimeBuffKeywordPopup.SetNonInteractiveTooltipMode(true);
             }
 
-            _runtimeBuffKeywordPopup.BindToken(token, _keywordParser);
+            _runtimeBuffKeywordPopup.SetNonInteractiveTooltipMode(true);
+            _runtimeBuffKeywordPopup.BindToken(token, activeParser);
+            ConfigureBuffKeywordPopupNonBlocking(_runtimeBuffKeywordPopup);
+
             RectTransform popupRect = _runtimeBuffKeywordPopup.transform as RectTransform;
             if (popupRect != null)
             {
@@ -2191,6 +2353,32 @@ namespace StarGrid.UI
             }
         }
 
+        private static void ConfigureBuffKeywordPopupNonBlocking(KeywordTooltipCardView popup)
+        {
+            if (popup == null)
+            {
+                return;
+            }
+
+            CanvasGroup cg = popup.GetComponent<CanvasGroup>();
+            if (cg == null)
+            {
+                cg = popup.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            cg.blocksRaycasts = false;
+            cg.interactable = false;
+
+            Graphic[] graphics = popup.GetComponentsInChildren<Graphic>(true);
+            for (int i = 0; i < graphics.Length; i++)
+            {
+                if (graphics[i] != null)
+                {
+                    graphics[i].raycastTarget = false;
+                }
+            }
+        }
+
         private void HandleBuffCardKeywordHoverExited()
         {
             HideBuffKeywordPopup();
@@ -2198,9 +2386,174 @@ namespace StarGrid.UI
 
         private void HideBuffKeywordPopup()
         {
+            Action resetSource = _activeKeywordLinkResetSilent;
+            _activeKeywordLinkHost = null;
+            _activeKeywordLinkViewport = null;
+            _activeKeywordLinkCatalog = null;
+            _activeKeywordLinkResetSilent = null;
+            _activeKeywordTokenText = null;
+            resetSource?.Invoke();
+
             if (_runtimeBuffKeywordPopup != null)
             {
                 _runtimeBuffKeywordPopup.Hide();
+            }
+        }
+
+        /// <summary>
+        /// 每帧复检当前浮窗宿主文本的激活状态与指针是否仍在有效关键词链接内，
+        /// 防止因滚动、节点隐藏或射线边界抖动导致的弹窗粘屏残留。
+        /// </summary>
+        internal void ValidateActiveKeywordPopupHover(Vector2? pointerScreenPositionOverride = null)
+        {
+            if (_runtimeBuffKeywordPopup == null || !_runtimeBuffKeywordPopup.IsVisible)
+            {
+                return;
+            }
+
+            if (_activeKeywordLinkHost == null || !_activeKeywordLinkHost.gameObject.activeInHierarchy)
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            Vector2 pointerPos;
+            if (pointerScreenPositionOverride.HasValue)
+            {
+                pointerPos = pointerScreenPositionOverride.Value;
+            }
+            else if (!TryGetCurrentPointerScreenPosition(out pointerPos))
+            {
+                return;
+            }
+
+            string rawText = _activeKeywordLinkHost.text;
+            if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+            {
+                _activeKeywordLinkHost.ForceMeshUpdate();
+            }
+
+            if (_activeKeywordLinkHost.textInfo == null || _activeKeywordLinkHost.textInfo.linkCount == 0)
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            Canvas canvas = _activeKeywordLinkHost.canvas;
+            Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+            Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? rootCanvas.worldCamera
+                : null;
+
+            if (_activeKeywordLinkViewport != null
+                && !RectTransformUtility.RectangleContainsScreenPoint(_activeKeywordLinkViewport, pointerPos, cam))
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            int linkIndex = TMP_TextUtilities.FindIntersectingLink(_activeKeywordLinkHost, pointerPos, cam);
+            if (linkIndex < 0 || linkIndex >= _activeKeywordLinkHost.textInfo.linkCount)
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            TMP_LinkInfo linkInfo = _activeKeywordLinkHost.textInfo.linkInfo[linkIndex];
+            KeywordCatalog catalog = _activeKeywordLinkCatalog ?? _keywordParser.Catalog ?? KeywordCatalog.Default;
+            if (!KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            KeywordTextParser activeParser = ReferenceEquals(catalog, _keywordParser.Catalog)
+                ? _keywordParser
+                : new KeywordTextParser(catalog);
+            if (!activeParser.TryParseSingleToken(tokenText, out KeywordTextToken token)
+                || !token.IsKeyword
+                || KeywordTooltipCardView.IsGenericRolePassiveKeyword(token.Keyword))
+            {
+                HideBuffKeywordPopup();
+                return;
+            }
+
+            if (!StringComparer.Ordinal.Equals(_activeKeywordTokenText, tokenText))
+            {
+                ShowKeywordLinkPopup(
+                    _activeKeywordLinkHost,
+                    _activeKeywordLinkResetSilent,
+                    catalog,
+                    tokenText,
+                    pointerPos);
+            }
+        }
+
+        private static bool TryGetCurrentPointerScreenPosition(out Vector2 screenPosition)
+        {
+            if (!_pointerReflectionResolved)
+            {
+                _pointerReflectionResolved = true;
+                Type pointerType = Type.GetType("UnityEngine.InputSystem.Pointer, Unity.InputSystem");
+                if (pointerType != null)
+                {
+                    _inputSystemPointerCurrentProperty = pointerType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
+                    _inputSystemPointerPositionProperty = pointerType.GetProperty("position", BindingFlags.Public | BindingFlags.Instance);
+                    if (_inputSystemPointerPositionProperty != null)
+                    {
+                        _inputSystemPositionReadValueMethod = _inputSystemPointerPositionProperty.PropertyType.GetMethod(
+                            "ReadValue",
+                            BindingFlags.Public | BindingFlags.Instance,
+                            null,
+                            Type.EmptyTypes,
+                            null);
+                    }
+                }
+            }
+
+            if (_inputSystemPointerCurrentProperty != null
+                && _inputSystemPointerPositionProperty != null
+                && _inputSystemPositionReadValueMethod != null)
+            {
+                try
+                {
+                    object currentPointer = _inputSystemPointerCurrentProperty.GetValue(null, null);
+                    if (currentPointer != null)
+                    {
+                        object positionControl = _inputSystemPointerPositionProperty.GetValue(currentPointer, null);
+                        if (positionControl != null)
+                        {
+                            object value = _inputSystemPositionReadValueMethod.Invoke(positionControl, null);
+                            if (value is Vector2 vec)
+                            {
+                                screenPosition = vec;
+                                return true;
+                            }
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fall through to legacy input fallback.
+                }
+            }
+
+            try
+            {
+                Vector3 legacyMousePos = Input.mousePosition;
+                screenPosition = new Vector2(legacyMousePos.x, legacyMousePos.y);
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                screenPosition = Vector2.zero;
+                return false;
             }
         }
 
@@ -2967,7 +3320,8 @@ namespace StarGrid.UI
 
             targetText.textWrappingMode = TextWrappingModes.Normal;
             targetText.overflowMode = TextOverflowModes.Overflow;
-            targetText.raycastTarget = false;
+            targetText.richText = true;
+            targetText.raycastTarget = true;
 
             ContentSizeFitter fitter = targetText.GetComponent<ContentSizeFitter>();
             if (fitter == null)

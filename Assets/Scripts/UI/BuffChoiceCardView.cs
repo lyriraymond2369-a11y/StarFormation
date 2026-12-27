@@ -14,19 +14,22 @@ namespace StarGrid.UI
     /// </summary>
     public sealed class BuffChoiceCardView : MonoBehaviour
     {
-        private sealed class BuffDescriptionLinkRelay : MonoBehaviour, IPointerMoveHandler, IPointerExitHandler
+        private sealed class BuffDescriptionLinkRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
         {
             private TMP_Text _targetText;
+            private Func<KeywordCatalog> _catalogProvider;
             private Action<string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
             private string _activeTokenText;
 
             public void Bind(
                 TMP_Text targetText,
+                Func<KeywordCatalog> catalogProvider,
                 Action<string, Vector2> onLinkHovered,
                 Action onLinkExited)
             {
                 _targetText = targetText;
+                _catalogProvider = catalogProvider;
                 _onLinkHovered = onLinkHovered;
                 _onLinkExited = onLinkExited;
             }
@@ -40,23 +43,79 @@ namespace StarGrid.UI
                 }
             }
 
+            public void ResetStateSilent()
+            {
+                _activeTokenText = null;
+            }
+
+            private void OnDisable()
+            {
+                ResetState();
+            }
+
+            private void Update()
+            {
+                if (_activeTokenText != null && (_targetText == null || !_targetText.gameObject.activeInHierarchy))
+                {
+                    ResetState();
+                }
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
             public void OnPointerMove(PointerEventData eventData)
             {
-                if (_targetText == null || eventData == null)
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                ResetState();
+            }
+
+            private void EvaluatePointer(PointerEventData eventData)
+            {
+                if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
                 {
+                    ResetState();
+                    return;
+                }
+
+                string rawText = _targetText.text;
+                if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                {
+                    ResetState();
+                    return;
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    _targetText.ForceMeshUpdate();
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    ResetState();
                     return;
                 }
 
                 Canvas canvas = _targetText.canvas;
-                Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                    ? (eventData.enterEventCamera != null ? eventData.enterEventCamera : canvas.worldCamera)
+                Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? (eventData.enterEventCamera != null
+                        ? eventData.enterEventCamera
+                        : (eventData.pressEventCamera != null ? eventData.pressEventCamera : rootCanvas.worldCamera))
                     : null;
 
                 int linkIndex = TMP_TextUtilities.FindIntersectingLink(_targetText, eventData.position, cam);
                 if (linkIndex >= 0 && linkIndex < _targetText.textInfo.linkCount)
                 {
                     TMP_LinkInfo linkInfo = _targetText.textInfo.linkInfo[linkIndex];
-                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), out string tokenText))
+                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
+                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
                     {
                         if (!StringComparer.Ordinal.Equals(_activeTokenText, tokenText))
                         {
@@ -68,15 +127,6 @@ namespace StarGrid.UI
                     }
                 }
 
-                if (_activeTokenText != null)
-                {
-                    _activeTokenText = null;
-                    _onLinkExited?.Invoke();
-                }
-            }
-
-            public void OnPointerExit(PointerEventData eventData)
-            {
                 ResetState();
             }
         }
@@ -95,6 +145,7 @@ namespace StarGrid.UI
 
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
+        private KeywordCatalog _boundKeywordCatalog;
         private string _boundBuffId;
         private RarityTier _boundRarity = RarityTier.OneStar;
 
@@ -105,6 +156,13 @@ namespace StarGrid.UI
             ? rarityBadgeText.text
             : RarityTierUtility.FormatLabel(_boundRarity);
         public string DisplayedDescription => descriptionText != null ? descriptionText.text : string.Empty;
+        internal TMP_Text DescriptionText => descriptionText;
+        internal KeywordCatalog ActiveKeywordCatalog => _boundKeywordCatalog ?? _defaultKeywordParser.Catalog ?? KeywordCatalog.Default;
+
+        internal void ResetKeywordHoverStateSilent()
+        {
+            _descriptionLinkRelay?.ResetStateSilent();
+        }
 
         public event Action<string> Selected;
         public event Action<string, Vector2> KeywordTokenHovered;
@@ -185,8 +243,15 @@ namespace StarGrid.UI
             if (descriptionText != null)
             {
                 KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
+                _boundKeywordCatalog = parser.Catalog ?? KeywordCatalog.Default;
+                descriptionText.richText = true;
+                descriptionText.raycastTarget = true;
                 KeywordParseResult parsed = parser.Parse(buff.Description, 0);
                 descriptionText.text = KeywordTooltipCardView.FormatRichText(parsed, includeLinks: true);
+            }
+            else
+            {
+                _boundKeywordCatalog = keywordParser?.Catalog ?? _defaultKeywordParser.Catalog ?? KeywordCatalog.Default;
             }
 
             if (stackText != null)
@@ -233,19 +298,28 @@ namespace StarGrid.UI
 
         private void EnsureDescriptionLinkRelay()
         {
-            if (descriptionText == null || _descriptionLinkRelay != null)
+            if (descriptionText == null)
             {
                 return;
             }
 
+            descriptionText.richText = true;
             descriptionText.raycastTarget = true;
-            _descriptionLinkRelay = descriptionText.GetComponent<BuffDescriptionLinkRelay>();
+
             if (_descriptionLinkRelay == null)
             {
-                _descriptionLinkRelay = descriptionText.gameObject.AddComponent<BuffDescriptionLinkRelay>();
+                _descriptionLinkRelay = descriptionText.GetComponent<BuffDescriptionLinkRelay>();
+                if (_descriptionLinkRelay == null)
+                {
+                    _descriptionLinkRelay = descriptionText.gameObject.AddComponent<BuffDescriptionLinkRelay>();
+                }
             }
 
-            _descriptionLinkRelay.Bind(descriptionText, HandleKeywordLinkHovered, HandleKeywordLinkExited);
+            _descriptionLinkRelay.Bind(
+                descriptionText,
+                () => ActiveKeywordCatalog,
+                HandleKeywordLinkHovered,
+                HandleKeywordLinkExited);
         }
 
         private void HandleKeywordLinkHovered(string tokenText, Vector2 screenPosition)

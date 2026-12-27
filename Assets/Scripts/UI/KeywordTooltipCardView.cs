@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using StarGrid.Core.Character;
 using StarGrid.Core.Keywords;
@@ -49,6 +50,7 @@ namespace StarGrid.UI
         private KeywordDefinition _boundKeyword;
         private CharacterCustomKeyword _boundCustomKeyword;
         private string _boundRawValueSuffix = string.Empty;
+        private bool _nonInteractiveTooltipMode;
 
         public KeywordDefinition BoundKeyword => _boundKeyword;
         public CharacterCustomKeyword BoundCustomKeyword => _boundCustomKeyword;
@@ -252,30 +254,83 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 切换只读悬停提示模式：启用后根节点与所有子级 Graphic 不再拦截射线（raycastTarget = false），
+        /// 且 CanvasGroup 关闭 blocksRaycasts / interactable，防止浮窗遮挡底层 TMP_Text 导致悬停退出失效。
+        /// 不影响默认交互模式（如角色信息页/敌人详情页的可交互侧边词条卡）。
+        /// </summary>
+        public void SetNonInteractiveTooltipMode(bool enabled)
+        {
+            _nonInteractiveTooltipMode = enabled;
+            if (enabled)
+            {
+                ApplyNonInteractiveTooltipRaycastState();
+            }
+            else
+            {
+                ApplyReadabilityStyle();
+            }
+        }
+
+        /// <summary>
         /// 应用 T15.6 可读性基线：放大默认/场景字号、取消省略号截断、开启射线命中与 CanvasGroup 交互。
+        /// 当处于只读悬停提示模式时，保持不拦截射线与不可交互。
         /// </summary>
         public void ApplyReadabilityStyle()
         {
             GameObject root = cardRoot != null ? cardRoot : gameObject;
             if (root != null)
             {
-                CanvasGroup cg = root.GetComponent<CanvasGroup>();
-                if (cg != null)
+                if (_nonInteractiveTooltipMode)
                 {
-                    cg.blocksRaycasts = true;
-                    cg.interactable = true;
+                    ApplyNonInteractiveTooltipRaycastState();
                 }
-
-                Image bg = root.GetComponent<Image>();
-                if (bg != null)
+                else
                 {
-                    bg.raycastTarget = true;
+                    CanvasGroup cg = root.GetComponent<CanvasGroup>();
+                    if (cg != null)
+                    {
+                        cg.blocksRaycasts = true;
+                        cg.interactable = true;
+                    }
+
+                    Image bg = root.GetComponent<Image>();
+                    if (bg != null)
+                    {
+                        bg.raycastTarget = true;
+                    }
                 }
             }
 
             ApplyTextReadability(keywordNameText, DefaultTitleFontSize, wrap: true, lineSpacingFloor: 4f);
             ApplyTextReadability(categoryBadgeText, DefaultBadgeFontSize, wrap: false, lineSpacingFloor: 2f);
             ApplyTextReadability(descriptionText, DefaultDescriptionFontSize, wrap: true, lineSpacingFloor: DefaultLineSpacing);
+        }
+
+        private void ApplyNonInteractiveTooltipRaycastState()
+        {
+            GameObject root = cardRoot != null ? cardRoot : gameObject;
+            if (root == null)
+            {
+                return;
+            }
+
+            CanvasGroup cg = root.GetComponent<CanvasGroup>();
+            if (cg == null)
+            {
+                cg = root.AddComponent<CanvasGroup>();
+            }
+
+            cg.blocksRaycasts = false;
+            cg.interactable = false;
+
+            Graphic[] graphics = root.GetComponentsInChildren<Graphic>(true);
+            for (int i = 0; i < graphics.Length; i++)
+            {
+                if (graphics[i] != null)
+                {
+                    graphics[i].raycastTarget = false;
+                }
+            }
         }
 
         /// <summary>
@@ -828,6 +883,77 @@ namespace StarGrid.UI
                     return SpecialColorHex;
                 default:
                     return DefenseColorHex;
+            }
+        }
+
+        private static bool _pointerReflectionResolved;
+        private static PropertyInfo _inputSystemPointerCurrentProperty;
+        private static PropertyInfo _inputSystemPointerPositionProperty;
+        private static MethodInfo _inputSystemPositionReadValueMethod;
+
+        /// <summary>
+        /// 获取当前指针屏幕坐标（优先通过反射读取 InputSystem Pointer，避免 StarGrid.UI 强依赖 Unity.InputSystem；
+        /// 不可用时回退至旧版 Input.mousePosition）。
+        /// </summary>
+        internal static bool TryGetCurrentPointerScreenPosition(out Vector2 screenPosition)
+        {
+            if (!_pointerReflectionResolved)
+            {
+                _pointerReflectionResolved = true;
+                Type pointerType = Type.GetType("UnityEngine.InputSystem.Pointer, Unity.InputSystem");
+                if (pointerType != null)
+                {
+                    _inputSystemPointerCurrentProperty = pointerType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
+                    _inputSystemPointerPositionProperty = pointerType.GetProperty("position", BindingFlags.Public | BindingFlags.Instance);
+                    if (_inputSystemPointerPositionProperty != null)
+                    {
+                        _inputSystemPositionReadValueMethod = _inputSystemPointerPositionProperty.PropertyType.GetMethod(
+                            "ReadValue",
+                            BindingFlags.Public | BindingFlags.Instance,
+                            null,
+                            Type.EmptyTypes,
+                            null);
+                    }
+                }
+            }
+
+            if (_inputSystemPointerCurrentProperty != null
+                && _inputSystemPointerPositionProperty != null
+                && _inputSystemPositionReadValueMethod != null)
+            {
+                try
+                {
+                    object currentPointer = _inputSystemPointerCurrentProperty.GetValue(null, null);
+                    if (currentPointer != null)
+                    {
+                        object positionControl = _inputSystemPointerPositionProperty.GetValue(currentPointer, null);
+                        if (positionControl != null)
+                        {
+                            object value = _inputSystemPositionReadValueMethod.Invoke(positionControl, null);
+                            if (value is Vector2 vec)
+                            {
+                                screenPosition = vec;
+                                return true;
+                            }
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Fall through to legacy input fallback.
+                }
+            }
+
+            try
+            {
+                Vector3 legacyMousePos = Input.mousePosition;
+                screenPosition = new Vector2(legacyMousePos.x, legacyMousePos.y);
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                screenPosition = Vector2.zero;
+                return false;
             }
         }
 
