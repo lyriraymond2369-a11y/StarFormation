@@ -326,6 +326,200 @@ namespace StarGrid.Tests.EditMode
                 "Full round end element clear must emit a snapshot event with (None, false) for replay sync.");
         }
 
+        // ==================================================================
+        // 6. 【时空流转】回放快照防串位回归测试
+        // ==================================================================
+
+        [Test]
+        public void BattlePipeline_SpacetimeFlowOnHit_EmitsFrontUnitHpAndShieldSnapshot()
+        {
+            CharacterBase frontTank = new CharacterBase(
+                RoleType.Tank,
+                TeamSide.Player,
+                slotIndex: 1,
+                randomSource: null,
+                instanceId: "T282_FRONT_TANK",
+                maxHpOverride: 185,
+                attackOverride: 10,
+                defenseOverride: 0,
+                speedOverride: 5,
+                critRate: 0.0,
+                critResist: 0.0,
+                blockRate: 0.0,
+                pierceRate: 0.0);
+
+            var flowProfile = new CharacterProfile(
+                displayName: "时空流转测试者",
+                title: "后排测试",
+                basicAttackName: "普攻",
+                basicAttackDescription: "造成伤害",
+                ultimateName: "大招",
+                ultimateDescription: "造成伤害",
+                passiveName: "时空掌控",
+                passiveDescription: "获得【时空流转】",
+                passiveTriggerLayer: "获得【时空流转】");
+
+            CharacterBase behindHolder = new CharacterBase(
+                RoleType.DPS,
+                TeamSide.Player,
+                slotIndex: 4,
+                randomSource: null,
+                instanceId: "T282_BEHIND_FLOW",
+                maxHpOverride: 122,
+                attackOverride: 10,
+                defenseOverride: 0,
+                speedOverride: 5,
+                profile: flowProfile,
+                critRate: 0.0,
+                critResist: 0.0,
+                blockRate: 0.0,
+                pierceRate: 0.0);
+
+            CharacterBase enemy = new CharacterBase(
+                RoleType.DPS,
+                TeamSide.Enemy,
+                slotIndex: 1,
+                randomSource: null,
+                instanceId: "T282_ENEMY_ATTACKER",
+                maxHpOverride: 500,
+                attackOverride: 20,
+                defenseOverride: 0,
+                speedOverride: 100,
+                critRate: 0.0,
+                critResist: 0.0,
+                blockRate: 0.0,
+                pierceRate: 0.0);
+
+            var pipeline = new BattlePipeline(
+                config: null,
+                targetSelector: null,
+                damageCalculator: null,
+                buffHook: null,
+                effectResolver: null,
+                randomSource: new SeededRandomSource(2822),
+                enableAutoUltimate: false);
+
+            pipeline.Initialize(
+                new ICharacterBase[] { frontTank, behindHolder },
+                new ICharacterBase[] { enemy });
+
+            frontTank.GainUltimatePoints(2);
+            frontTank.GainShield(15);
+            behindHolder.GainShield(10);
+
+            Assert.IsTrue(pipeline.StepRound());
+
+            BattleCombatEvent flowEvent = pipeline.CombatEvents.FirstOrDefault(e =>
+                e.EventKind == CombatEventKind.BuffTriggered
+                && e.DetailText == "时空流转 点数汲取-1");
+
+            Assert.IsNotNull(flowEvent, "Expected BuffTriggered event for 时空流转 点数汲取-1.");
+            Assert.AreEqual(TeamSide.Player, flowEvent.TargetSide);
+            Assert.AreEqual(frontTank.InstanceId, flowEvent.TargetId);
+            Assert.AreEqual(1, flowEvent.TargetSlot, "TargetSlot should point to the hit front-row tank.");
+            Assert.AreEqual(behindHolder.InstanceId, flowEvent.AttackerId);
+            Assert.AreEqual(4, flowEvent.AttackerSlot);
+            Assert.AreEqual(185, flowEvent.MaxHp,
+                "MaxHp snapshot must match front-row target (185), not behind holder (122).");
+            Assert.AreEqual(frontTank.CurrentHp, flowEvent.RemainingHp,
+                "RemainingHp snapshot must match front-row target.");
+            Assert.AreEqual(frontTank.CurrentShield, flowEvent.ShieldAmount,
+                "ShieldAmount snapshot must match front-row target.");
+            Assert.AreEqual(frontTank.MaxShield, flowEvent.ShieldMax,
+                "ShieldMax snapshot must match front-row target.");
+        }
+
+        // ==================================================================
+        // 7. 回放模式无元素快照时绝不回退读取 _boundUnit 残留/终态元素附着
+        // ==================================================================
+
+        [Test]
+        public void UnitSlotView_ReplayModeWithoutElementSnapshot_KeepsBorderHiddenEvenWhenBoundUnitHasPyro()
+        {
+            GameObject root = null;
+            try
+            {
+                root = new GameObject("T282_ReplayNoSnapshotRoot", typeof(RectTransform));
+                UnitSlotView slot = root.AddComponent<UnitSlotView>();
+                slot.ConfigureSlot(TeamSide.Player, 1);
+                slot.SetForceElementBorderFallback(true);
+
+                CharacterBase unit = CreateUnit("T282_REPLAY_PYRO_UNIT", 150, TeamSide.Player);
+                slot.BindUnit(unit);
+
+                // 进入回放模式（_replayMode == true, _hasReplayElementState == false）
+                slot.BeginReplay();
+
+                // 模拟同步模拟跑完整场战斗后底层单位终态残留火元素附着
+                unit.ApplyElementAttachment(ElementType.Pyro);
+                Assert.AreEqual(ElementType.Pyro, unit.AttachedElement);
+
+                // 回放播到无元素快照的 BuffTriggered（如破击提升-40）触发 RefreshVisualState 时，边框必须保持隐藏
+                slot.ApplyReplaySnapshot(150, 150, true, 0, 0);
+                Assert.IsFalse(
+                    slot.IsElementBorderVisible,
+                    "Replay mode without explicit element snapshot must not fall back to bound unit's Pyro attachment.");
+
+                // 即使在回放前已有附着，调用 BeginReplay 也应立即隐藏边框直到收到快照
+                slot.EndReplay();
+                Assert.IsTrue(slot.IsElementBorderVisible, "After EndReplay, live Pyro attachment should be visible.");
+                Assert.AreEqual(UnitSlotView.ElementBorderModePyro, slot.CurrentElementBorderPatternMode);
+
+                slot.BeginReplay();
+                Assert.IsFalse(
+                    slot.IsElementBorderVisible,
+                    "BeginReplay must immediately hide live border until a replay element snapshot is applied.");
+            }
+            finally
+            {
+                DestroySafe(root);
+            }
+        }
+
+        [Test]
+        public void BattlePipeline_InitializeWithClearResidualElementalStatuses_ClearsAllUnitsElementalStates()
+        {
+            CharacterBase player = CreateUnit("T282_CLR_PLAYER", 200, TeamSide.Player, speed: 12);
+            CharacterBase enemy = CreateUnit("T282_CLR_ENEMY", 200, TeamSide.Enemy, speed: 10);
+
+            player.ApplyElementAttachment(ElementType.Pyro);
+            player.ApplyFreeze();
+            player.ApplySuperconductVulnerability(3);
+            player.ApplyElectroChargedMark();
+            player.ApplyParasite(15, 2, "SRC_A");
+
+            enemy.ApplyElementAttachment(ElementType.Hydro);
+            enemy.ApplyFreeze();
+            enemy.ApplySuperconductVulnerability(2);
+            enemy.ApplyElectroChargedMark();
+            enemy.ApplyParasite(10, 2, "SRC_B");
+
+            var pipeline = new BattlePipeline(
+                config: null,
+                targetSelector: null,
+                damageCalculator: null,
+                buffHook: null,
+                effectResolver: null,
+                randomSource: new SeededRandomSource(2825));
+
+            pipeline.Initialize(
+                new ICharacterBase[] { player },
+                new ICharacterBase[] { enemy },
+                clearResidualElementalStatuses: true);
+
+            Assert.AreEqual(ElementType.None, player.AttachedElement);
+            Assert.IsFalse(player.IsFrozen);
+            Assert.IsFalse(player.HasSuperconductVulnerability);
+            Assert.IsFalse(player.HasElectroChargedMark);
+            Assert.IsFalse(player.HasParasite);
+
+            Assert.AreEqual(ElementType.None, enemy.AttachedElement);
+            Assert.IsFalse(enemy.IsFrozen);
+            Assert.IsFalse(enemy.HasSuperconductVulnerability);
+            Assert.IsFalse(enemy.HasElectroChargedMark);
+            Assert.IsFalse(enemy.HasParasite);
+        }
+
         private static CharacterBase CreateUnit(
             string id,
             int maxHp,

@@ -436,6 +436,18 @@ namespace StarGrid.Core.Combat
         /// </summary>
         public void Initialize(IReadOnlyList<ICharacterBase> playerUnits, IReadOnlyList<ICharacterBase> enemyUnits)
         {
+            Initialize(playerUnits, enemyUnits, clearResidualElementalStatuses: false);
+        }
+
+        /// <summary>
+        /// 初始化一场战斗：支持在开战前显式清空敌我单位可能残留的元素附着、冻结与元素反应持续状态，
+        /// 避免跨关卡复用单位实例时产生状态残留（默认重载保持 false 以兼容预置元素底的单元测试夹具）。
+        /// </summary>
+        public void Initialize(
+            IReadOnlyList<ICharacterBase> playerUnits,
+            IReadOnlyList<ICharacterBase> enemyUnits,
+            bool clearResidualElementalStatuses)
+        {
             if (playerUnits == null)
             {
                 throw new ArgumentNullException(nameof(playerUnits));
@@ -452,11 +464,21 @@ namespace StarGrid.Core.Combat
 
             for (int i = 0; i < validatedPlayers.Count; i++)
             {
+                if (clearResidualElementalStatuses)
+                {
+                    validatedPlayers[i].ClearAllElementalStatuses();
+                }
+
                 validatedPlayers[i].LockSlot();
             }
 
             for (int i = 0; i < validatedEnemies.Count; i++)
             {
+                if (clearResidualElementalStatuses)
+                {
+                    validatedEnemies[i].ClearAllElementalStatuses();
+                }
+
                 validatedEnemies[i].LockSlot();
             }
 
@@ -2700,13 +2722,13 @@ namespace StarGrid.Core.Combat
                 targetSlot: hitFrontUnit.SlotIndex,
                 rawAmount: 1,
                 finalAmount: drainResult.SourcePointsGained,
-                remainingHp: behindUnit.CurrentHp,
-                maxHp: behindUnit.MaxHp,
+                remainingHp: hitFrontUnit.CurrentHp,
+                maxHp: hitFrontUnit.MaxHp,
                 triggerTags: new[] { CharacterPassiveRuntime.SpacetimeFlowTag, "点数汲取-1" },
                 detailText: $"{CharacterPassiveRuntime.SpacetimeFlowTag} 点数汲取-1",
-                shieldAmount: behindUnit.CurrentShield,
+                shieldAmount: hitFrontUnit.CurrentShield,
                 shieldAbsorbed: 0,
-                shieldMax: behindUnit.MaxShield));
+                shieldMax: hitFrontUnit.MaxShield));
 
             if (drainResult.SourcePointsGained > 0
                 && behindUnit.MaxUltimatePoints > 0

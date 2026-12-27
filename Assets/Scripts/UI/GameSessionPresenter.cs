@@ -2000,7 +2000,7 @@ namespace StarGrid.UI
 
             try
             {
-                pipeline.Initialize(_playerUnits, _enemyUnits);
+                pipeline.Initialize(_playerUnits, _enemyUnits, clearResidualElementalStatuses: true);
 
                 while (pipeline.Outcome == BattleOutcome.Ongoing)
                 {

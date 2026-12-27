@@ -74,7 +74,7 @@ namespace StarGrid.UI
 
         private void OnDisable()
         {
-            if (heroVideoPlayer != null && heroVideoPlayer.isPlaying)
+            if (heroVideoPlayer != null && heroVideoPlayer.isActiveAndEnabled && heroVideoPlayer.isPlaying)
             {
                 heroVideoPlayer.Pause();
             }
@@ -109,7 +109,7 @@ namespace StarGrid.UI
             InitializeIfNeeded();
             if (!visible)
             {
-                if (heroVideoPlayer != null)
+                if (heroVideoPlayer != null && heroVideoPlayer.isActiveAndEnabled)
                 {
                     heroVideoPlayer.Pause();
                 }
