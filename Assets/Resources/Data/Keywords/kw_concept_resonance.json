@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_resonance",
+  "displayName": "共振",
+  "category": "Special",
+  "shortDescription": "星灵与七元能量达成同频爆发时的关键状态，对应终极技或元素反应的高光结算。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_flat_dmg_down",
+  "displayName": "固伤降低",
+  "category": "Defense",
+  "shortDescription": "造成或受到的伤害在乘区结算后固定降低对应点数，最低钳制为 0（如 【固伤降低-15】 代表固定降低 15 点伤害）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "伤害固定降低 {0} 点（最低降至 0）",
+  "isCharacterExclusive": false
+}

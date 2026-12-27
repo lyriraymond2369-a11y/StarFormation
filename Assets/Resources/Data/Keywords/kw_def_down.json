@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_def_down",
+  "displayName": "防御降低",
+  "category": "Control",
+  "shortDescription": "降低防御力对应数值（如 【防御降低-6】 代表防御力降低 6 点，最低降至 0）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "防御力降低 {0} 点",
+  "isCharacterExclusive": false
+}

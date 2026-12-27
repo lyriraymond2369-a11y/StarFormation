@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_shackle_resist",
+  "displayName": "枷锁抵抗",
+  "category": "Defense",
+  "shortDescription": "可叠加防护状态：受到【灵力枷锁】施加时，自动消耗 1 层完全抵抗本次【灵力枷锁】。",
+  "isStackable": true,
+  "relatedKeywordIds": [
+    "kw_spirit_shackle"
+  ],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

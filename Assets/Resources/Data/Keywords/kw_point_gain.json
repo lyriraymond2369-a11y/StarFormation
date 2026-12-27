@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_point_gain",
+  "displayName": "点数获取",
+  "category": "Support",
+  "shortDescription": "获得对应数量的星频，受职业星律上限夹紧不溢出（如 【点数获取-2】 代表获得 2 点星频）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "获得 {0} 点星频",
+  "isCharacterExclusive": false
+}

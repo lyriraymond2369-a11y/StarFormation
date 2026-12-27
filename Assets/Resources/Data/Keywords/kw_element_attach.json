@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_element_attach",
+  "displayName": "元素附着",
+  "category": "Special",
+  "shortDescription": "给当前攻击附着自身局内当前属性（默认原生元素，受【元素转化】影响）；水/火/雷/草直接附着，风/岩/冰仅触发反应。",
+  "isStackable": false,
+  "relatedKeywordIds": [
+    "kw_element_convert"
+  ],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

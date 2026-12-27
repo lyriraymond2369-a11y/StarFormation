@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_focus_redirect",
+  "displayName": "集中",
+  "category": "Defense",
+  "shortDescription": "将覆盖范围内队友即将承受的伤害全部转移到持有者身上，支持【集中-全体】、【集中-横向】、【集中-纵向】；同一阵营同时最多 1 个单位持有（新施加覆盖旧持有者），阵亡时自动移除。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "将{0}范围队友即将承受的伤害全部转移到自身",
+  "isCharacterExclusive": false
+}

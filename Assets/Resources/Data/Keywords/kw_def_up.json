@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_def_up",
+  "displayName": "防御提升",
+  "category": "Defense",
+  "shortDescription": "提高防御力对应数值（如 【防御提升-6】 代表防御力提升 6 点）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "防御力提升 {0} 点",
+  "isCharacterExclusive": false
+}

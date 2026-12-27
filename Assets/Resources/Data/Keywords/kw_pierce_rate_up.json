@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_pierce_rate_up",
+  "displayName": "破击提升",
+  "category": "Attack",
+  "shortDescription": "常驻提高自身破击率对应百分比（如 【破击提升-30】 代表破击率提升 30%，破击命中时伤害 ×110% 且额外 +1 星频）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "破击率提升 {0}%（破击命中时伤害 ×110% 且额外 +1 星频）",
+  "isCharacterExclusive": false
+}

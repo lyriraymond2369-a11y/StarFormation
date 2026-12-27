@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_element_convert",
+  "displayName": "元素转化",
+  "category": "Special",
+  "shortDescription": "将自身局内当前属性临时转化为指定元素，持续 1 个【完整大回合】（重新施加覆盖并刷新回合；如 【元素转化-火】）。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "将自身局内当前属性临时转化为 {0} 元素，持续 1 个完整大回合",
+  "isCharacterExclusive": false
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_star_law",
+  "displayName": "星律",
+  "category": "Special",
+  "shortDescription": "每名星灵的固有频率上限（取决于职业定位）；当【星频】达到【星律】时可触发终极技。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

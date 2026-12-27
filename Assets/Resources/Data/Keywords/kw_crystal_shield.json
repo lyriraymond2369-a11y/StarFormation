@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crystal_shield",
+  "displayName": "结晶护盾",
+  "category": "Defense",
+  "shortDescription": "结晶反应触发的防御效果（【结晶护盾】）：攻击者获得本次伤害 50% 的星御。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "获得本次伤害 50% 的星御",
+  "isCharacterExclusive": false
+}

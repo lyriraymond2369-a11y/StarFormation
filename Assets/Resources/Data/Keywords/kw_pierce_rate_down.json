@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_pierce_rate_down",
+  "displayName": "破击降低",
+  "category": "Control",
+  "shortDescription": "常驻降低自身破击率对应百分比（如 【破击降低-30】 代表破击率降低 30%，最低降至 0%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "破击率降低 {0}%（最低降至 0%）",
+  "isCharacterExclusive": false
+}

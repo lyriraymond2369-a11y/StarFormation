@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_star_freq",
+  "displayName": "星频",
+  "category": "Special",
+  "shortDescription": "释放终极技需积攒的同步频率格；随出手、受击、破击与词条效果变动，充满至【星律】即可释放终极技。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

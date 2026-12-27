@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_electro_charged",
+  "displayName": "电流感应",
+  "category": "Control",
+  "shortDescription": "感电反应施加的导电标记（【电流感应】）：再次触发感电反应时，敌方所有拥有【电流感应】的存活角色均会受到本次伤害 100% 的伤害。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

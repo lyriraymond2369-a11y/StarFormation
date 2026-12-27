@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_assist_attack",
+  "displayName": "连携",
+  "category": "Attack",
+  "shortDescription": "瞬时追加攻击：在当前小回合立即触发 1 次【连携】追加攻击（反击与拉人统一使用此词条，受单小回合连携深度上限保护防死循环）。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

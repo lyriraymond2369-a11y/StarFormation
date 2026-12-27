@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_pierce_fatigue",
+  "displayName": "破击乏力",
+  "category": "Control",
+  "shortDescription": "单次效果：下次出手前临时降低破击率对应百分比，本次出手结束后自动移除（如 【破击乏力-100】 代表本次出手破击率降低 100%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "下次出手破击率降低 {0}%（单次效果，出手后移除）",
+  "isCharacterExclusive": false
+}

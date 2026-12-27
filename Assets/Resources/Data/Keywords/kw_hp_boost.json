@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_hp_boost",
+  "displayName": "生命提升",
+  "category": "Support",
+  "shortDescription": "当前生命与生命值上限同时提升对应百分比（如 【生命提升-20】 代表当前生命与生命值上限同时提升 20%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "当前生命与生命值上限同时提升 {0}%",
+  "isCharacterExclusive": false
+}

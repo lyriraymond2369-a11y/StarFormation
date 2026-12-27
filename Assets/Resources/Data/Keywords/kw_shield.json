@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_shield",
+  "displayName": "护盾",
+  "category": "Defense",
+  "shortDescription": "获得可吸收等量伤害的星御值（如 【护盾-400】 代表获得 400 点星御）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "获得 {0} 点星御",
+  "isCharacterExclusive": false
+}

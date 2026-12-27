@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_atk_down",
+  "displayName": "攻击降低",
+  "category": "Control",
+  "shortDescription": "降低攻击力对应数值（如 【攻击降低-8】 代表攻击力降低 8 点，最低降至 0）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "攻击力降低 {0} 点",
+  "isCharacterExclusive": false
+}

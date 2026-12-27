@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_star_seer",
+  "displayName": "星视",
+  "category": "Special",
+  "shortDescription": "高级职业特性（占位说明）：上阵并存活时给队友带来永久增益。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

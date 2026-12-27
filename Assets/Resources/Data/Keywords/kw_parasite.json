@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_parasite",
+  "displayName": "寄生",
+  "category": "Control",
+  "shortDescription": "绽放反应施加的持续减益（如 【寄生-20】 / 【寄生-30】）：每个己方小回合开始时受到对应点数的伤害，并使施加者获得等量【生命补给-20】。",
+  "isStackable": false,
+  "relatedKeywordIds": [
+    "kw_hp_supply"
+  ],
+  "valueDescriptionTemplate": "每个己方小回合开始时受到 {0} 点伤害，并使施加者获得【生命补给-{0}】",
+  "isCharacterExclusive": false
+}

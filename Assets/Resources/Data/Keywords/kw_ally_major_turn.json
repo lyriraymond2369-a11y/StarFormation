@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_ally_major_turn",
+  "displayName": "己方大回合",
+  "category": "Special",
+  "shortDescription": "轮次判定范围：以己方阵营为单位的完整轮次；从本轮己方首位单位出手开始，直至己方所有可行动单位均完成本轮出手后结束（仅计己方出手进度）。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_dmg_up",
+  "displayName": "伤害提升",
+  "category": "Attack",
+  "shortDescription": "造成的伤害提高对应百分比（如 【伤害提升-80】 代表造成的伤害提升 80%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "造成的伤害提升 {0}%",
+  "isCharacterExclusive": false
+}

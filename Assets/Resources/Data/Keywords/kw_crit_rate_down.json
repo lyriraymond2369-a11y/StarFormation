@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crit_rate_down",
+  "displayName": "暴击降低",
+  "category": "Control",
+  "shortDescription": "常驻降低自身暴击率对应百分比（如 【暴击降低-30】 代表暴击率降低 30%，实际暴击率最低降至 0%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "暴击率降低 {0}%（最低降至 0%）",
+  "isCharacterExclusive": false
+}

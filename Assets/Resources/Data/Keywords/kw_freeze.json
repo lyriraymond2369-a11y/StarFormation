@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_freeze",
+  "displayName": "冻结",
+  "category": "Control",
+  "shortDescription": "冰元素攻击命中水附着目标触发的控制状态（【冻结】）：下一次轮到该单位出手时取消本次出手并解除冻结；冻结目标在反应判定中视同附着冰元素，被火/雷/风/岩命中将触发对应反应并解除冻结。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

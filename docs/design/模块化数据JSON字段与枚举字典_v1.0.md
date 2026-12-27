@@ -50,6 +50,11 @@
   - [[#9.1 Buff 顶层字段表（BuffDefinition）]]
   - [[#9.2 遗物顶层字段表（RelicDefinition）]]
   - [[#9.3 passiveStatBonus 字段表（StatBonus）]]
+- [[#10. 词条目录（Keywords）JSON 字段表]]
+  - [[#10.1 词条顶层字段表（KeywordDefinition）]]
+- [[#11. Boss 阶段配置档（BossPhases）JSON 字段表]]
+  - [[#11.1 Boss 阶段配置档顶层字段表（BossPhaseProfileDefinition）]]
+  - [[#11.2 phaseConfig 字段表（BossPhaseConfigDto）]]
 
 ---
 
@@ -61,6 +66,8 @@
 | 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按房间类型分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序 | `RoomDatabaseJsonLoader`      |
 | 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
 | 遗物数据（Schema v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
+| 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 63 项词条       | `KeywordDatabaseJsonLoader`   |
+| Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
 
 房间推荐子目录结构：
 - `Assets/Resources/Data/Rooms/Battle/`：普通战斗房（`MapNodeType.Battle`）
@@ -649,5 +656,64 @@
 | `speedFlat` | `int` | 否 | `0` | 32 位整型 | 速度固定值加成 |
 | `damageReductionFlat` | `int` | 否 | `0` | 32 位整型 | 固定减伤加成 |
 | `armorPierceFlat` | `int` | 否 | `0` | 32 位整型 | 固定破防加成 |
+
+[[#目录|↑ 返回目录]]
+
+---
+
+## 10. 词条目录（Keywords）JSON 字段表
+
+> 说明：`KeywordDatabaseJsonLoader` 统一复用 `StarGrid.Core.Serialization.SimpleJsonReader`，解析失败时抛出 `KeywordDataValidationException`（附带来源文件名与字段路径）。运行时由 `UnityJsonKeywordCatalogProvider` 自动从 `Resources/Data/Keywords` 加载全部词条 JSON 并注入 `KeywordCatalog.SetDefault(...)`；若加载失败则输出 Warning 并回退内置默认词条目录。
+
+### 10.1 词条顶层字段表（KeywordDefinition）
+
+对应 C# 类型：`StarGrid.Core.Keywords.KeywordDefinition`（`Assets/Scripts/Core/Keywords/KeywordDefinition.cs`），目录：`Assets/Resources/Data/Keywords/<id>.json`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | 词条 JSON Schema 版本号 |
+| `id` | `string` | **是** | 无 | 非空、非纯空白，目录内全局唯一，严禁 `U+25B6` | 词条全局唯一标识（与文件名一致，如 `kw_dmg_up`） |
+| `displayName` | `string` | **是** | 无 | 非空、非纯空白，目录内全局唯一，严禁 `U+25B6` | 词条中文精确显示名（如 `伤害提升`、`护盾`） |
+| `category` | `string` (`KeywordCategory`) | **是** | 无 | 合法 `KeywordCategory` 枚举名（见 7.13） | 词条所属五大分类 |
+| `shortDescription` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 词条精确规则说明（可内嵌 `【效果名】` 二级引用） |
+| `isStackable` | `bool` | 否 | `false` | 布尔值 | 是否支持叠层 |
+| `relatedKeywordIds` | `string[]` | 否 | `[]` | 可选非空字符串数组，元素严禁 `U+25B6` | 显式关联的二级词条 ID 列表 |
+| `valueDescriptionTemplate` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 带 `{0}` 占位符的数值动态渲染模板 |
+| `isCharacterExclusive` | `bool` | 否 | `false` | 布尔值 | 是否为角色或职业专有效果 |
+
+[[#目录|↑ 返回目录]]
+
+---
+
+## 11. Boss 阶段配置档（BossPhases）JSON 字段表
+
+> 说明：`BossPhaseDatabaseJsonLoader` 统一复用 `StarGrid.Core.Serialization.SimpleJsonReader`，解析失败时抛出 `BossPhaseDataValidationException`（附带来源文件名与字段路径）。运行时由 `UnityJsonBossPhaseCatalogProvider` 自动从 `Resources/Data/BossPhases` 加载全部配置档并注入 `BossPhaseProfileCatalog.SetDefault(...)`；若加载失败则输出 Warning 并回退内置默认档（含 `BOSS_PROFILE_NINE_GEAR_OVERMIND`）。
+
+### 11.1 Boss 阶段配置档顶层字段表（BossPhaseProfileDefinition）
+
+对应 C# 类型：`StarGrid.Core.Stage.BossPhaseProfileDefinition`（`Assets/Scripts/Core/Stage/BossPhaseProfileCatalog.cs`），目录：`Assets/Resources/Data/BossPhases/<profileId>.json`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | Boss 配置档 JSON Schema 版本号 |
+| `profileId` | `string` | **是** | 无 | 非空、非纯空白，目录内全局唯一，严禁 `U+25B6` | 配置档唯一标识（与战斗房 `combat.bossPhaseProfileId` 对应） |
+| `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 配置档中文显示名称 |
+| `description` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 配置档阶段机制说明文案 |
+| `phaseConfig` | `object` (`BossPhaseConfigDto`) | **是** | 无 | 见 11.2 | Boss 三阶段阈值与过载参数对象 |
+
+[[#目录|↑ 返回目录]]
+
+### 11.2 phaseConfig 字段表（BossPhaseConfigDto）
+
+对应 C# 类型：`StarGrid.Core.Config.BossPhaseConfigDto`（`Assets/Scripts/Core/Config/ConfigDataDto.cs`），可直接传入 `BossPhaseController`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `bossUnitId` | `string` | 否 | 同 `profileId` | 非空字符串或 `null`，严禁 `U+25B6` | 关联 Boss 单位标识（如 `BOSS_九重齿轮主脑`） |
+| `phase1MinHpRatio` | `double` | **是** | 无 | 有限数值，满足 `0 < phase2MinHpRatio < phase1MinHpRatio < 1` | P1 下限血量比例（默认 `0.66`） |
+| `phase2MinHpRatio` | `double` | **是** | 无 | 有限数值，满足 `0 < phase2MinHpRatio < phase1MinHpRatio < 1` | P2 下限血量比例（默认 `0.33`） |
+| `phase2DodgeOnEvenRounds` | `bool` | 否 | `true` | 布尔值 | P2 是否在正偶数回合激活相位偏移闪避 |
+| `overloadStacksPerRound` | `int` | 否 | `1` | 整型 `>= 0`（`BossPhaseConfigDto` 契约要求 `>= 1`） | P3 每回合叠加的过载层数 |
+| `overloadDamageRatioPerStack` | `double` | 否 | `0.05` | 有限数值 `>= 0`（`BossPhaseConfigDto` 契约要求 `(0, 1]`） | P3 每层过载按目标最大生命计算的伤害比例 |
 
 [[#目录|↑ 返回目录]]

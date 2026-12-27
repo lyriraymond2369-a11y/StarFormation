@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crit_dmg_down",
+  "displayName": "暴伤降低",
+  "category": "Control",
+  "shortDescription": "触发暴击时的伤害倍率直接扣除对应百分比（基础暴击倍率为 200%，如 【暴伤降低-50】 代表暴击倍率降至 150%，最低不低于 0%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "暴击伤害倍率降低 {0}%（基础暴击倍率为 200%，最低不低于 0%）",
+  "isCharacterExclusive": false
+}

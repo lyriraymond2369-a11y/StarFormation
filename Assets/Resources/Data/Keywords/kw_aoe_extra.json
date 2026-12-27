@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_aoe_extra",
+  "displayName": "群攻",
+  "category": "Attack",
+  "shortDescription": "仅对自身生效：除当前主目标外，从其余存活敌方中无放回随机攻击对应人数；若超出其余存活敌方人数，超出次数改为再次攻击敌方最前方存活角色（如 【群攻-1】）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "除主目标外再随机攻击 {0} 名其他存活敌方（超出次数改打最前方存活敌方）",
+  "isCharacterExclusive": false
+}

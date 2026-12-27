@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_assist_reserve",
+  "displayName": "连携储备",
+  "category": "Attack",
+  "shortDescription": "可叠加储备状态：自己出手后，若自身存在【连携储备】则消耗 1 层并立即获得 1 次【连携】。",
+  "isStackable": true,
+  "relatedKeywordIds": [
+    "kw_assist_attack"
+  ],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

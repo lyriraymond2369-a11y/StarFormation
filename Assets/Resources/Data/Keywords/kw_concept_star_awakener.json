@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_star_awakener",
+  "displayName": "星启",
+  "category": "Special",
+  "shortDescription": "高级职业特性（占位说明）：收集星辰能量触发星启，转换形态。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

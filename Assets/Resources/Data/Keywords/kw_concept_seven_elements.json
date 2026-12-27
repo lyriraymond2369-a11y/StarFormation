@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_seven_elements",
+  "displayName": "七元法则",
+  "category": "Special",
+  "shortDescription": "火、水、雷、冰、风、岩、草七种基础能量相态，彼此干涉叠加触发元素反应。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

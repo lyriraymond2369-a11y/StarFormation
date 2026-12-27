@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_passive_tank",
+  "displayName": "坦克被动",
+  "category": "Special",
+  "shortDescription": "坦克职业固有特性：默认暴击 5%、防暴 20%、格挡 25%、破击 5%，星律 5 点；擅长借助 【格挡强化-20】 与 【受伤降低-20】 稳固防线。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": true
+}

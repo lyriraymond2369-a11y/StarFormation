@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_flat_dmg_up",
+  "displayName": "固伤提升",
+  "category": "Attack",
+  "shortDescription": "造成或受到的伤害在乘区结算后固定增加对应点数（如 【固伤提升-20】 代表固定增加 20 点伤害）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "伤害固定提升 {0} 点",
+  "isCharacterExclusive": false
+}

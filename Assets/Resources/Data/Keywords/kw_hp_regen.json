@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_hp_regen",
+  "displayName": "生命恢复",
+  "category": "Support",
+  "shortDescription": "按自身最大生命值的对应百分比恢复当前生命值，不超过自身最大生命值（如 【生命恢复-20】 代表恢复最大生命值 20% 的生命值）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "恢复最大生命值 {0}% 的生命值",
+  "isCharacterExclusive": false
+}

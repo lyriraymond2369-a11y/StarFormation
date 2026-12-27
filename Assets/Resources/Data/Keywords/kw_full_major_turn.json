@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_full_major_turn",
+  "displayName": "完整大回合",
+  "category": "Special",
+  "shortDescription": "轮次判定范围：涵盖敌我双方全体的完整战斗轮次；从本轮首位行动者出手开始，直至敌我双方所有可行动单位均完成本轮出手后结束。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

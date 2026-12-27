@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_point_loss",
+  "displayName": "点数降低",
+  "category": "Control",
+  "shortDescription": "使目标降低对应数量的星频，最低降至 0（如 【点数降低-2】 代表目标降低 2 点星频）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "目标降低 {0} 点星频",
+  "isCharacterExclusive": false
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_concept_star_aegis",
+  "displayName": "星御",
+  "category": "Special",
+  "shortDescription": "由九宫棋阵在格位外侧投影的几何能量护壁，受到伤害时优先消耗【星御】吸收。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

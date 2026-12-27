@@ -8,14 +8,65 @@ namespace StarGrid.Core.Keywords
     /// </summary>
     public sealed class KeywordCatalog
     {
+        private sealed class InjectedDefaultHolder
+        {
+            public KeywordCatalog Catalog;
+        }
+
+        private static readonly object DefaultLock = new object();
         private static readonly KeywordCatalog DefaultInstance = CreateDefault();
+        private static readonly InjectedDefaultHolder Injection = new InjectedDefaultHolder();
 
         private readonly IReadOnlyList<KeywordDefinition> _definitions;
         private readonly Dictionary<string, KeywordDefinition> _byId;
         private readonly Dictionary<string, KeywordDefinition> _byDisplayName;
 
-        /// <summary>默认只读词条目录单例。</summary>
-        public static KeywordCatalog Default => DefaultInstance;
+        /// <summary>默认只读词条目录单例（优先返回已注入的外部 JSON 目录，否则回退内置默认目录）。</summary>
+        public static KeywordCatalog Default
+        {
+            get
+            {
+                lock (DefaultLock)
+                {
+                    return Injection.Catalog ?? DefaultInstance;
+                }
+            }
+        }
+
+        /// <summary>是否存在外部注入的默认词条目录。</summary>
+        public static bool HasInjectedDefault
+        {
+            get
+            {
+                lock (DefaultLock)
+                {
+                    return Injection.Catalog != null;
+                }
+            }
+        }
+
+        /// <summary>注入外部词条目录（如 Unity Resources JSON 加载结果）。</summary>
+        public static void SetDefault(KeywordCatalog catalog)
+        {
+            if (catalog == null)
+            {
+                throw new ArgumentNullException(nameof(catalog));
+            }
+
+            lock (DefaultLock)
+            {
+                Injection.Catalog = catalog;
+            }
+        }
+
+        /// <summary>清除外部注入默认目录，回退内置默认目录（主要用于测试隔离）。</summary>
+        public static void ResetDefault()
+        {
+            lock (DefaultLock)
+            {
+                Injection.Catalog = null;
+            }
+        }
 
         /// <summary>目录中全部词条定义（只读）。</summary>
         public IReadOnlyList<KeywordDefinition> All => _definitions;

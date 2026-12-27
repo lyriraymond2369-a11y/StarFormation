@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_spirit_shackle",
+  "displayName": "灵力枷锁",
+  "category": "Control",
+  "shortDescription": "最多叠加 1 层：效果等同于无冰元素附着的【冻结】，下次轮到该单位出手时取消本次出手并解除，但在元素反应判定中不视同冰元素底。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

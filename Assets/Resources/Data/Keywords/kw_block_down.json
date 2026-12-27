@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_block_down",
+  "displayName": "格挡削弱",
+  "category": "Control",
+  "shortDescription": "常驻降低自身格挡率对应百分比（如 【格挡削弱-30】 代表格挡率降低 30%，最低降至 0%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "格挡率降低 {0}%（最低降至 0%）",
+  "isCharacterExclusive": false
+}

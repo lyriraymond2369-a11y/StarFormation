@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_spirit_shield",
+  "displayName": "灵盾",
+  "category": "Defense",
+  "shortDescription": "获得按自身最大生命值百分比计算的星御（如 【灵盾-30】 代表获得最大生命值 30% 的星御）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "获得最大生命值 {0}% 的星御",
+  "isCharacterExclusive": false
+}

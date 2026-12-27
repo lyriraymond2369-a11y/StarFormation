@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_ally_minor_turn",
+  "displayName": "己方小回合",
+  "category": "Special",
+  "shortDescription": "轮次判定范围：单名己方单位的 1 次出手轮次；从任意 1 名己方单位行动开始至本次出手结算结束计为 1 个己方小回合（不计敌方出手）。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

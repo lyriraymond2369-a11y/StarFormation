@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_full_minor_turn",
+  "displayName": "完整小回合",
+  "category": "Special",
+  "shortDescription": "轮次判定范围：涵盖敌我双方任意单位的单次出手轮次；每当场上任一己方或敌方单位从行动开始至出手结算结束，即计为经过 1 个完整小回合。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

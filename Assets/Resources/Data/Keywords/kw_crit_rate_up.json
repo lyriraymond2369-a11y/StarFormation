@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crit_rate_up",
+  "displayName": "暴击提升",
+  "category": "Attack",
+  "shortDescription": "常驻提高自身暴击率对应百分比（如 【暴击提升-30】 代表暴击率提升 30%，实际暴击率 = Max(0, 暴击率 - 目标防暴率)）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "暴击率提升 {0}%",
+  "isCharacterExclusive": false
+}

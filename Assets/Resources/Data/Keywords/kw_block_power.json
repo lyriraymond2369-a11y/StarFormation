@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_block_power",
+  "displayName": "格挡之力",
+  "category": "Defense",
+  "shortDescription": "临时提高自身格挡率对应百分比，受击后立即解除（如 【格挡之力-30】 代表格挡率提升 30%，受击后解除）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "格挡率提升 {0}%，受击后解除",
+  "isCharacterExclusive": false
+}

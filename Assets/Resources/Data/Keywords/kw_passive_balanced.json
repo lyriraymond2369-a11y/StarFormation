@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_passive_balanced",
+  "displayName": "均衡被动",
+  "category": "Special",
+  "shortDescription": "均衡职业固有特性：默认暴击 12%、防暴 12%、格挡 12%、破击 12%，星律 5 点；攻守均衡，适配 【伤害提升-15】 与 【受伤降低-15】 双向收益。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": true
+}

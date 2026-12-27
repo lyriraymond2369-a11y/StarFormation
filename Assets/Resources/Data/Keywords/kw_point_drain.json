@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_point_drain",
+  "displayName": "点数汲取",
+  "category": "Control",
+  "shortDescription": "汲取目标对应数量的星频转移给自身；若目标无星频则改为自身获取折半向下取整的星频（如 【点数汲取-2】 代表汲取目标 2 点星频，目标无星频时改为自身获得 1 点）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "汲取目标 {0} 点星频；若目标无星频则改为自身获取折半向下取整的星频",
+  "isCharacterExclusive": false
+}

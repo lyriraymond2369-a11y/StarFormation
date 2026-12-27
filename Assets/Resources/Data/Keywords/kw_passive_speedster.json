@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_passive_speedster",
+  "displayName": "速攻被动",
+  "category": "Special",
+  "shortDescription": "速攻职业固有特性：默认暴击 15%、防暴 10%、格挡 8%、破击 25%，星律 4 点；擅长借助 【破击提升-20】 触发破击额外回能并抢占先手节奏。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": true
+}

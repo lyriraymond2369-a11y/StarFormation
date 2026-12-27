@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_multi_hit",
+  "displayName": "连击",
+  "category": "Attack",
+  "shortDescription": "仅对自身生效：本次攻击额外对当前主目标追加攻击对应次数（如 【连击-1】 代表额外对主目标连击 1 次）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "本次攻击额外对当前主目标追加攻击 {0} 次",
+  "isCharacterExclusive": false
+}

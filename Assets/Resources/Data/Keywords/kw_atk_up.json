@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_atk_up",
+  "displayName": "攻击提升",
+  "category": "Attack",
+  "shortDescription": "提高攻击力对应数值（如 【攻击提升-8】 代表攻击力提升 8 点）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "攻击力提升 {0} 点",
+  "isCharacterExclusive": false
+}

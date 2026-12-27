@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crit_dmg_up",
+  "displayName": "暴伤提升",
+  "category": "Attack",
+  "shortDescription": "触发暴击时的伤害倍率直接叠加对应百分比（基础暴击倍率为 200%，如 【暴伤提升-50】 代表暴击倍率提升至 250%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "暴击伤害倍率提升 {0}%（基础暴击倍率为 200%）",
+  "isCharacterExclusive": false
+}

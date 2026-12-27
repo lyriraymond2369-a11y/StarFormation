@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_crit_fatigue",
+  "displayName": "暴击乏力",
+  "category": "Control",
+  "shortDescription": "单次效果：下次出手前临时降低暴击率对应百分比，本次出手结束后自动移除（如 【暴击乏力-100】 代表本次出手暴击率降低 100%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "下次出手暴击率降低 {0}%（单次效果，出手后移除）",
+  "isCharacterExclusive": false
+}

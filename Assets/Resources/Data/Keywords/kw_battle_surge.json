@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_battle_surge",
+  "displayName": "战役激增",
+  "category": "Attack",
+  "shortDescription": "单次效果：本次攻击结算时攻击力倍率增加对应百分比，本次出手结束后自动移除（如 【战役激增-25】 代表本次攻击力倍率增加 25%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "本次攻击结算时攻击力倍率增加 {0}%（单次效果，出手后移除）",
+  "isCharacterExclusive": false
+}

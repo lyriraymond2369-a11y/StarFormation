@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_hp_supply",
+  "displayName": "生命补给",
+  "category": "Support",
+  "shortDescription": "恢复对应固定点数的当前生命值，不超过自身最大生命值（如 【生命补给-20】 代表恢复 20 点生命值）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "恢复 {0} 点生命值",
+  "isCharacterExclusive": false
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_dmg_down",
+  "displayName": "伤害降低",
+  "category": "Control",
+  "shortDescription": "造成的伤害降低对应百分比（如 【伤害降低-30】 代表造成的伤害降低 30%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "造成的伤害降低 {0}%",
+  "isCharacterExclusive": false
+}

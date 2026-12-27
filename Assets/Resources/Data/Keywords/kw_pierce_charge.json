@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_pierce_charge",
+  "displayName": "破击蓄力",
+  "category": "Attack",
+  "shortDescription": "单次效果：下次出手前临时提高破击率对应百分比，本次出手结束后自动移除（如 【破击蓄力-100】 代表本次出手破击率提升 100%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "下次出手破击率提升 {0}%（单次效果，出手后移除）",
+  "isCharacterExclusive": false
+}

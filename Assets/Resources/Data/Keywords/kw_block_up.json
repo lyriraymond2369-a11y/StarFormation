@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_block_up",
+  "displayName": "格挡强化",
+  "category": "Defense",
+  "shortDescription": "常驻提高自身格挡率对应百分比（如 【格挡强化-30】 代表格挡率提升 30%，格挡命中时受击伤害 ×50%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "格挡率提升 {0}%（格挡命中时受击伤害 ×50%）",
+  "isCharacterExclusive": false
+}

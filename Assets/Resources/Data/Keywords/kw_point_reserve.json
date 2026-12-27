@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_point_reserve",
+  "displayName": "点数储备",
+  "category": "Support",
+  "shortDescription": "最多叠加 1 层：在持有者出手前自动消耗 1 层【点数储备】，直接将其星频充满至星律上限。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}
