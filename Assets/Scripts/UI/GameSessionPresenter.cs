@@ -68,6 +68,9 @@ namespace StarGrid.UI
         [Header("T25 Attack Trajectory VFX (Optional)")]
         [SerializeField] private AttackTrajectoryVfx attackTrajectoryVfx;
 
+        [Header("T34 Element Reaction VFX (Optional)")]
+        [SerializeField] private ElementReactionVfx elementReactionVfx;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.34f;
@@ -479,6 +482,7 @@ namespace StarGrid.UI
             UnbindIndependentPageEvents();
             UnbindEnemyDetailPageEvents();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
         }
 
@@ -509,6 +513,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -813,6 +818,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -846,6 +852,7 @@ namespace StarGrid.UI
                 }
 
                 attackTrajectoryVfx?.ClearAll();
+                elementReactionVfx?.ClearAll();
                 sfxController?.ClearAll();
             }
 
@@ -1289,6 +1296,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
@@ -1352,6 +1360,7 @@ namespace StarGrid.UI
 
             mainBattleView.SetBattleReplayMode(false);
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -1896,6 +1905,7 @@ namespace StarGrid.UI
             {
                 _skipRequested = true;
                 attackTrajectoryVfx?.ClearAll();
+                elementReactionVfx?.ClearAll();
                 sfxController?.ClearAll();
                 mainBattleView?.ResetAllCombatFeedback();
             }
@@ -2385,6 +2395,7 @@ namespace StarGrid.UI
                     {
                         UnitSlotView actorSlot = mainBattleView.GetMainSlotView(e.AttackerSide, e.AttackerSlot);
                         UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+                        bool isReactionSecondaryHit = e.IsReactionSecondary && e.ReactionType != ElementReactionType.None;
 
                         mainBattleView.ClearAllActingHighlights();
                         mainBattleView.UpdateCombatTurnQueue(
@@ -2395,7 +2406,7 @@ namespace StarGrid.UI
                             e.AttackerSide,
                             e.AttackerSlot);
 
-                        if (actorSlot != null)
+                        if (actorSlot != null && !isReactionSecondaryHit)
                         {
                             actorSlot.SetActingHighlight(true);
                         }
@@ -2405,7 +2416,7 @@ namespace StarGrid.UI
                             targetSlot.SetTargetHighlight(true);
                         }
 
-                        if (!_skipRequested)
+                        if (!_skipRequested && !isReactionSecondaryHit)
                         {
                             SfxId? castSfx = ResolveAttackCastSfx(e);
                             if (castSfx.HasValue)
@@ -2414,7 +2425,12 @@ namespace StarGrid.UI
                             }
                         }
 
-                        if (!_skipRequested
+                        if (isReactionSecondaryHit)
+                        {
+                            // 扩散/超载/感电等反应副目标溅射不再重飞普通攻击箭头，仅留紧凑波纹传导拍点
+                            yield return WaitForPlaybackOrSkip(0.10f);
+                        }
+                        else if (!_skipRequested
                             && actorSlot != null
                             && targetSlot != null
                             && !ReferenceEquals(actorSlot, targetSlot))
@@ -2459,6 +2475,7 @@ namespace StarGrid.UI
                                 out string secondaryShieldLabel);
 
                             bool isHeavyImpact = !isBossPhaseDodge
+                                && !isReactionSecondaryHit
                                 && (e.FinalAmount > 0 || e.ShieldAbsorbed > 0)
                                 && (e.IsCrit || e.IsPierced || e.IsUltimate);
 
@@ -2483,11 +2500,42 @@ namespace StarGrid.UI
                                 targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
                             }
 
-                            if (!e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
+                            if (e.ReactionType != ElementReactionType.None)
                             {
-                                targetSlot.PlayCategorizedFloatingText(
-                                    ElementReactionTypeUtility.FormatDisplayName(e.ReactionType),
-                                    FloatingFeedbackKind.BuffTag);
+                                ElementReactionVfx reactionVfx = EnsureElementReactionVfx();
+                                Transform reactionHost = mainBattleView != null ? mainBattleView.transform : transform;
+
+                                if (isReactionSecondaryHit)
+                                {
+                                    // 受扩散/超载/感电等波及的副目标槽位直接播放精简反应波纹
+                                    reactionVfx?.PlaySecondaryRipple(
+                                        targetSlot,
+                                        e.ReactionType,
+                                        reactionHost,
+                                        () => BattleSpeedMultiplier,
+                                        () => _skipRequested);
+                                }
+                                else
+                                {
+                                    targetSlot.PlayCategorizedFloatingText(
+                                        ElementReactionTypeUtility.FormatDisplayName(e.ReactionType),
+                                        FloatingFeedbackKind.BuffTag);
+
+                                    reactionVfx?.PlayReaction(
+                                        targetSlot,
+                                        e.ReactionType,
+                                        reactionHost,
+                                        () => BattleSpeedMultiplier,
+                                        () => _skipRequested);
+
+                                    ReactionVfxSpec reactionSpec = ElementReactionVfx.GetStyleSpec(e.ReactionType);
+                                    if (reactionSpec.HasBoardShake && !isHeavyImpact && mainBattleView != null)
+                                    {
+                                        mainBattleView.PlayBoardShake(
+                                            reactionSpec.BoardShakeAmplitude,
+                                            reactionSpec.BoardShakeDuration);
+                                    }
+                                }
                             }
 
                             SfxController sfx = EnsureSfxController();
@@ -2525,6 +2573,15 @@ namespace StarGrid.UI
                         float effectiveInterval = Mathf.Abs(actionIntervalDuration - 0.25f) < 0.001f
                             ? 0.46f
                             : actionIntervalDuration;
+                        if (isReactionSecondaryHit)
+                        {
+                            effectiveInterval = Mathf.Min(effectiveInterval, 0.22f);
+                        }
+                        else if (e.ReactionType != ElementReactionType.None)
+                        {
+                            effectiveInterval = Mathf.Min(effectiveInterval, 0.26f);
+                        }
+
                         yield return WaitForPlaybackOrSkip(effectiveInterval);
 
                         if (actorSlot != null)
@@ -2692,6 +2749,7 @@ namespace StarGrid.UI
             // 同步所有单位最终状态并彻底复位全部战斗表现反馈（兼容跳过按钮）
             SyncAllSlotsToFinalState();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             if (_skipRequested)
             {
                 sfxController?.ClearAll();
@@ -2869,6 +2927,7 @@ namespace StarGrid.UI
 
             mainBattleView.SetBattleReplayMode(false);
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -2895,6 +2954,7 @@ namespace StarGrid.UI
 
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -4183,8 +4243,9 @@ namespace StarGrid.UI
             primaryKind = FloatingFeedbackKind.NormalDamage;
             if (e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
             {
-                string reactionLabel = !string.IsNullOrWhiteSpace(e.DetailText)
-                    ? e.DetailText
+                string reactionLabel = (!string.IsNullOrWhiteSpace(e.DetailText)
+                    && e.DetailText.StartsWith("寄生", StringComparison.Ordinal))
+                    ? "寄生"
                     : ElementReactionTypeUtility.FormatDisplayName(e.ReactionType);
                 primaryLabel = $"{reactionLabel} -{e.FinalAmount}";
                 return;
@@ -4384,6 +4445,34 @@ namespace StarGrid.UI
             return attackTrajectoryVfx;
         }
 
+        private ElementReactionVfx EnsureElementReactionVfx()
+        {
+            if (elementReactionVfx != null)
+            {
+                return elementReactionVfx;
+            }
+
+            elementReactionVfx = GetComponent<ElementReactionVfx>();
+            if (elementReactionVfx != null)
+            {
+                return elementReactionVfx;
+            }
+
+            if (mainBattleView != null)
+            {
+                elementReactionVfx = mainBattleView.GetComponent<ElementReactionVfx>();
+                if (elementReactionVfx == null)
+                {
+                    elementReactionVfx = mainBattleView.gameObject.AddComponent<ElementReactionVfx>();
+                }
+
+                return elementReactionVfx;
+            }
+
+            elementReactionVfx = gameObject.AddComponent<ElementReactionVfx>();
+            return elementReactionVfx;
+        }
+
         private void StopPlaybackIfRunning()
         {
             if (_playbackRoutine != null)
@@ -4393,6 +4482,7 @@ namespace StarGrid.UI
             }
 
             attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
         }
