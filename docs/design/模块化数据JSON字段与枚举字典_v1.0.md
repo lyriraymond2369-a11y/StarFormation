@@ -43,6 +43,7 @@
   - [[#7.12 BossPhase（StarGrid.Core.Stage）|7.12 BossPhase（StarGrid.Core.Stage）]]
   - [[#7.13 KeywordCategory（StarGrid.Core.Keywords）|7.13 KeywordCategory（StarGrid.Core.Keywords）]]
   - [[#7.14 角色常用辅助枚举（StarGrid.Core）|7.14 角色常用辅助枚举（StarGrid.Core）]]
+  - [[#7.15 CombatTargetSelector（StarGrid.Core.Combat）|7.15 CombatTargetSelector（StarGrid.Core.Combat）]]
 - [[#8. 防御性扩展说明（降级告警 vs 严格报错）]]
   - [[#8.1 会降级告警、不崩溃的场景（通过 *WithDiagnostics(..., out warnings) 收集）|8.1 会降级告警、不崩溃的场景]]
   - [[#8.2 仍会严格报错（抛 RoomDataValidationException）的结构性错误|8.2 仍会严格报错的结构性错误]]
@@ -138,7 +139,7 @@
 | `displayName` | `string`                                | **是** | 无      | 严格校验：非空                                                       | 规则中文显示名                                      |
 | `description` | `string?`                               | 否     | `""`   | 字符串或 `null`                                                   | 规则中文说明文案                                     |
 | `trigger`     | `string` (`CombatTriggerTiming`)        | 否     | `None` | 防御性解析：兼容旧别名；未知值不报错，映射为 `Custom` 并保留 `rawTrigger` + 产出 warning | 规则触发时机                                       |
-| `targetScope` | `string?`                               | 否     | `""`   | 防御性透传：允许任意未知字符串                                               | 目标作用范围（如 `AllAliveEnemies`、`FrontRowAllies`） |
+| `targetScope` | `string?`                               | 否     | `""`   | 防御性解析：已对接 `CombatTargetSelector`（见 7.15），大小写不敏感并兼容常见别名；未知值不报错，映射为 `Custom` 并保留原值 + 产出 warning | 空间目标作用范围（如 `AllAliveEnemies`、`FrontRowAllies`、`SelfAdjacent`） |
 | `effectKind`  | `string` (`RoomRuleEffectKind`)         | 否     | `None` | 防御性解析：未知值不报错，映射为 `Custom` 并保留 `rawEffectKind` + 产出 warning    | 规则效果类型                                       |
 | `value`       | `double?`                               | 否     | `null` | 若存在须为有限数值                                                     | 数值参数（如护盾量、百分比、层数）                            |
 | `element`     | `string` (`ElementType`)                | 否     | `None` | 支持英文枚举名或中文单字；未知值回落 `None` + 产出 warning                        | 关联元素类型                                       |
@@ -565,6 +566,57 @@
 - `TeamSide`：`Player = 0`（我方）、`Enemy = 1`（敌方）
 - `RoleType`：`Tank = 0`（承伤）、`DPS = 1`（输出）、`Balanced = 2`（均衡）、`Speedster = 3`（高速）
 - `AdvancedRoleFlags`（`[Flags]` 位掩码）：`None = 0`、`StarAwakener = 1`（星启）、`StarSeer = 2`（星视）
+
+[[#目录|↑ 返回目录]]
+
+### 7.15 CombatTargetSelector（StarGrid.Core.Combat）
+
+> 保留既有 `StarGrid.Core.Effects.EffectTargetScope`（`Unit` / `Team` / `Global`）不动；本枚举专用于战斗房间规则、效果钩子总线与空间目标解析器（`CombatTargetSelectorResolver`），基于列主序九宫格规则（前排 `0/1/2` 对应运行态槽位 `1/2/3`，中排 `3/4/5` 对应 `4/5/6`，后排 `6/7/8` 对应 `7/8/9`）。
+
+| 枚举名 | 数值 | 中文可读名 | 语义说明 |
+| --- | --- | --- | --- |
+| `None` | `0` | 未指定 | 未指定或无效占位，解析返回空集合 |
+| `Self` | `1` | 自己 | 当前效果主体单位（`SourceUnit`） |
+| `Attacker` | `2` | 攻击者 | 当前攻击发起方单位（`Attacker`） |
+| `PrimaryTarget` | `3` | 受击者 | 受击者 / 当前主目标（`PrimaryTarget`，缺失时回退 `TargetUnit`） |
+| `SelfFrontOne` | `4` | 自己前方一位 | 自己同横排前一列单位；前排单位无前方，返回空 |
+| `SelfBehindOne` | `5` | 自己后方一位 | 自己同横排后一列单位；后排单位无后方，返回空 |
+| `SelfAdjacent` | `6` | 自己十字相邻 | 自己上下左右十字相邻存活单位（角落/边缘自动裁剪且跳过空位与阵亡单位） |
+| `SelfSurrounding` | `7` | 自己周围八格 | 自己周围九宫格 8 格存活单位（不含自己，边缘自动裁剪） |
+| `SelfSameRow` | `8` | 自己同行 | 与自己位于同一视觉横排的全部存活友方 |
+| `SelfSameColumn` | `9` | 自己同列 | 与自己位于同一纵列（前/中/后排）的全部存活友方 |
+| `TargetFrontOne` | `10` | 受击者前方一位 | 受击者同横排前一列单位；前排单位无前方，返回空 |
+| `TargetBehindOne` | `11` | 受击者后方一位 | 受击者同横排后一列单位；后排单位无后方，返回空 |
+| `TargetAdjacent` | `12` | 受击者十字相邻 | 受击者上下左右十字相邻存活同阵营单位 |
+| `TargetSurrounding` | `13` | 受击者周围八格 | 受击者周围九宫格 8 格存活同阵营单位（不含受击者） |
+| `TargetSameRow` | `14` | 受击者同行 | 与受击者位于同一视觉横排的全部存活同阵营单位 |
+| `TargetSameColumn` | `15` | 受击者同列 | 与受击者位于同一纵列（前/中/后排）的全部存活同阵营单位 |
+| `AllAliveAllies` | `16` | 全部存活友方 | 当前参考阵营全部存活友方（全局规则默认以我方为友方） |
+| `AllAliveEnemies` | `17` | 全部存活敌方 | 当前参考阵营全部存活敌方（全局规则默认以敌方为敌方） |
+| `FrontRowAllies` | `18` | 我方前排 | 友方前排（列主序 0/1/2，运行态槽位 1/2/3）全部存活单位 |
+| `MidRowAllies` | `19` | 我方中排 | 友方中排（列主序 3/4/5，运行态槽位 4/5/6）全部存活单位 |
+| `BackRowAllies` | `20` | 我方后排 | 友方后排（列主序 6/7/8，运行态槽位 7/8/9）全部存活单位 |
+| `FrontRowEnemies` | `21` | 敌方前排 | 敌方前排（列主序 0/1/2，运行态槽位 1/2/3）全部存活单位 |
+| `MidRowEnemies` | `22` | 敌方中排 | 敌方中排（列主序 3/4/5，运行态槽位 4/5/6）全部存活单位 |
+| `BackRowEnemies` | `23` | 敌方后排 | 敌方后排（列主序 6/7/8，运行态槽位 7/8/9）全部存活单位 |
+| `AllAliveUnits` | `24` | 全场存活单位 | 敌我双方全部存活单位（去重并按槽位稳定排序） |
+| `LowestHpAlly` | `25` | 最低血量比例友方 | 当前血量比例最低的 1 名存活友方（同比例按槽位升序决胜） |
+| `HighestAtkEnemy` | `26` | 最高攻击力敌方 | 当前攻击力最高的 1 名存活敌方（同攻击力按槽位升序决胜） |
+| `Custom` | `27` | 自定义目标 | 自定义 / 未来扩展占位，保留 `rawTargetScope` 不崩溃 |
+
+**常见别名兼容与防御降级说明（`CombatTargetSelectorHelper.ParseOrCustom`）：**
+
+| 别名（大小写不敏感） | 映射目标枚举 |
+| --- | --- |
+| `Victim` / `Defender` / `Target` | `CombatTargetSelector.PrimaryTarget` |
+| `AllAllies` | `CombatTargetSelector.AllAliveAllies` |
+| `AllEnemies` | `CombatTargetSelector.AllAliveEnemies` |
+| `AllUnits` | `CombatTargetSelector.AllAliveUnits` |
+| `SelfFront` / `SelfBehind` | `CombatTargetSelector.SelfFrontOne` / `CombatTargetSelector.SelfBehindOne` |
+| `TargetFront` / `TargetBehind` | `CombatTargetSelector.TargetFrontOne` / `CombatTargetSelector.TargetBehindOne` |
+
+- 空字符串或纯空白映射为 `CombatTargetSelector.None` 并输出可读 warning。
+- 未知字符串（含纯数字字符串）不抛异常，统一映射为 `CombatTargetSelector.Custom` 并输出可读 warning，`RoomRuleDispatcher` 执行时写入诊断日志并优雅跳过。
 
 [[#目录|↑ 返回目录]]
 

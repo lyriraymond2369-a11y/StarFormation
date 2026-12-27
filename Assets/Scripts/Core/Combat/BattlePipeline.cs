@@ -32,6 +32,7 @@ namespace StarGrid.Core.Combat
         private readonly IRandomSource _randomSource;
         private readonly IBattleUltimateHook _ultimateHook;
         private readonly int _totalSlots;
+        private CombatEffectHookBus _hookBus;
 
         private bool _enableAutoUltimate;
         private bool _enableElementReactions = true;
@@ -81,6 +82,15 @@ namespace StarGrid.Core.Combat
 
         /// <summary>本场战斗的角色专有被动运行时状态（含【金盾鎏辉】等激活查询）。</summary>
         public CharacterPassiveRuntime PassiveRuntime => _passiveRuntime;
+
+        /// <summary>可选的统一战斗效果钩子总线（默认 null，未挂载时零分配且不改变既有行为）。</summary>
+        public CombatEffectHookBus EffectHookBus => _hookBus;
+
+        /// <summary>挂载或卸载统一战斗效果钩子总线（传入 null 卸载）。</summary>
+        public void SetEffectHookBus(CombatEffectHookBus hookBus)
+        {
+            _hookBus = hookBus;
+        }
 
         /// <summary>是否允许在单位大招点数集满时于管线内自动触发大招结算并扣点（默认 false 以保持基线兼容）。</summary>
         public bool EnableAutoUltimate => _enableAutoUltimate;
@@ -507,6 +517,8 @@ namespace StarGrid.Core.Combat
 
             _passiveRuntime.InitializeForBattle(_playerUnits, _enemyUnits, _firstMover, EmitCombatEvent);
 
+            DispatchEffectHook(CombatTriggerTiming.OnBattleStart);
+
             if (!HasAliveUnit(_playerUnits))
             {
                 _outcome = BattleOutcome.EnemyWin;
@@ -552,6 +564,7 @@ namespace StarGrid.Core.Combat
 
             _buffHook?.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
             _passiveRuntime.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
+            DispatchEffectHook(CombatTriggerTiming.OnFullRoundStart);
 
             List<ICharacterBase> playerQueue = BuildSortedAliveQueue(_playerUnits);
             List<ICharacterBase> enemyQueue = BuildSortedAliveQueue(_enemyUnits);
@@ -588,6 +601,8 @@ namespace StarGrid.Core.Combat
 
             // T28.1 完整大回合（Round）结束：独立递减【元素转化】剩余回合数并在归零时解除（不与【元素摆脱】共用计时器）
             ProcessFullRoundEndElementConvert();
+
+            DispatchEffectHook(CombatTriggerTiming.OnFullRoundEnd);
 
             EvaluateWipeoutOutcome();
             if (_outcome == BattleOutcome.Ongoing && _config.MaxRounds > 0 && _currentRound >= _config.MaxRounds)
@@ -802,6 +817,13 @@ namespace StarGrid.Core.Combat
             _activeTurnSequenceInRound = turnSequenceInRound;
             _currentTurnAssistCount = 0;
 
+            DispatchEffectHook(
+                CombatTriggerTiming.OnBeforeAction,
+                sourceUnit: actor,
+                attacker: actor,
+                targetUnit: primaryTarget,
+                primaryTarget: primaryTarget);
+
             // T23 点数储备：出手前消耗 1 层并将大招点数充满至上限
             int pointsBeforeReserve = actor.CurrentUltimatePoints;
             if (actor.ConsumePointReserveOnTurnStart())
@@ -883,6 +905,13 @@ namespace StarGrid.Core.Combat
 
             actor.OnTurnEnd();
 
+            DispatchEffectHook(
+                CombatTriggerTiming.OnAfterAction,
+                sourceUnit: actor,
+                attacker: actor,
+                targetUnit: primaryTarget,
+                primaryTarget: primaryTarget);
+
             // 终局判定统一放在 TurnEnded 之后，保持既有事件顺序（ActionExecuted → TurnEnded → BattleEnded）
             EvaluateWipeoutOutcome();
         }
@@ -945,6 +974,13 @@ namespace StarGrid.Core.Combat
                         _playerUnits,
                         _enemyUnits,
                         EmitCombatEvent);
+
+                    DispatchEffectHook(
+                        CombatTriggerTiming.OnUltimateStart,
+                        sourceUnit: actor,
+                        attacker: actor,
+                        targetUnit: intendedTarget,
+                        primaryTarget: intendedTarget);
                 }
             }
 
@@ -1070,10 +1106,37 @@ namespace StarGrid.Core.Combat
                 }
             }
 
+            DispatchEffectHook(
+                CombatTriggerTiming.OnBeforeDamaged,
+                sourceUnit: damageReceiver,
+                attacker: actor,
+                targetUnit: damageReceiver,
+                primaryTarget: intendedTarget,
+                damageAmount: rawDamage,
+                reactionType: reaction);
+
             int unitShieldPeakBeforeHit = damageReceiver.MaxShield;
             int unitShieldAbsorbed = damageReceiver.AbsorbDamageWithShield(rawDamage);
             int hpDamage = Math.Max(0, rawDamage - unitShieldAbsorbed);
             int actualDamage = damageReceiver.TakeDamage(hpDamage);
+
+            DispatchEffectHook(
+                CombatTriggerTiming.OnAfterDamaged,
+                sourceUnit: damageReceiver,
+                attacker: actor,
+                targetUnit: damageReceiver,
+                primaryTarget: intendedTarget,
+                damageAmount: actualDamage,
+                reactionType: reaction);
+
+            DispatchEffectHook(
+                isUltimate ? CombatTriggerTiming.OnUltimateHit : CombatTriggerTiming.OnBasicAttackHit,
+                sourceUnit: actor,
+                attacker: actor,
+                targetUnit: damageReceiver,
+                primaryTarget: intendedTarget,
+                damageAmount: actualDamage,
+                reactionType: reaction);
 
             // T28.1【死亡复生-X】致死伤害拦截检查：已于阵亡判定前恢复 HP 并清空阵亡标记，记录清晰标签与事件
             bool deathReviveTriggered = damageReceiver.TryConsumePendingDeathRevive(
@@ -1324,6 +1387,15 @@ namespace StarGrid.Core.Combat
                     targetEffectiveBeforeHit,
                     turnSequenceInRound,
                     recursionDepth: 0);
+
+                DispatchEffectHook(
+                    CombatTriggerTiming.OnElementReaction,
+                    sourceUnit: actor,
+                    attacker: actor,
+                    targetUnit: damageReceiver,
+                    primaryTarget: intendedTarget,
+                    damageAmount: actualDamage,
+                    reactionType: reaction);
             }
 
             ActionExecuted?.Invoke(record);
@@ -1381,6 +1453,18 @@ namespace StarGrid.Core.Combat
                         preferredTarget,
                         turnSequenceInRound,
                         fromReserve: false));
+            }
+
+            if (isUltimate)
+            {
+                DispatchEffectHook(
+                    CombatTriggerTiming.OnUltimateResolved,
+                    sourceUnit: actor,
+                    attacker: actor,
+                    targetUnit: damageReceiver,
+                    primaryTarget: intendedTarget,
+                    damageAmount: actualDamage,
+                    reactionType: reaction);
             }
 
             // T25.8【时空追溯】：获取大招点数时若当前点数 == 最大点数，立即获得【连携】（受 MaxAssistDepth = 8 保护）
@@ -2793,6 +2877,16 @@ namespace StarGrid.Core.Combat
             string detailText = "",
             bool isReactionSecondary = false)
         {
+            ICharacterBase attackerUnit = FindUnitById(attackerSide, attackerId);
+            DispatchEffectHook(
+                CombatTriggerTiming.OnBeforeDeath,
+                sourceUnit: defeatedUnit,
+                attacker: attackerUnit,
+                targetUnit: defeatedUnit,
+                primaryTarget: defeatedUnit,
+                damageAmount: finalAmount,
+                reactionType: reactionType);
+
             EmitCombatEvent(new BattleCombatEvent(
                 roundIndex: _currentRound,
                 turnIndex: turnSequenceInRound,
@@ -2824,6 +2918,15 @@ namespace StarGrid.Core.Combat
                 _playerUnits,
                 _enemyUnits,
                 EmitCombatEvent);
+
+            DispatchEffectHook(
+                CombatTriggerTiming.OnUnitDefeated,
+                sourceUnit: defeatedUnit,
+                attacker: attackerUnit,
+                targetUnit: defeatedUnit,
+                primaryTarget: defeatedUnit,
+                damageAmount: finalAmount,
+                reactionType: reactionType);
         }
 
         private void EmitCombatEvent(BattleCombatEvent combatEvent)
@@ -2859,7 +2962,58 @@ namespace StarGrid.Core.Combat
             }
 
             _battleEndedRaised = true;
+            DispatchEffectHook(CombatTriggerTiming.OnBattleEnd);
             BattleEnded?.Invoke(_outcome);
+        }
+
+        private void DispatchEffectHook(
+            CombatTriggerTiming timing,
+            ICharacterBase sourceUnit = null,
+            ICharacterBase attacker = null,
+            ICharacterBase targetUnit = null,
+            ICharacterBase primaryTarget = null,
+            int damageAmount = 0,
+            ElementReactionType reactionType = ElementReactionType.None)
+        {
+            if (_hookBus == null || !_hookBus.HasHooksFor(timing))
+            {
+                return;
+            }
+
+            var context = new CombatEffectContext(
+                timing: timing,
+                roundIndex: _currentRound,
+                sourceUnit: sourceUnit,
+                attacker: attacker,
+                targetUnit: targetUnit,
+                primaryTarget: primaryTarget ?? targetUnit,
+                playerUnits: _playerUnits,
+                enemyUnits: _enemyUnits,
+                playerFormation: null,
+                enemyFormation: null,
+                damageAmount: damageAmount,
+                reactionType: reactionType);
+
+            _hookBus.Dispatch(timing, context);
+        }
+
+        private ICharacterBase FindUnitById(TeamSide side, string instanceId)
+        {
+            if (string.IsNullOrWhiteSpace(instanceId))
+            {
+                return null;
+            }
+
+            List<ICharacterBase> units = side == TeamSide.Player ? _playerUnits : _enemyUnits;
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(units[i].InstanceId, instanceId))
+                {
+                    return units[i];
+                }
+            }
+
+            return null;
         }
 
         private static List<ICharacterBase> BuildSortedAliveQueue(List<ICharacterBase> units)
