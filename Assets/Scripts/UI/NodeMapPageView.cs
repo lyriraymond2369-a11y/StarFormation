@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarGrid.Core.Map;
+using StarGrid.UI.Map;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -32,18 +33,154 @@ namespace StarGrid.UI
         private const float BossNodeWidth = 176f;
         private const float BossNodeHeight = 96f;
 
-        private sealed class NodeHoverRelay : MonoBehaviour, IPointerEnterHandler
+        /// <summary>相邻两层之间的推荐水平间距（像素），12 层动态画布约 2850px 宽。</summary>
+        public const float LayerHorizontalSpacing = 230f;
+
+        /// <summary>大地图内容画布左右边距（像素）。</summary>
+        public const float ContentHorizontalPadding = 160f;
+
+        private const float ToolbarHeight = 54f;
+
+        private sealed class NodeInteractionRelay
+            : MonoBehaviour, IPointerEnterHandler, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerClickHandler
         {
             private Action _onHovered;
+            private Action<PointerEventData> _onPointerClicked;
+            private bool _leftPointerDownActive;
+            private bool _rightPointerDownActive;
+            private bool _buttonClickSuppressedForCurrentPress;
+            private bool _consumeNextButtonClick;
+            private Vector2 _leftDownScreenPos;
+            private Vector2 _rightDownScreenPos;
 
-            public void Bind(Action onHovered)
+            public void Bind(Action onHovered, Action<PointerEventData> onPointerClicked)
             {
                 _onHovered = onHovered;
+                _onPointerClicked = onPointerClicked;
+            }
+
+            public bool TryConsumePointerHandledButtonClick()
+            {
+                if (_leftPointerDownActive)
+                {
+                    _buttonClickSuppressedForCurrentPress = true;
+                    return true;
+                }
+
+                if (_consumeNextButtonClick)
+                {
+                    _consumeNextButtonClick = false;
+                    return true;
+                }
+
+                return false;
             }
 
             public void OnPointerEnter(PointerEventData eventData)
             {
                 _onHovered?.Invoke();
+            }
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (eventData == null)
+                {
+                    return;
+                }
+
+                if (eventData.button == PointerEventData.InputButton.Left)
+                {
+                    _leftPointerDownActive = true;
+                    _buttonClickSuppressedForCurrentPress = false;
+                    _consumeNextButtonClick = false;
+                    _leftDownScreenPos = eventData.position;
+                }
+                else if (eventData.button == PointerEventData.InputButton.Right)
+                {
+                    _rightPointerDownActive = true;
+                    _rightDownScreenPos = eventData.position;
+                }
+            }
+
+            public void OnPointerUp(PointerEventData eventData)
+            {
+                if (eventData == null)
+                {
+                    return;
+                }
+
+                if (eventData.button == PointerEventData.InputButton.Right
+                    && _rightPointerDownActive
+                    && Vector2.Distance(eventData.position, _rightDownScreenPos) >= MapViewportMath.DragThresholdPx)
+                {
+                    _rightPointerDownActive = false;
+                }
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                _leftPointerDownActive = false;
+                _rightPointerDownActive = false;
+                _buttonClickSuppressedForCurrentPress = false;
+                _consumeNextButtonClick = false;
+            }
+
+            public void OnPointerClick(PointerEventData eventData)
+            {
+                if (eventData == null)
+                {
+                    _leftPointerDownActive = false;
+                    _rightPointerDownActive = false;
+                    _buttonClickSuppressedForCurrentPress = false;
+                    return;
+                }
+
+                if (eventData.button == PointerEventData.InputButton.Left)
+                {
+                    bool exceededDrag = HasExceededDragThreshold(eventData, _leftPointerDownActive, _leftDownScreenPos);
+                    bool alreadySuppressed = _buttonClickSuppressedForCurrentPress;
+                    _leftPointerDownActive = false;
+                    _buttonClickSuppressedForCurrentPress = false;
+                    if (exceededDrag)
+                    {
+                        _consumeNextButtonClick = false;
+                        return;
+                    }
+
+                    _consumeNextButtonClick = !alreadySuppressed;
+                    _onPointerClicked?.Invoke(eventData);
+                }
+                else if (eventData.button == PointerEventData.InputButton.Right)
+                {
+                    bool exceededDrag = HasExceededDragThreshold(eventData, _rightPointerDownActive, _rightDownScreenPos);
+                    _rightPointerDownActive = false;
+                    if (exceededDrag)
+                    {
+                        return;
+                    }
+
+                    _onPointerClicked?.Invoke(eventData);
+                }
+            }
+
+            private static bool HasExceededDragThreshold(PointerEventData eventData, bool hadPointerDown, Vector2 downScreenPos)
+            {
+                if (eventData.dragging)
+                {
+                    return true;
+                }
+
+                if (hadPointerDown)
+                {
+                    return Vector2.Distance(eventData.position, downScreenPos) >= MapViewportMath.DragThresholdPx;
+                }
+
+                if (eventData.pressPosition != Vector2.zero)
+                {
+                    return Vector2.Distance(eventData.position, eventData.pressPosition) >= MapViewportMath.DragThresholdPx;
+                }
+
+                return false;
             }
         }
 
@@ -51,25 +188,33 @@ namespace StarGrid.UI
         {
             public MapNodeData Data;
             public MapNodeState State;
+            public Vector2 LocalPosition;
             public GameObject Root;
             public RectTransform Rect;
             public Button Button;
             public Image FillImage;
             public Outline BorderOutline;
             public TMP_Text LabelText;
+            public NodeInteractionRelay Relay;
+            public Color BaseBorderColor;
+            public Vector2 BaseBorderDistance;
         }
 
         private sealed class RenderedEdgeEntry
         {
             public MapEdge Edge;
             public GameObject Root;
+            public RectTransform Rect;
             public Image LineImage;
             public TMP_Text MarkerText;
+            public Color BaseColor;
+            public float BaseThickness;
         }
 
         [Header("Root & Optional Pre-bound Containers")]
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private RectTransform mapViewportRect;
+        [SerializeField] private RectTransform mapContentRect;
         [SerializeField] private RectTransform edgesContainer;
         [SerializeField] private RectTransform nodesContainer;
         [SerializeField] private TMP_Text titleText;
@@ -105,6 +250,29 @@ namespace StarGrid.UI
         private readonly List<RenderedEdgeEntry> _edges = new List<RenderedEdgeEntry>();
         private readonly List<GameObject> _layerHeaders = new List<GameObject>();
 
+        private MapViewportController _viewportController;
+        private MapSketchLayer _sketchLayer;
+        private RectTransform _toolbarRect;
+        private TMP_Text _zoomPercentText;
+        private Button _zoomOutButton;
+        private Button _zoomInButton;
+        private Button _fitAllButton;
+        private Button _focusCurrentButton;
+        private Button _focusBossButton;
+        private Button _brushToggleButton;
+        private Image _brushToggleImage;
+        private Outline _brushToggleOutline;
+        private TextMeshProUGUI _brushToggleLabel;
+        private Button _colorCycleButton;
+        private Image _colorCycleImage;
+        private TextMeshProUGUI _colorCycleLabel;
+        private Button _undoSketchButton;
+        private Button _clearSketchButton;
+        private string _selectedNodeId;
+        private string _focusedNodeId;
+        private string _bossNodeId;
+        private string _currentOrDefaultFocusNodeId;
+
         private GameObject _runtimePlaceholderModalRoot;
         private TMP_Text _runtimePlaceholderTitleText;
         private TMP_Text _runtimePlaceholderBodyText;
@@ -131,6 +299,22 @@ namespace StarGrid.UI
         public int RenderedNodeCount => _nodesById.Count;
         public int RenderedEdgeCount => _edges.Count;
         public string CurrentStatusMessage => statusText != null ? statusText.text : string.Empty;
+        public string CurrentZoomPercentText => _zoomPercentText != null ? _zoomPercentText.text : string.Empty;
+        public RectTransform MapViewportRect => mapViewportRect;
+        public RectTransform MapContentRect => mapContentRect;
+        public MapViewportController ViewportController => _viewportController;
+        public MapSketchLayer SketchLayer => _sketchLayer;
+        public float RenderedContentWidth => mapContentRect != null ? mapContentRect.sizeDelta.x : 0f;
+        public string SelectedNodeId => _selectedNodeId;
+        public string FocusedNodeId => _focusedNodeId;
+
+        /// <summary>按层数计算大地图动态内容宽度（12 层约 2850px，6 层不小于视口宽度）。</summary>
+        public static float ComputeContentWidth(int layerCount, float minViewportWidth)
+        {
+            int spans = Mathf.Max(1, layerCount - 1);
+            float idealWidth = (spans * LayerHorizontalSpacing) + (ContentHorizontalPadding * 2f);
+            return Mathf.Max(minViewportWidth, idealWidth);
+        }
 
         public int ActivePathMarkerCount
         {
@@ -174,6 +358,15 @@ namespace StarGrid.UI
             if (_detailEnterStageButton != null)
             {
                 _detailEnterStageButton.onClick.RemoveListener(HandleDetailEnterStageClicked);
+            }
+
+            UnbindToolbarListeners();
+            if (_viewportController != null)
+            {
+                _viewportController.ZoomChanged -= HandleViewportZoomChanged;
+                _viewportController.BlankLeftClicked -= HandleViewportBlankLeftClicked;
+                _viewportController.LeftDragUpdated -= HandleViewportLeftDragUpdated;
+                _viewportController.LeftDragEnded -= HandleViewportLeftDragEnded;
             }
 
             ClearRenderedElements();
@@ -264,15 +457,25 @@ namespace StarGrid.UI
 
             InitializeIfNeeded();
             ClearRenderedElements();
+            _selectedNodeId = null;
+            _focusedNodeId = null;
 
             UpdateHeaderTexts(mapData, state);
 
-            Vector2 graphSize = ResolveGraphSize();
-            float usableWidth = Mathf.Max(480f, graphSize.x - (GraphHorizontalMargin * 2f));
-            float usableHeight = Mathf.Max(320f, graphSize.y - (GraphVerticalPadding * 2f) - LayerHeaderHeight);
+            Vector2 viewportSize = ResolveGraphSize();
+            int layerCount = mapData.LayerCount;
+            float contentWidth = ComputeContentWidth(layerCount, viewportSize.x);
+            float contentHeight = Mathf.Max(viewportSize.y, 760f);
+
+            if (mapContentRect != null)
+            {
+                mapContentRect.sizeDelta = new Vector2(contentWidth, contentHeight);
+            }
+
+            float usableWidth = Mathf.Max(480f, contentWidth - (ContentHorizontalPadding * 2f));
+            float usableHeight = Mathf.Max(320f, contentHeight - (GraphVerticalPadding * 2f) - LayerHeaderHeight - ToolbarHeight);
 
             var nodePositions = new Dictionary<string, Vector2>(mapData.Nodes.Count, StringComparer.Ordinal);
-            int layerCount = mapData.LayerCount;
 
             for (int layer = 0; layer < layerCount; layer++)
             {
@@ -280,14 +483,14 @@ namespace StarGrid.UI
                     ? 0f
                     : -usableWidth * 0.5f + (usableWidth * layer / (layerCount - 1));
 
-                SpawnLayerHeader(layer, layerCount, x, graphSize.y * 0.5f - (LayerHeaderHeight * 0.65f));
+                SpawnLayerHeader(layer, layerCount, x, (contentHeight * 0.5f) - ToolbarHeight - (LayerHeaderHeight * 0.65f));
 
                 IReadOnlyList<MapNodeData> layerNodes = mapData.GetLayerNodes(layer);
                 for (int i = 0; i < layerNodes.Count; i++)
                 {
                     MapNodeData node = layerNodes[i];
                     float normalizedY = 0.5f - node.NormalizedX;
-                    float y = (normalizedY * usableHeight) - (LayerHeaderHeight * 0.35f);
+                    float y = (normalizedY * usableHeight) - ((LayerHeaderHeight + ToolbarHeight) * 0.35f);
                     nodePositions[node.NodeId] = new Vector2(x, y);
                 }
             }
@@ -316,12 +519,12 @@ namespace StarGrid.UI
                 MapNodeState nodeState = state.GetNodeState(node.NodeId);
                 SpawnNodeButton(node, nodeState, nodePositions[node.NodeId]);
 
-                if (defaultPreviewNode == null && nodeState == MapNodeState.Available)
+                if (nodeState == MapNodeState.Current)
                 {
                     defaultPreviewNode = node;
                     defaultPreviewState = nodeState;
                 }
-                else if (defaultPreviewNode == null && nodeState == MapNodeState.Current)
+                else if (defaultPreviewNode == null && nodeState == MapNodeState.Available)
                 {
                     defaultPreviewNode = node;
                     defaultPreviewState = nodeState;
@@ -334,7 +537,19 @@ namespace StarGrid.UI
                 defaultPreviewState = state.GetNodeState(defaultPreviewNode.NodeId);
             }
 
+            _bossNodeId = mapData.BossNodeId;
+            _currentOrDefaultFocusNodeId = defaultPreviewNode != null ? defaultPreviewNode.NodeId : null;
+
+            if (_sketchLayer != null)
+            {
+                _sketchLayer.transform.SetAsLastSibling();
+            }
+
             UpdateDetailPanel(defaultPreviewNode, defaultPreviewState);
+            HighlightConnectedEdges(_currentOrDefaultFocusNodeId);
+
+            // 首次打开大地图默认适应全图，确保第 1 层在左侧、BOSS 在右侧全部落在视口内
+            FitEntireMap(immediate: true);
 
             if (state.IsRunCompleted)
             {
@@ -346,7 +561,7 @@ namespace StarGrid.UI
             }
             else
             {
-                SetStatusMessage($"{PathMarkerGlyph} 请选择高亮的下一跳节点（可选路径：{state.AvailableNextNodeIds.Count}）");
+                SetStatusMessage($"{PathMarkerGlyph} 左键点选房间（再点进入）| 左键拖动: 画图 | 右键点选: 特写 | 右键拖动: 移动地图 | 滚轮: 缩放");
             }
         }
 
@@ -415,6 +630,19 @@ namespace StarGrid.UI
             }
 
             button = null;
+            return false;
+        }
+
+        public bool TryGetNodeLocalPosition(string nodeId, out Vector2 localPosition)
+        {
+            if (!string.IsNullOrWhiteSpace(nodeId)
+                && _nodesById.TryGetValue(nodeId.Trim(), out RenderedNodeEntry entry))
+            {
+                localPosition = entry.LocalPosition;
+                return true;
+            }
+
+            localPosition = Vector2.zero;
             return false;
         }
 
@@ -598,7 +826,7 @@ namespace StarGrid.UI
                 mapViewportRect.offsetMax = new Vector2(-(DetailPanelWidth + (outerPad * 2f) - 12f), -(HeaderHeight + 16f));
                 Image vpBg = viewportGo.GetComponent<Image>();
                 vpBg.color = TacticalUiTheme.PanelBg;
-                vpBg.raycastTarget = false;
+                vpBg.raycastTarget = true;
                 Outline vpOutline = viewportGo.GetComponent<Outline>();
                 vpOutline.effectColor = TacticalUiTheme.CyanSoft;
                 vpOutline.effectDistance = new Vector2(2f, -2f);
@@ -650,28 +878,515 @@ namespace StarGrid.UI
                 }
             }
 
+            if (mapViewportRect != null)
+            {
+                Image vpImage = mapViewportRect.GetComponent<Image>();
+                if (vpImage != null)
+                {
+                    vpImage.raycastTarget = true;
+                }
+
+                if (mapViewportRect.GetComponent<RectMask2D>() == null)
+                {
+                    mapViewportRect.gameObject.AddComponent<RectMask2D>();
+                }
+            }
+
+            if (mapContentRect == null && mapViewportRect != null)
+            {
+                var contentGo = new GameObject("MapContent", typeof(RectTransform));
+                contentGo.transform.SetParent(mapViewportRect, false);
+                mapContentRect = contentGo.GetComponent<RectTransform>();
+                mapContentRect.anchorMin = new Vector2(0.5f, 0.5f);
+                mapContentRect.anchorMax = new Vector2(0.5f, 0.5f);
+                mapContentRect.pivot = new Vector2(0.5f, 0.5f);
+                mapContentRect.anchoredPosition = Vector2.zero;
+                mapContentRect.sizeDelta = ResolveGraphSize();
+            }
+
+            Transform contentParent = mapContentRect != null ? (Transform)mapContentRect : mapViewportRect;
+
             if (edgesContainer == null)
             {
                 var edgesGo = new GameObject("EdgesContainer", typeof(RectTransform));
-                edgesGo.transform.SetParent(mapViewportRect, false);
+                edgesGo.transform.SetParent(contentParent, false);
                 edgesContainer = edgesGo.GetComponent<RectTransform>();
                 edgesContainer.anchorMin = new Vector2(0.5f, 0.5f);
                 edgesContainer.anchorMax = new Vector2(0.5f, 0.5f);
                 edgesContainer.pivot = new Vector2(0.5f, 0.5f);
                 edgesContainer.anchoredPosition = Vector2.zero;
                 edgesContainer.sizeDelta = Vector2.zero;
+                edgesContainer.localScale = Vector3.one;
+            }
+            else if (mapContentRect != null && edgesContainer.parent != mapContentRect)
+            {
+                edgesContainer.SetParent(mapContentRect, false);
+                edgesContainer.anchorMin = new Vector2(0.5f, 0.5f);
+                edgesContainer.anchorMax = new Vector2(0.5f, 0.5f);
+                edgesContainer.pivot = new Vector2(0.5f, 0.5f);
+                edgesContainer.anchoredPosition = Vector2.zero;
+                edgesContainer.sizeDelta = Vector2.zero;
+                edgesContainer.localScale = Vector3.one;
             }
 
             if (nodesContainer == null)
             {
                 var nodesGo = new GameObject("NodesContainer", typeof(RectTransform));
-                nodesGo.transform.SetParent(mapViewportRect, false);
+                nodesGo.transform.SetParent(contentParent, false);
                 nodesContainer = nodesGo.GetComponent<RectTransform>();
                 nodesContainer.anchorMin = new Vector2(0.5f, 0.5f);
                 nodesContainer.anchorMax = new Vector2(0.5f, 0.5f);
                 nodesContainer.pivot = new Vector2(0.5f, 0.5f);
                 nodesContainer.anchoredPosition = Vector2.zero;
                 nodesContainer.sizeDelta = Vector2.zero;
+                nodesContainer.localScale = Vector3.one;
+            }
+            else if (mapContentRect != null && nodesContainer.parent != mapContentRect)
+            {
+                nodesContainer.SetParent(mapContentRect, false);
+                nodesContainer.anchorMin = new Vector2(0.5f, 0.5f);
+                nodesContainer.anchorMax = new Vector2(0.5f, 0.5f);
+                nodesContainer.pivot = new Vector2(0.5f, 0.5f);
+                nodesContainer.anchoredPosition = Vector2.zero;
+                nodesContainer.sizeDelta = Vector2.zero;
+                nodesContainer.localScale = Vector3.one;
+            }
+
+            if (edgesContainer != null && nodesContainer != null
+                && edgesContainer.parent == contentParent
+                && nodesContainer.parent == contentParent)
+            {
+                edgesContainer.SetAsFirstSibling();
+                nodesContainer.SetSiblingIndex(edgesContainer.GetSiblingIndex() + 1);
+            }
+
+            EnsureViewportAndSketchLayers();
+            EnsureMapToolbar();
+        }
+
+        private void EnsureViewportAndSketchLayers()
+        {
+            if (mapViewportRect == null || mapContentRect == null)
+            {
+                return;
+            }
+
+            _viewportController = mapViewportRect.GetComponent<MapViewportController>();
+            if (_viewportController == null)
+            {
+                _viewportController = mapViewportRect.gameObject.AddComponent<MapViewportController>();
+            }
+
+            _viewportController.ZoomChanged -= HandleViewportZoomChanged;
+            _viewportController.ZoomChanged += HandleViewportZoomChanged;
+            _viewportController.BlankLeftClicked -= HandleViewportBlankLeftClicked;
+            _viewportController.BlankLeftClicked += HandleViewportBlankLeftClicked;
+            _viewportController.LeftDragUpdated -= HandleViewportLeftDragUpdated;
+            _viewportController.LeftDragUpdated += HandleViewportLeftDragUpdated;
+            _viewportController.LeftDragEnded -= HandleViewportLeftDragEnded;
+            _viewportController.LeftDragEnded += HandleViewportLeftDragEnded;
+            _viewportController.Bind(mapViewportRect, mapContentRect);
+
+            if (_sketchLayer == null)
+            {
+                var sketchGo = new GameObject("MapSketchLayer", typeof(RectTransform), typeof(RawImage), typeof(MapSketchLayer));
+                sketchGo.transform.SetParent(mapContentRect, false);
+                RectTransform sketchRect = sketchGo.GetComponent<RectTransform>();
+                sketchRect.anchorMin = Vector2.zero;
+                sketchRect.anchorMax = Vector2.one;
+                sketchRect.offsetMin = Vector2.zero;
+                sketchRect.offsetMax = Vector2.zero;
+                _sketchLayer = sketchGo.GetComponent<MapSketchLayer>();
+                _sketchLayer.InitializeIfNeeded();
+                _sketchLayer.SetDrawingEnabled(true);
+            }
+
+            if (_sketchLayer != null)
+            {
+                _sketchLayer.transform.SetAsLastSibling();
+            }
+        }
+
+        private void EnsureMapToolbar()
+        {
+            if (_toolbarRect != null || mapViewportRect == null)
+            {
+                return;
+            }
+
+            Image barBg = TacticalUiTheme.CreatePanel(
+                "MapToolbar",
+                mapViewportRect,
+                new Color(0.031f, 0.059f, 0.118f, 0.92f),
+                TacticalUiTheme.CyanSoft,
+                1.5f);
+            _toolbarRect = barBg.rectTransform;
+            _toolbarRect.anchorMin = new Vector2(0f, 1f);
+            _toolbarRect.anchorMax = new Vector2(1f, 1f);
+            _toolbarRect.pivot = new Vector2(0.5f, 1f);
+            _toolbarRect.anchoredPosition = new Vector2(0f, -6f);
+            _toolbarRect.sizeDelta = new Vector2(-20f, ToolbarHeight);
+
+            float cursorX = 12f;
+
+            // 视角组：-、缩放%、+、适应全图、定位当前、定位 Boss
+            _zoomOutButton = CreateToolbarButton("Btn_ZoomOut", _toolbarRect, "-", 42f, ref cursorX, out _, out _, out _);
+            _zoomPercentText = CreateText("ZoomPercentText", _toolbarRect, 18f, TacticalUiTheme.CyanGlow, TextAlignmentOptions.Center);
+            RectTransform zpRect = _zoomPercentText.rectTransform;
+            zpRect.anchorMin = new Vector2(0f, 0.5f);
+            zpRect.anchorMax = new Vector2(0f, 0.5f);
+            zpRect.pivot = new Vector2(0f, 0.5f);
+            zpRect.anchoredPosition = new Vector2(cursorX, 0f);
+            zpRect.sizeDelta = new Vector2(64f, 38f);
+            _zoomPercentText.text = "100%";
+            cursorX += 68f;
+
+            _zoomInButton = CreateToolbarButton("Btn_ZoomIn", _toolbarRect, "+", 42f, ref cursorX, out _, out _, out _);
+            cursorX += 6f;
+            _fitAllButton = CreateToolbarButton("Btn_FitAll", _toolbarRect, "适应全图", 102f, ref cursorX, out _, out _, out _);
+            _focusCurrentButton = CreateToolbarButton("Btn_FocusCurrent", _toolbarRect, "定位当前", 102f, ref cursorX, out _, out _, out _);
+            _focusBossButton = CreateToolbarButton("Btn_FocusBoss", _toolbarRect, "定位 Boss", 108f, ref cursorX, out _, out _, out _);
+
+            cursorX += 18f;
+
+            // 标注组：画笔、色块切换、撤销、清空
+            _brushToggleButton = CreateToolbarButton(
+                "Btn_BrushToggle",
+                _toolbarRect,
+                "画笔:开",
+                96f,
+                ref cursorX,
+                out _brushToggleImage,
+                out _brushToggleOutline,
+                out _brushToggleLabel);
+            _colorCycleButton = CreateToolbarButton(
+                "Btn_BrushColor",
+                _toolbarRect,
+                "色:青蓝",
+                92f,
+                ref cursorX,
+                out _colorCycleImage,
+                out _,
+                out _colorCycleLabel);
+            _undoSketchButton = CreateToolbarButton("Btn_SketchUndo", _toolbarRect, "撤销", 72f, ref cursorX, out _, out _, out _);
+            _clearSketchButton = CreateToolbarButton("Btn_SketchClear", _toolbarRect, "清空", 72f, ref cursorX, out _, out _, out _);
+
+            _zoomOutButton.onClick.AddListener(HandleZoomOutClicked);
+            _zoomInButton.onClick.AddListener(HandleZoomInClicked);
+            _fitAllButton.onClick.AddListener(HandleFitAllClicked);
+            _focusCurrentButton.onClick.AddListener(HandleFocusCurrentClicked);
+            _focusBossButton.onClick.AddListener(HandleFocusBossClicked);
+            _brushToggleButton.onClick.AddListener(HandleBrushToggleClicked);
+            _colorCycleButton.onClick.AddListener(HandleColorCycleClicked);
+            _undoSketchButton.onClick.AddListener(HandleUndoSketchClicked);
+            _clearSketchButton.onClick.AddListener(HandleClearSketchClicked);
+
+            RefreshSketchToolbarVisuals();
+            RefreshZoomPercentLabel(_viewportController != null ? _viewportController.CurrentZoom : 1f);
+        }
+
+        private Button CreateToolbarButton(
+            string name,
+            Transform parent,
+            string label,
+            float width,
+            ref float cursorX,
+            out Image bgImage,
+            out Outline outline,
+            out TextMeshProUGUI labelTmp)
+        {
+            Button btn = TacticalUiTheme.CreateStyledButton(
+                name,
+                parent,
+                fontSourceText,
+                label,
+                18f,
+                TacticalUiTheme.SecondaryButtonBg,
+                TacticalUiTheme.SlateBorder,
+                new Vector2(width, 38f),
+                out labelTmp,
+                1.5f);
+            RectTransform rect = btn.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = new Vector2(cursorX, 0f);
+            bgImage = btn.GetComponent<Image>();
+            outline = btn.GetComponent<Outline>();
+            cursorX += width + 8f;
+            return btn;
+        }
+
+        private void UnbindToolbarListeners()
+        {
+            if (_zoomOutButton != null) _zoomOutButton.onClick.RemoveListener(HandleZoomOutClicked);
+            if (_zoomInButton != null) _zoomInButton.onClick.RemoveListener(HandleZoomInClicked);
+            if (_fitAllButton != null) _fitAllButton.onClick.RemoveListener(HandleFitAllClicked);
+            if (_focusCurrentButton != null) _focusCurrentButton.onClick.RemoveListener(HandleFocusCurrentClicked);
+            if (_focusBossButton != null) _focusBossButton.onClick.RemoveListener(HandleFocusBossClicked);
+            if (_brushToggleButton != null) _brushToggleButton.onClick.RemoveListener(HandleBrushToggleClicked);
+            if (_colorCycleButton != null) _colorCycleButton.onClick.RemoveListener(HandleColorCycleClicked);
+            if (_undoSketchButton != null) _undoSketchButton.onClick.RemoveListener(HandleUndoSketchClicked);
+            if (_clearSketchButton != null) _clearSketchButton.onClick.RemoveListener(HandleClearSketchClicked);
+        }
+
+        /// <summary>选中节点并高亮直连边、刷新详情面板；可选是否拉近特写。</summary>
+        public bool SelectNode(
+            string nodeId,
+            bool focusCamera = false,
+            bool immediate = false,
+            float targetZoom = MapViewportMath.DefaultFocusZoom)
+        {
+            if (string.IsNullOrWhiteSpace(nodeId)
+                || !_nodesById.TryGetValue(nodeId.Trim(), out RenderedNodeEntry entry))
+            {
+                return false;
+            }
+
+            _selectedNodeId = entry.Data.NodeId;
+            UpdateDetailPanel(entry.Data, entry.State);
+            HighlightConnectedEdges(_selectedNodeId);
+
+            if (focusCamera)
+            {
+                _focusedNodeId = entry.Data.NodeId;
+                if (_viewportController != null)
+                {
+                    if (immediate)
+                    {
+                        _viewportController.JumpToPosition(entry.LocalPosition, targetZoom);
+                    }
+                    else
+                    {
+                        _viewportController.FocusOnPosition(entry.LocalPosition, targetZoom);
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>取消当前节点选中并清除直连边高亮（不误进房间）。</summary>
+        public void ClearNodeSelection()
+        {
+            _selectedNodeId = null;
+            _focusedNodeId = null;
+            HighlightConnectedEdges(null);
+        }
+
+        /// <summary>居中特写指定节点，高亮其直接连边并同步右侧详情栏。</summary>
+        public bool FocusOnNode(string nodeId, bool immediate = false, float targetZoom = MapViewportMath.DefaultFocusZoom)
+        {
+            if (string.IsNullOrWhiteSpace(nodeId)
+                || !_nodesById.TryGetValue(nodeId.Trim(), out RenderedNodeEntry entry))
+            {
+                return false;
+            }
+
+            _focusedNodeId = entry.Data.NodeId;
+            UpdateDetailPanel(entry.Data, entry.State);
+            HighlightConnectedEdges(_focusedNodeId);
+
+            if (_viewportController != null)
+            {
+                if (immediate)
+                {
+                    _viewportController.JumpToPosition(entry.LocalPosition, targetZoom);
+                }
+                else
+                {
+                    _viewportController.FocusOnPosition(entry.LocalPosition, targetZoom);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>快捷视角：定位当前/首推可选节点。</summary>
+        public bool FocusOnCurrentNode(bool immediate = false)
+        {
+            if (string.IsNullOrEmpty(_currentOrDefaultFocusNodeId))
+            {
+                return false;
+            }
+
+            return FocusOnNode(_currentOrDefaultFocusNodeId, immediate, MapViewportMath.DefaultFocusZoom);
+        }
+
+        /// <summary>快捷视角：定位关底 Boss 节点。</summary>
+        public bool FocusOnBossNode(bool immediate = false)
+        {
+            if (string.IsNullOrEmpty(_bossNodeId))
+            {
+                return false;
+            }
+
+            return FocusOnNode(_bossNodeId, immediate, MapViewportMath.DefaultFocusZoom);
+        }
+
+        /// <summary>快捷视角：适应全图。</summary>
+        public void FitEntireMap(bool immediate = false)
+        {
+            if (_viewportController == null)
+            {
+                return;
+            }
+
+            _viewportController.FitAll(immediate);
+            RefreshZoomPercentLabel(_viewportController.CurrentZoom);
+        }
+
+        private void HighlightConnectedEdges(string focusedNodeId)
+        {
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                RenderedEdgeEntry edgeEntry = _edges[i];
+                bool isDirect = !string.IsNullOrEmpty(focusedNodeId)
+                    && (StringComparer.Ordinal.Equals(edgeEntry.Edge.FromNodeId, focusedNodeId)
+                        || StringComparer.Ordinal.Equals(edgeEntry.Edge.ToNodeId, focusedNodeId));
+
+                if (edgeEntry.LineImage != null)
+                {
+                    edgeEntry.LineImage.color = isDirect ? TacticalUiTheme.AmberBright : edgeEntry.BaseColor;
+                }
+
+                if (edgeEntry.Rect != null)
+                {
+                    Vector2 size = edgeEntry.Rect.sizeDelta;
+                    edgeEntry.Rect.sizeDelta = new Vector2(size.x, isDirect ? Mathf.Max(edgeEntry.BaseThickness + 2.5f, 6f) : edgeEntry.BaseThickness);
+                }
+            }
+
+            foreach (RenderedNodeEntry nodeEntry in _nodesById.Values)
+            {
+                if (nodeEntry.BorderOutline == null)
+                {
+                    continue;
+                }
+
+                bool isFocused = !string.IsNullOrEmpty(focusedNodeId)
+                    && StringComparer.Ordinal.Equals(nodeEntry.Data.NodeId, focusedNodeId);
+                nodeEntry.BorderOutline.effectColor = isFocused ? TacticalUiTheme.AmberBright : nodeEntry.BaseBorderColor;
+                nodeEntry.BorderOutline.effectDistance = isFocused ? new Vector2(3.5f, -3.5f) : nodeEntry.BaseBorderDistance;
+            }
+        }
+
+        private void HandleViewportZoomChanged(float zoom)
+        {
+            RefreshZoomPercentLabel(zoom);
+        }
+
+        private void HandleViewportBlankLeftClicked(PointerEventData eventData)
+        {
+            ClearNodeSelection();
+        }
+
+        private void HandleViewportLeftDragUpdated(PointerEventData eventData)
+        {
+            _sketchLayer?.HandleExternalLeftDrag(eventData);
+        }
+
+        private void HandleViewportLeftDragEnded(PointerEventData eventData)
+        {
+            _sketchLayer?.EndExternalLeftDrag();
+        }
+
+        private void RefreshZoomPercentLabel(float zoom)
+        {
+            if (_zoomPercentText != null)
+            {
+                _zoomPercentText.text = $"{Mathf.RoundToInt(zoom * 100f)}%";
+            }
+        }
+
+        private void HandleZoomOutClicked()
+        {
+            _viewportController?.ZoomOut();
+        }
+
+        private void HandleZoomInClicked()
+        {
+            _viewportController?.ZoomIn();
+        }
+
+        private void HandleFitAllClicked()
+        {
+            FitEntireMap(immediate: false);
+        }
+
+        private void HandleFocusCurrentClicked()
+        {
+            FocusOnCurrentNode(immediate: false);
+        }
+
+        private void HandleFocusBossClicked()
+        {
+            FocusOnBossNode(immediate: false);
+        }
+
+        private void HandleBrushToggleClicked()
+        {
+            if (_sketchLayer == null)
+            {
+                return;
+            }
+
+            _sketchLayer.ToggleDrawingEnabled();
+            RefreshSketchToolbarVisuals();
+        }
+
+        private void HandleColorCycleClicked()
+        {
+            if (_sketchLayer == null)
+            {
+                return;
+            }
+
+            _sketchLayer.CycleNextColor();
+            RefreshSketchToolbarVisuals();
+        }
+
+        private void HandleUndoSketchClicked()
+        {
+            _sketchLayer?.UndoLastStroke();
+        }
+
+        private void HandleClearSketchClicked()
+        {
+            _sketchLayer?.ClearAllStrokes();
+        }
+
+        private void RefreshSketchToolbarVisuals()
+        {
+            bool drawing = _sketchLayer != null && _sketchLayer.IsDrawingEnabled;
+            if (_brushToggleLabel != null)
+            {
+                _brushToggleLabel.text = drawing ? "画笔:开" : "画笔:关";
+            }
+
+            if (_brushToggleImage != null)
+            {
+                _brushToggleImage.color = drawing ? TacticalUiTheme.CyanFill : TacticalUiTheme.SecondaryButtonBg;
+            }
+
+            if (_brushToggleOutline != null)
+            {
+                _brushToggleOutline.effectColor = drawing ? TacticalUiTheme.CyanGlow : TacticalUiTheme.SlateBorder;
+            }
+
+            if (_sketchLayer != null)
+            {
+                Color activeColor = _sketchLayer.ActiveColor;
+                if (_colorCycleLabel != null)
+                {
+                    _colorCycleLabel.text = $"色:{_sketchLayer.ActiveColorName}";
+                    _colorCycleLabel.color = activeColor;
+                }
+
+                if (_colorCycleImage != null)
+                {
+                    _colorCycleImage.color = new Color(activeColor.r * 0.25f, activeColor.g * 0.25f, activeColor.b * 0.25f, 0.95f);
+                }
             }
         }
 
@@ -874,8 +1589,11 @@ namespace StarGrid.UI
             {
                 Edge = edge,
                 Root = edgeGo,
+                Rect = edgeRect,
                 LineImage = lineImg,
-                MarkerText = markerTmp
+                MarkerText = markerTmp,
+                BaseColor = lineColor,
+                BaseThickness = thickness
             });
         }
 
@@ -968,10 +1686,14 @@ namespace StarGrid.UI
             string capturedNodeId = node.NodeId;
             MapNodeData capturedNode = node;
             MapNodeState capturedState = state;
-            button.onClick.AddListener(() => HandleNodeButtonClicked(capturedNodeId));
+            Vector2 baseBorderDist = border.effectDistance;
 
-            NodeHoverRelay hoverRelay = nodeGo.AddComponent<NodeHoverRelay>();
-            hoverRelay.Bind(() => UpdateDetailPanel(capturedNode, capturedState));
+            NodeInteractionRelay interactionRelay = nodeGo.AddComponent<NodeInteractionRelay>();
+            interactionRelay.Bind(
+                onHovered: () => UpdateDetailPanel(capturedNode, capturedState),
+                onPointerClicked: eventData => HandleNodePointerClicked(capturedNodeId, capturedState, eventData));
+
+            button.onClick.AddListener(() => HandleNodeButtonClicked(capturedNodeId));
 
             TextMeshProUGUI label = CreateText(
                 "Label",
@@ -991,12 +1713,16 @@ namespace StarGrid.UI
             {
                 Data = node,
                 State = state,
+                LocalPosition = position,
                 Root = nodeGo,
                 Rect = rect,
                 Button = button,
                 FillImage = fillImg,
                 BorderOutline = border,
-                LabelText = label
+                LabelText = label,
+                Relay = interactionRelay,
+                BaseBorderColor = borderColor,
+                BaseBorderDistance = baseBorderDist
             };
         }
 
@@ -1322,8 +2048,47 @@ namespace StarGrid.UI
             }
         }
 
+        private void HandleNodePointerClicked(string nodeId, MapNodeState state, PointerEventData eventData)
+        {
+            if (eventData == null)
+            {
+                return;
+            }
+
+            if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                SelectNode(nodeId, focusCamera: true, immediate: false, targetZoom: MapViewportMath.DefaultFocusZoom);
+                return;
+            }
+
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                bool alreadySelected = StringComparer.Ordinal.Equals(_selectedNodeId, nodeId);
+                if (!alreadySelected)
+                {
+                    SelectNode(nodeId, focusCamera: false);
+                    return;
+                }
+
+                if (state == MapNodeState.Available)
+                {
+                    NodeSelected?.Invoke(nodeId);
+                }
+            }
+        }
+
         private void HandleNodeButtonClicked(string nodeId)
         {
+            // 若本次点击来自真实鼠标指针，已由 NodeInteractionRelay.OnPointerClick 负责点选/再点进入，避免重复触发
+            if (_nodesById.TryGetValue(nodeId, out RenderedNodeEntry entry)
+                && entry.Relay != null
+                && entry.Relay.TryConsumePointerHandledButtonClick())
+            {
+                return;
+            }
+
+            // 兼容程序化 button.onClick.Invoke()（如既有 T17NodeMapTests EditMode 单元测试）与键盘确认
+            SelectNode(nodeId, focusCamera: true, immediate: true, targetZoom: MapViewportMath.DefaultFocusZoom);
             NodeSelected?.Invoke(nodeId);
         }
 

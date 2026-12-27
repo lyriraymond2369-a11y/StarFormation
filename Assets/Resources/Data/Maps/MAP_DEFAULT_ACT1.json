@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mapId": "MAP_DEFAULT_ACT1",
+  "displayName": "第一幕：星环航道",
+  "description": "标准 12 层 Roguelike 星阵大地图，首层固定战斗，Boss 前一层保底休整，全路径必经事件与奖励节点。",
+  "layerCount": 12,
+  "minNodesPerLayer": 2,
+  "maxNodesPerLayer": 4,
+  "seed": 20260401,
+  "battleWeight": 45,
+  "eliteWeight": 15,
+  "eventWeight": 20,
+  "restWeight": 10,
+  "shopWeight": 10,
+  "rewardWeight": 15,
+  "forceFirstLayerBattle": true,
+  "guaranteeRestBeforeBoss": true,
+  "forbidConsecutiveElite": true,
+  "forbidConsecutiveShop": true,
+  "guaranteeEventAndRewardOnEveryPath": true
+}

@@ -49,6 +49,10 @@ namespace StarGrid.UI
         [Header("T17 Node Map Reference")]
         [SerializeField] private NodeMapPageView nodeMapPageView;
 
+        [Header("T32.1 Large Node Map Configuration")]
+        [SerializeField] private bool useLargeNodeMapByDefault = true;
+        [SerializeField] private string defaultMapConfigId = MapConfigCatalog.DefaultAct1MapId;
+
         [Header("T20 Independent Page References (Optional)")]
         [SerializeField] private NextNodeChoicePageView nextNodeChoicePageView;
         [SerializeField] private RewardPageView rewardPageView;
@@ -997,13 +1001,56 @@ namespace StarGrid.UI
             }
         }
 
+        /// <summary>是否在新开局节点地图模式下默认启用 MapConfigCatalog 中的 11~13 层大地图配置。</summary>
+        public bool UseLargeNodeMapByDefault
+        {
+            get => useLargeNodeMapByDefault;
+            set => useLargeNodeMapByDefault = value;
+        }
+
+        /// <summary>默认大地图配置 ID（对应 MapConfigCatalog 中的 mapId，默认 MAP_DEFAULT_ACT1）。</summary>
+        public string DefaultMapConfigId
+        {
+            get => defaultMapConfigId;
+            set => defaultMapConfigId = string.IsNullOrWhiteSpace(value)
+                ? MapConfigCatalog.DefaultAct1MapId
+                : value.Trim();
+        }
+
         /// <summary>
-        /// 开启一轮全新的 T17 Roguelike 节点地图闯关流程。
+        /// 按 MapConfigCatalog 中的 <paramref name="mapId"/> 开启一轮大地图闯关流程。
+        /// </summary>
+        public void StartNodeMapRunById(string mapId, int? seed = null)
+        {
+            int effectiveSeed = seed ?? (Environment.TickCount ^ GetInstanceID());
+            IMapConfig resolved = !string.IsNullOrWhiteSpace(mapId)
+                && MapConfigCatalog.Default.TryGetById(mapId, out MapConfigDefinition def)
+                ? def.WithSeed(effectiveSeed)
+                : ResolveDefaultMapConfig(effectiveSeed);
+
+            StartNodeMapRun(resolved);
+        }
+
+        private IMapConfig ResolveDefaultMapConfig(int seed)
+        {
+            if (useLargeNodeMapByDefault
+                && MapConfigCatalog.Default.TryGetById(defaultMapConfigId, out MapConfigDefinition def))
+            {
+                return def.WithSeed(seed);
+            }
+
+            return MapConfig.Default.WithSeed(seed);
+        }
+
+        /// <summary>
+        /// 开启一轮全新的 T17/T32.1 Roguelike 节点地图闯关流程。
+        /// 显式传入 <paramref name="mapConfig"/> 时严格使用该配置（完整兼容 6 层旧路径）；
+        /// 未传入时按 <see cref="UseLargeNodeMapByDefault"/> 从 <see cref="MapConfigCatalog"/> 读取大地图配置或回退 6 层默认配置。
         /// </summary>
         public void StartNodeMapRun(IMapConfig mapConfig = null)
         {
             IMapConfig effectiveConfig = mapConfig
-                ?? MapConfig.Default.WithSeed(Environment.TickCount ^ GetInstanceID());
+                ?? ResolveDefaultMapConfig(Environment.TickCount ^ GetInstanceID());
 
             InitializeSessionCoreServices(effectiveConfig.Seed);
 
@@ -1908,6 +1955,12 @@ namespace StarGrid.UI
             settingsPanelView?.Close();
             startPageView?.HideGameRulesModal();
             startPageView?.SetVisible(false);
+
+            if (useLargeNodeMapByDefault && nodeMapPageView != null)
+            {
+                StartNodeMapRun();
+                return;
+            }
 
             StartStepChoiceRun();
         }

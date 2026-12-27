@@ -56,6 +56,8 @@
 - [[#11. Boss 阶段配置档（BossPhases）JSON 字段表]]
   - [[#11.1 Boss 阶段配置档顶层字段表（BossPhaseProfileDefinition）]]
   - [[#11.2 phaseConfig 字段表（BossPhaseConfigDto）]]
+- [[#12. 地图配置（Maps）JSON 字段表]]
+  - [[#12.1 地图配置顶层字段表（MapConfigDefinition）]]
 
 ---
 
@@ -69,6 +71,7 @@
 | 遗物数据（Schema v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
 | 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 63 项词条       | `KeywordDatabaseJsonLoader`   |
 | Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
+| 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
 
 房间推荐子目录结构：
 - `Assets/Resources/Data/Rooms/Battle/`：普通战斗房（`MapNodeType.Battle`）
@@ -767,5 +770,39 @@
 | `phase2DodgeOnEvenRounds` | `bool` | 否 | `true` | 布尔值 | P2 是否在正偶数回合激活相位偏移闪避 |
 | `overloadStacksPerRound` | `int` | 否 | `1` | 整型 `>= 0`（`BossPhaseConfigDto` 契约要求 `>= 1`） | P3 每回合叠加的过载层数 |
 | `overloadDamageRatioPerStack` | `double` | 否 | `0.05` | 有限数值 `>= 0`（`BossPhaseConfigDto` 契约要求 `(0, 1]`） | P3 每层过载按目标最大生命计算的伤害比例 |
+
+[[#目录|↑ 返回目录]]
+
+---
+
+## 12. 地图配置（Maps）JSON 字段表
+
+> 说明：`MapConfigDatabaseJsonLoader` 统一复用 `StarGrid.Core.Serialization.SimpleJsonReader`，解析失败时抛出 `MapDataValidationException`（附带来源文件名与字段路径）。运行时由 `UnityJsonMapConfigProvider` 自动从 `Resources/Data/Maps` 加载全部地图配置并注入 `MapConfigCatalog.SetDefault(...)`；若加载失败则输出 Warning 并回退内置默认目录（含 12 层 `MAP_DEFAULT_ACT1`）。`MapConfig.Default` 仍保持 6 层常量不变以确保旧单测零回归。
+
+### 12.1 地图配置顶层字段表（MapConfigDefinition）
+
+对应 C# 类型：`StarGrid.Core.Map.MapConfigDefinition` / `MapConfig`（`Assets/Scripts/Core/Map/MapConfigDatabaseJsonLoader.cs`），目录：`Assets/Resources/Data/Maps/<mapId>.json`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | 地图配置 JSON Schema 版本号 |
+| `mapId` | `string` | **是** | 无 | 非空、非纯空白，目录内全局唯一，严禁 `U+25B6` | 地图配置全局唯一标识（如 `MAP_DEFAULT_ACT1`） |
+| `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 地图中文显示名称 |
+| `description` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 地图规则与幕次说明文案 |
+| `layerCount` | `int` | **是** | 无 | 闭区间 `[2..30]`（大地图推荐 `11..13`） | 分层 DAG 地图总层数（含首层与终层 Boss） |
+| `minNodesPerLayer` | `int` | 否 | `2` | `>= 1` 且 `<= maxNodesPerLayer` | 中间每层最少节点数 |
+| `maxNodesPerLayer` | `int` | 否 | `4` | `>= minNodesPerLayer` | 中间每层最多节点数 |
+| `seed` | `int` | 否 | `20260401` | 32 位整型 | 默认确定性生成种子（开局可由 `WithSeed` 覆写） |
+| `battleWeight` | `int` | 否 | `45` | `>= 0`（六项节点权重之和必须 `> 0`） | 普通战斗节点抽取权重 |
+| `eliteWeight` | `int` | 否 | `15` | `>= 0` | 精英战斗节点抽取权重 |
+| `eventWeight` | `int` | 否 | `20` | `>= 0` | 随机事件节点抽取权重 |
+| `restWeight` | `int` | 否 | `10` | `>= 0` | 休整节点抽取权重 |
+| `shopWeight` | `int` | 否 | `10` | `>= 0` | 商店节点抽取权重 |
+| `rewardWeight` | `int` | 否 | `15` | `>= 0` | 奖励节点抽取权重 |
+| `forceFirstLayerBattle` | `bool` | 否 | `true` | 布尔值 | 首层（Layer 0）是否固定全部为 Battle |
+| `guaranteeRestBeforeBoss` | `bool` | 否 | `true` | 布尔值 | 倒数第二层（`layerCount - 2`）是否保底全部为 Rest |
+| `forbidConsecutiveElite` | `bool` | 否 | `true` | 布尔值 | 是否禁止相邻两层连边出现连续 Elite |
+| `forbidConsecutiveShop` | `bool` | 否 | `true` | 布尔值 | 是否禁止相邻两层连边出现连续 Shop |
+| `guaranteeEventAndRewardOnEveryPath` | `bool` | 否 | `true` | 布尔值 | 是否保证每条起点到 Boss 路径至少经过 1 个 Event 与 1 个 Reward |
 
 [[#目录|↑ 返回目录]]
