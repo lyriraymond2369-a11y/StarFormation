@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_atk_6",
+  "displayName": "星辉锋刃",
+  "effectType": "GlobalAttackFlat",
+  "value": 6,
+  "description": "全队获得 【攻击提升-6】",
+  "category": "BaseStat",
+  "scopeText": "全队",
+  "maxStacks": 3,
+  "triggerTag": "",
+  "rarity": "OneStar"
+}

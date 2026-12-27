@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_spd_15",
+  "displayName": "星轨加速",
+  "effectType": "GlobalSpeedPercent",
+  "value": 0.15,
+  "description": "全队速度 +15%，提升开战先手优势",
+  "category": "BaseStat",
+  "scopeText": "全队",
+  "maxStacks": 3,
+  "triggerTag": "",
+  "rarity": "OneStar"
+}

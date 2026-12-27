@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_battle_fervor",
+  "displayName": "战意叠层",
+  "effectType": "BattleFervorPerHit",
+  "value": 2,
+  "description": "我方普攻造成 >0 伤害后自身获得 【攻击提升-2】，单场最多叠加 4 层",
+  "category": "ArmorBreakFervor",
+  "scopeText": "全队",
+  "maxStacks": 2,
+  "triggerTag": "战意叠层",
+  "parameterCap": 4,
+  "rarity": "ThreeStar"
+}

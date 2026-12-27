@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_shatter_lens",
+  "displayName": "裂星目镜",
+  "rarity": "ThreeStar",
+  "description": "锁定敌方核心弱点，全队获得【暴击提升-15】与【暴伤提升-20】。",
+  "effectTag": "【暴击提升-15】",
+  "passiveStatBonus": {
+    "attackFlat": 3,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

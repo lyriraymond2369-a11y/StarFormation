@@ -5,12 +5,62 @@
 
 ---
 
+## 目录
+
+- [[#1. 文档导航与存放路径约定]]
+- [[#2. 房间通用顶层字段表]]
+- [[#3. 战斗房间专属字段（combat、enemySlots、rules）|3. 战斗房间专属字段（combat、enemySlots、rules）]]
+  - [[#3.1 combat 载荷字段表|3.1 combat 载荷字段表]]
+  - [[#3.2 combat.enemySlots[] 字段表|3.2 combat.enemySlots[] 字段表]]
+  - [[#3.3 combat.rules[] 字段表|3.3 combat.rules[] 字段表]]
+- [[#4. 事件房间（event）与奖励房间（reward）字段表|4. 事件房间（event）与奖励房间（reward）字段表]]
+  - [[#4.1 event 载荷字段表（EventRoomPayload）|4.1 event 载荷字段表（EventRoomPayload）]]
+  - [[#4.2 event.choices[] 字段表（EventChoiceDefinition）|4.2 event.choices[] 字段表（EventChoiceDefinition）]]
+  - [[#4.3 outcomes[] 通用结算效果表（EventOutcomeDefinition，事件选项与对话树选项共用）|4.3 outcomes[] 通用结算效果表（EventOutcomeDefinition）]]
+  - [[#4.4 reward 载荷字段表（RewardRoomPayload）|4.4 reward 载荷字段表（RewardRoomPayload）]]
+- [[#5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板|5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板]]
+  - [[#5.1 dialogueTree 顶层字段|5.1 dialogueTree 顶层字段]]
+  - [[#5.2 dialogueTree.nodes[] 字段|5.2 dialogueTree.nodes[] 字段]]
+  - [[#5.3 dialogueTree.nodes[].choices[] 字段|5.3 dialogueTree.nodes[].choices[] 字段]]
+  - [[#5.4 最小可用对话树 JSON 模板]]
+- [[#6. 角色 Schema v2 JSON 字段速查表]]
+  - [[#6.1 角色顶层字段]]
+  - [[#6.2 basicAttack / ultimate 节点字段|6.2 basicAttack / ultimate 节点字段]]
+  - [[#6.3 passive 节点字段|6.3 passive 节点字段]]
+  - [[#6.4 effects[] 结构化效果条目（CharacterEffectEntryDto）|6.4 effects[] 结构化效果条目（CharacterEffectEntryDto）]]
+- [[#7. 全量枚举值字典表]]
+  - [[#7.1 CombatTriggerTiming（StarGrid.Core.Combat）|7.1 CombatTriggerTiming（StarGrid.Core.Combat）]]
+  - [[#7.2 MapNodeType（StarGrid.Core.Map）|7.2 MapNodeType（StarGrid.Core.Map）]]
+  - [[#7.3 ElementType（StarGrid.Core）|7.3 ElementType（StarGrid.Core）]]
+  - [[#7.4 ElementReactionType（StarGrid.Core）|7.4 ElementReactionType（StarGrid.Core）]]
+  - [[#7.5 RoomRuleEffectKind（StarGrid.Core.Rooms）|7.5 RoomRuleEffectKind（StarGrid.Core.Rooms）]]
+  - [[#7.6 EventOutcomeKind（StarGrid.Core.Rooms）|7.6 EventOutcomeKind（StarGrid.Core.Rooms）]]
+  - [[#7.7 RoomOutcomeStatus（StarGrid.Core.Rooms）|7.7 RoomOutcomeStatus（StarGrid.Core.Rooms）]]
+  - [[#7.8 RoomPlayerActionKind（StarGrid.Core.Rooms）|7.8 RoomPlayerActionKind（StarGrid.Core.Rooms）]]
+  - [[#7.9 RarityTier（StarGrid.Core）|7.9 RarityTier（StarGrid.Core）]]
+  - [[#7.10 BuffCategory（StarGrid.Core.Buff）|7.10 BuffCategory（StarGrid.Core.Buff）]]
+  - [[#7.11 BuffEffectType（StarGrid.Core.Buff）|7.11 BuffEffectType（StarGrid.Core.Buff）]]
+  - [[#7.12 BossPhase（StarGrid.Core.Stage）|7.12 BossPhase（StarGrid.Core.Stage）]]
+  - [[#7.13 KeywordCategory（StarGrid.Core.Keywords）|7.13 KeywordCategory（StarGrid.Core.Keywords）]]
+  - [[#7.14 角色常用辅助枚举（StarGrid.Core）|7.14 角色常用辅助枚举（StarGrid.Core）]]
+- [[#8. 防御性扩展说明（降级告警 vs 严格报错）]]
+  - [[#8.1 会降级告警、不崩溃的场景（通过 *WithDiagnostics(..., out warnings) 收集）|8.1 会降级告警、不崩溃的场景]]
+  - [[#8.2 仍会严格报错（抛 RoomDataValidationException）的结构性错误|8.2 仍会严格报错的结构性错误]]
+- [[#9. 永久 Buff（Buffs）与遗物（Relics）JSON 字段表]]
+  - [[#9.1 Buff 顶层字段表（BuffDefinition）]]
+  - [[#9.2 遗物顶层字段表（RelicDefinition）]]
+  - [[#9.3 passiveStatBonus 字段表（StatBonus）]]
+
+---
+
 ## 1. 文档导航与存放路径约定
 
 | 数据模块            | 默认目录                                | 加载方式                                                             | 核心加载器                         |
 | --------------- | ----------------------------------- | ---------------------------------------------------------------- | ----------------------------- |
 | 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载                    | `CharacterDatabaseJsonLoader` |
 | 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按房间类型分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序 | `RoomDatabaseJsonLoader`      |
+| 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
+| 遗物数据（Schema v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
 
 房间推荐子目录结构：
 - `Assets/Resources/Data/Rooms/Battle/`：普通战斗房（`MapNodeType.Battle`）
@@ -20,6 +70,8 @@
 - `Assets/Resources/Data/Rooms/Reward/`：奖励房（`MapNodeType.Reward`）
 
 > 说明：`RoomDatabaseJsonLoader.LoadFromDirectory` 与 `LoadFromDirectoryWithDiagnostics` 默认递归扫描 `Rooms/` 下全部子目录；同一 `RoomDatabase` 内所有 `roomId` 必须全局唯一。
+
+[[#目录|↑ 返回目录]]
 
 ---
 
@@ -43,13 +95,15 @@
 | `event`         | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Event` 时必填                                                       | 事件房间载荷（见第 4 节）               |
 | `reward`        | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Reward` 时必填                                                      | 奖励房间载荷（见第 4 节）               |
 
+[[#目录|↑ 返回目录]]
+
 ---
 
-## 3. 战斗房间专属字段（`combat`、`enemySlots`、`rules`）
+## 3. 战斗房间专属字段（combat、enemySlots、rules）
 
 对应 C# 类型：`CombatRoomPayload`、`CombatEnemySlot`、`CombatRoomRuleDefinition`。
 
-### 3.1 `combat` 载荷字段表
+### 3.1 combat 载荷字段表
 
 | 字段名                  | 类型                           | 必填    | 默认值            | 校验规则                  | 说明                                           |
 | -------------------- | ---------------------------- | ----- | -------------- | --------------------- | -------------------------------------------- |
@@ -58,14 +112,18 @@
 | `bossPhaseProfileId` | `string?`                    | 否     | `null`         | 字符串或 `null`           | Boss 三阶段配置档 ID（供 `BossBattleRoomHandler` 透传） |
 | `rules`              | `CombatRoomRuleDefinition[]` | 否     | `[]`           | 可选数组；`ruleId` 房内唯一    | 战斗房间专属环境规则列表                                 |
 
-### 3.2 `combat.enemySlots[]` 字段表
+[[#目录|↑ 返回目录]]
+
+### 3.2 combat.enemySlots[] 字段表
 
 | 字段名           | 类型       | 必填    | 默认值 | 校验规则                 | 说明                                   |
 | ------------- | -------- | ----- | --- | -------------------- | ------------------------------------ |
 | `slotIndex`   | `int`    | **是** | 无   | 闭区间 `[0..8]`，房内不可重复  | 九宫格列主序索引（前排 0/1/2，中排 3/4/5，后排 6/7/8） |
 | `enemyUnitId` | `string` | **是** | 无   | 非空字符串，对应角色库 `unitId` | 敌方单位 ID                              |
 
-### 3.3 `combat.rules[]` 字段表
+[[#目录|↑ 返回目录]]
+
+### 3.3 combat.rules[] 字段表
 
 | 字段名           | 类型                                      | 必填    | 默认值    | 校验规则 / 防御策略                                                   | 说明                                           |
 | ------------- | --------------------------------------- | ----- | ------ | ------------------------------------------------------------- | -------------------------------------------- |
@@ -81,11 +139,13 @@
 | `isEnabled`   | `bool`                                  | 否     | `true` | 布尔值                                                           | 规则开关（便于灰度关闭）                                 |
 | `extraParams` | `object` (`Dictionary<string, string>`) | 否     | `{}`   | 防御性保留未来扩展键值对并产出 warning；规则对象上的未知顶层键也会自动收入 `extraParams`       | 未来扩展参数透传字典                                   |
 
+[[#目录|↑ 返回目录]]
+
 ---
 
-## 4. 事件房间（`event`）与奖励房间（`reward`）字段表
+## 4. 事件房间（event）与奖励房间（reward）字段表
 
-### 4.1 `event` 载荷字段表（`EventRoomPayload`）
+### 4.1 event 载荷字段表（EventRoomPayload）
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -93,7 +153,9 @@
 | `choices` | `EventChoiceDefinition[]` | 条件必填 | `[]` | `dialogueTree` 为空时**必填且非空**；`choiceId` 不可重复 | 旧版事件选项列表（向后兼容） |
 | `dialogueTree` | `DialogueTreeDefinition?` | 否 | `null` | 见第 5 节严格图校验 | 新版多段/分支对话树；与旧字段并存时以对话树为主 |
 
-### 4.2 `event.choices[]` 字段表（`EventChoiceDefinition`）
+[[#目录|↑ 返回目录]]
+
+### 4.2 event.choices[] 字段表（EventChoiceDefinition）
 
 | 字段名              | 类型                         | 必填    | 默认值    | 校验规则          | 说明         |
 | ---------------- | -------------------------- | ----- | ------ | ------------- | ---------- |
@@ -103,7 +165,9 @@
 | `resultTexts`    | `string[]`                 | **是** | 无      | 非空数组，每项为非空字符串 | 选中后的多段结果文本 |
 | `outcomes`       | `EventOutcomeDefinition[]` | 否     | `[]`   | 见 4.3         | 选项结算效果列表   |
 
-### 4.3 `outcomes[]` 通用结算效果表（`EventOutcomeDefinition`，事件选项与对话树选项共用）
+[[#目录|↑ 返回目录]]
+
+### 4.3 outcomes[] 通用结算效果表（EventOutcomeDefinition，事件选项与对话树选项共用）
 
 | 字段名        | 类型                            | 必填    | 默认值    | 校验规则                                | 说明                                  |
 | ---------- | ----------------------------- | ----- | ------ | ----------------------------------- | ----------------------------------- |
@@ -111,7 +175,9 @@
 | `targetId` | `string?`                     | 条件必填  | `null` | `kind == RedirectToRoom` 时**必填且非空** | 目标 Buff ID / 遗物 ID / 重定向目标 `roomId` |
 | `value`    | `double`                      | 否     | `0.0`  | 有限数值                                | 数值参数（货币数、比例、层数等）                    |
 
-### 4.4 `reward` 载荷字段表（`RewardRoomPayload`）
+[[#目录|↑ 返回目录]]
+
+### 4.4 reward 载荷字段表（RewardRoomPayload）
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -122,20 +188,24 @@
 | `allowSkip` | `bool` | 否 | `true` | 布尔值 | 是否允许玩家跳过领取 |
 | `dialogueTree` | `DialogueTreeDefinition?` | 否 | `null` | 见第 5 节严格图校验 | 可选的领取前/后多段或分支对话树 |
 
+[[#目录|↑ 返回目录]]
+
 ---
 
-## 5. 对话树（`dialogueTree`、`nodes`、`choices`）字段表与最小 JSON 模板
+## 5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板
 
 对应 C# 类型：`DialogueTreeDefinition`、`DialogueNodeDefinition`、`DialogueChoiceNode`（`Assets/Scripts/Core/Rooms/DialogueTreeModels.cs`）。
 
-### 5.1 `dialogueTree` 顶层字段
+### 5.1 dialogueTree 顶层字段
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `startNodeId` | `string` | **是** | 无 | 非空，且必须存在于 `nodes` 中 | 起始对话节点 ID |
 | `nodes` | `DialogueNodeDefinition[]` | **是** | 无 | 非空数组；`nodeId` 唯一；禁止断链；禁止无出口纯环路（允许分支汇聚） | 全部对话节点列表 |
 
-### 5.2 `dialogueTree.nodes[]` 字段
+[[#目录|↑ 返回目录]]
+
+### 5.2 dialogueTree.nodes[] 字段
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -147,7 +217,9 @@
 | `choices` | `DialogueChoiceNode[]` | 否 | `[]` | 同节点内 `choiceId` 唯一 | 分支选项列表 |
 | *(只读计算属性)* `IsEnd` | `bool` | 计算 | — | 无 `nextNodeId` 且无 `choices` 时为 `true` | 是否为对话终点节点 |
 
-### 5.3 `dialogueTree.nodes[].choices[]` 字段
+[[#目录|↑ 返回目录]]
+
+### 5.3 dialogueTree.nodes[].choices[] 字段
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -156,6 +228,8 @@
 | `requirementTag` | `string?` | 否 | `null` | 字符串或 `null` | 前置标签条件 |
 | `nextNodeId` | `string?` | 否 | `null` | 非空时必须指向已存在的 `nodeId`；为 `null` 表示选中后结束对话 | 选项跳转目标节点 ID |
 | `outcomes` | `EventOutcomeDefinition[]` | 否 | `[]` | 复用 4.3 `EventOutcomeDefinition` 校验 | 选中该分支时触发的结算效果 |
+
+[[#目录|↑ 返回目录]]
 
 ### 5.4 最小可用对话树 JSON 模板
 
@@ -193,6 +267,8 @@
 }
 ```
 
+[[#目录|↑ 返回目录]]
+
 ---
 
 ## 6. 角色 Schema v2 JSON 字段速查表
@@ -228,7 +304,9 @@
 | `customKeywords` | `CustomKeywordDto[]` | 否 | `[]` | `{ name, description }`；禁与全局词条或角色内重名 | 角色专有词条列表 |
 | `effects` | `CharacterEffectEntryDto[]` | 否 | `[]` | 见 6.4 | 角色级结构化效果列表 |
 
-### 6.2 `basicAttack` / `ultimate` 节点字段
+[[#目录|↑ 返回目录]]
+
+### 6.2 basicAttack / ultimate 节点字段
 
 | 字段名           | 类型                          | 必填    | 默认值   | 说明                    |
 | ------------- | --------------------------- | ----- | ----- | --------------------- |
@@ -237,7 +315,9 @@
 | `multiplier`  | `double`                    | 否     | `1.0` | 技能伤害倍率（`>= 0` 有限数值）   |
 | `effects`     | `CharacterEffectEntryDto[]` | 否     | `[]`  | 技能绑定的结构化效果列表          |
 
-### 6.3 `passive` 节点字段
+[[#目录|↑ 返回目录]]
+
+### 6.3 passive 节点字段
 
 | 字段名 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -247,7 +327,9 @@
 | `triggerLayer` | `string?` | 否 | `""` | 第三层（条件触发专属层） |
 | `effects` | `CharacterEffectEntryDto[]` | 否 | `[]` | 被动绑定的结构化效果列表 |
 
-### 6.4 `effects[]` 结构化效果条目（`CharacterEffectEntryDto`）
+[[#目录|↑ 返回目录]]
+
+### 6.4 effects[] 结构化效果条目（CharacterEffectEntryDto）
 
 | 字段名 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -259,11 +341,13 @@
 | `element` | `string` (`ElementType`) | 否 | `None` | 可选元素类型参数 |
 | `keywords` | `string[]` | 否 | `[]` | 可选词条名称数组（不含方括号） |
 
+[[#目录|↑ 返回目录]]
+
 ---
 
 ## 7. 全量枚举值字典表
 
-### 7.1 `CombatTriggerTiming`（`StarGrid.Core.Combat`）
+### 7.1 CombatTriggerTiming（StarGrid.Core.Combat）
 
 | 枚举名                  | 数值   | 中文可读名  | 触发语义说明                              |
 | -------------------- | ---- | ------ | ----------------------------------- |
@@ -297,7 +381,9 @@
 | `OnTurnStart` | `CombatTriggerTiming.OnBeforeAction` |
 | `OnTurnEnd` | `CombatTriggerTiming.OnAfterAction` |
 
-### 7.2 `MapNodeType`（`StarGrid.Core.Map`）
+[[#目录|↑ 返回目录]]
+
+### 7.2 MapNodeType（StarGrid.Core.Map）
 
 | 枚举名      | 数值  | 中文解释       |
 | -------- | --- | ---------- |
@@ -309,7 +395,9 @@
 | `Boss`   | `5` | 关底 Boss 节点 |
 | `Reward` | `6` | 奖励补给节点     |
 
-### 7.3 `ElementType`（`StarGrid.Core`）
+[[#目录|↑ 返回目录]]
+
+### 7.3 ElementType（StarGrid.Core）
 
 | 枚举名 | 数值 | 中文名 | 说明 |
 | --- | --- | --- | --- |
@@ -322,7 +410,9 @@
 | `Dendro` | `6` | 草 | 可直接附着 |
 | `Geo` | `7` | 岩 | 仅攻击携带触发反应，不可直接附着 |
 
-### 7.4 `ElementReactionType`（`StarGrid.Core`）
+[[#目录|↑ 返回目录]]
+
+### 7.4 ElementReactionType（StarGrid.Core）
 
 | 枚举名 | 数值 | 中文名 | 触发组合说明 |
 | --- | --- | --- | --- |
@@ -338,7 +428,9 @@
 | `Crystallize` | `9` | 结晶 | 岩 + 水/火/雷/冰（不可逆向） |
 | `Freeze` | `10` | 冻结 | 冰 + 水（不可逆向） |
 
-### 7.5 `RoomRuleEffectKind`（`StarGrid.Core.Rooms`）
+[[#目录|↑ 返回目录]]
+
+### 7.5 RoomRuleEffectKind（StarGrid.Core.Rooms）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -355,7 +447,9 @@
 | `SpawnEnemy` | `10` | 召唤或增援敌方单位 |
 | `Custom` | `11` | 自定义或未来扩展效果（保留 `rawEffectKind` 不崩溃） |
 
-### 7.6 `EventOutcomeKind`（`StarGrid.Core.Rooms`）
+[[#目录|↑ 返回目录]]
+
+### 7.6 EventOutcomeKind（StarGrid.Core.Rooms）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -366,7 +460,9 @@
 | `DamagePercent` | `4` | 按百分比扣减生命（`value` 如 `0.1`） |
 | `RedirectToRoom` | `5` | 重定向跳转到指定房间（`targetId` 必填目标 `roomId`） |
 
-### 7.7 `RoomOutcomeStatus`（`StarGrid.Core.Rooms`）
+[[#目录|↑ 返回目录]]
+
+### 7.7 RoomOutcomeStatus（StarGrid.Core.Rooms）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -375,7 +471,9 @@
 | `Skipped` | `2` | 玩家选择跳过（如奖励房跳过领取） |
 | `Failed` | `3` | 房间挑战失败（如战斗战败） |
 
-### 7.8 `RoomPlayerActionKind`（`StarGrid.Core.Rooms`）
+[[#目录|↑ 返回目录]]
+
+### 7.8 RoomPlayerActionKind（StarGrid.Core.Rooms）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -384,7 +482,9 @@
 | `ClaimReward` | `2` | 领取奖励房奖励 |
 | `SkipReward` | `3` | 跳过奖励房奖励 |
 
-### 7.9 `RarityTier`（`StarGrid.Core`）
+[[#目录|↑ 返回目录]]
+
+### 7.9 RarityTier（StarGrid.Core）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -392,7 +492,9 @@
 | `TwoStar` | `2` | 2星 |
 | `ThreeStar` | `3` | 3星 |
 
-### 7.10 `BuffCategory`（`StarGrid.Core.Buff`）
+[[#目录|↑ 返回目录]]
+
+### 7.10 BuffCategory（StarGrid.Core.Buff）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -401,7 +503,9 @@
 | `ConditionalRhythm` | `2` | 条件触发与节奏类 |
 | `ArmorBreakFervor` | `3` | 破防与战意类 |
 
-### 7.11 `BuffEffectType`（`StarGrid.Core.Buff`）
+[[#目录|↑ 返回目录]]
+
+### 7.11 BuffEffectType（StarGrid.Core.Buff）
 
 | 枚举名                           | 数值   | 中文解释                |
 | ----------------------------- | ---- | ------------------- |
@@ -425,7 +529,9 @@
 | `ArmorPierceFlat`             | `17` | 固定破防（无视防御）          |
 | `BattleFervorPerHit`          | `18` | 战意：每次受击/命中叠层增益      |
 
-### 7.12 `BossPhase`（`StarGrid.Core.Stage`）
+[[#目录|↑ 返回目录]]
+
+### 7.12 BossPhase（StarGrid.Core.Stage）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -433,7 +539,9 @@
 | `Phase2` | `2` | Boss 第二阶段（默认血量比例 `> 0.33` 且 `<= 0.66`） |
 | `Phase3` | `3` | Boss 第三阶段（默认血量比例 `<= 0.33`，进入过载） |
 
-### 7.13 `KeywordCategory`（`StarGrid.Core.Keywords`）
+[[#目录|↑ 返回目录]]
+
+### 7.13 KeywordCategory（StarGrid.Core.Keywords）
 
 | 枚举名 | 数值 | 中文解释 |
 | --- | --- | --- |
@@ -443,11 +551,15 @@
 | `Support` | `3` | 辅助类词条 |
 | `Special` | `4` | 特殊类词条 |
 
-### 7.14 角色常用辅助枚举（`StarGrid.Core`）
+[[#目录|↑ 返回目录]]
+
+### 7.14 角色常用辅助枚举（StarGrid.Core）
 
 - `TeamSide`：`Player = 0`（我方）、`Enemy = 1`（敌方）
 - `RoleType`：`Tank = 0`（承伤）、`DPS = 1`（输出）、`Balanced = 2`（均衡）、`Speedster = 3`（高速）
 - `AdvancedRoleFlags`（`[Flags]` 位掩码）：`None = 0`、`StarAwakener = 1`（星启）、`StarSeer = 2`（星视）
+
+[[#目录|↑ 返回目录]]
 
 ---
 
@@ -455,7 +567,7 @@
 
 为支持「先配新数据、后补运行时逻辑」的迭代节奏，`RoomDatabaseJsonLoader` 将校验拆分为**非阻断防御性告警（warning）**与**阻断性结构错误（`RoomDataValidationException`）**两层：
 
-### 8.1 会降级告警、不崩溃的场景（通过 `*WithDiagnostics(..., out warnings)` 收集）
+### 8.1 会降级告警、不崩溃的场景（通过 *WithDiagnostics(..., out warnings) 收集）
 
 | 场景 | 解析行为 | 诊断告警 |
 | --- | --- | --- |
@@ -466,7 +578,9 @@
 | 战斗规则 `extraParams` 中的扩展键，或规则对象上的未知顶层扩展字段 | 自动序列化为字符串并存入 `ExtraParams` 字典，不抛异常 | 输出可读 warning 提示保留了扩展键值 |
 | 历史触发器别名（如 `OnRoundStart`、`OnDamaged`） | 自动映射为标准枚举（`OnFullRoundStart`、`OnAfterDamaged`） | 静默兼容，不产生告警 |
 
-### 8.2 仍会严格报错（抛 `RoomDataValidationException`）的结构性错误
+[[#目录|↑ 返回目录]]
+
+### 8.2 仍会严格报错（抛 RoomDataValidationException）的结构性错误
 
 - JSON 语法非法、空文本或顶层非 JSON 对象。
 - 缺少必填字段：`roomId`、`displayName`、`nodeType`，或战斗规则缺少 `ruleId` / `displayName`。
@@ -474,3 +588,66 @@
 - 数值范围越界：`slotIndex` 不在 `[0..8]`、`layerMin < 1`、`layerMin > layerMax`、`weight < 0`、`relicChance` 不在 `[0.0, 1.0]`、`currencyMax < currencyMin`。
 - 载荷缺失：`Battle/Elite/Boss` 缺少 `combat` 或 `enemySlots` 为空；`Event` 既无 `dialogueTree` 又缺少 `bodyText`/`choices`；`Reward` 缺少 `reward`；`RedirectToRoom` 缺少 `targetId`。
 - 对话树图结构非法：`startNodeId` 不存在、任意非空 `nextNodeId` 断链（指向不存在节点）、存在无出口纯环路（任意节点无法抵达终点）。
+
+[[#目录|↑ 返回目录]]
+
+---
+
+## 9. 永久 Buff（Buffs）与遗物（Relics）JSON 字段表
+
+> 说明：所有纯 C# JSON 加载器均统一复用 `StarGrid.Core.Serialization.SimpleJsonReader`，并按领域包装为 `BuffDataValidationException` / `RelicDataValidationException`。运行时分别由 `UnityJsonBuffCatalogProvider` 与 `UnityJsonRelicCatalogProvider` 自动从 `Resources/Data/Buffs` 与 `Resources/Data/Relics` 加载并注入默认池/默认目录；若加载失败则输出 Warning 并自动回退内置默认数据。
+
+### 9.1 Buff 顶层字段表（BuffDefinition）
+
+对应 C# 类型：`StarGrid.Core.Buff.BuffDefinition`（`Assets/Scripts/Core/Buff/BuffSystem.cs`），目录：`Assets/Resources/Data/Buffs/<buffId>.json`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | Buff JSON Schema 版本号 |
+| `buffId` | `string` | **是** | 无 | 非空、非纯空白，池内唯一，严禁 `U+25B6` | Buff 唯一标识（与文件名一致） |
+| `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | Buff 中文显示名 |
+| `effectType` | `string` (`BuffEffectType`) | **是** | 无 | 合法 `BuffEffectType` 枚举名（见 7.11） | Buff 结算效果类型 |
+| `value` | `double` | **是** | 无 | 有限数值（不可为 `NaN` / `Infinity`） | 效果数值参数（固定值或小数比例） |
+| `description` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | Buff 展示文案（支持嵌入 `【词条-数值】`） |
+| `category` | `string` (`BuffCategory`) | 否 | 按 `effectType` 推断 | 合法 `BuffCategory` 枚举名（见 7.10） | Buff 流派分类 |
+| `scopeText` | `string` | 否 | 按 `effectType` 推断 | 字符串或 `null`，严禁 `U+25B6` | 生效范围短标签（如 `全队`、`前排 1/2/3`） |
+| `maxStacks` | `int` | 否 | `1` | `>= 1` | 最大可叠加层数上限 |
+| `triggerTag` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 战斗内触发时的可读短标签 |
+| `parameterCap` | `int` | 否 | `0` | `>= 0` | 局内动态叠层类效果的单场层数上限（如战意 `4`） |
+| `rarity` | `string` / `int` (`RarityTier`) | 否 | `OneStar` | 合法 `RarityTier`（`OneStar`(1) / `TwoStar`(2) / `ThreeStar`(3)） | Buff 星级分级 |
+
+[[#目录|↑ 返回目录]]
+
+### 9.2 遗物顶层字段表（RelicDefinition）
+
+对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），目录：`Assets/Resources/Data/Relics/<relicId>.json`。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | 遗物 JSON Schema 版本号 |
+| `relicId` | `string` | **是** | 无 | 非空、非纯空白，目录内唯一，严禁 `U+25B6` | 遗物唯一标识（与文件名一致） |
+| `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物中文显示名 |
+| `rarity` | `string` / `int` (`RarityTier`) | 否 | `TwoStar` | 合法 `RarityTier`（`OneStar`(1) / `TwoStar`(2) / `ThreeStar`(3)） | 遗物星级分级 |
+| `description` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物效果精确描述（支持 `【词条-数值】`） |
+| `effectTag` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物核心效果标签 |
+| `passiveStatBonus` | `object` (`StatBonus`) | 否 | 全零 `StatBonus` | 见 9.3 | 遗物附带的常驻基础属性加成 |
+
+[[#目录|↑ 返回目录]]
+
+### 9.3 passiveStatBonus 字段表（StatBonus）
+
+对应 C# 类型：`StarGrid.Core.Buff.StatBonus`（`Assets/Scripts/Core/Buff/BuffSystem.cs`）。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `attackFlat` | `int` | 否 | `0` | 32 位整型 | 攻击力固定值加成 |
+| `defenseFlat` | `int` | 否 | `0` | 32 位整型 | 防御力固定值加成 |
+| `speedPercent` | `double` | 否 | `0.0` | 有限数值 | 速度百分比加成（小数，如 `0.15` 表示 +15%） |
+| `maxHpPercent` | `double` | 否 | `0.0` | 有限数值 | 最大生命百分比加成 |
+| `attackPercent` | `double` | 否 | `0.0` | 有限数值 | 攻击力百分比加成 |
+| `maxHpFlat` | `int` | 否 | `0` | 32 位整型 | 最大生命固定值加成 |
+| `speedFlat` | `int` | 否 | `0` | 32 位整型 | 速度固定值加成 |
+| `damageReductionFlat` | `int` | 否 | `0` | 32 位整型 | 固定减伤加成 |
+| `armorPierceFlat` | `int` | 否 | `0` | 32 位整型 | 固定破防加成 |
+
+[[#目录|↑ 返回目录]]

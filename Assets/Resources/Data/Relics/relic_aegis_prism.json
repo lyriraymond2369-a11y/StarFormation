@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_aegis_prism",
+  "displayName": "棱光护符",
+  "rarity": "TwoStar",
+  "description": "折射前线炮火，全队获得【防御提升-4】与最大生命 +15。",
+  "effectTag": "【防御提升-4】",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 4,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 15,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

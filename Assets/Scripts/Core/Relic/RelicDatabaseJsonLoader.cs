@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using StarGrid.Core.Buff;
+using StarGrid.Core.Serialization;
+
+namespace StarGrid.Core.Relic
+{
+    /// <summary>
+    /// 遗物 JSON 校验与加载异常（附带来源文件名与字段路径）。
+    /// </summary>
+    public sealed class RelicDataValidationException : Exception
+    {
+        public string FieldPath { get; }
+        public string SourceName { get; }
+        public string RawMessage { get; }
+
+        public RelicDataValidationException(string message, string fieldPath = "$", string sourceName = null)
+            : base(FormatMessage(message, fieldPath, sourceName))
+        {
+            RawMessage = message ?? string.Empty;
+            FieldPath = string.IsNullOrWhiteSpace(fieldPath) ? "$" : fieldPath;
+            SourceName = string.IsNullOrWhiteSpace(sourceName) ? string.Empty : sourceName;
+        }
+
+        private static string FormatMessage(string message, string fieldPath, string sourceName)
+        {
+            string sourcePrefix = string.IsNullOrWhiteSpace(sourceName) ? string.Empty : $"[{sourceName}] ";
+            string pathSuffix = string.IsNullOrWhiteSpace(fieldPath) ? string.Empty : $" (path: {fieldPath})";
+            return $"{sourcePrefix}{message}{pathSuffix}";
+        }
+    }
+
+    /// <summary>
+    /// 纯 C#、零外部依赖的遗物 JSON 解析与加载器（严格遵守 StarGrid.Core noEngineReferences: true）。
+    /// 复用 <see cref="SimpleJsonReader"/>，支持单文件单遗物解析、批量命名文本加载与目录加载。
+    /// </summary>
+    public static class RelicDatabaseJsonLoader
+    {
+        public const int CurrentSchemaVersion = 1;
+
+        private const char ForbiddenTriangleChar = '\u25B6';
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+        private static readonly HashSet<string> KnownRelicKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "schemaVersion",
+            "relicId",
+            "displayName",
+            "rarity",
+            "description",
+            "effectTag",
+            "passiveStatBonus"
+        };
+
+        private static readonly HashSet<string> KnownStatBonusKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "attackFlat",
+            "defenseFlat",
+            "speedPercent",
+            "maxHpPercent",
+            "attackPercent",
+            "maxHpFlat",
+            "speedFlat",
+            "damageReductionFlat",
+            "armorPierceFlat"
+        };
+
+        /// <summary>从单份遗物 JSON 文本严格解析并校验 <see cref="RelicDefinition"/>。</summary>
+        public static RelicDefinition ParseRelicDefinition(string json, string sourceName = null)
+        {
+            return ParseRelicDefinitionWithDiagnostics(json, out _, sourceName);
+        }
+
+        /// <summary>
+        /// 从单份遗物 JSON 文本解析并校验 <see cref="RelicDefinition"/>，同时通过 <paramref name="warnings"/> 输出非阻断诊断告警。
+        /// </summary>
+        public static RelicDefinition ParseRelicDefinitionWithDiagnostics(
+            string json,
+            out IReadOnlyList<string> warnings,
+            string sourceName = null)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new RelicDataValidationException("Relic JSON cannot be null or whitespace.", "$", sourceName);
+            }
+
+            try
+            {
+                var warningList = new List<string>();
+                Dictionary<string, object> root = SimpleJsonReader.ParseObject(json, sourceName);
+                RelicDefinition definition = ParseRelicObject(root, "$", sourceName, warningList);
+                warnings = warningList.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warningList.ToArray());
+                return definition;
+            }
+            catch (JsonReadException ex)
+            {
+                throw new RelicDataValidationException(ex.RawMessage, ex.FieldPath, ex.SourceName);
+            }
+        }
+
+        /// <summary>非抛异常版本的单份遗物 JSON 解析器。</summary>
+        public static bool TryParseRelicDefinition(
+            string json,
+            out RelicDefinition relic,
+            out string error,
+            string sourceName = null)
+        {
+            try
+            {
+                relic = ParseRelicDefinition(json, sourceName);
+                error = string.Empty;
+                return true;
+            }
+            catch (RelicDataValidationException ex)
+            {
+                relic = null;
+                error = ex.Message;
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                relic = null;
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>从带来源名的 (sourceName, jsonText) 集合加载并构建 <see cref="RelicCatalog"/>。</summary>
+        public static RelicCatalog LoadFromNamedJsonTexts(
+            IEnumerable<KeyValuePair<string, string>> namedJsonTexts)
+        {
+            return LoadFromNamedJsonTextsWithDiagnostics(namedJsonTexts, out _);
+        }
+
+        /// <summary>
+        /// 从带来源名的 (sourceName, jsonText) 集合加载并构建 <see cref="RelicCatalog"/>，同时返回全部非阻断诊断告警。
+        /// </summary>
+        public static RelicCatalog LoadFromNamedJsonTextsWithDiagnostics(
+            IEnumerable<KeyValuePair<string, string>> namedJsonTexts,
+            out IReadOnlyList<string> warnings)
+        {
+            if (namedJsonTexts == null)
+            {
+                throw new ArgumentNullException(nameof(namedJsonTexts));
+            }
+
+            var list = new List<RelicDefinition>();
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            var allWarnings = new List<string>();
+
+            foreach (KeyValuePair<string, string> entry in namedJsonTexts)
+            {
+                RelicDefinition relic = ParseRelicDefinitionWithDiagnostics(
+                    entry.Value,
+                    out IReadOnlyList<string> itemWarnings,
+                    entry.Key);
+
+                if (!seenIds.Add(relic.RelicId))
+                {
+                    throw new RelicDataValidationException(
+                        $"Duplicate relicId '{relic.RelicId}' detected in relic catalog.",
+                        "relicId",
+                        entry.Key);
+                }
+
+                list.Add(relic);
+                for (int i = 0; i < itemWarnings.Count; i++)
+                {
+                    allWarnings.Add(itemWarnings[i]);
+                }
+            }
+
+            warnings = allWarnings.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(allWarnings.ToArray());
+            return new RelicCatalog(list);
+        }
+
+        /// <summary>从本地目录读取全部遗物 JSON 文件并构建 <see cref="RelicCatalog"/>（按路径 Ordinal 排序）。</summary>
+        public static RelicCatalog LoadFromDirectory(
+            string directoryPath,
+            string searchPattern = "*.json",
+            bool recursive = false)
+        {
+            return LoadFromDirectoryWithDiagnostics(directoryPath, out _, searchPattern, recursive);
+        }
+
+        /// <summary>从本地目录读取全部遗物 JSON 文件并构建 <see cref="RelicCatalog"/>，同时输出诊断告警。</summary>
+        public static RelicCatalog LoadFromDirectoryWithDiagnostics(
+            string directoryPath,
+            out IReadOnlyList<string> warnings,
+            string searchPattern = "*.json",
+            bool recursive = false)
+        {
+            if (string.IsNullOrWhiteSpace(directoryPath))
+            {
+                throw new RelicDataValidationException("Directory path cannot be null or whitespace.", "directoryPath");
+            }
+
+            if (!Directory.Exists(directoryPath))
+            {
+                throw new RelicDataValidationException($"Relic directory not found: '{directoryPath}'.", "directoryPath");
+            }
+
+            string pattern = string.IsNullOrWhiteSpace(searchPattern) ? "*.json" : searchPattern.Trim();
+            SearchOption option = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+            string[] files = Directory.GetFiles(directoryPath, pattern, option);
+            Array.Sort(files, StringComparer.Ordinal);
+
+            var namedTexts = new List<KeyValuePair<string, string>>(files.Length);
+            for (int i = 0; i < files.Length; i++)
+            {
+                string filePath = files[i];
+                string fileName = Path.GetFileName(filePath);
+                string json = File.ReadAllText(filePath, Utf8NoBom);
+                namedTexts.Add(new KeyValuePair<string, string>(fileName, json));
+            }
+
+            return LoadFromNamedJsonTextsWithDiagnostics(namedTexts, out warnings);
+        }
+
+        private static RelicDefinition ParseRelicObject(
+            Dictionary<string, object> root,
+            string prefix,
+            string sourceName,
+            List<string> warnings)
+        {
+            int schemaVersion = SimpleJsonReader.OptionalInt(
+                root,
+                "schemaVersion",
+                CurrentSchemaVersion,
+                SimpleJsonReader.JoinPath(prefix, "schemaVersion"),
+                sourceName);
+
+            if (schemaVersion < 1)
+            {
+                throw new RelicDataValidationException(
+                    $"Property 'schemaVersion' must be >= 1, got {schemaVersion}.",
+                    SimpleJsonReader.JoinPath(prefix, "schemaVersion"),
+                    sourceName);
+            }
+
+            if (schemaVersion > CurrentSchemaVersion)
+            {
+                AddWarning(
+                    warnings,
+                    sourceName,
+                    SimpleJsonReader.JoinPath(prefix, "schemaVersion"),
+                    $"Relic schemaVersion {schemaVersion} is newer than supported version {CurrentSchemaVersion}.");
+            }
+
+            string relicIdPath = SimpleJsonReader.JoinPath(prefix, "relicId");
+            string relicId = SimpleJsonReader.RequireString(root, "relicId", relicIdPath, sourceName).Trim();
+            RejectForbiddenChar(relicId, relicIdPath, sourceName);
+
+            string displayNamePath = SimpleJsonReader.JoinPath(prefix, "displayName");
+            string displayName = SimpleJsonReader.RequireString(root, "displayName", displayNamePath, sourceName).Trim();
+            RejectForbiddenChar(displayName, displayNamePath, sourceName);
+
+            RarityTier rarity = OptionalRarity(
+                root,
+                "rarity",
+                RarityTier.TwoStar,
+                SimpleJsonReader.JoinPath(prefix, "rarity"),
+                sourceName);
+
+            string descriptionPath = SimpleJsonReader.JoinPath(prefix, "description");
+            string description = SimpleJsonReader.RequireString(root, "description", descriptionPath, sourceName).Trim();
+            RejectForbiddenChar(description, descriptionPath, sourceName);
+
+            string effectTagPath = SimpleJsonReader.JoinPath(prefix, "effectTag");
+            string effectTag = SimpleJsonReader.RequireString(root, "effectTag", effectTagPath, sourceName).Trim();
+            RejectForbiddenChar(effectTag, effectTagPath, sourceName);
+
+            string bonusPath = SimpleJsonReader.JoinPath(prefix, "passiveStatBonus");
+            Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
+            StatBonus passiveStatBonus = ParseStatBonus(bonusObj, bonusPath, sourceName, relicId, warnings);
+
+            foreach (KeyValuePair<string, object> kv in root)
+            {
+                if (!KnownRelicKeys.Contains(kv.Key))
+                {
+                    AddWarning(
+                        warnings,
+                        sourceName,
+                        SimpleJsonReader.JoinPath(prefix, kv.Key),
+                        $"Unknown extension property '{kv.Key}' on relic '{relicId}'; ignored for forward compatibility.");
+                }
+            }
+
+            try
+            {
+                return new RelicDefinition(
+                    relicId: relicId,
+                    displayName: displayName,
+                    description: description,
+                    effectTag: effectTag,
+                    rarity: rarity,
+                    passiveStatBonus: passiveStatBonus);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new RelicDataValidationException(ex.Message, prefix, sourceName);
+            }
+        }
+
+        private static StatBonus ParseStatBonus(
+            Dictionary<string, object> obj,
+            string prefix,
+            string sourceName,
+            string relicId,
+            List<string> warnings)
+        {
+            if (obj == null)
+            {
+                return default;
+            }
+
+            int attackFlat = SimpleJsonReader.OptionalInt(obj, "attackFlat", 0, SimpleJsonReader.JoinPath(prefix, "attackFlat"), sourceName);
+            int defenseFlat = SimpleJsonReader.OptionalInt(obj, "defenseFlat", 0, SimpleJsonReader.JoinPath(prefix, "defenseFlat"), sourceName);
+            double speedPercent = SimpleJsonReader.OptionalDouble(obj, "speedPercent", 0.0, SimpleJsonReader.JoinPath(prefix, "speedPercent"), sourceName);
+            double maxHpPercent = SimpleJsonReader.OptionalDouble(obj, "maxHpPercent", 0.0, SimpleJsonReader.JoinPath(prefix, "maxHpPercent"), sourceName);
+            double attackPercent = SimpleJsonReader.OptionalDouble(obj, "attackPercent", 0.0, SimpleJsonReader.JoinPath(prefix, "attackPercent"), sourceName);
+            int maxHpFlat = SimpleJsonReader.OptionalInt(obj, "maxHpFlat", 0, SimpleJsonReader.JoinPath(prefix, "maxHpFlat"), sourceName);
+            int speedFlat = SimpleJsonReader.OptionalInt(obj, "speedFlat", 0, SimpleJsonReader.JoinPath(prefix, "speedFlat"), sourceName);
+            int damageReductionFlat = SimpleJsonReader.OptionalInt(obj, "damageReductionFlat", 0, SimpleJsonReader.JoinPath(prefix, "damageReductionFlat"), sourceName);
+            int armorPierceFlat = SimpleJsonReader.OptionalInt(obj, "armorPierceFlat", 0, SimpleJsonReader.JoinPath(prefix, "armorPierceFlat"), sourceName);
+
+            foreach (KeyValuePair<string, object> kv in obj)
+            {
+                if (!KnownStatBonusKeys.Contains(kv.Key))
+                {
+                    AddWarning(
+                        warnings,
+                        sourceName,
+                        SimpleJsonReader.JoinPath(prefix, kv.Key),
+                        $"Unknown extension property '{kv.Key}' in passiveStatBonus on relic '{relicId}'; ignored for forward compatibility.");
+                }
+            }
+
+            return new StatBonus(
+                attackFlat: attackFlat,
+                defenseFlat: defenseFlat,
+                speedPercent: speedPercent,
+                maxHpPercent: maxHpPercent,
+                attackPercent: attackPercent,
+                maxHpFlat: maxHpFlat,
+                speedFlat: speedFlat,
+                damageReductionFlat: damageReductionFlat,
+                armorPierceFlat: armorPierceFlat);
+        }
+
+        private static RarityTier OptionalRarity(
+            Dictionary<string, object> obj,
+            string key,
+            RarityTier defaultValue,
+            string path,
+            string sourceName)
+        {
+            if (!obj.TryGetValue(key, out object raw) || raw == null)
+            {
+                return defaultValue;
+            }
+
+            if (raw is string text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return defaultValue;
+                }
+
+                if (Enum.TryParse(text.Trim(), ignoreCase: true, out RarityTier parsed)
+                    && Enum.IsDefined(typeof(RarityTier), parsed))
+                {
+                    return parsed;
+                }
+
+                throw new RelicDataValidationException($"Invalid RarityTier value '{text}'.", path, sourceName);
+            }
+
+            if (raw is JsonNumber num && num.IsInteger
+                && int.TryParse(num.Raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intVal))
+            {
+                var cast = (RarityTier)intVal;
+                if (Enum.IsDefined(typeof(RarityTier), cast))
+                {
+                    return cast;
+                }
+            }
+
+            throw new RelicDataValidationException(
+                $"Property '{key}' must be a valid RarityTier string (OneStar/TwoStar/ThreeStar) or integer (1/2/3).",
+                path,
+                sourceName);
+        }
+
+        private static void RejectForbiddenChar(string value, string path, string sourceName)
+        {
+            if (!string.IsNullOrEmpty(value) && value.IndexOf(ForbiddenTriangleChar) >= 0)
+            {
+                throw new RelicDataValidationException(
+                    "Text contains forbidden character U+25B6 (replace with ASCII '>' or remove).",
+                    path,
+                    sourceName);
+            }
+        }
+
+        private static void AddWarning(List<string> warnings, string sourceName, string path, string message)
+        {
+            if (warnings == null)
+            {
+                return;
+            }
+
+            string sourcePrefix = string.IsNullOrWhiteSpace(sourceName) ? string.Empty : $"[{sourceName}] ";
+            string pathSuffix = string.IsNullOrWhiteSpace(path) ? string.Empty : $" (path: {path})";
+            warnings.Add($"{sourcePrefix}{message}{pathSuffix}");
+        }
+    }
+}

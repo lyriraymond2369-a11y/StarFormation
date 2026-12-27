@@ -10,13 +10,59 @@ namespace StarGrid.Core.Relic
     /// </summary>
     public sealed class RelicCatalog
     {
+        private static readonly object DefaultLock = new object();
         private static readonly RelicCatalog DefaultInstance = CreateDefault();
+        private static RelicCatalog _injectedDefault;
 
         private readonly IReadOnlyList<RelicDefinition> _relics;
         private readonly IReadOnlyDictionary<string, RelicDefinition> _byId;
 
-        /// <summary>默认只读遗物目录单例。</summary>
-        public static RelicCatalog Default => DefaultInstance;
+        /// <summary>默认只读遗物目录单例（优先返回已注入的外部 JSON 目录，否则回退内置 8 件默认遗物）。</summary>
+        public static RelicCatalog Default
+        {
+            get
+            {
+                lock (DefaultLock)
+                {
+                    return _injectedDefault ?? DefaultInstance;
+                }
+            }
+        }
+
+        /// <summary>是否存在外部注入的默认遗物目录。</summary>
+        public static bool HasInjectedDefault
+        {
+            get
+            {
+                lock (DefaultLock)
+                {
+                    return _injectedDefault != null;
+                }
+            }
+        }
+
+        /// <summary>注入外部遗物目录（如 Unity Resources JSON 加载结果）。</summary>
+        public static void SetDefault(RelicCatalog catalog)
+        {
+            if (catalog == null)
+            {
+                throw new ArgumentNullException(nameof(catalog));
+            }
+
+            lock (DefaultLock)
+            {
+                _injectedDefault = catalog;
+            }
+        }
+
+        /// <summary>清除外部注入默认目录，回退内置 8 件默认遗物（主要用于测试隔离）。</summary>
+        public static void ResetDefault()
+        {
+            lock (DefaultLock)
+            {
+                _injectedDefault = null;
+            }
+        }
 
         /// <summary>目录中全部遗物定义（只读）。</summary>
         public IReadOnlyList<RelicDefinition> All => _relics;

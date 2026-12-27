@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
+using StarGrid.Core.Serialization;
 
 namespace StarGrid.Core.Rooms
 {
@@ -67,13 +67,18 @@ namespace StarGrid.Core.Rooms
                 throw new RoomDataValidationException("Room JSON cannot be null or whitespace.", "$", sourceName);
             }
 
-            var warningList = new List<string>();
-            var parser = new JsonParser(json, sourceName);
-            object rootObj = parser.ParseRoot();
-            Dictionary<string, object> root = RequireObject(rootObj, "$", sourceName);
-            RoomDefinition definition = ParseRoomObject(root, "$", sourceName, warningList);
-            warnings = warningList.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warningList.ToArray());
-            return definition;
+            try
+            {
+                var warningList = new List<string>();
+                Dictionary<string, object> root = SimpleJsonReader.ParseObject(json, sourceName);
+                RoomDefinition definition = ParseRoomObject(root, "$", sourceName, warningList);
+                warnings = warningList.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warningList.ToArray());
+                return definition;
+            }
+            catch (JsonReadException ex)
+            {
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, ex.SourceName);
+            }
         }
 
         /// <summary>非抛异常版本的单份房间 JSON 解析器。</summary>
@@ -598,11 +603,11 @@ namespace StarGrid.Core.Rooms
             if (ruleObj.TryGetValue("extraParams", out object rawExtra) && rawExtra != null)
             {
                 string extraPath = JoinPath(itemPath, "extraParams");
-                Dictionary<string, object> extraObj = RequireObject(rawExtra, extraPath, sourceName);
+                Dictionary<string, object> extraObj = SimpleJsonReader.RequireObject(rawExtra, extraPath, sourceName);
                 foreach (KeyValuePair<string, object> kv in extraObj)
                 {
                     string key = kv.Key.Trim();
-                    string stringified = StringifyJsonValue(kv.Value);
+                    string stringified = SimpleJsonReader.StringifyValue(kv.Value);
                     extra[key] = stringified;
                     AddWarning(
                         warnings,
@@ -620,7 +625,7 @@ namespace StarGrid.Core.Rooms
                 }
 
                 string key = kv.Key.Trim();
-                string stringified = StringifyJsonValue(kv.Value);
+                string stringified = SimpleJsonReader.StringifyValue(kv.Value);
                 if (!extra.ContainsKey(key))
                 {
                     extra[key] = stringified;
@@ -634,69 +639,6 @@ namespace StarGrid.Core.Rooms
             }
 
             return extra;
-        }
-
-        private static string StringifyJsonValue(object value)
-        {
-            if (value == null)
-            {
-                return string.Empty;
-            }
-
-            if (value is string s)
-            {
-                return s;
-            }
-
-            if (value is bool b)
-            {
-                return b ? "true" : "false";
-            }
-
-            if (value is JsonNumber num)
-            {
-                return num.Raw;
-            }
-
-            if (value is List<object> list)
-            {
-                var sb = new StringBuilder();
-                sb.Append('[');
-                for (int i = 0; i < list.Count; i++)
-                {
-                    if (i > 0)
-                    {
-                        sb.Append(',');
-                    }
-
-                    sb.Append(StringifyJsonValue(list[i]));
-                }
-
-                sb.Append(']');
-                return sb.ToString();
-            }
-
-            if (value is Dictionary<string, object> dict)
-            {
-                var sb = new StringBuilder();
-                sb.Append('{');
-                bool first = true;
-                foreach (KeyValuePair<string, object> kv in dict)
-                {
-                    if (!first)
-                    {
-                        sb.Append(',');
-                    }
-
-                    first = false;
-                    sb.Append(kv.Key).Append(':').Append(StringifyJsonValue(kv.Value));
-                }
-
-                sb.Append('}');
-                return sb.ToString();
-            }
-
-            return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
         }
 
         private static EventRoomPayload ParseEventPayload(
@@ -1031,49 +973,18 @@ namespace StarGrid.Core.Rooms
             return true;
         }
 
-        private static double? OptionalNullableDouble(
-            Dictionary<string, object> obj,
-            string key,
-            string path,
-            string sourceName)
-        {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            if (!(raw is JsonNumber num))
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be a number or null.", path, sourceName);
-            }
-
-            if (!double.TryParse(num.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                || double.IsNaN(value)
-                || double.IsInfinity(value))
-            {
-                throw new RoomDataValidationException($"Property '{key}' value '{num.Raw}' is not a valid finite number.", path, sourceName);
-            }
-
-            return value;
-        }
-
         // ==================================================================
-        // 字段读取辅助方法
+        // 字段读取辅助方法（委托 SimpleJsonReader，外层统一包装为 RoomDataValidationException）
         // ==================================================================
 
         private static string JoinPath(string prefix, string field)
         {
-            return prefix == "$" ? field : $"{prefix}.{field}";
+            return SimpleJsonReader.JoinPath(prefix, field);
         }
 
         private static Dictionary<string, object> RequireObject(object raw, string path, string sourceName)
         {
-            if (raw is Dictionary<string, object> dict)
-            {
-                return dict;
-            }
-
-            throw new RoomDataValidationException($"Expected JSON object at '{path}'.", path, sourceName);
+            return SimpleJsonReader.RequireObject(raw, path, sourceName);
         }
 
         private static Dictionary<string, object> RequireObjectProperty(
@@ -1082,12 +993,7 @@ namespace StarGrid.Core.Rooms
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new RoomDataValidationException($"Missing required object property '{key}'.", path, sourceName);
-            }
-
-            return RequireObject(raw, path, sourceName);
+            return SimpleJsonReader.RequireObject(obj, key, path, sourceName);
         }
 
         private static List<object> RequireArrayProperty(
@@ -1096,17 +1002,7 @@ namespace StarGrid.Core.Rooms
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new RoomDataValidationException($"Missing required array property '{key}'.", path, sourceName);
-            }
-
-            if (!(raw is List<object> array))
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be a JSON array.", path, sourceName);
-            }
-
-            return array;
+            return SimpleJsonReader.RequireArray(obj, key, path, sourceName);
         }
 
         private static IReadOnlyList<string> ParseOptionalStringArray(
@@ -1115,69 +1011,17 @@ namespace StarGrid.Core.Rooms
             string prefix,
             string sourceName)
         {
-            if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
-            {
-                return Array.Empty<string>();
-            }
-
-            if (!(raw is List<object> array))
-            {
-                throw new RoomDataValidationException($"Expected JSON array at '{prefix}'.", prefix, sourceName);
-            }
-
-            if (array.Count == 0)
-            {
-                return Array.Empty<string>();
-            }
-
-            var list = new string[array.Count];
-            for (int i = 0; i < array.Count; i++)
-            {
-                string itemPath = $"{prefix}[{i}]";
-                if (!(array[i] is string s) || string.IsNullOrWhiteSpace(s))
-                {
-                    throw new RoomDataValidationException($"Expected non-empty string at '{itemPath}'.", itemPath, sourceName);
-                }
-
-                list[i] = s.Trim();
-            }
-
-            return Array.AsReadOnly(list);
+            return SimpleJsonReader.OptionalStringList(parent, propertyName, prefix, sourceName);
         }
 
         private static string RequireString(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new RoomDataValidationException($"Missing required string property '{key}'.", path, sourceName);
-            }
-
-            if (!(raw is string s))
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be a string.", path, sourceName);
-            }
-
-            if (string.IsNullOrWhiteSpace(s))
-            {
-                throw new RoomDataValidationException($"Property '{key}' cannot be empty or whitespace.", path, sourceName);
-            }
-
-            return s;
+            return SimpleJsonReader.RequireString(obj, key, path, sourceName);
         }
 
         private static string OptionalNullableString(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            if (raw is string s)
-            {
-                return s;
-            }
-
-            throw new RoomDataValidationException($"Property '{key}' must be a string or null.", path, sourceName);
+            return SimpleJsonReader.OptionalString(obj, key, null, path, sourceName);
         }
 
         private static bool OptionalBool(
@@ -1187,27 +1031,12 @@ namespace StarGrid.Core.Rooms
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            if (raw is bool b)
-            {
-                return b;
-            }
-
-            throw new RoomDataValidationException($"Property '{key}' must be a boolean.", path, sourceName);
+            return SimpleJsonReader.OptionalBool(obj, key, defaultValue, path, sourceName);
         }
 
         private static int RequireInt(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new RoomDataValidationException($"Missing required integer property '{key}'.", path, sourceName);
-            }
-
-            return ParseIntValue(raw, key, path, sourceName);
+            return SimpleJsonReader.RequireInt(obj, key, path, sourceName);
         }
 
         private static int OptionalInt(
@@ -1217,27 +1046,7 @@ namespace StarGrid.Core.Rooms
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            return ParseIntValue(raw, key, path, sourceName);
-        }
-
-        private static int ParseIntValue(object raw, string key, string path, string sourceName)
-        {
-            if (!(raw is JsonNumber num) || !num.IsInteger)
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be an integer.", path, sourceName);
-            }
-
-            if (!int.TryParse(num.Raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
-            {
-                throw new RoomDataValidationException($"Property '{key}' value '{num.Raw}' is out of Int32 range.", path, sourceName);
-            }
-
-            return value;
+            return SimpleJsonReader.OptionalInt(obj, key, defaultValue, path, sourceName);
         }
 
         private static double OptionalDouble(
@@ -1247,40 +1056,22 @@ namespace StarGrid.Core.Rooms
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
+            return SimpleJsonReader.OptionalDouble(obj, key, defaultValue, path, sourceName);
+        }
 
-            if (!(raw is JsonNumber num))
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be a number.", path, sourceName);
-            }
-
-            if (!double.TryParse(num.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                || double.IsNaN(value)
-                || double.IsInfinity(value))
-            {
-                throw new RoomDataValidationException($"Property '{key}' value '{num.Raw}' is not a valid finite number.", path, sourceName);
-            }
-
-            return value;
+        private static double? OptionalNullableDouble(
+            Dictionary<string, object> obj,
+            string key,
+            string path,
+            string sourceName)
+        {
+            return SimpleJsonReader.OptionalNullableDouble(obj, key, path, sourceName);
         }
 
         private static TEnum RequireEnum<TEnum>(Dictionary<string, object> obj, string key, string path, string sourceName)
             where TEnum : struct
         {
-            string raw = RequireString(obj, key, path, sourceName);
-            if (!Enum.TryParse(raw.Trim(), ignoreCase: true, out TEnum parsed)
-                || !Enum.IsDefined(typeof(TEnum), parsed))
-            {
-                throw new RoomDataValidationException(
-                    $"Invalid {typeof(TEnum).Name} value '{raw}'.",
-                    path,
-                    sourceName);
-            }
-
-            return parsed;
+            return SimpleJsonReader.RequireEnum<TEnum>(obj, key, path, sourceName);
         }
 
         private static TEnum OptionalEnum<TEnum>(
@@ -1291,382 +1082,7 @@ namespace StarGrid.Core.Rooms
             string sourceName)
             where TEnum : struct
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            if (!(raw is string text))
-            {
-                throw new RoomDataValidationException($"Property '{key}' must be a string or null.", path, sourceName);
-            }
-
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return defaultValue;
-            }
-
-            if (!Enum.TryParse(text.Trim(), ignoreCase: true, out TEnum parsed)
-                || !Enum.IsDefined(typeof(TEnum), parsed))
-            {
-                throw new RoomDataValidationException(
-                    $"Invalid {typeof(TEnum).Name} value '{text}'.",
-                    path,
-                    sourceName);
-            }
-
-            return parsed;
-        }
-
-        // ==================================================================
-        // 内部零依赖严格 JSON 解析器（对齐 CharacterDatabaseJsonLoader 风格）
-        // ==================================================================
-
-        private readonly struct JsonNumber
-        {
-            public readonly string Raw;
-            public readonly bool IsInteger;
-
-            public JsonNumber(string raw, bool isInteger)
-            {
-                Raw = raw;
-                IsInteger = isInteger;
-            }
-        }
-
-        private sealed class JsonParser
-        {
-            private readonly string _text;
-            private readonly string _sourceName;
-            private int _pos;
-
-            public JsonParser(string text, string sourceName)
-            {
-                _text = text;
-                _sourceName = sourceName;
-                _pos = 0;
-            }
-
-            public object ParseRoot()
-            {
-                SkipWhitespace();
-                object value = ParseValue();
-                SkipWhitespace();
-                if (_pos != _text.Length)
-                {
-                    throw new RoomDataValidationException(
-                        $"Unexpected trailing token '{_text[_pos]}' at position {_pos}.",
-                        "$",
-                        _sourceName);
-                }
-
-                return value;
-            }
-
-            private object ParseValue()
-            {
-                SkipWhitespace();
-                if (_pos >= _text.Length)
-                {
-                    throw new RoomDataValidationException("Unexpected end of JSON input.", "$", _sourceName);
-                }
-
-                char c = _text[_pos];
-                switch (c)
-                {
-                    case '{': return ParseObject();
-                    case '[': return ParseArray();
-                    case '"': return ParseString();
-                    case 't':
-                        ConsumeLiteral("true");
-                        return true;
-                    case 'f':
-                        ConsumeLiteral("false");
-                        return false;
-                    case 'n':
-                        ConsumeLiteral("null");
-                        return null;
-                    default:
-                        if (c == '-' || (c >= '0' && c <= '9'))
-                        {
-                            return ParseNumber();
-                        }
-
-                        throw new RoomDataValidationException(
-                            $"Unexpected character '{c}' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                }
-            }
-
-            private Dictionary<string, object> ParseObject()
-            {
-                _pos++; // '{'
-                var dict = new Dictionary<string, object>(StringComparer.Ordinal);
-                SkipWhitespace();
-
-                if (_pos < _text.Length && _text[_pos] == '}')
-                {
-                    _pos++;
-                    return dict;
-                }
-
-                while (true)
-                {
-                    SkipWhitespace();
-                    if (_pos >= _text.Length || _text[_pos] != '"')
-                    {
-                        throw new RoomDataValidationException(
-                            $"Expected property name string at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    string key = ParseString();
-                    SkipWhitespace();
-                    if (_pos >= _text.Length || _text[_pos] != ':')
-                    {
-                        throw new RoomDataValidationException(
-                            $"Expected ':' after property '{key}' at position {_pos}.",
-                            key,
-                            _sourceName);
-                    }
-
-                    _pos++; // ':'
-                    object value = ParseValue();
-                    if (dict.ContainsKey(key))
-                    {
-                        throw new RoomDataValidationException($"Duplicate JSON property '{key}'.", key, _sourceName);
-                    }
-
-                    dict[key] = value;
-                    SkipWhitespace();
-
-                    if (_pos >= _text.Length)
-                    {
-                        throw new RoomDataValidationException("Unterminated JSON object.", "$", _sourceName);
-                    }
-
-                    if (_text[_pos] == '}')
-                    {
-                        _pos++;
-                        return dict;
-                    }
-
-                    if (_text[_pos] != ',')
-                    {
-                        throw new RoomDataValidationException(
-                            $"Expected ',' or '}}' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    _pos++; // ','
-                }
-            }
-
-            private List<object> ParseArray()
-            {
-                _pos++; // '['
-                var list = new List<object>();
-                SkipWhitespace();
-
-                if (_pos < _text.Length && _text[_pos] == ']')
-                {
-                    _pos++;
-                    return list;
-                }
-
-                while (true)
-                {
-                    list.Add(ParseValue());
-                    SkipWhitespace();
-
-                    if (_pos >= _text.Length)
-                    {
-                        throw new RoomDataValidationException("Unterminated JSON array.", "$", _sourceName);
-                    }
-
-                    if (_text[_pos] == ']')
-                    {
-                        _pos++;
-                        return list;
-                    }
-
-                    if (_text[_pos] != ',')
-                    {
-                        throw new RoomDataValidationException(
-                            $"Expected ',' or ']' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    _pos++; // ','
-                }
-            }
-
-            private string ParseString()
-            {
-                _pos++; // '"'
-                var sb = new StringBuilder();
-                while (_pos < _text.Length)
-                {
-                    char c = _text[_pos++];
-                    if (c == '"')
-                    {
-                        return sb.ToString();
-                    }
-
-                    if (c < 0x20)
-                    {
-                        throw new RoomDataValidationException(
-                            $"Unescaped control character in string at position {_pos - 1}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    if (c == '\\')
-                    {
-                        if (_pos >= _text.Length)
-                        {
-                            throw new RoomDataValidationException("Unterminated escape sequence in string.", "$", _sourceName);
-                        }
-
-                        char esc = _text[_pos++];
-                        switch (esc)
-                        {
-                            case '"': sb.Append('"'); break;
-                            case '\\': sb.Append('\\'); break;
-                            case '/': sb.Append('/'); break;
-                            case 'b': sb.Append('\b'); break;
-                            case 'f': sb.Append('\f'); break;
-                            case 'n': sb.Append('\n'); break;
-                            case 'r': sb.Append('\r'); break;
-                            case 't': sb.Append('\t'); break;
-                            case 'u':
-                                if (_pos + 4 > _text.Length)
-                                {
-                                    throw new RoomDataValidationException("Incomplete unicode escape sequence.", "$", _sourceName);
-                                }
-
-                                string hex = _text.Substring(_pos, 4);
-                                if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int codeUnit))
-                                {
-                                    throw new RoomDataValidationException($"Invalid unicode escape '\\u{hex}'.", "$", _sourceName);
-                                }
-
-                                sb.Append((char)codeUnit);
-                                _pos += 4;
-                                break;
-                            default:
-                                throw new RoomDataValidationException($"Invalid escape character '\\{esc}'.", "$", _sourceName);
-                        }
-                    }
-                    else
-                    {
-                        sb.Append(c);
-                    }
-                }
-
-                throw new RoomDataValidationException("Unterminated JSON string.", "$", _sourceName);
-            }
-
-            private JsonNumber ParseNumber()
-            {
-                int start = _pos;
-                bool isInteger = true;
-
-                if (_text[_pos] == '-')
-                {
-                    _pos++;
-                }
-
-                if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                {
-                    throw new RoomDataValidationException($"Invalid number at position {start}.", "$", _sourceName);
-                }
-
-                if (_text[_pos] == '0')
-                {
-                    _pos++;
-                }
-                else
-                {
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                if (_pos < _text.Length && _text[_pos] == '.')
-                {
-                    isInteger = false;
-                    _pos++;
-                    if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                    {
-                        throw new RoomDataValidationException($"Invalid fractional number at position {start}.", "$", _sourceName);
-                    }
-
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                if (_pos < _text.Length && (_text[_pos] == 'e' || _text[_pos] == 'E'))
-                {
-                    isInteger = false;
-                    _pos++;
-                    if (_pos < _text.Length && (_text[_pos] == '+' || _text[_pos] == '-'))
-                    {
-                        _pos++;
-                    }
-
-                    if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                    {
-                        throw new RoomDataValidationException($"Invalid exponent in number at position {start}.", "$", _sourceName);
-                    }
-
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                return new JsonNumber(_text.Substring(start, _pos - start), isInteger);
-            }
-
-            private void ConsumeLiteral(string literal)
-            {
-                if (_pos + literal.Length > _text.Length
-                    || string.Compare(_text, _pos, literal, 0, literal.Length, StringComparison.Ordinal) != 0)
-                {
-                    throw new RoomDataValidationException($"Expected literal '{literal}' at position {_pos}.", "$", _sourceName);
-                }
-
-                _pos += literal.Length;
-            }
-
-            private void SkipWhitespace()
-            {
-                while (_pos < _text.Length)
-                {
-                    char c = _text[_pos];
-                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-                    {
-                        _pos++;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-            }
-
-            private static bool IsDigit(char c)
-            {
-                return c >= '0' && c <= '9';
-            }
+            return SimpleJsonReader.OptionalEnum(obj, key, defaultValue, path, sourceName);
         }
     }
 }

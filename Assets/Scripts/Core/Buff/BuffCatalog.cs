@@ -10,7 +10,83 @@ namespace StarGrid.Core.Buff
     /// </summary>
     public static class BuffCatalog
     {
+        private static readonly object DefaultLock = new object();
+        private static IReadOnlyList<BuffDefinition> _injectedDefaultPool;
+
+        /// <summary>是否存在外部注入的默认 Buff 池。</summary>
+        public static bool HasInjectedDefault
+        {
+            get
+            {
+                lock (DefaultLock)
+                {
+                    return _injectedDefaultPool != null;
+                }
+            }
+        }
+
+        /// <summary>注入外部 Buff 池（如 Unity Resources JSON 加载结果）。</summary>
+        public static void SetDefaultPool(IReadOnlyList<BuffDefinition> pool)
+        {
+            if (pool == null)
+            {
+                throw new ArgumentNullException(nameof(pool));
+            }
+
+            if (pool.Count == 0)
+            {
+                throw new ArgumentException("Buff pool cannot be empty.", nameof(pool));
+            }
+
+            var copy = new BuffDefinition[pool.Count];
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                BuffDefinition buff = pool[i];
+                if (buff == null)
+                {
+                    throw new ArgumentException("Buff pool cannot contain null BuffDefinition.", nameof(pool));
+                }
+
+                if (!seenIds.Add(buff.BuffId))
+                {
+                    throw new ArgumentException($"Duplicate BuffId '{buff.BuffId}' in BuffCatalog pool.", nameof(pool));
+                }
+
+                copy[i] = buff;
+            }
+
+            lock (DefaultLock)
+            {
+                _injectedDefaultPool = Array.AsReadOnly(copy);
+            }
+        }
+
+        /// <summary>清除外部注入的默认 Buff 池，回退至内置 18 个默认 Buff（主要用于测试隔离）。</summary>
+        public static void ResetDefault()
+        {
+            lock (DefaultLock)
+            {
+                _injectedDefaultPool = null;
+            }
+        }
+
+        /// <summary>返回当前生效的默认 Buff 池（优先返回已注入的外部 JSON 池，否则返回内置 18 个默认 Buff）。</summary>
         public static IReadOnlyList<BuffDefinition> CreateDefaultPool()
+        {
+            lock (DefaultLock)
+            {
+                if (_injectedDefaultPool != null)
+                {
+                    return _injectedDefaultPool;
+                }
+            }
+
+            return CreateBuiltInDefaultPool();
+        }
+
+        /// <summary>创建内置 18 个默认 Buff 的只读快照（不受外部注入影响）。</summary>
+        public static IReadOnlyList<BuffDefinition> CreateBuiltInDefaultPool()
         {
             var pool = new List<BuffDefinition>
             {

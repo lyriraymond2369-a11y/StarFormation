@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_star_compass",
+  "displayName": "星轨罗盘",
+  "rarity": "TwoStar",
+  "description": "校准星阵坐标，全队获得【攻击提升-4】与速度 +2。",
+  "effectTag": "【攻击提升-4】",
+  "passiveStatBonus": {
+    "attackFlat": 4,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 2,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

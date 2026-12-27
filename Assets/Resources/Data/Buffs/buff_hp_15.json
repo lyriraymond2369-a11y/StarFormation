@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_hp_15",
+  "displayName": "星核共鸣",
+  "effectType": "GlobalMaxHpPercent",
+  "value": 0.18,
+  "description": "全队最大生命 +18%",
+  "category": "BaseStat",
+  "scopeText": "全队",
+  "maxStacks": 3,
+  "triggerTag": "",
+  "rarity": "OneStar"
+}

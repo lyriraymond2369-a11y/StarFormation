@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_mid_tactics",
+  "displayName": "中排调度",
+  "effectType": "MidRowSpeedFlat",
+  "value": 4,
+  "description": "中排（槽位 4/5/6）单位速度 +4，助力抢占先手",
+  "category": "FormationSynergy",
+  "scopeText": "中排 4/5/6",
+  "maxStacks": 3,
+  "triggerTag": "中排调度",
+  "rarity": "OneStar"
+}

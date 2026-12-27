@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_pulse_capacitor",
+  "displayName": "脉冲电容",
+  "rarity": "TwoStar",
+  "description": "蓄积高频冲击波，全队获得【破击提升-10】与速度 +3。",
+  "effectTag": "【破击提升-10】",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 3,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

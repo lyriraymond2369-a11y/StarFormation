@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_atk_pct_12",
+  "displayName": "聚能增幅",
+  "effectType": "GlobalAttackPercent",
+  "value": 0.16,
+  "description": "全队获得 【攻击提升-16%】",
+  "category": "BaseStat",
+  "scopeText": "全队",
+  "maxStacks": 3,
+  "triggerTag": "",
+  "rarity": "TwoStar"
+}

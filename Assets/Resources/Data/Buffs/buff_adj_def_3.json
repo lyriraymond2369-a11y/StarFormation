@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_adj_def_3",
+  "displayName": "紧邻协防",
+  "effectType": "AdjacentDefenseFlat",
+  "value": 3,
+  "description": "每名上下左右相邻友军提供 【防御提升-3】（关间重摆动态重算）",
+  "category": "FormationSynergy",
+  "scopeText": "相邻友军",
+  "maxStacks": 3,
+  "triggerTag": "紧邻协防",
+  "rarity": "TwoStar"
+}

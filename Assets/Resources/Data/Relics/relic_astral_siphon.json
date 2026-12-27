@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_astral_siphon",
+  "displayName": "星穹虹吸器",
+  "rarity": "ThreeStar",
+  "description": "捕获战阵逸散星能，强化全队【点数获取-1】节奏并提升最大生命 +25。",
+  "effectTag": "【点数获取-1】",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 25,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

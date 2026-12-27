@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_bastion_heart",
+  "displayName": "铁穹之心",
+  "rarity": "ThreeStar",
+  "description": "展开恒星力场，全队获得【受伤降低-12】与【防御提升-5】。",
+  "effectTag": "【受伤降低-12】",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 5,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "buffId": "buff_mid_support",
+  "displayName": "中排策应",
+  "effectType": "MidRowAttackFlat",
+  "value": 8,
+  "description": "中排（槽位 4/5/6）单位获得 【攻击提升-8】，关间换位即时重算",
+  "category": "FormationSynergy",
+  "scopeText": "中排 4/5/6",
+  "maxStacks": 3,
+  "triggerTag": "中排策应",
+  "rarity": "TwoStar"
+}

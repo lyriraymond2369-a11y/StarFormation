@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_vanguard_emblem",
+  "displayName": "先锋徽记",
+  "rarity": "TwoStar",
+  "description": "强化前哨阵型韧性，全队获得【格挡强化-10】与最大生命 +20。",
+  "effectTag": "【格挡强化-10】",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 20,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

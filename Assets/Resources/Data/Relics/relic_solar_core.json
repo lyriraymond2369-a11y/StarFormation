@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "relicId": "relic_solar_core",
+  "displayName": "耀星核心",
+  "rarity": "ThreeStar",
+  "description": "点燃星核增幅，全队获得【伤害提升-12】与【攻击提升-6】。",
+  "effectTag": "【伤害提升-12】",
+  "passiveStatBonus": {
+    "attackFlat": 6,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  }
+}

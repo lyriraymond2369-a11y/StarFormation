@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using StarGrid.Core.Serialization;
 
 namespace StarGrid.Core.Character
 {
@@ -140,10 +141,15 @@ namespace StarGrid.Core.Character
                 throw new CharacterDataValidationException("Character JSON cannot be null or whitespace.", "$", sourceName);
             }
 
-            var parser = new JsonParser(json, sourceName);
-            object rootObj = parser.ParseRoot();
-            Dictionary<string, object> root = RequireObject(rootObj, "$", sourceName);
-            return ParseProfileObject(root, "$", sourceName);
+            try
+            {
+                Dictionary<string, object> root = SimpleJsonReader.ParseObject(json, sourceName);
+                return ParseProfileObject(root, "$", sourceName);
+            }
+            catch (JsonReadException ex)
+            {
+                throw new CharacterDataValidationException(ex.RawMessage, ex.FieldPath, ex.SourceName);
+            }
         }
 
         /// <summary>非抛异常版本的单角色 JSON 解析器。</summary>
@@ -574,22 +580,17 @@ namespace StarGrid.Core.Character
         }
 
         // ==================================================================
-        // 字段读取辅助方法
+        // 字段读取辅助方法（委托 SimpleJsonReader，外层统一包装为 CharacterDataValidationException）
         // ==================================================================
 
         private static string JoinPath(string prefix, string field)
         {
-            return prefix == "$" ? field : $"{prefix}.{field}";
+            return SimpleJsonReader.JoinPath(prefix, field);
         }
 
         private static Dictionary<string, object> RequireObject(object raw, string path, string sourceName)
         {
-            if (raw is Dictionary<string, object> dict)
-            {
-                return dict;
-            }
-
-            throw new CharacterDataValidationException($"Expected JSON object at '{path}'.", path, sourceName);
+            return SimpleJsonReader.RequireObject(raw, path, sourceName);
         }
 
         private static Dictionary<string, object> RequireObjectProperty(
@@ -598,160 +599,53 @@ namespace StarGrid.Core.Character
             string path,
             string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new CharacterDataValidationException($"Missing required object property '{key}'.", path, sourceName);
-            }
-
-            return RequireObject(raw, path, sourceName);
+            return SimpleJsonReader.RequireObject(obj, key, path, sourceName);
         }
 
         private static string RequireString(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new CharacterDataValidationException($"Missing required string property '{key}'.", path, sourceName);
-            }
-
-            if (!(raw is string s))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' must be a string.", path, sourceName);
-            }
-
-            if (string.IsNullOrWhiteSpace(s))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' cannot be empty or whitespace.", path, sourceName);
-            }
-
-            return s;
+            return SimpleJsonReader.RequireString(obj, key, path, sourceName);
         }
 
         private static string OptionalNullableString(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            if (raw is string s)
-            {
-                return s;
-            }
-
-            throw new CharacterDataValidationException($"Property '{key}' must be a string or null.", path, sourceName);
+            return SimpleJsonReader.OptionalString(obj, key, null, path, sourceName);
         }
 
         private static bool? OptionalNullableBool(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            if (raw is bool b)
-            {
-                return b;
-            }
-
-            throw new CharacterDataValidationException($"Property '{key}' must be a boolean or null.", path, sourceName);
+            return SimpleJsonReader.OptionalNullableBool(obj, key, path, sourceName);
         }
 
         private static int RequireInt(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                throw new CharacterDataValidationException($"Missing required integer property '{key}'.", path, sourceName);
-            }
-
-            return ParseIntValue(raw, key, path, sourceName);
+            return SimpleJsonReader.RequireInt(obj, key, path, sourceName);
         }
 
         private static int OptionalInt(Dictionary<string, object> obj, string key, int defaultValue, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            return ParseIntValue(raw, key, path, sourceName);
+            return SimpleJsonReader.OptionalInt(obj, key, defaultValue, path, sourceName);
         }
 
         private static int? OptionalNullableInt(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            return ParseIntValue(raw, key, path, sourceName);
-        }
-
-        private static int ParseIntValue(object raw, string key, string path, string sourceName)
-        {
-            if (!(raw is JsonNumber num) || !num.IsInteger)
-            {
-                throw new CharacterDataValidationException($"Property '{key}' must be an integer.", path, sourceName);
-            }
-
-            if (!int.TryParse(num.Raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' value '{num.Raw}' is out of Int32 range.", path, sourceName);
-            }
-
-            return value;
+            return SimpleJsonReader.OptionalNullableInt(obj, key, path, sourceName);
         }
 
         private static double OptionalDouble(Dictionary<string, object> obj, string key, double defaultValue, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            return ParseDoubleValue(raw, key, path, sourceName);
+            return SimpleJsonReader.OptionalDouble(obj, key, defaultValue, path, sourceName);
         }
 
         private static double? OptionalNullableDouble(Dictionary<string, object> obj, string key, string path, string sourceName)
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return null;
-            }
-
-            return ParseDoubleValue(raw, key, path, sourceName);
-        }
-
-        private static double ParseDoubleValue(object raw, string key, string path, string sourceName)
-        {
-            if (!(raw is JsonNumber num))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' must be a number.", path, sourceName);
-            }
-
-            if (!double.TryParse(num.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                || double.IsNaN(value)
-                || double.IsInfinity(value))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' value '{num.Raw}' is not a valid finite number.", path, sourceName);
-            }
-
-            return value;
+            return SimpleJsonReader.OptionalNullableDouble(obj, key, path, sourceName);
         }
 
         private static TEnum RequireEnum<TEnum>(Dictionary<string, object> obj, string key, string path, string sourceName)
             where TEnum : struct
         {
-            string raw = RequireString(obj, key, path, sourceName);
-            if (!Enum.TryParse(raw.Trim(), ignoreCase: true, out TEnum parsed)
-                || !Enum.IsDefined(typeof(TEnum), parsed))
-            {
-                throw new CharacterDataValidationException(
-                    $"Invalid {typeof(TEnum).Name} value '{raw}'.",
-                    path,
-                    sourceName);
-            }
-
-            return parsed;
+            return SimpleJsonReader.RequireEnum<TEnum>(obj, key, path, sourceName);
         }
 
         private static TEnum OptionalEnum<TEnum>(
@@ -762,31 +656,7 @@ namespace StarGrid.Core.Character
             string sourceName)
             where TEnum : struct
         {
-            if (!obj.TryGetValue(key, out object raw) || raw == null)
-            {
-                return defaultValue;
-            }
-
-            if (!(raw is string text))
-            {
-                throw new CharacterDataValidationException($"Property '{key}' must be a string or null.", path, sourceName);
-            }
-
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return defaultValue;
-            }
-
-            if (!Enum.TryParse(text.Trim(), ignoreCase: true, out TEnum parsed)
-                || !Enum.IsDefined(typeof(TEnum), parsed))
-            {
-                throw new CharacterDataValidationException(
-                    $"Invalid {typeof(TEnum).Name} value '{text}'.",
-                    path,
-                    sourceName);
-            }
-
-            return parsed;
+            return SimpleJsonReader.OptionalEnum(obj, key, defaultValue, path, sourceName);
         }
 
         private static AdvancedRoleFlags OptionalAdvancedRoleFlags(
@@ -1144,357 +1014,6 @@ namespace StarGrid.Core.Character
                     }
                 }
                 _sb.Append('"');
-            }
-        }
-
-        // ==================================================================
-        // 内部零依赖严格 JSON 解析器
-        // ==================================================================
-
-        private readonly struct JsonNumber
-        {
-            public readonly string Raw;
-            public readonly bool IsInteger;
-
-            public JsonNumber(string raw, bool isInteger)
-            {
-                Raw = raw;
-                IsInteger = isInteger;
-            }
-        }
-
-        private sealed class JsonParser
-        {
-            private readonly string _text;
-            private readonly string _sourceName;
-            private int _pos;
-
-            public JsonParser(string text, string sourceName)
-            {
-                _text = text;
-                _sourceName = sourceName;
-                _pos = 0;
-            }
-
-            public object ParseRoot()
-            {
-                SkipWhitespace();
-                object value = ParseValue();
-                SkipWhitespace();
-                if (_pos != _text.Length)
-                {
-                    throw new CharacterDataValidationException(
-                        $"Unexpected trailing token '{_text[_pos]}' at position {_pos}.",
-                        "$",
-                        _sourceName);
-                }
-
-                return value;
-            }
-
-            private object ParseValue()
-            {
-                SkipWhitespace();
-                if (_pos >= _text.Length)
-                {
-                    throw new CharacterDataValidationException("Unexpected end of JSON input.", "$", _sourceName);
-                }
-
-                char c = _text[_pos];
-                switch (c)
-                {
-                    case '{': return ParseObject();
-                    case '[': return ParseArray();
-                    case '"': return ParseString();
-                    case 't':
-                        ConsumeLiteral("true");
-                        return true;
-                    case 'f':
-                        ConsumeLiteral("false");
-                        return false;
-                    case 'n':
-                        ConsumeLiteral("null");
-                        return null;
-                    default:
-                        if (c == '-' || (c >= '0' && c <= '9'))
-                        {
-                            return ParseNumber();
-                        }
-
-                        throw new CharacterDataValidationException(
-                            $"Unexpected character '{c}' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                }
-            }
-
-            private Dictionary<string, object> ParseObject()
-            {
-                _pos++; // '{'
-                var dict = new Dictionary<string, object>(StringComparer.Ordinal);
-                SkipWhitespace();
-
-                if (_pos < _text.Length && _text[_pos] == '}')
-                {
-                    _pos++;
-                    return dict;
-                }
-
-                while (true)
-                {
-                    SkipWhitespace();
-                    if (_pos >= _text.Length || _text[_pos] != '"')
-                    {
-                        throw new CharacterDataValidationException(
-                            $"Expected property name string at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    string key = ParseString();
-                    SkipWhitespace();
-                    if (_pos >= _text.Length || _text[_pos] != ':')
-                    {
-                        throw new CharacterDataValidationException(
-                            $"Expected ':' after property '{key}' at position {_pos}.",
-                            key,
-                            _sourceName);
-                    }
-
-                    _pos++; // ':'
-                    object value = ParseValue();
-                    if (dict.ContainsKey(key))
-                    {
-                        throw new CharacterDataValidationException($"Duplicate JSON property '{key}'.", key, _sourceName);
-                    }
-
-                    dict[key] = value;
-                    SkipWhitespace();
-
-                    if (_pos >= _text.Length)
-                    {
-                        throw new CharacterDataValidationException("Unterminated JSON object.", "$", _sourceName);
-                    }
-
-                    if (_text[_pos] == '}')
-                    {
-                        _pos++;
-                        return dict;
-                    }
-
-                    if (_text[_pos] != ',')
-                    {
-                        throw new CharacterDataValidationException(
-                            $"Expected ',' or '}}' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    _pos++; // ','
-                }
-            }
-
-            private List<object> ParseArray()
-            {
-                _pos++; // '['
-                var list = new List<object>();
-                SkipWhitespace();
-
-                if (_pos < _text.Length && _text[_pos] == ']')
-                {
-                    _pos++;
-                    return list;
-                }
-
-                while (true)
-                {
-                    list.Add(ParseValue());
-                    SkipWhitespace();
-
-                    if (_pos >= _text.Length)
-                    {
-                        throw new CharacterDataValidationException("Unterminated JSON array.", "$", _sourceName);
-                    }
-
-                    if (_text[_pos] == ']')
-                    {
-                        _pos++;
-                        return list;
-                    }
-
-                    if (_text[_pos] != ',')
-                    {
-                        throw new CharacterDataValidationException(
-                            $"Expected ',' or ']' at position {_pos}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    _pos++; // ','
-                }
-            }
-
-            private string ParseString()
-            {
-                _pos++; // '"'
-                var sb = new StringBuilder();
-                while (_pos < _text.Length)
-                {
-                    char c = _text[_pos++];
-                    if (c == '"')
-                    {
-                        return sb.ToString();
-                    }
-
-                    if (c < 0x20)
-                    {
-                        throw new CharacterDataValidationException(
-                            $"Unescaped control character in string at position {_pos - 1}.",
-                            "$",
-                            _sourceName);
-                    }
-
-                    if (c == '\\')
-                    {
-                        if (_pos >= _text.Length)
-                        {
-                            throw new CharacterDataValidationException("Unterminated escape sequence in string.", "$", _sourceName);
-                        }
-
-                        char esc = _text[_pos++];
-                        switch (esc)
-                        {
-                            case '"': sb.Append('"'); break;
-                            case '\\': sb.Append('\\'); break;
-                            case '/': sb.Append('/'); break;
-                            case 'b': sb.Append('\b'); break;
-                            case 'f': sb.Append('\f'); break;
-                            case 'n': sb.Append('\n'); break;
-                            case 'r': sb.Append('\r'); break;
-                            case 't': sb.Append('\t'); break;
-                            case 'u':
-                                if (_pos + 4 > _text.Length)
-                                {
-                                    throw new CharacterDataValidationException("Incomplete unicode escape sequence.", "$", _sourceName);
-                                }
-
-                                string hex = _text.Substring(_pos, 4);
-                                if (!int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int codeUnit))
-                                {
-                                    throw new CharacterDataValidationException($"Invalid unicode escape '\\u{hex}'.", "$", _sourceName);
-                                }
-
-                                sb.Append((char)codeUnit);
-                                _pos += 4;
-                                break;
-                            default:
-                                throw new CharacterDataValidationException($"Invalid escape character '\\{esc}'.", "$", _sourceName);
-                        }
-                    }
-                    else
-                    {
-                        sb.Append(c);
-                    }
-                }
-
-                throw new CharacterDataValidationException("Unterminated JSON string.", "$", _sourceName);
-            }
-
-            private JsonNumber ParseNumber()
-            {
-                int start = _pos;
-                bool isInteger = true;
-
-                if (_text[_pos] == '-')
-                {
-                    _pos++;
-                }
-
-                if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                {
-                    throw new CharacterDataValidationException($"Invalid number at position {start}.", "$", _sourceName);
-                }
-
-                if (_text[_pos] == '0')
-                {
-                    _pos++;
-                }
-                else
-                {
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                if (_pos < _text.Length && _text[_pos] == '.')
-                {
-                    isInteger = false;
-                    _pos++;
-                    if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                    {
-                        throw new CharacterDataValidationException($"Invalid fractional number at position {start}.", "$", _sourceName);
-                    }
-
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                if (_pos < _text.Length && (_text[_pos] == 'e' || _text[_pos] == 'E'))
-                {
-                    isInteger = false;
-                    _pos++;
-                    if (_pos < _text.Length && (_text[_pos] == '+' || _text[_pos] == '-'))
-                    {
-                        _pos++;
-                    }
-
-                    if (_pos >= _text.Length || !IsDigit(_text[_pos]))
-                    {
-                        throw new CharacterDataValidationException($"Invalid exponent in number at position {start}.", "$", _sourceName);
-                    }
-
-                    while (_pos < _text.Length && IsDigit(_text[_pos]))
-                    {
-                        _pos++;
-                    }
-                }
-
-                return new JsonNumber(_text.Substring(start, _pos - start), isInteger);
-            }
-
-            private void ConsumeLiteral(string literal)
-            {
-                if (_pos + literal.Length > _text.Length
-                    || string.Compare(_text, _pos, literal, 0, literal.Length, StringComparison.Ordinal) != 0)
-                {
-                    throw new CharacterDataValidationException($"Expected literal '{literal}' at position {_pos}.", "$", _sourceName);
-                }
-
-                _pos += literal.Length;
-            }
-
-            private void SkipWhitespace()
-            {
-                while (_pos < _text.Length)
-                {
-                    char c = _text[_pos];
-                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-                    {
-                        _pos++;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-            }
-
-            private static bool IsDigit(char c)
-            {
-                return c >= '0' && c <= '9';
             }
         }
     }
