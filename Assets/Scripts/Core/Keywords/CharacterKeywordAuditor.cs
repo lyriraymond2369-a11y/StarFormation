@@ -367,7 +367,8 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.ShackleResist,
             KeywordEffectIds.HpBoost,
             KeywordEffectIds.BlockPower,
-            KeywordEffectIds.DeathRevive
+            KeywordEffectIds.DeathRevive,
+            KeywordEffectIds.Stealth
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>

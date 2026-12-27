@@ -67,6 +67,7 @@ namespace StarGrid.Core.Combat
             int attackerRow = attackerCoord.Row;
 
             ICharacterBase bestTarget = null;
+            int bestStealthRank = int.MaxValue;
             int bestRowRank = int.MaxValue;
             int bestSlotIndex = int.MaxValue;
 
@@ -78,12 +79,16 @@ namespace StarGrid.Core.Combat
                     continue;
                 }
 
+                int stealthRank = candidate.IsStealthed ? 1 : 0;
                 var candidateCoord = new GridCoord(candidate.SlotIndex, _rows);
                 int rowRank = GetRowPriorityRank(attackerRow, candidateCoord.Row);
 
-                if (rowRank < bestRowRank || (rowRank == bestRowRank && candidate.SlotIndex < bestSlotIndex))
+                if (stealthRank < bestStealthRank
+                    || (stealthRank == bestStealthRank && rowRank < bestRowRank)
+                    || (stealthRank == bestStealthRank && rowRank == bestRowRank && candidate.SlotIndex < bestSlotIndex))
                 {
                     bestTarget = candidate;
+                    bestStealthRank = stealthRank;
                     bestRowRank = rowRank;
                     bestSlotIndex = candidate.SlotIndex;
                 }

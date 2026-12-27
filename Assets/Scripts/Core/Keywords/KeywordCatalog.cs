@@ -633,6 +633,14 @@ namespace StarGrid.Core.Keywords
                     isStackable: true,
                     valueDescriptionTemplate: "受到致死伤害时消耗 1 层拦截阵亡，将生命值恢复至最大生命值的 {0}%（至少 1 点）"),
 
+                // ---- T35 新增词条（隐身） ----
+                new KeywordDefinition(
+                    id: "kw_stealth",
+                    displayName: "隐身",
+                    category: KeywordCategory.Defense,
+                    shortDescription: "处于【隐身】状态的单位在常规索敌中退居末位（优先攻击未隐身单位）；当敌方所有存活单位均处于【隐身】状态时，仍按正常横排顺位被选为目标；阵亡时自动移除。",
+                    isStackable: false),
+
                 // ---- T26.3 世界观只读概念词条（5 项，无战斗钩子） ----
                 new KeywordDefinition(
                     id: "kw_concept_star_freq",

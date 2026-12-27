@@ -301,6 +301,9 @@ namespace StarGrid.Core
         /// <summary>当前是否处于【灵力枷锁】状态（最多 1 层，跳过下次出手并解除，不作为冰底参与元素反应）。</summary>
         bool IsSpiritShackled => false;
 
+        /// <summary>当前是否处于【隐身】状态（常规索敌退居末位，全员隐身时仍按横排顺位受击，阵亡自动移除）。</summary>
+        bool IsStealthed => false;
+
         /// <summary>当前【枷锁抵抗】叠层数（可叠加，受【灵力枷锁】施加时消耗 1 层完全抵抗）。</summary>
         int ShackleResistStacks => 0;
 
@@ -345,6 +348,12 @@ namespace StarGrid.Core
 
         /// <summary>显式清除【灵力枷锁】状态。</summary>
         void ClearSpiritShackle() { }
+
+        /// <summary>施加【隐身】状态（仅存活单位生效；阵亡时自动移除）。</summary>
+        void ApplyStealth() { }
+
+        /// <summary>显式清除【隐身】状态。</summary>
+        void ClearStealth() { }
 
         /// <summary>
         /// 单位回合行动开始时检查并消耗【灵力枷锁】：

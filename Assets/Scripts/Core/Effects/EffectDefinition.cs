@@ -161,6 +161,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>格挡之力：临时提高自身格挡率 X%，受击后立即解除。</summary>
         public const string BlockPower = "kw_block_power";
+
+        /// <summary>隐身：常规索敌退居末位，全员隐身时仍按横排顺位受击，阵亡自动移除。</summary>
+        public const string Stealth = "kw_stealth";
     }
 
     /// <summary>

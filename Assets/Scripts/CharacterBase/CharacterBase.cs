@@ -65,6 +65,7 @@ namespace StarGrid.Core
         private FocusMode _focusMode;
         private bool _hasPointReserve;
         private bool _isSpiritShackled;
+        private bool _isStealthed;
         private int _shackleResistStacks;
         private double _blockPowerBonusRate;
         private double _pierceChargeBonusRate;
@@ -217,6 +218,9 @@ namespace StarGrid.Core
 
         /// <summary>当前是否处于【灵力枷锁】状态（最多 1 层，跳过下次出手并解除，不作为冰底参与元素反应）。</summary>
         public bool IsSpiritShackled => _isSpiritShackled;
+
+        /// <summary>当前是否处于【隐身】状态（常规索敌退居末位，全员隐身时仍按横排顺位受击，阵亡自动移除）。</summary>
+        public bool IsStealthed => _isStealthed;
 
         /// <summary>当前【枷锁抵抗】叠层数（可叠加，受【灵力枷锁】施加时消耗 1 层完全抵抗）。</summary>
         public int ShackleResistStacks => _shackleResistStacks;
@@ -379,6 +383,7 @@ namespace StarGrid.Core
             _focusMode = FocusMode.None;
             _hasPointReserve = false;
             _isSpiritShackled = false;
+            _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;
@@ -1554,6 +1559,23 @@ namespace StarGrid.Core
             _isSpiritShackled = false;
         }
 
+        /// <summary>施加【隐身】状态（仅存活单位生效；阵亡时自动移除）。</summary>
+        public void ApplyStealth()
+        {
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            _isStealthed = true;
+        }
+
+        /// <summary>显式清除【隐身】状态。</summary>
+        public void ClearStealth()
+        {
+            _isStealthed = false;
+        }
+
         /// <summary>
         /// 单位回合行动开始时检查并消耗【灵力枷锁】：
         /// 若当前存活且处于【灵力枷锁】，则解除状态并返回 true（取消本次出手）；否则返回 false。
@@ -1576,6 +1598,7 @@ namespace StarGrid.Core
             _focusMode = FocusMode.None;
             _hasPointReserve = false;
             _isSpiritShackled = false;
+            _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;

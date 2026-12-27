@@ -71,6 +71,9 @@ namespace StarGrid.UI
         [Header("T34 Element Reaction VFX (Optional)")]
         [SerializeField] private ElementReactionVfx elementReactionVfx;
 
+        [Header("T35 Status Effect VFX (Optional)")]
+        [SerializeField] private StatusEffectVfx statusEffectVfx;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.34f;
@@ -483,6 +486,7 @@ namespace StarGrid.UI
             UnbindEnemyDetailPageEvents();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
         }
 
@@ -514,6 +518,7 @@ namespace StarGrid.UI
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -819,6 +824,7 @@ namespace StarGrid.UI
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -853,6 +859,7 @@ namespace StarGrid.UI
 
                 attackTrajectoryVfx?.ClearAll();
                 elementReactionVfx?.ClearAll();
+                statusEffectVfx?.ClearAll();
                 sfxController?.ClearAll();
             }
 
@@ -1297,6 +1304,7 @@ namespace StarGrid.UI
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             characterInfoPageView?.Close();
@@ -1361,6 +1369,7 @@ namespace StarGrid.UI
             mainBattleView.SetBattleReplayMode(false);
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -1906,6 +1915,7 @@ namespace StarGrid.UI
                 _skipRequested = true;
                 attackTrajectoryVfx?.ClearAll();
                 elementReactionVfx?.ClearAll();
+                statusEffectVfx?.ClearAll();
                 sfxController?.ClearAll();
                 mainBattleView?.ResetAllCombatFeedback();
             }
@@ -2383,6 +2393,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
                             }
                         }
 
@@ -2493,6 +2504,18 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                            }
+
+                            if (HasEventTag(e, "集中转移") && actorSlot != null && targetSlot != null)
+                            {
+                                Transform statusHost = mainBattleView != null ? mainBattleView.transform : transform;
+                                EnsureStatusEffectVfx()?.PlayFocusRedirectBeam(
+                                    actorSlot,
+                                    targetSlot,
+                                    statusHost,
+                                    () => BattleSpeedMultiplier,
+                                    () => _skipRequested);
                             }
 
                             if (!string.IsNullOrEmpty(secondaryShieldLabel))
@@ -2612,7 +2635,10 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 slot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                slot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
                             }
+
+                            PlayStatusBuffTriggeredVfx(e, slot);
 
                             if (!string.IsNullOrEmpty(e.DetailText))
                             {
@@ -2680,6 +2706,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
                             }
 
                             if (!fullyAbsorbed && e.ShieldAbsorbed > 0)
@@ -2717,6 +2744,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 defeatedSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                defeatedSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
                             }
                         }
 
@@ -2750,6 +2778,7 @@ namespace StarGrid.UI
             SyncAllSlotsToFinalState();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             if (_skipRequested)
             {
                 sfxController?.ClearAll();
@@ -2928,6 +2957,7 @@ namespace StarGrid.UI
             mainBattleView.SetBattleReplayMode(false);
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             mainBattleView.ResetAllCombatFeedback();
             mainBattleView.SetCombatHudVisible(false);
             mainBattleView.HideUnitHoverTooltip();
@@ -2955,6 +2985,7 @@ namespace StarGrid.UI
             mainBattleView?.HideAllModals();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
             mainBattleView?.SetCombatHudVisible(false);
@@ -4473,6 +4504,93 @@ namespace StarGrid.UI
             return elementReactionVfx;
         }
 
+        private StatusEffectVfx EnsureStatusEffectVfx()
+        {
+            if (statusEffectVfx != null)
+            {
+                return statusEffectVfx;
+            }
+
+            statusEffectVfx = GetComponent<StatusEffectVfx>();
+            if (statusEffectVfx != null)
+            {
+                return statusEffectVfx;
+            }
+
+            if (mainBattleView != null)
+            {
+                statusEffectVfx = mainBattleView.GetComponent<StatusEffectVfx>();
+                if (statusEffectVfx == null)
+                {
+                    statusEffectVfx = mainBattleView.gameObject.AddComponent<StatusEffectVfx>();
+                }
+
+                return statusEffectVfx;
+            }
+
+            statusEffectVfx = gameObject.AddComponent<StatusEffectVfx>();
+            return statusEffectVfx;
+        }
+
+        private void PlayStatusBuffTriggeredVfx(BattleCombatEvent e, UnitSlotView slot)
+        {
+            if (e == null || slot == null || _skipRequested)
+            {
+                return;
+            }
+
+            StatusEffectVfx vfx = EnsureStatusEffectVfx();
+            if (vfx == null)
+            {
+                return;
+            }
+
+            Transform statusHost = mainBattleView != null ? mainBattleView.transform : transform;
+            if (HasEventTag(e, "集中"))
+            {
+                vfx.PlayFocusApplied(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+            }
+
+            if (HasEventTag(e, "灵力枷锁"))
+            {
+                if (HasEventTag(e, "跳过出手"))
+                {
+                    vfx.PlayShackleBreak(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+                }
+                else if (!HasEventTag(e, "枷锁抵抗"))
+                {
+                    vfx.PlayShackleApplied(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+                }
+            }
+
+            if (HasEventTag(e, "隐身"))
+            {
+                vfx.PlayStealthApplied(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+            }
+            else if (HasEventTag(e, "隐身解除"))
+            {
+                vfx.PlayStealthBreak(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+            }
+        }
+
+        private static bool HasEventTag(BattleCombatEvent e, string tag)
+        {
+            if (e == null || string.IsNullOrEmpty(tag) || e.TriggerTags == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < e.TriggerTags.Count; i++)
+            {
+                if (string.Equals(e.TriggerTags[i], tag, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void StopPlaybackIfRunning()
         {
             if (_playbackRoutine != null)
@@ -4483,6 +4601,7 @@ namespace StarGrid.UI
 
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
             sfxController?.ClearAll();
             mainBattleView?.ResetAllCombatFeedback();
         }

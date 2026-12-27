@@ -65,6 +65,9 @@ namespace StarGrid.Core.Combat
         public bool HasElementStateSnapshot { get; }
         public ElementType TargetAttachedElement { get; }
         public bool TargetIsFrozen { get; }
+        public bool TargetIsStealthed { get; }
+        public bool TargetIsFocused { get; }
+        public bool TargetIsShackled { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -96,7 +99,10 @@ namespace StarGrid.Core.Combat
             bool isReactionSecondary = false,
             bool hasElementStateSnapshot = false,
             ElementType targetAttachedElement = ElementType.None,
-            bool targetIsFrozen = false)
+            bool targetIsFrozen = false,
+            bool targetIsStealthed = false,
+            bool targetIsFocused = false,
+            bool targetIsShackled = false)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             ElementReactionTypeUtility.Validate(reactionType, nameof(reactionType));
@@ -131,6 +137,9 @@ namespace StarGrid.Core.Combat
             HasElementStateSnapshot = hasElementStateSnapshot;
             TargetAttachedElement = targetAttachedElement;
             TargetIsFrozen = targetIsFrozen;
+            TargetIsStealthed = targetIsStealthed;
+            TargetIsFocused = targetIsFocused;
+            TargetIsShackled = targetIsShackled;
         }
 
         /// <summary>
@@ -169,7 +178,10 @@ namespace StarGrid.Core.Combat
                 isReactionSecondary: IsReactionSecondary,
                 hasElementStateSnapshot: true,
                 targetAttachedElement: attachedElement,
-                targetIsFrozen: isFrozen);
+                targetIsFrozen: isFrozen,
+                targetIsStealthed: TargetIsStealthed,
+                targetIsFocused: TargetIsFocused,
+                targetIsShackled: TargetIsShackled);
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)

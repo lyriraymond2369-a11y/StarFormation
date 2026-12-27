@@ -152,6 +152,12 @@ namespace StarGrid.UI
         private GameObject _runtimeHpDelayFillObject;
         private GameObject _runtimeHitFlashOverlayObject;
         private GameObject _runtimeElementBorderOverlayObject;
+        private GameObject _runtimeFocusOverlayObject;
+        private Image _focusOverlayImage;
+        private GameObject _runtimeShackleOverlayObject;
+        private Image _shackleOverlayImage;
+        private GameObject _runtimeStealthOverlayObject;
+        private Image _stealthOverlayImage;
         private Material _elementBorderMaterial;
         private bool _elementBorderActive;
         private Color _elementBorderPrimaryColor = Color.clear;
@@ -161,6 +167,15 @@ namespace StarGrid.UI
         private bool _hasReplayElementState;
         private ElementType _replayAttachedElement;
         private bool _replayIsFrozen;
+        private bool _hasReplayStatusState;
+        private bool _replayIsFocused;
+        private bool _replayIsShackled;
+        private bool _replayIsStealthed;
+        private float _statusOverlayAnimTime;
+        private const float StealthCardAlpha = 0.45f;
+        private static readonly Color FocusOverlayColor = new Color(1.000f, 0.800f, 0.240f, 0.92f);
+        private static readonly Color ShackleOverlayColor = new Color(0.680f, 0.340f, 0.980f, 0.90f);
+        private static readonly Color StealthOverlayColor = new Color(0.700f, 0.900f, 1.000f, 0.82f);
         private float _feedbackSpeedMultiplier = 1f;
         private float _hpDelayRatio;
         private float _hpDelayHoldTimer;
@@ -199,6 +214,9 @@ namespace StarGrid.UI
         public Image ResolvedHpDelayFillImage => hpDelayFillImage;
         public Image ResolvedElementBorderOverlay => elementBorderOverlay;
         public bool IsElementBorderVisible => elementBorderOverlay != null && elementBorderOverlay.gameObject.activeSelf;
+        public bool IsStatusFocusedVisible => _focusOverlayImage != null && _focusOverlayImage.gameObject.activeSelf;
+        public bool IsStatusShackledVisible => _shackleOverlayImage != null && _shackleOverlayImage.gameObject.activeSelf;
+        public bool IsStatusStealthedVisible => _stealthOverlayImage != null && _stealthOverlayImage.gameObject.activeSelf;
         public Color CurrentElementBorderColor => _elementBorderPrimaryColor;
         public int CurrentElementBorderPatternMode => _elementBorderPatternMode;
         public bool IsUsingElementBorderShader => _elementBorderMaterial != null;
@@ -298,6 +316,12 @@ namespace StarGrid.UI
             DestroyRuntimeObject(ref _runtimeHitFlashOverlayObject);
             DestroyElementBorderMaterial();
             DestroyRuntimeObject(ref _runtimeElementBorderOverlayObject);
+            DestroyRuntimeObject(ref _runtimeFocusOverlayObject);
+            _focusOverlayImage = null;
+            DestroyRuntimeObject(ref _runtimeShackleOverlayObject);
+            _shackleOverlayImage = null;
+            DestroyRuntimeObject(ref _runtimeStealthOverlayObject);
+            _stealthOverlayImage = null;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -394,7 +418,12 @@ namespace StarGrid.UI
             _hasReplayElementState = false;
             _replayAttachedElement = ElementType.None;
             _replayIsFrozen = false;
+            _hasReplayStatusState = false;
+            _replayIsFocused = false;
+            _replayIsShackled = false;
+            _replayIsStealthed = false;
             RefreshElementBorderOverlay();
+            RefreshStatusEffectOverlays();
         }
 
         /// <summary>
@@ -422,6 +451,18 @@ namespace StarGrid.UI
             _replayAttachedElement = attachedElement;
             _replayIsFrozen = isFrozen;
             RefreshElementBorderOverlay();
+        }
+
+        /// <summary>
+        /// 在战斗回放期按当前事件快照同步本槽位的【集中 / 灵力枷锁 / 隐身】常驻视觉。
+        /// </summary>
+        public void ApplyReplayStatusState(bool isFocused, bool isShackled, bool isStealthed)
+        {
+            _hasReplayStatusState = true;
+            _replayIsFocused = isFocused;
+            _replayIsShackled = isShackled;
+            _replayIsStealthed = isStealthed;
+            RefreshStatusEffectOverlays();
         }
 
         /// <summary>
@@ -523,10 +564,16 @@ namespace StarGrid.UI
                 _elementBorderFallbackTime += safeDt * speed;
                 ApplyElementBorderFallbackTint();
             }
+
+            if (IsStatusFocusedVisible || IsStatusShackledVisible || IsStatusStealthedVisible)
+            {
+                _statusOverlayAnimTime += safeDt * speed;
+                ApplyStatusOverlayPulse();
+            }
         }
 
         /// <summary>
-        /// 立即干净复位本槽位的全部战斗表现反馈（闪白还原、震动回基准、残影对齐主血条、回收本地飘字）。
+        /// 立即干净复位本槽位的全部战斗表现反馈（闪白还原、震动回基准、残影对齐主血条、回收本地飘字、清空状态覆层并恢复透明度）。
         /// </summary>
         public void ResetCombatFeedback()
         {
@@ -534,6 +581,13 @@ namespace StarGrid.UI
             _microShake.ResetImmediate();
             SnapHpDelayToCurrent();
             _localFloatingTextPool?.ClearAll();
+
+            _hasReplayStatusState = false;
+            _replayIsFocused = false;
+            _replayIsShackled = false;
+            _replayIsStealthed = false;
+            _statusOverlayAnimTime = 0f;
+            RefreshStatusEffectOverlays();
 
             if (floatingFeedbackText != null)
             {
@@ -615,6 +669,10 @@ namespace StarGrid.UI
             _hasReplayElementState = false;
             _replayAttachedElement = ElementType.None;
             _replayIsFrozen = false;
+            _hasReplayStatusState = false;
+            _replayIsFocused = false;
+            _replayIsShackled = false;
+            _replayIsStealthed = false;
 
             ResetCombatFeedback();
             RefreshVisualState(snapHpDelay: true);
@@ -1506,6 +1564,182 @@ namespace StarGrid.UI
             }
 
             RefreshElementBorderOverlay();
+            RefreshStatusEffectOverlays();
+        }
+
+        private void RefreshStatusEffectOverlays()
+        {
+            bool aliveAndPresent = _boundUnit != null && _displayAlive;
+            bool showFocus;
+            bool showShackle;
+            bool showStealth;
+
+            if (!aliveAndPresent)
+            {
+                showFocus = false;
+                showShackle = false;
+                showStealth = false;
+            }
+            else if (_replayMode || _hasReplayStatusState)
+            {
+                showFocus = _hasReplayStatusState && _replayIsFocused;
+                showShackle = _hasReplayStatusState && _replayIsShackled;
+                showStealth = _hasReplayStatusState && _replayIsStealthed;
+            }
+            else
+            {
+                showFocus = _boundUnit.HasFocus;
+                showShackle = _boundUnit.IsSpiritShackled;
+                showStealth = _boundUnit.IsStealthed;
+            }
+
+            if (showFocus)
+            {
+                Image focusImg = EnsureStatusOverlayImage(
+                    ref _runtimeFocusOverlayObject,
+                    ref _focusOverlayImage,
+                    "StatusFocusOverlay",
+                    StatusEffectVfx.GetOrCreateFocusCornerSprite(),
+                    FocusOverlayColor);
+                if (focusImg != null)
+                {
+                    focusImg.gameObject.SetActive(true);
+                }
+            }
+            else if (_focusOverlayImage != null)
+            {
+                _focusOverlayImage.gameObject.SetActive(false);
+            }
+
+            if (showShackle)
+            {
+                Image shackleImg = EnsureStatusOverlayImage(
+                    ref _runtimeShackleOverlayObject,
+                    ref _shackleOverlayImage,
+                    "StatusShackleOverlay",
+                    StatusEffectVfx.GetOrCreateShackleCrossSprite(),
+                    ShackleOverlayColor);
+                if (shackleImg != null)
+                {
+                    shackleImg.gameObject.SetActive(true);
+                }
+            }
+            else if (_shackleOverlayImage != null)
+            {
+                _shackleOverlayImage.gameObject.SetActive(false);
+            }
+
+            if (showStealth)
+            {
+                Image stealthImg = EnsureStatusOverlayImage(
+                    ref _runtimeStealthOverlayObject,
+                    ref _stealthOverlayImage,
+                    "StatusStealthOverlay",
+                    StatusEffectVfx.GetOrCreateDashedFrameSprite(),
+                    StealthOverlayColor);
+                if (stealthImg != null)
+                {
+                    stealthImg.gameObject.SetActive(true);
+                }
+            }
+            else if (_stealthOverlayImage != null)
+            {
+                _stealthOverlayImage.gameObject.SetActive(false);
+            }
+
+            // 同步隐身半透明淡化（约 0.45）及清除后恢复 1.0
+            if (slotCanvasGroup != null)
+            {
+                if (_isDragging)
+                {
+                    slotCanvasGroup.alpha = 0.55f;
+                }
+                else if (!_displayAlive)
+                {
+                    slotCanvasGroup.alpha = 0.45f;
+                }
+                else
+                {
+                    slotCanvasGroup.alpha = showStealth ? StealthCardAlpha : 1f;
+                }
+            }
+
+            if (portraitImage != null)
+            {
+                Color portraitColor = portraitImage.color;
+                portraitColor.a = (aliveAndPresent && showStealth) ? StealthCardAlpha : 1f;
+                portraitImage.color = portraitColor;
+            }
+
+            ApplyStatusOverlayPulse();
+        }
+
+        private Image EnsureStatusOverlayImage(
+            ref GameObject runtimeObj,
+            ref Image cachedImage,
+            string objectName,
+            Sprite sprite,
+            Color baseColor)
+        {
+            if (cachedImage != null)
+            {
+                return cachedImage;
+            }
+
+            Transform existing = transform.Find(objectName);
+            GameObject go;
+            if (existing != null)
+            {
+                go = existing.gameObject;
+            }
+            else
+            {
+                go = new GameObject(objectName, typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(transform, false);
+                runtimeObj = go;
+            }
+
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+
+            Image img = go.GetComponent<Image>() ?? go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = baseColor;
+            img.raycastTarget = false;
+            cachedImage = img;
+            return cachedImage;
+        }
+
+        private void ApplyStatusOverlayPulse()
+        {
+            if (_focusOverlayImage != null && _focusOverlayImage.gameObject.activeSelf)
+            {
+                float wave = Mathf.Sin(_statusOverlayAnimTime * 3.4f) * 0.5f + 0.5f;
+                Color c = FocusOverlayColor;
+                c.a = Mathf.Lerp(0.58f, 0.96f, wave);
+                _focusOverlayImage.color = c;
+            }
+
+            if (_shackleOverlayImage != null && _shackleOverlayImage.gameObject.activeSelf)
+            {
+                float wave = Mathf.Sin(_statusOverlayAnimTime * 2.6f) * 0.5f + 0.5f;
+                Color c = ShackleOverlayColor;
+                c.a = Mathf.Lerp(0.68f, 0.96f, wave);
+                _shackleOverlayImage.color = c;
+            }
+
+            if (_stealthOverlayImage != null && _stealthOverlayImage.gameObject.activeSelf)
+            {
+                float wave = Mathf.Sin(_statusOverlayAnimTime * 2.8f) * 0.5f + 0.5f;
+                Color c = StealthOverlayColor;
+                c.a = Mathf.Lerp(0.42f, 0.88f, wave);
+                _stealthOverlayImage.color = c;
+            }
         }
 
         private Color ResolveHpColor(float ratio)

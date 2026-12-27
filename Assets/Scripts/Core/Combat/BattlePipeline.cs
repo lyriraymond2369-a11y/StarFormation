@@ -251,7 +251,13 @@ namespace StarGrid.Core.Combat
                     detailText: $"集中-{modeName}",
                     shieldAmount: holder.CurrentShield,
                     shieldAbsorbed: 0,
-                    shieldMax: holder.MaxShield));
+                    shieldMax: holder.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: holder.AttachedElement,
+                    targetIsFrozen: holder.IsFrozen,
+                    targetIsStealthed: holder.IsStealthed,
+                    targetIsFocused: holder.HasFocus,
+                    targetIsShackled: holder.IsSpiritShackled));
             }
         }
 
@@ -302,7 +308,13 @@ namespace StarGrid.Core.Combat
                         detailText: "枷锁抵抗",
                         shieldAmount: target.CurrentShield,
                         shieldAbsorbed: 0,
-                        shieldMax: target.MaxShield));
+                        shieldMax: target.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: target.AttachedElement,
+                        targetIsFrozen: target.IsFrozen,
+                        targetIsStealthed: target.IsStealthed,
+                        targetIsFocused: target.HasFocus,
+                        targetIsShackled: target.IsSpiritShackled));
                 }
                 else if (applied)
                 {
@@ -325,11 +337,118 @@ namespace StarGrid.Core.Combat
                         detailText: "灵力枷锁",
                         shieldAmount: target.CurrentShield,
                         shieldAbsorbed: 0,
-                        shieldMax: target.MaxShield));
+                        shieldMax: target.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: target.AttachedElement,
+                        targetIsFrozen: target.IsFrozen,
+                        targetIsStealthed: target.IsStealthed,
+                        targetIsFocused: target.HasFocus,
+                        targetIsShackled: target.IsSpiritShackled));
                 }
             }
 
             return applied;
+        }
+
+        /// <summary>
+        /// 为目标单位施加【隐身】状态（常规索敌退居末位，全员隐身时仍按横排顺位受击，阵亡自动移除）。
+        /// </summary>
+        public bool ApplyStealth(ICharacterBase source, ICharacterBase target)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (!IsUnitAlive(target))
+            {
+                return false;
+            }
+
+            bool wasStealthed = target.IsStealthed;
+            target.ApplyStealth();
+
+            if (_isInitialized && !wasStealthed && target.IsStealthed)
+            {
+                TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+                string sourceId = source != null ? source.InstanceId : target.InstanceId;
+                int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: _activeTurnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: sourceSide,
+                    attackerId: sourceId,
+                    attackerSlot: sourceSlot,
+                    targetSide: target.TeamSide,
+                    targetId: target.InstanceId,
+                    targetSlot: target.SlotIndex,
+                    rawAmount: 1,
+                    finalAmount: 1,
+                    remainingHp: target.CurrentHp,
+                    maxHp: target.MaxHp,
+                    triggerTags: new[] { "隐身" },
+                    detailText: "隐身",
+                    shieldAmount: target.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: target.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: target.AttachedElement,
+                    targetIsFrozen: target.IsFrozen,
+                    targetIsStealthed: target.IsStealthed,
+                    targetIsFocused: target.HasFocus,
+                    targetIsShackled: target.IsSpiritShackled));
+            }
+
+            return target.IsStealthed;
+        }
+
+        /// <summary>
+        /// 显式解除目标单位的【隐身】状态。
+        /// </summary>
+        public bool ClearStealth(ICharacterBase target)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            bool wasStealthed = target.IsStealthed;
+            target.ClearStealth();
+
+            if (_isInitialized && wasStealthed)
+            {
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: _activeTurnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: target.TeamSide,
+                    attackerId: target.InstanceId,
+                    attackerSlot: target.SlotIndex,
+                    targetSide: target.TeamSide,
+                    targetId: target.InstanceId,
+                    targetSlot: target.SlotIndex,
+                    rawAmount: 0,
+                    finalAmount: 0,
+                    remainingHp: target.CurrentHp,
+                    maxHp: target.MaxHp,
+                    triggerTags: new[] { "隐身解除" },
+                    detailText: "隐身解除",
+                    shieldAmount: target.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: target.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: target.IsAlive ? target.AttachedElement : ElementType.None,
+                    targetIsFrozen: target.IsAlive && target.IsFrozen,
+                    targetIsStealthed: false,
+                    targetIsFocused: target.IsAlive && target.HasFocus,
+                    targetIsShackled: target.IsAlive && target.IsSpiritShackled));
+            }
+
+            return wasStealthed;
         }
 
         /// <summary>
@@ -760,7 +879,10 @@ namespace StarGrid.Core.Combat
                     isReactionSecondary: true,
                     hasElementStateSnapshot: true,
                     targetAttachedElement: actor.AttachedElement,
-                    targetIsFrozen: actor.IsFrozen));
+                    targetIsFrozen: actor.IsFrozen,
+                    targetIsStealthed: actor.IsStealthed,
+                    targetIsFocused: actor.HasFocus,
+                    targetIsShackled: actor.IsSpiritShackled));
                 EvaluateWipeoutOutcome();
                 return;
             }
@@ -792,7 +914,13 @@ namespace StarGrid.Core.Combat
                     shieldMax: actor.MaxShield,
                     attachedElement: ElementType.None,
                     reactionType: ElementReactionType.None,
-                    isReactionSecondary: false));
+                    isReactionSecondary: false,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: actor.AttachedElement,
+                    targetIsFrozen: actor.IsFrozen,
+                    targetIsStealthed: actor.IsStealthed,
+                    targetIsFocused: actor.HasFocus,
+                    targetIsShackled: actor.IsSpiritShackled));
                 EvaluateWipeoutOutcome();
                 return;
             }
@@ -1334,7 +1462,10 @@ namespace StarGrid.Core.Combat
                 isReactionSecondary: false,
                 hasElementStateSnapshot: true,
                 targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
-                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen,
+                targetIsStealthed: damageReceiver.IsAlive && damageReceiver.IsStealthed,
+                targetIsFocused: damageReceiver.IsAlive && damageReceiver.HasFocus,
+                targetIsShackled: damageReceiver.IsAlive && damageReceiver.IsSpiritShackled));
 
             if (deathReviveTriggered)
             {
@@ -1785,7 +1916,10 @@ namespace StarGrid.Core.Combat
                     isReactionSecondary: true,
                     hasElementStateSnapshot: true,
                     targetAttachedElement: unit.IsAlive ? unit.AttachedElement : ElementType.None,
-                    targetIsFrozen: unit.IsAlive && unit.IsFrozen));
+                    targetIsFrozen: unit.IsAlive && unit.IsFrozen,
+                    targetIsStealthed: unit.IsAlive && unit.IsStealthed,
+                    targetIsFocused: unit.IsAlive && unit.HasFocus,
+                    targetIsShackled: unit.IsAlive && unit.IsSpiritShackled));
 
                 if (parasiteRevived)
                 {
@@ -1887,7 +2021,10 @@ namespace StarGrid.Core.Combat
                         isReactionSecondary: false,
                         hasElementStateSnapshot: true,
                         targetAttachedElement: unit.AttachedElement,
-                        targetIsFrozen: unit.IsFrozen));
+                        targetIsFrozen: unit.IsFrozen,
+                        targetIsStealthed: unit.IsStealthed,
+                        targetIsFocused: unit.HasFocus,
+                        targetIsShackled: unit.IsSpiritShackled));
                 }
             }
         }
@@ -1983,7 +2120,10 @@ namespace StarGrid.Core.Combat
                             isReactionSecondary: true,
                             hasElementStateSnapshot: true,
                             targetAttachedElement: target.AttachedElement,
-                            targetIsFrozen: target.IsFrozen));
+                            targetIsFrozen: target.IsFrozen,
+                            targetIsStealthed: target.IsStealthed,
+                            targetIsFocused: target.HasFocus,
+                            targetIsShackled: target.IsSpiritShackled));
                     }
 
                     break;
@@ -2019,7 +2159,10 @@ namespace StarGrid.Core.Combat
                             isReactionSecondary: true,
                             hasElementStateSnapshot: true,
                             targetAttachedElement: target.AttachedElement,
-                            targetIsFrozen: target.IsFrozen));
+                            targetIsFrozen: target.IsFrozen,
+                            targetIsStealthed: target.IsStealthed,
+                            targetIsFocused: target.HasFocus,
+                            targetIsShackled: target.IsSpiritShackled));
                     }
 
                     break;
@@ -2216,7 +2359,10 @@ namespace StarGrid.Core.Combat
                             isReactionSecondary: true,
                             hasElementStateSnapshot: true,
                             targetAttachedElement: actor.AttachedElement,
-                            targetIsFrozen: actor.IsFrozen));
+                            targetIsFrozen: actor.IsFrozen,
+                            targetIsStealthed: actor.IsStealthed,
+                            targetIsFocused: actor.HasFocus,
+                            targetIsShackled: actor.IsSpiritShackled));
                     }
 
                     break;
@@ -2403,7 +2549,10 @@ namespace StarGrid.Core.Combat
                 isReactionSecondary: true,
                 hasElementStateSnapshot: true,
                 targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
-                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen,
+                targetIsStealthed: damageReceiver.IsAlive && damageReceiver.IsStealthed,
+                targetIsFocused: damageReceiver.IsAlive && damageReceiver.HasFocus,
+                targetIsShackled: damageReceiver.IsAlive && damageReceiver.IsSpiritShackled));
 
             if (secondaryRevived)
             {
@@ -2716,7 +2865,10 @@ namespace StarGrid.Core.Combat
                 isReactionSecondary: true,
                 hasElementStateSnapshot: true,
                 targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
-                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen));
+                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen,
+                targetIsStealthed: damageReceiver.IsAlive && damageReceiver.IsStealthed,
+                targetIsFocused: damageReceiver.IsAlive && damageReceiver.HasFocus,
+                targetIsShackled: damageReceiver.IsAlive && damageReceiver.IsSpiritShackled));
 
             if (ruptureRevived)
             {
@@ -2908,7 +3060,10 @@ namespace StarGrid.Core.Combat
                 isReactionSecondary: isReactionSecondary,
                 hasElementStateSnapshot: true,
                 targetAttachedElement: ElementType.None,
-                targetIsFrozen: false));
+                targetIsFrozen: false,
+                targetIsStealthed: false,
+                targetIsFocused: false,
+                targetIsShackled: false));
 
             _passiveRuntime.OnUnitDefeated(
                 defeatedUnit,
