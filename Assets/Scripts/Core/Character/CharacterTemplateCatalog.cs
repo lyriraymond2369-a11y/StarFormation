@@ -189,7 +189,7 @@ namespace StarGrid.Core.Character
         }
 
         /// <summary>
-        /// 创建默认我方角色目录（若已注入外部 <see cref="ICharacterDatabase"/> 则优先使用注入源，否则回退内置 7 名正式我方角色）。
+        /// 创建默认我方角色目录（若已注入外部 <see cref="ICharacterDatabase"/> 则优先使用注入源，否则回退内置 9 名正式我方角色）。
         /// </summary>
         public static CharacterTemplateCatalog CreateDefault()
         {
@@ -617,7 +617,132 @@ namespace StarGrid.Core.Character
                             keywords: new[] { "暴击蓄力-40" })
                     },
                     ultimateTargetPattern: AttackTargetPattern.FrontColumn,
-                    ultimateMultiplierMode: SkillMultiplierMode.SplitTotal)
+                    ultimateMultiplierMode: SkillMultiplierMode.SplitTotal),
+
+                // ---- T42 新增岩系正式角色（2 名：2星均衡 / 3星坦克） ----
+                new CharacterDefinition(
+                    unitId: "星灵_磐岩摩羯",
+                    displayName: "磐岩·摩羯",
+                    title: "断律隐峰",
+                    roleType: RoleType.Balanced,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 146,
+                    attack: 23,
+                    defense: 13,
+                    speed: 13,
+                    basicAttackName: "岩角叩击",
+                    basicAttackDescription: "造成 110% 攻击力伤害。",
+                    ultimateName: "隐峰断律",
+                    ultimateDescription: "造成 150% 攻击力伤害并附加【元素附着】；使受击目标获得【点数降低-2】，若其拥有【坦克被动】则使其获得【隐身】。",
+                    passivePersistentLayer: "【破击提升-20】",
+                    passiveTriggerLayer: "战斗开始时，获得【点数获取-2】。",
+                    passiveName: "峻岳审视",
+                    passiveRoleLayer: "【均衡被动】",
+                    element: ElementType.Geo,
+                    basicAttackMultiplier: 1.1,
+                    ultimateMultiplier: 1.5,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Geo,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数降低-2" }),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: "TargetHasTankPassive",
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "隐身" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数获取-2" })
+                    },
+                    basicAttackTargetPattern: AttackTargetPattern.FrontOne,
+                    ultimateTargetPattern: AttackTargetPattern.FrontOne),
+
+                new CharacterDefinition(
+                    unitId: "星灵_磐岩白羊",
+                    displayName: "磐岩·白羊",
+                    title: "牧星庇佑",
+                    roleType: RoleType.Tank,
+                    rarity: RarityTier.ThreeStar,
+                    maxHp: 192,
+                    attack: 21,
+                    defense: 17,
+                    speed: 9,
+                    basicAttackName: "羊角撞盾",
+                    basicAttackDescription: "造成 100% 攻击力伤害。",
+                    ultimateName: "牧星庇佑",
+                    ultimateDescription: "造成 120% 攻击力伤害并附加【元素附着】；自身获得【灵盾-100】与【集中-横向】；若正后方第一位友方已阵亡则使其以 50% 最大生命值复生，若存活则使其获得【灵盾-20】。",
+                    passivePersistentLayer: "【格挡强化-20】",
+                    passiveTriggerLayer: "战斗开始时，自身获得【灵盾-30】。",
+                    passiveName: "坚角守望",
+                    passiveRoleLayer: "【坦克被动】",
+                    element: ElementType.Geo,
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.2,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Geo,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "灵盾-100", "集中-横向" }),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "DirectlyBehindAlly",
+                            effect: "ReviveOrGrantSpiritShield",
+                            condition: null,
+                            value: 50,
+                            element: ElementType.None,
+                            keywords: new[] { "灵盾-20" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "灵盾-30" })
+                    },
+                    basicAttackTargetPattern: AttackTargetPattern.FrontOne,
+                    ultimateTargetPattern: AttackTargetPattern.FrontOne)
             };
 
             return Array.AsReadOnly(definitions);

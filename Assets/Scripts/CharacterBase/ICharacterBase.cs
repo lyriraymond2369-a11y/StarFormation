@@ -74,6 +74,9 @@ namespace StarGrid.Core
         /// <summary>【受伤提升-X】易伤比例（小数形式，如 0.15 代表受到的伤害提升 15%，默认 0）。</summary>
         double DamageTakenUpRate => 0.0;
 
+        /// <summary>【疗愈衰减-X】治疗效果削减比例（小数形式，钳制在 [0.0, 1.0]，如 0.30 代表受到的治疗降低 30%，默认 0）。</summary>
+        double HealReductionRate => 0.0;
+
         /// <summary>是否免疫【点数汲取】（默认 false）。</summary>
         bool IsImmuneToPointDrain => false;
 
@@ -335,6 +338,11 @@ namespace StarGrid.Core
         /// 施加【受伤提升-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenUpRate），返回实际增加的小数幅度。
         /// </summary>
         double ApplyDamageTakenUpPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加【疗愈衰减-X】（仅存活单位生效，按 percent / 100.0 叠加至 HealReductionRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyHealReductionPercent(int percent) => 0.0;
 
         /// <summary>设置是否免疫【点数汲取】。</summary>
         void SetPointDrainImmunity(bool immune) { }

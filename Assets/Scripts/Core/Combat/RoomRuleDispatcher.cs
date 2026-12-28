@@ -354,7 +354,10 @@ namespace StarGrid.Core.Combat
 
                 bool scaleByAliveCount = IsTrueExtraParam(_rule, "scaleByAliveTargetCount");
                 bool dynamicPerAlive = IsTrueExtraParam(_rule, "dynamicPerAliveTarget");
-                int aliveTargetCount = targets.Count;
+                bool excludeBossTraitFromCount = IsTrueExtraParam(_rule, "excludeBossTraitFromCount");
+                int aliveTargetCount = excludeBossTraitFromCount
+                    ? CountAliveNonBossTargets(targets)
+                    : targets.Count;
 
                 for (int k = 0; k < _rule.Keywords.Count; k++)
                 {
@@ -484,13 +487,16 @@ namespace StarGrid.Core.Combat
 
                             if (firstAlive != null)
                             {
+                                string countLabel = excludeBossTraitFromCount
+                                    ? $"存活{aliveTargetCount}枚非Boss齿轮"
+                                    : $"存活{aliveTargetCount}敌";
                                 EmitRoomRuleBuffEvent(
                                     context,
                                     firstAlive,
                                     rawAmount: aliveTargetCount,
                                     finalAmount: totalPercent,
                                     triggerTags: new[] { _rule.DisplayName, $"伤害提升-{totalPercent}" },
-                                    detailText: $"{_rule.DisplayName}（存活{aliveTargetCount}敌，伤害+{totalPercent}%）");
+                                    detailText: $"{_rule.DisplayName}（{countLabel}，伤害+{totalPercent}%）");
                             }
                         }
                         else
@@ -591,6 +597,26 @@ namespace StarGrid.Core.Combat
                         $"[RoomRuleDispatcher] Rule '{_rule.RuleId}' keyword '{rawKeyword}' is not implemented in runtime yet; skipped gracefully.",
                         context);
                 }
+            }
+
+            private static int CountAliveNonBossTargets(IReadOnlyList<ICharacterBase> targets)
+            {
+                if (targets == null || targets.Count == 0)
+                {
+                    return 0;
+                }
+
+                int count = 0;
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase unit = targets[i];
+                    if (unit != null && unit.IsAlive && !CharacterPassiveRuntime.HasBossTrait(unit))
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
             }
 
             private static void ParseKeywordAndValue(string rawKeyword, double? fallbackValue, out string keywordName, out int value)

@@ -54,7 +54,7 @@
       {
         "ruleId": "RULE_OVERMIND_GEAR_SYNERGY",
         "displayName": "齿轮相生",
-        "description": "每个【完整大回合】开始时，每存活 1 个敌人，所有存活敌人各获得【灵盾-5】。",
+        "description": "每个【完整大回合】开始时，每存活 1 枚非 Boss 齿轮（不含具有【boss特性】的单位），所有存活敌人各获得【灵盾-5】；仅剩 Boss 时归 0。",
         "trigger": "OnFullRoundStart",
         "targetScope": "AllAliveEnemies",
         "effectKind": "GrantKeywords",
@@ -65,13 +65,14 @@
         ],
         "isEnabled": true,
         "extraParams": {
-          "scaleByAliveTargetCount": "true"
+          "scaleByAliveTargetCount": "true",
+          "excludeBossTraitFromCount": "true"
         }
       },
       {
         "ruleId": "RULE_OVERMIND_GEAR_COORDINATION",
         "displayName": "齿轮协力",
-        "description": "每存活 1 个敌人，所有存活敌人获得【伤害提升-5】（按当前存活敌人数实时计算，阵亡减员后自动衰减）。",
+        "description": "每存活 1 枚非 Boss 齿轮（不含具有【boss特性】的单位），所有存活敌人获得【伤害提升-5】（按当前非 Boss 存活齿轮数实时计算，阵亡减员后自动衰减，仅剩 Boss 时归 0）。",
         "trigger": "OnBattleStart",
         "targetScope": "AllAliveEnemies",
         "effectKind": "GrantKeywords",
@@ -82,7 +83,8 @@
         ],
         "isEnabled": true,
         "extraParams": {
-          "dynamicPerAliveTarget": "true"
+          "dynamicPerAliveTarget": "true",
+          "excludeBossTraitFromCount": "true"
         }
       },
       {

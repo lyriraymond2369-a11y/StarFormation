@@ -1202,7 +1202,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(def.UltimateDescription, catalogProfile.UltimateDescription);
             }
 
-            Assert.AreEqual(7, catalog.Count, "Default formal player catalog should contain 7 units.");
+            Assert.AreEqual(9, catalog.Count, "Default formal player catalog should contain 9 units.");
             Assert.Greater(seenByRarity[RarityTier.TwoStar], 0, "Formal player pool must contain at least one 2-star unit.");
             Assert.Greater(seenByRarity[RarityTier.ThreeStar], 0, "Formal player pool must contain at least one 3-star unit.");
 

@@ -170,6 +170,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>boss特性：开战自动获得【伤害提升-15】【连击-1】【群攻-1】，并可作为具有【boss特性】的角色被技能目标规则锁定。</summary>
         public const string BossTrait = "kw_boss_trait";
+
+        /// <summary>疗愈衰减：使自身受到的【生命补给】【生命恢复】治疗效果降低对应百分比（最高降低 100%）。</summary>
+        public const string HealReduction = "kw_heal_reduction";
     }
 
     /// <summary>

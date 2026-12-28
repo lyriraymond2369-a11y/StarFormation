@@ -591,7 +591,8 @@ namespace StarGrid.Tests.EditMode
             IReadOnlyList<UnitTemplate> before = service.Roster;
             Assert.AreEqual(baseline, before.Count);
 
-            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.DPS, 150, 45, 8, 16);
+            string newUnitId = "unit-" + (baseline + 1);
+            UnitTemplate newUnit = CreateTemplate(newUnitId, RoleType.DPS, 150, 45, 8, 16);
             Assert.IsTrue(service.TryAddToPool(newUnit));
 
             Assert.AreEqual(baseline + 1, service.Roster.Count, "追加成功后 Roster 应变为 baseline + 1 只。");
@@ -610,7 +611,7 @@ namespace StarGrid.Tests.EditMode
             }
 
             UnitTemplate appended = service.Roster[baseline];
-            Assert.AreEqual("unit-9", appended.UnitId);
+            Assert.AreEqual(newUnitId, appended.UnitId);
             Assert.AreEqual(RoleType.DPS, appended.RoleType);
             Assert.AreEqual(150, appended.MaxHp);
             Assert.AreEqual(45, appended.Attack);
@@ -666,9 +667,10 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(originalAttack, picked.Attack);
 
             // 对刚追加的新角色重复 UnitId 同样拒绝，且保留首次追加的数值。
-            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.DPS, 150, 45, 8, 16);
+            string newUnitId = "unit-" + (baseline + 1);
+            UnitTemplate newUnit = CreateTemplate(newUnitId, RoleType.DPS, 150, 45, 8, 16);
             Assert.IsTrue(service.TryAddToPool(newUnit));
-            UnitTemplate conflictingNew = CreateTemplate("unit-9", RoleType.Tank, 1, 1, 1, 1);
+            UnitTemplate conflictingNew = CreateTemplate(newUnitId, RoleType.Tank, 1, 1, 1, 1);
             Assert.IsFalse(service.TryAddToPool(conflictingNew));
             Assert.AreEqual(baseline + 1, service.Roster.Count);
             Assert.AreSame(newUnit, service.Roster[baseline]);
@@ -680,21 +682,22 @@ namespace StarGrid.Tests.EditMode
         {
             int baseline = CharacterTemplateCatalog.Default.Count;
             SpriteDraftService service = CreateDraftService(CreateUnitPool(baseline), seed: 14);
-            UnitTemplate newUnit = CreateTemplate("unit-9", RoleType.Speedster, 90, 30, 5, 22);
+            string newUnitId = "unit-" + (baseline + 1);
+            UnitTemplate newUnit = CreateTemplate(newUnitId, RoleType.Speedster, 90, 30, 5, 22);
             Assert.IsTrue(service.TryAddToPool(newUnit));
 
             // 新追加角色应可立即进入随机候选范围。
             IReadOnlyList<UnitTemplate> candidates = service.RollUniqueCandidates(baseline + 1);
             Assert.AreEqual(baseline + 1, candidates.Count);
-            Assert.AreEqual(1, candidates.Count(t => t.UnitId == "unit-9" && ReferenceEquals(t, newUnit)));
+            Assert.AreEqual(1, candidates.Count(t => t.UnitId == newUnitId && ReferenceEquals(t, newUnit)));
 
             // 新追加角色应可立即被 TryPick 选入上阵，且不能重复选中。
-            Assert.IsTrue(service.TryPick("unit-9"), "追加后的新角色应可立即被 TryPick 选中。");
+            Assert.IsTrue(service.TryPick(newUnitId), "追加后的新角色应可立即被 TryPick 选中。");
             Assert.AreEqual(1, service.SelectedUnits.Count);
             Assert.AreSame(newUnit, service.SelectedUnits[0]);
             Assert.AreEqual(90, service.SelectedUnits[0].MaxHp);
             Assert.AreEqual(22, service.SelectedUnits[0].Speed);
-            Assert.IsFalse(service.TryPick("unit-9"), "同一新角色不得重复选中。");
+            Assert.IsFalse(service.TryPick(newUnitId), "同一新角色不得重复选中。");
 
             // 新增角色仍受上阵 5 人上限约束。
             for (int i = 1; i <= 4; i++)

@@ -474,7 +474,7 @@ namespace StarGrid.Core.Character
                 ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
                 passiveName: GetRolePassiveName(RoleType.Balanced),
                 passiveRoleLayer: "【坦克被动】【boss特性】",
-                passivePersistentLayer: "开战拥有 2 层【死亡复生-100】;",
+                passivePersistentLayer: "开战拥有 2 层【死亡复生-50】;",
                 passiveTriggerLayer: "死亡复生后转换为下一阶段：阶段一获得【集中-全体】；阶段二清除【集中-全体】并获得【战役激增-100】；阶段三每次造成伤害后获得【伤害提升-15】和【战役激增-50】;",
                 rarity: RarityTier.ThreeStar,
                 element: ElementType.Electro);

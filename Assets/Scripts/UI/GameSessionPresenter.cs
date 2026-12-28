@@ -4896,7 +4896,7 @@ namespace StarGrid.UI
             if (hasBossStatus)
             {
                 int clampedStacks = Math.Max(0, remainingDeathReviveStacks);
-                list.Add($"九重齿轮主脑（3阶段Boss · 剩余【死亡复生-100】×{clampedStacks}）");
+                list.Add($"九重齿轮主脑（3阶段Boss · 剩余【死亡复生-50】×{clampedStacks}）");
                 switch (bossPhase.Value)
                 {
                     case BossPhase.Phase1:
@@ -4932,11 +4932,21 @@ namespace StarGrid.UI
                         && rule.ExtraParams.TryGetValue("dynamicPerAliveTarget", out string rawFlag)
                         && string.Equals(rawFlag?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
+                    bool excludeBossTraitFromCount = rule.ExtraParams != null
+                        && rule.ExtraParams.TryGetValue("excludeBossTraitFromCount", out string rawExcludeBoss)
+                        && string.Equals(rawExcludeBoss?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
                     if (isDynamicPerAlive && rule.Value.HasValue && aliveEnemyCount >= 0)
                     {
                         int perUnit = (int)Math.Round(rule.Value.Value, MidpointRounding.AwayFromZero);
-                        int currentBonus = aliveEnemyCount * perUnit;
-                        list.Add($"[房间规则] {ruleName}（当前存活 {aliveEnemyCount} 敌，伤害+{currentBonus}%）：{summary}");
+                        int countedEnemies = excludeBossTraitFromCount && hasBossStatus
+                            ? Math.Max(0, aliveEnemyCount - 1)
+                            : aliveEnemyCount;
+                        int currentBonus = countedEnemies * perUnit;
+                        string countLabel = excludeBossTraitFromCount
+                            ? $"当前存活 {countedEnemies} 枚非Boss齿轮"
+                            : $"当前存活 {countedEnemies} 敌";
+                        list.Add($"[房间规则] {ruleName}（{countLabel}，伤害+{currentBonus}%）：{summary}");
                     }
                     else
                     {
@@ -4952,12 +4962,12 @@ namespace StarGrid.UI
         {
             if (transition.To == BossPhase.Phase2)
             {
-                return "九重齿轮主脑触发第 1 次【死亡复生-100】，进入 P2：清除【集中-全体】并获得【战役激增-100】！";
+                return "九重齿轮主脑触发第 1 次【死亡复生-50】，进入 P2：清除【集中-全体】并获得【战役激增-100】！";
             }
 
             if (transition.To == BossPhase.Phase3)
             {
-                return "九重齿轮主脑触发第 2 次【死亡复生-100】，进入 P3：每次造成伤害后获得【伤害提升-15】与【战役激增-50】！";
+                return "九重齿轮主脑触发第 2 次【死亡复生-50】，进入 P3：每次造成伤害后获得【伤害提升-15】与【战役激增-50】！";
             }
 
             return "九重齿轮主脑进入 P1：持有【集中-全体】与【boss特性】！";
@@ -5199,8 +5209,8 @@ namespace StarGrid.UI
 
                 default:
                     return "> 第 3 关：九重齿轮主脑（终局 Boss 战）\n"
-                        + "1. 齿轮阵列与房间强化：三枚齿轮构件（破碎/生锈/完整的齿轮）护卫主脑；开战全敌获得【生命提升-50】【受伤降低-15】【格挡强化-30】，完整大回合按存活敌数施加【灵盾-5】（齿轮相生）并实时提供每敌【伤害提升-5】（齿轮协力），主脑出手后使存活齿轮触发【连携】（主脑协战）。\n"
-                        + "2. 主脑三阶段（死亡复生切换）：九重齿轮主脑开战持有 2 层【死亡复生-100】与【boss特性】；P1 获得【集中-全体】，第 1 次复生进入 P2 清除【集中-全体】并获得【战役激增-100】，第 2 次复生进入 P3 每次造成伤害后获得【伤害提升-15】与【战役激增-50】。\n"
+                        + "1. 齿轮阵列与房间强化：三枚齿轮构件（破碎/生锈/完整的齿轮）护卫主脑；开战全敌获得【生命提升-50】【受伤降低-15】【格挡强化-30】，完整大回合按非Boss存活齿轮数施加【灵盾-5】（齿轮相生）并实时提供每枚非Boss存活齿轮【伤害提升-5】（齿轮协力），主脑出手后使存活齿轮触发【连携】（主脑协战）。\n"
+                        + "2. 主脑三阶段（死亡复生切换）：九重齿轮主脑开战持有 2 层【死亡复生-50】与【boss特性】；P1 获得【集中-全体】，第 1 次复生进入 P2 清除【集中-全体】并获得【战役激增-100】，第 2 次复生进入 P3 每次造成伤害后获得【伤害提升-15】与【战役激增-50】。\n"
                         + "3. 破阵要点：优先击破三枚齿轮构件可同时削弱【齿轮协力】增伤与【齿轮相生】灵盾，并阻断其支援（破碎的齿轮：大招使主脑【生命恢复-5】；生锈的齿轮：大招使主脑【灵盾-5】；完整的齿轮：大招攻击敌方全体）；击破主脑 2 次复生并清空敌阵即可通关！";
             }
         }

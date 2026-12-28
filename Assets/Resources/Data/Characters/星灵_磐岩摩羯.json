@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "unitId": "星灵_磐岩摩羯",
+  "displayName": "磐岩·摩羯",
+  "title": "断律隐峰",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "Balanced",
+  "rarity": "TwoStar",
+  "element": "Geo",
+  "maxHp": 146,
+  "attack": 23,
+  "defense": 13,
+  "speed": 13,
+  "basicAttack": {
+    "name": "岩角叩击",
+    "description": "造成 110% 攻击力伤害。",
+    "multiplier": 1.1,
+    "targetPattern": "FrontOne"
+  },
+  "ultimate": {
+    "name": "隐峰断律",
+    "description": "造成 150% 攻击力伤害并附加【元素附着】；使受击目标获得【点数降低-2】，若其拥有【坦克被动】则使其获得【隐身】。",
+    "multiplier": 1.5,
+    "targetPattern": "FrontOne",
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数降低-2"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": "TargetHasTankPassive",
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "隐身"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "峻岳审视",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "【破击提升-20】",
+    "triggerLayer": "战斗开始时，获得【点数获取-2】。",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数获取-2"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

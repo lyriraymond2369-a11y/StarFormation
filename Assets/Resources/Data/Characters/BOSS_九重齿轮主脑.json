@@ -69,7 +69,7 @@
   "passive": {
     "name": null,
     "roleLayer": "【坦克被动】【boss特性】",
-    "persistentLayer": "开战拥有 2 层【死亡复生-100】;",
+    "persistentLayer": "开战拥有 2 层【死亡复生-50】;",
     "triggerLayer": "死亡复生后转换为下一阶段：阶段一获得【集中-全体】；阶段二清除【集中-全体】并获得【战役激增-100】；阶段三每次造成伤害后获得【伤害提升-15】和【战役激增-50】;",
     "effects": [
       {
@@ -77,7 +77,7 @@
         "condition": null,
         "target": "Self",
         "effect": "GrantKeywords",
-        "value": 100,
+        "value": 50,
         "element": "None",
         "keywords": [
           "死亡复生",

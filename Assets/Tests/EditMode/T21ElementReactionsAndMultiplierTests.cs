@@ -1722,7 +1722,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(66, catalog.Count);
+            Assert.AreEqual(67, catalog.Count);
             Assert.AreEqual("kw_element_clear", KeywordEffectIds.ElementClear);
             Assert.AreEqual("kw_freeze", KeywordEffectIds.Freeze);
             Assert.AreEqual("kw_electro_charged", KeywordEffectIds.ElectroCharged);
@@ -1922,7 +1922,8 @@ namespace StarGrid.Tests.EditMode
             foreach (CharacterDefinition def in templateCatalog.All)
             {
                 Assert.That(def.BasicAttackMultiplier, Is.InRange(1.0, 2.0), "Basic multiplier out of data-driven design range: " + def.UnitId);
-                double expectedMinUltimate = def.UnitId == "星灵_磐岩黄金" ? 1.0 : 1.5;
+                // 磐岩·黄金（Tank，100%）与 T42 磐岩·白羊（Tank，120%）为低倍率坦克大招；其余角色最低 150%
+                double expectedMinUltimate = def.UnitId == "星灵_磐岩黄金" || def.UnitId == "星灵_磐岩白羊" ? 1.0 : 1.5;
                 double expectedMaxUltimate = def.UltimateMultiplierMode == SkillMultiplierMode.SplitTotal ? 4.8 : 4.0;
                 Assert.That(def.UltimateMultiplier, Is.InRange(expectedMinUltimate, expectedMaxUltimate), "Ultimate multiplier out of data-driven design range: " + def.UnitId);
                 CharacterProfile profile = def.ToCharacterProfile();

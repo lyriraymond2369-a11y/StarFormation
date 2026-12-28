@@ -24,7 +24,7 @@ namespace StarGrid.Tests.EditMode
     /// 2) 【回合获取-X】单人/多人按本轮原顺位轮流出击额外小回合及阵亡清零；
     /// 3) 【boss特性】开战付与【伤害提升-15】【连击-1】【群攻-1】；
     /// 4) Boss 房间 Buff：开战生命提升-50/受伤降低-15/格挡强化-30、【齿轮相生】按存活人数灵盾-5、【齿轮协力】按存活人数每敌伤害提升-5 并阵亡动态衰减、Boss 出手协战【连携】；
-    /// 5) 九重齿轮主脑 2 层【死亡复生-100】依次切入 P1（集中-全体）> P2（清除集中 + 战役激增-100）> P3（每次造成伤害后 +伤害提升-15 & +战役激增-50）；
+    /// 5) 九重齿轮主脑 2 层【死亡复生-50】依次切入 P1（集中-全体）> P2（清除集中 + 战役激增-100）> P3（每次造成伤害后 +伤害提升-15 & +战役激增-50）；
     /// 6) 3 只齿轮小怪大招：破碎齿轮令具有【boss特性】的存活友方获得【生命恢复-5】、生锈齿轮获得【灵盾-5】、完整齿轮以 targetPattern=AllEnemies 攻击敌方全体（已移除【连携储备】），无 Boss 存活时安全跳过。
     /// </summary>
     [TestFixture]
@@ -74,8 +74,8 @@ namespace StarGrid.Tests.EditMode
         public void T39_01_KeywordCatalog_RegistersExtraTurnAndBossTrait_Total66_AndAuditorPasses()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(66, catalog.Count);
-            Assert.AreEqual(66, KeywordCatalog.Default.Count);
+            Assert.AreEqual(67, catalog.Count);
+            Assert.AreEqual(67, KeywordCatalog.Default.Count);
 
             Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.ExtraTurn, out KeywordDefinition extraTurn));
             Assert.AreEqual("回合获取", extraTurn.DisplayName);
@@ -92,7 +92,7 @@ namespace StarGrid.Tests.EditMode
                 KeywordsDirectory,
                 out IReadOnlyList<string> warnings);
             Assert.AreEqual(0, warnings.Count);
-            Assert.AreEqual(66, diskKeywords.Count);
+            Assert.AreEqual(67, diskKeywords.Count);
             Assert.IsTrue(diskKeywords.TryGetById("kw_extra_turn", out _));
             Assert.IsTrue(diskKeywords.TryGetById("kw_boss_trait", out _));
         }
@@ -296,7 +296,7 @@ namespace StarGrid.Tests.EditMode
             var pipeline = new BattlePipeline(GameConfig.Default, randomSource: random, targetSelector: null, damageCalculator: null, buffHook: null, effectResolver: null);
             pipeline.Initialize(new ICharacterBase[] { pStriker }, new ICharacterBase[] { boss });
 
-            // 阶段一初始状态：2 层【死亡复生-100】 + 【集中-全体】 + 【boss特性】
+            // 阶段一初始状态：2 层【死亡复生-50】 + 【集中-全体】 + 【boss特性】
             Assert.AreEqual(1, pipeline.PassiveRuntime.GetOvermindBossPhase(boss));
             Assert.AreEqual(2, boss.DeathReviveStacks);
             Assert.AreEqual(FocusMode.All, boss.FocusMode);
@@ -564,12 +564,12 @@ namespace StarGrid.Tests.EditMode
                 null,
                 new object[] { 3, (BossPhase?)BossPhase.Phase1, 2, 4, bossRoom.CombatPayload.Rules });
             string p1Combined = string.Join("\n", p1Lines);
-            StringAssert.Contains("剩余【死亡复生-100】×2", p1Combined);
+            StringAssert.Contains("剩余【死亡复生-50】×2", p1Combined);
             StringAssert.Contains("集中-全体", p1Combined);
             StringAssert.Contains("齿轮阵列强化", p1Combined);
             StringAssert.Contains("齿轮相生", p1Combined);
             StringAssert.Contains("齿轮协力", p1Combined);
-            StringAssert.Contains("存活 4 敌，伤害+20%", p1Combined);
+            StringAssert.Contains("存活 3 枚非Boss齿轮，伤害+15%", p1Combined);
             StringAssert.Contains("主脑协战", p1Combined);
             StringAssert.DoesNotContain("相位偏移", p1Combined);
             StringAssert.DoesNotContain("HP ≤ 33%", p1Combined);
@@ -578,25 +578,26 @@ namespace StarGrid.Tests.EditMode
                 null,
                 new object[] { 3, (BossPhase?)BossPhase.Phase2, 1, 3, bossRoom.CombatPayload.Rules });
             string p2Combined = string.Join("\n", p2Lines);
-            StringAssert.Contains("剩余【死亡复生-100】×1", p2Combined);
+            StringAssert.Contains("剩余【死亡复生-50】×1", p2Combined);
             StringAssert.Contains("战役激增-100", p2Combined);
-            StringAssert.Contains("存活 3 敌，伤害+15%", p2Combined);
+            StringAssert.Contains("存活 2 枚非Boss齿轮，伤害+10%", p2Combined);
 
             var p3Lines = (IReadOnlyList<string>)buildStatusList.Invoke(
                 null,
                 new object[] { 3, (BossPhase?)BossPhase.Phase3, 0, 1, bossRoom.CombatPayload.Rules });
             string p3Combined = string.Join("\n", p3Lines);
-            StringAssert.Contains("剩余【死亡复生-100】×0", p3Combined);
+            StringAssert.Contains("剩余【死亡复生-50】×0", p3Combined);
+            StringAssert.Contains("存活 0 枚非Boss齿轮，伤害+0%", p3Combined);
             StringAssert.Contains("伤害提升-15", p3Combined);
             StringAssert.Contains("战役激增-50", p3Combined);
             StringAssert.DoesNotContain("过载", p3Combined);
 
             string p2Toast = (string)buildTransitionMsg.Invoke(null, new object[] { new BossPhaseTransition(BossPhase.Phase1, BossPhase.Phase2, 100) });
             string p3Toast = (string)buildTransitionMsg.Invoke(null, new object[] { new BossPhaseTransition(BossPhase.Phase2, BossPhase.Phase3, 100) });
-            StringAssert.Contains("死亡复生-100", p2Toast);
+            StringAssert.Contains("死亡复生-50", p2Toast);
             StringAssert.Contains("战役激增-100", p2Toast);
             StringAssert.DoesNotContain("相位偏移", p2Toast);
-            StringAssert.Contains("死亡复生-100", p3Toast);
+            StringAssert.Contains("死亡复生-50", p3Toast);
             StringAssert.Contains("伤害提升-15", p3Toast);
             StringAssert.DoesNotContain("过载", p3Toast);
         }

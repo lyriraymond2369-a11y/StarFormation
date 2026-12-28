@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_heal_reduction",
+  "displayName": "疗愈衰减",
+  "category": "Control",
+  "shortDescription": "使自身受到的【生命补给】【生命恢复】治疗效果降低对应百分比（如 【疗愈衰减-30】 代表治疗效果降低 30%，最高降低 100%）。",
+  "isStackable": true,
+  "relatedKeywordIds": [
+    "kw_hp_supply",
+    "kw_hp_regen"
+  ],
+  "valueDescriptionTemplate": "受到的治疗效果降低 {0}%（最高降低 100%）",
+  "isCharacterExclusive": false
+}

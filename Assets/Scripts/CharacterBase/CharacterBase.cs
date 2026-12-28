@@ -75,6 +75,7 @@ namespace StarGrid.Core
         private double _dynamicDamageUpRate;
         private double _damageTakenDownRate;
         private double _damageTakenUpRate;
+        private double _healReductionRate;
         private int _extraTurnStacks;
         private bool _hasBossTrait;
         private int _bonusMultiHitCount;
@@ -170,6 +171,9 @@ namespace StarGrid.Core
 
         /// <summary>【受伤提升-X】易伤比例（小数形式，如 0.15 代表受到的伤害提升 15%，默认 0）。</summary>
         public double DamageTakenUpRate => _damageTakenUpRate;
+
+        /// <summary>【疗愈衰减-X】治疗效果削减比例（小数形式，钳制在 [0.0, 1.0]，如 0.30 代表受到的治疗降低 30%，默认 0）。</summary>
+        public double HealReductionRate => _healReductionRate;
 
         /// <summary>是否免疫【点数汲取】。</summary>
         public bool IsImmuneToPointDrain => _isImmuneToPointDrain;
@@ -427,6 +431,7 @@ namespace StarGrid.Core
             _damageUpRate = 0.0;
             _damageTakenDownRate = 0.0;
             _damageTakenUpRate = 0.0;
+            _healReductionRate = 0.0;
             _isImmuneToPointDrain = ResolveInitialKeywordImmunity(_profile, "点数汲取");
             _isImmuneToPointLoss = ResolveInitialKeywordImmunity(_profile, "点数降低");
             _currentHp = _maxHp;
@@ -523,7 +528,7 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 受控治疗；已阵亡单位不会恢复生命。
+        /// 受控治疗（对应【生命补给】；【生命恢复】亦经此方法结算，统一受【疗愈衰减】削减）；已阵亡单位不会恢复生命。
         /// </summary>
         public int Heal(int amount)
         {
@@ -540,8 +545,20 @@ namespace StarGrid.Core
                 return 0;
             }
 
+            double effectiveMultiplier = Math.Max(0.0, Math.Min(1.0, 1.0 - _healReductionRate));
+            int effectiveAmount = effectiveMultiplier >= 1.0
+                ? amount
+                : (effectiveMultiplier <= 0.0
+                    ? 0
+                    : (int)Math.Round(amount * effectiveMultiplier, MidpointRounding.AwayFromZero));
+
+            if (effectiveAmount <= 0)
+            {
+                return 0;
+            }
+
             int previousHp = _currentHp;
-            long nextHp = (long)_currentHp + amount;
+            long nextHp = (long)_currentHp + effectiveAmount;
             _currentHp = nextHp >= _maxHp ? _maxHp : (int)nextHp;
             ClampHpValue();
 
@@ -552,6 +569,23 @@ namespace StarGrid.Core
             }
 
             return actualHeal;
+        }
+
+        /// <summary>
+        /// 施加【疗愈衰减-X】：仅存活单位生效，按 percent / 100.0 叠加至 HealReductionRate 并钳制在 [0.0, 1.0]，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyHealReductionPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _healReductionRate;
+            double next = Math.Min(1.0, Math.Max(0.0, _healReductionRate + (percent / 100.0)));
+            _healReductionRate = next;
+            return Math.Max(0.0, _healReductionRate - previous);
         }
 
         /// <summary>
@@ -1891,6 +1925,7 @@ namespace StarGrid.Core
             _pierceChargeBonusRate = 0.0;
             _battleSurgeBonusRate = 0.0;
             _dynamicDamageUpRate = 0.0;
+            _healReductionRate = 0.0;
             _extraTurnStacks = 0;
             ClearDeathRevive();
         }

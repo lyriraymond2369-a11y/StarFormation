@@ -45,8 +45,8 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_RegistersTenT23Keywords_Total53AndEffectDefinitions26()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(66, catalog.Count);
-            Assert.AreEqual(66, KeywordCatalog.Default.Count);
+            Assert.AreEqual(67, catalog.Count);
+            Assert.AreEqual(67, KeywordCatalog.Default.Count);
 
             foreach ((string id, string displayName, KeywordCategory category, bool stackable) in ExpectedT23Keywords)
             {

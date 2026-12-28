@@ -177,7 +177,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（共 66 项，含 T39 新增【回合获取】【boss特性】）。</summary>
+        /// <summary>创建默认只读词条目录（共 67 项，含 T42 新增【疗愈衰减】）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -657,6 +657,16 @@ namespace StarGrid.Core.Keywords
                     shortDescription: "开战时使持有者自动获得【伤害提升-15】【连击-1】【群攻-1】，并可作为具有【boss特性】的角色被技能目标规则锁定。",
                     isStackable: false,
                     relatedKeywordIds: new[] { "kw_dmg_up", "kw_multi_hit", "kw_aoe_extra" }),
+
+                // ---- T42 新增词条（疗愈衰减） ----
+                new KeywordDefinition(
+                    id: "kw_heal_reduction",
+                    displayName: "疗愈衰减",
+                    category: KeywordCategory.Control,
+                    shortDescription: "使自身受到的【生命补给】【生命恢复】治疗效果降低对应百分比（如 【疗愈衰减-30】 代表治疗效果降低 30%，最高降低 100%）。",
+                    isStackable: true,
+                    relatedKeywordIds: new[] { "kw_hp_supply", "kw_hp_regen" },
+                    valueDescriptionTemplate: "受到的治疗效果降低 {0}%（最高降低 100%）"),
 
                 // ---- T26.3 世界观只读概念词条（5 项，无战斗钩子） ----
                 new KeywordDefinition(
