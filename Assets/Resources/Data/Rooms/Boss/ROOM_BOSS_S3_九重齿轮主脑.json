@@ -7,7 +7,7 @@
   "layerMax": 3,
   "weight": 100,
   "bgmKey": "bgm_boss_overmind",
-  "introDialogue": "九重齿轮在穹顶深处同步啮合，主脑核心展开双盾阵列，终局清算开始。",
+  "introDialogue": "九重齿轮在穹顶深处同步啮合，三枚齿轮构件环列护阵，主脑核心启动终局清算。",
   "tags": [
     "stage3",
     "boss",
@@ -17,11 +17,15 @@
     "enemySlots": [
       {
         "slotIndex": 0,
-        "enemyUnitId": "S3_核心护盾A"
+        "enemyUnitId": "S3_破碎的齿轮"
+      },
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S3_生锈的齿轮"
       },
       {
         "slotIndex": 2,
-        "enemyUnitId": "S3_核心护盾B"
+        "enemyUnitId": "S3_完整的齿轮"
       },
       {
         "slotIndex": 4,
@@ -32,21 +36,71 @@
     "bossPhaseProfileId": "BOSS_PROFILE_NINE_GEAR_OVERMIND",
     "rules": [
       {
-        "ruleId": "RULE_OVERMIND_GEAR_SYNC",
-        "displayName": "九重齿轮同频",
-        "description": "每个完整大回合开始前，主脑核心阵列同步校准，为敌方全体施加灵盾与专属环境词条【齿轮共鸣】。",
+        "ruleId": "RULE_OVERMIND_OPENING_FORTIFY",
+        "displayName": "齿轮阵列强化",
+        "description": "战斗开始时，所有存活敌人获得【生命提升-50】【受伤降低-15】【格挡强化-30】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-50",
+          "受伤降低-15",
+          "格挡强化-30"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_OVERMIND_GEAR_SYNERGY",
+        "displayName": "齿轮相生",
+        "description": "每个【完整大回合】开始时，每存活 1 个敌人，所有存活敌人各获得【灵盾-5】。",
         "trigger": "OnFullRoundStart",
         "targetScope": "AllAliveEnemies",
         "effectKind": "GrantKeywords",
-        "value": 10,
-        "element": "Geo",
+        "value": 5,
+        "element": "None",
         "keywords": [
-          "灵盾",
-          "齿轮共鸣"
+          "灵盾"
         ],
         "isEnabled": true,
         "extraParams": {
-          "syncIntervalRounds": "1"
+          "scaleByAliveTargetCount": "true"
+        }
+      },
+      {
+        "ruleId": "RULE_OVERMIND_GEAR_COORDINATION",
+        "displayName": "齿轮协力",
+        "description": "每存活 1 个敌人，所有存活敌人获得【伤害提升-5】（按当前存活敌人数实时计算，阵亡减员后自动衰减）。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": 5,
+        "element": "None",
+        "keywords": [
+          "伤害提升"
+        ],
+        "isEnabled": true,
+        "extraParams": {
+          "dynamicPerAliveTarget": "true"
+        }
+      },
+      {
+        "ruleId": "RULE_OVERMIND_BOSS_ASSIST",
+        "displayName": "主脑协战",
+        "description": "具有【boss特性】的单位出手后，使 1 名除自身外的存活敌人获得【连携】。",
+        "trigger": "OnAfterAction",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": 1,
+        "element": "None",
+        "keywords": [
+          "连携"
+        ],
+        "isEnabled": true,
+        "extraParams": {
+          "requireSourceBossTrait": "true",
+          "selectMode": "RotateOtherAliveAlly"
         }
       }
     ]

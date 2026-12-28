@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using StarGrid.Core.Combat;
 
 namespace StarGrid.Core.Character
 {
@@ -32,6 +33,10 @@ namespace StarGrid.Core.Character
         private readonly IReadOnlyList<CharacterEffectEntryDto> _ultimateEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _passiveEffects;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
+        private readonly AttackTargetPattern? _basicAttackTargetPattern;
+        private readonly SkillMultiplierMode _basicAttackMultiplierMode;
+        private readonly AttackTargetPattern? _ultimateTargetPattern;
+        private readonly SkillMultiplierMode _ultimateMultiplierMode;
 
         /// <summary>角色专属显示名称（如：铁壁·岳、星辉·凛）。</summary>
         public string DisplayName => _displayName;
@@ -102,6 +107,18 @@ namespace StarGrid.Core.Character
         /// <summary>角色根节点结构化效果只读集合（Schema v2 可选字段，默认空只读集合）。</summary>
         public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
+        /// <summary>可选普攻索敌模式（null 表示沿用既有默认单体索敌）。</summary>
+        public AttackTargetPattern? BasicAttackTargetPattern => _basicAttackTargetPattern;
+
+        /// <summary>可选普攻倍率分配模式（默认 PerTarget）。</summary>
+        public SkillMultiplierMode BasicAttackMultiplierMode => _basicAttackMultiplierMode;
+
+        /// <summary>可选大招索敌模式（null 表示沿用既有默认单体索敌）。</summary>
+        public AttackTargetPattern? UltimateTargetPattern => _ultimateTargetPattern;
+
+        /// <summary>可选大招倍率分配模式（默认 PerTarget）。</summary>
+        public SkillMultiplierMode UltimateMultiplierMode => _ultimateMultiplierMode;
+
         /// <summary>按专有词条名（不含方括号）精确查找当前角色的专有词条。</summary>
         public bool TryGetCustomKeyword(string name, out CharacterCustomKeyword keyword)
         {
@@ -145,7 +162,11 @@ namespace StarGrid.Core.Character
             IReadOnlyList<CharacterEffectEntryDto> passiveEffects = null,
             IReadOnlyList<CharacterEffectEntryDto> effects = null,
             IReadOnlyList<CharacterEffectEntryDto> basicAttackEffects = null,
-            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None,
+            AttackTargetPattern? basicAttackTargetPattern = null,
+            SkillMultiplierMode basicAttackMultiplierMode = SkillMultiplierMode.PerTarget,
+            AttackTargetPattern? ultimateTargetPattern = null,
+            SkillMultiplierMode ultimateMultiplierMode = SkillMultiplierMode.PerTarget)
         {
             if (displayName == null)
             {
@@ -212,6 +233,25 @@ namespace StarGrid.Core.Character
             AdvancedRoleFlagsUtility.Validate(advancedRoleFlags, nameof(advancedRoleFlags));
             ValidateMultiplier(basicAttackMultiplier, nameof(basicAttackMultiplier));
             ValidateMultiplier(ultimateMultiplier, nameof(ultimateMultiplier));
+            if (basicAttackTargetPattern.HasValue && !Enum.IsDefined(typeof(AttackTargetPattern), basicAttackTargetPattern.Value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(basicAttackTargetPattern), basicAttackTargetPattern.Value, "Invalid AttackTargetPattern.");
+            }
+
+            if (!Enum.IsDefined(typeof(SkillMultiplierMode), basicAttackMultiplierMode))
+            {
+                throw new ArgumentOutOfRangeException(nameof(basicAttackMultiplierMode), basicAttackMultiplierMode, "Invalid SkillMultiplierMode.");
+            }
+
+            if (ultimateTargetPattern.HasValue && !Enum.IsDefined(typeof(AttackTargetPattern), ultimateTargetPattern.Value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(ultimateTargetPattern), ultimateTargetPattern.Value, "Invalid AttackTargetPattern.");
+            }
+
+            if (!Enum.IsDefined(typeof(SkillMultiplierMode), ultimateMultiplierMode))
+            {
+                throw new ArgumentOutOfRangeException(nameof(ultimateMultiplierMode), ultimateMultiplierMode, "Invalid SkillMultiplierMode.");
+            }
 
             _displayName = displayName.Trim();
             _title = title.Trim();
@@ -233,6 +273,10 @@ namespace StarGrid.Core.Character
             _ultimateEffects = CharacterEffectEntryDto.NormalizeList(ultimateEffects, nameof(ultimateEffects));
             _passiveEffects = CharacterEffectEntryDto.NormalizeList(passiveEffects, nameof(passiveEffects));
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
+            _basicAttackTargetPattern = basicAttackTargetPattern;
+            _basicAttackMultiplierMode = basicAttackMultiplierMode;
+            _ultimateTargetPattern = ultimateTargetPattern;
+            _ultimateMultiplierMode = ultimateMultiplierMode;
 
             if (!string.IsNullOrWhiteSpace(passiveDescription))
             {

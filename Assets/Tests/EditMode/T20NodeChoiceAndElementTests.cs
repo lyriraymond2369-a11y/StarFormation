@@ -781,7 +781,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
             Assert.AreEqual("kw_element_attach", KeywordEffectIds.ElementAttach);
             Assert.IsTrue(catalog.TryGetById("kw_element_attach", out KeywordDefinition attachDef));
             Assert.AreEqual("元素附着", attachDef.DisplayName);

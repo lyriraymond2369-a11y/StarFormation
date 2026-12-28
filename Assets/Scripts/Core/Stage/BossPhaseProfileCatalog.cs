@@ -196,12 +196,13 @@ namespace StarGrid.Core.Stage
                 phase2MinHpRatio: DefaultConfigSnapshot.DefaultPhase2MinHpRatio,
                 phase2DodgeOnEvenRounds: DefaultConfigSnapshot.DefaultPhase2DodgeOnEvenRounds,
                 overloadStacksPerRound: DefaultConfigSnapshot.DefaultOverloadStacksPerRound,
-                overloadDamageRatioPerStack: DefaultConfigSnapshot.DefaultOverloadDamageRatioPerStack);
+                overloadDamageRatioPerStack: DefaultConfigSnapshot.DefaultOverloadDamageRatioPerStack,
+                transitionMode: BossPhaseTransitionMode.DeathReviveCount);
 
             var overmindProfile = new BossPhaseProfileDefinition(
                 profileId: DefaultNineGearOvermindProfileId,
                 displayName: "九重齿轮主脑（三阶段）",
-                description: "九重齿轮主脑标准三阶段配置档：P1 血量 > 66%，P2 血量 > 33% 且偶数回合激活相位偏移闪避，P3 血量 <= 33% 每回合叠加 1 层过载（每层造成 5% 最大生命伤害）。",
+                description: "九重齿轮主脑重做三阶段配置档（按死亡复生次数切换）：开战拥有 2 层【死亡复生-100】；P1 初始获得【集中-全体】，第 1 次死亡复生后切入 P2 清除【集中-全体】并获得【战役激增-100】，第 2 次死亡复生后切入 P3 每次造成伤害后获得【伤害提升-15】与【战役激增-50】。",
                 phaseConfig: overmindConfig);
 
             return new BossPhaseProfileCatalog(new[] { overmindProfile });

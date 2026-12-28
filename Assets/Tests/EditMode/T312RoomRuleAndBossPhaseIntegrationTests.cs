@@ -151,14 +151,16 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T312_02_SimulateCurrentStageBattle_UnimplementedRuleLogsDiagnosticWithoutThrowing()
         {
-            var roomsDir = Path.GetFullPath(Path.Combine("Assets", "Resources", "Data", "Rooms"));
-            RoomDatabase realDb = RoomDatabaseJsonLoader.LoadFromDirectory(roomsDir, "*.json", recursive: true);
-            var router = new RoomUiRouter(realDb, RoomRegistry.CreateDefault());
-            _presenter.SetRoomUiRouter(router);
+            var unimplementedRule = new CombatRoomRuleDefinition(
+                ruleId: "RULE_T312_UNIMPLEMENTED_SPAWN",
+                displayName: "测试未实装召唤规则",
+                trigger: CombatTriggerTiming.OnFullRoundStart,
+                effectKind: RoomRuleEffectKind.SpawnEnemy,
+                targetScope: "AllAliveEnemies",
+                value: 1.0,
+                isEnabled: true);
 
-            Assert.IsTrue(router.TryStartRoom(MapNodeType.Boss, layer: 3, seed: 99, preferredRoomId: "ROOM_BOSS_S3_九重齿轮主脑", out RoomSession bossSession));
-            SetPrivateField(_presenter, "_activeRoomSession", bossSession);
-            SetPrivateField(_presenter, "_activeCombatRoomAdapter", new CombatRoomUiAdapter(bossSession, router));
+            SetupCombatRoomWithRules("ROOM_T312_UNIMPLEMENTED", MapNodeType.Boss, new[] { unimplementedRule });
 
             var playerUnits = GetPrivateField<List<ICharacterBase>>(_presenter, "_playerUnits");
             var enemyUnits = GetPrivateField<List<ICharacterBase>>(_presenter, "_enemyUnits");
@@ -181,9 +183,9 @@ namespace StarGrid.Tests.EditMode
             }
 
             Assert.AreEqual(1, _presenter.LastRegisteredRoomRuleHookIds.Count);
-            Assert.AreEqual("room_rule:RULE_OVERMIND_GEAR_SYNC", _presenter.LastRegisteredRoomRuleHookIds[0]);
+            Assert.AreEqual("room_rule:RULE_T312_UNIMPLEMENTED_SPAWN", _presenter.LastRegisteredRoomRuleHookIds[0]);
             Assert.GreaterOrEqual(_presenter.LastRoomRuleDiagnostics.Count, 1);
-            StringAssert.Contains("RULE_OVERMIND_GEAR_SYNC", _presenter.LastRoomRuleDiagnostics[0]);
+            StringAssert.Contains("RULE_T312_UNIMPLEMENTED_SPAWN", _presenter.LastRoomRuleDiagnostics[0]);
         }
 
         [Test]

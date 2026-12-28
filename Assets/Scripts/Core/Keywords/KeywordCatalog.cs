@@ -177,7 +177,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（4 项核心伤害乘区 + 8 项常驻战斗效果 + 5 项单次效果 + 6 项属性与护盾效果 + 3 项大招点数效果 + 4 项回合概念 + 4 项职业被动 + 8 项元素附着/反应/回复词条 + 10 项 T23 核心战斗词条 + 2 项 T23.3 生命提升/格挡之力词条 + 5 项 T26.3 世界观概念词条 + 2 项 T28.1 死亡复生/元素转化词条 + 2 项 T28.1 高级职业概念词条 = 63 项）。</summary>
+        /// <summary>创建默认只读词条目录（共 66 项，含 T39 新增【回合获取】【boss特性】）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -211,7 +211,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_dmg_taken_down",
                     displayName: "受伤降低",
                     category: KeywordCategory.Defense,
-                    shortDescription: "受到的伤害降低对应百分比（如 【受伤降低-30】 代表受到的伤害降低 30%）。",
+                    shortDescription: "受到的伤害降低对应百分比（如 【受伤降低-30】 代表受到的伤害降低 30%，最高叠加至 60%）。",
                     isStackable: true,
                     valueDescriptionTemplate: "受到的伤害降低 {0}%"),
 
@@ -557,17 +557,17 @@ namespace StarGrid.Core.Keywords
                     id: "kw_aoe_extra",
                     displayName: "群攻",
                     category: KeywordCategory.Attack,
-                    shortDescription: "仅对自身生效：除当前主目标外，从其余存活敌方中无放回随机攻击对应人数；若超出其余存活敌方人数，超出次数改为再次攻击敌方最前方存活角色（如 【群攻-1】）。",
+                    shortDescription: "倍率延伸：在基础倍率外追加对应份数的等额倍率，除主目标外从合法存活敌方中无放回补充最多对应人数、各承接 1 份倍率；若人数不足，溢出倍率全部累加到最前方（索敌顺位第 1 位）目标上合并结算（如 【群攻-2】）。",
                     isStackable: true,
-                    valueDescriptionTemplate: "除主目标外再随机攻击 {0} 名其他存活敌方（超出次数改打最前方存活敌方）"),
+                    valueDescriptionTemplate: "额外延伸 {0} 份等额倍率至其他存活敌方（人数不足时溢出倍率累加到最前方目标）"),
 
                 new KeywordDefinition(
                     id: "kw_focus_redirect",
                     displayName: "集中",
                     category: KeywordCategory.Defense,
-                    shortDescription: "将覆盖范围内队友即将承受的伤害全部转移到持有者身上，支持【集中-全体】、【集中-横向】、【集中-纵向】；同一阵营同时最多 1 个单位持有（新施加覆盖旧持有者），阵亡时自动移除。",
+                    shortDescription: "倍率分担：在伤害计算前将覆盖范围内队友即将承受的技能倍率份合并转移到持有者身上统一结算，支持【集中-全体】、【集中-横向】、【集中-纵向】；同一阵营同时最多 1 个单位持有（新施加覆盖旧持有者）；持有者处于隐身且存在未隐身队友时不生效，阵亡时自动移除。",
                     isStackable: false,
-                    valueDescriptionTemplate: "将{0}范围队友即将承受的伤害全部转移到自身"),
+                    valueDescriptionTemplate: "将{0}范围队友即将承受的技能倍率份全部转移到自身合并结算"),
 
                 new KeywordDefinition(
                     id: "kw_point_reserve",
@@ -640,6 +640,23 @@ namespace StarGrid.Core.Keywords
                     category: KeywordCategory.Defense,
                     shortDescription: "处于【隐身】状态的单位在常规索敌中退居末位（优先攻击未隐身单位）；当敌方所有存活单位均处于【隐身】状态时，仍按正常横排顺位被选为目标；阵亡时自动移除。",
                     isStackable: false),
+
+                // ---- T39 新增词条（回合获取 / boss特性） ----
+                new KeywordDefinition(
+                    id: "kw_extra_turn",
+                    displayName: "回合获取",
+                    category: KeywordCategory.Special,
+                    shortDescription: "大回合末尾时，额外获取对应数量的小回合（如 【回合获取-1】 代表额外获取 1 个小回合）；若有多名单位同时持有【回合获取】，按本轮原有行动顺序轮流出手，各扣 1 层直至全部归零，单位阵亡时清零。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "大回合末尾额外获取 {0} 个小回合"),
+
+                new KeywordDefinition(
+                    id: "kw_boss_trait",
+                    displayName: "boss特性",
+                    category: KeywordCategory.Special,
+                    shortDescription: "开战时使持有者自动获得【伤害提升-15】【连击-1】【群攻-1】，并可作为具有【boss特性】的角色被技能目标规则锁定。",
+                    isStackable: false,
+                    relatedKeywordIds: new[] { "kw_dmg_up", "kw_multi_hit", "kw_aoe_extra" }),
 
                 // ---- T26.3 世界观只读概念词条（5 项，无战斗钩子） ----
                 new KeywordDefinition(

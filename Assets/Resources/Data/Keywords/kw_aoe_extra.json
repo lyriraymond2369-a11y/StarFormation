@@ -3,9 +3,9 @@
   "id": "kw_aoe_extra",
   "displayName": "群攻",
   "category": "Attack",
-  "shortDescription": "仅对自身生效：除当前主目标外，从其余存活敌方中无放回随机攻击对应人数；若超出其余存活敌方人数，超出次数改为再次攻击敌方最前方存活角色（如 【群攻-1】）。",
+  "shortDescription": "倍率延伸：在基础倍率外追加对应份数的等额倍率，除主目标外从合法存活敌方中无放回补充最多对应人数、各承接 1 份倍率；若人数不足，溢出倍率全部累加到最前方（索敌顺位第 1 位）目标上合并结算（如 【群攻-2】）。",
   "isStackable": true,
   "relatedKeywordIds": [],
-  "valueDescriptionTemplate": "除主目标外再随机攻击 {0} 名其他存活敌方（超出次数改打最前方存活敌方）",
+  "valueDescriptionTemplate": "额外延伸 {0} 份等额倍率至其他存活敌方（人数不足时溢出倍率累加到最前方目标）",
   "isCharacterExclusive": false
 }

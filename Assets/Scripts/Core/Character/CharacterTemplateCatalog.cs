@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 
 namespace StarGrid.Core.Character
@@ -188,7 +189,7 @@ namespace StarGrid.Core.Character
         }
 
         /// <summary>
-        /// 创建默认我方角色目录（若已注入外部 <see cref="ICharacterDatabase"/> 则优先使用注入源，否则回退内置 8 名我方角色）。
+        /// 创建默认我方角色目录（若已注入外部 <see cref="ICharacterDatabase"/> 则优先使用注入源，否则回退内置 7 名正式我方角色）。
         /// </summary>
         public static CharacterTemplateCatalog CreateDefault()
         {
@@ -205,135 +206,7 @@ namespace StarGrid.Core.Character
         {
             var definitions = new[]
             {
-                // ---- 1星（3 名：坦克 / 均衡 / 速攻） ----
-                CharacterDefinition.CreateTank(
-                    unitId: "星灵_铁壁",
-                    displayName: "铁壁·岳",
-                    title: "前排护卫",
-                    rarity: RarityTier.OneStar,
-                    maxHp: 190,
-                    attack: 20,
-                    defense: 17,
-                    speed: 9,
-                    basicAttackName: "玄岩重击",
-                    basicAttackDescription: "立足前排（1/2/3）攻击同排敌方前锋，稳固防线并寻求【受伤降低-20】以分担正面火力。",
-                    ultimateName: "玄岩壁垒",
-                    ultimateDescription: "凝聚岩壁守护前排阵线，为自身施加【护盾-400】与【受伤降低-30】以稳固防线（大招·待实装）。",
-                    passivePersistentLayer: "拥有【受伤降低-20】;",
-                    passiveTriggerLayer: "回合开始时，使同横排的最后一个单位获得【暴击乏力-50】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.5),
-
-                CharacterDefinition.CreateBalanced(
-                    unitId: "星灵_均衡",
-                    displayName: "星辉·凛",
-                    title: "中排策应",
-                    rarity: RarityTier.OneStar,
-                    maxHp: 148,
-                    attack: 26,
-                    defense: 12,
-                    speed: 12,
-                    basicAttackName: "星轨光矢",
-                    basicAttackDescription: "在中排（4/5/6）稳定打击敌方同排目标，配合【伤害提升-20】持续推进战局。",
-                    ultimateName: "星轨协奏",
-                    ultimateDescription: "调和全队攻防节奏，为友军提供【伤害提升-25】与【受伤降低-20】（大招·待实装）。",
-                    passivePersistentLayer: "拥有【伤害提升-15】;",
-                    passiveTriggerLayer: "回合开始时，使自身与同纵列友军获得【暴击蓄力-25】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.6),
-
-                // ---- 2星（2 名：主攻 / 坦克） ----
-                CharacterDefinition.CreateDps(
-                    unitId: "星灵_破军",
-                    displayName: "破军·炎",
-                    title: "后排重炮",
-                    rarity: RarityTier.TwoStar,
-                    maxHp: 118,
-                    attack: 34,
-                    defense: 7,
-                    speed: 13,
-                    basicAttackName: "炎炮直击",
-                    basicAttackDescription: "从后排（7/8/9）轰击同排敌方目标，依托高攻击与【伤害提升-25】撕开前排防线。",
-                    ultimateName: "裂穹贯星",
-                    ultimateDescription: "蓄力发射高能星炮，对目标附加【受伤提升-40】并倾泻重炮火力（大招·待实装）。",
-                    passivePersistentLayer: "拥有【暴伤提升-30】;",
-                    passiveTriggerLayer: "攻击生命高于 50% 的目标时，本次出手前获得【暴击蓄力-35】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 2.0),
-
-                CharacterDefinition.CreateSpeedster(
-                    unitId: "星灵_疾风",
-                    displayName: "疾风·羽",
-                    title: "高速游侠",
-                    rarity: RarityTier.OneStar,
-                    maxHp: 102,
-                    attack: 24,
-                    defense: 7,
-                    speed: 21,
-                    basicAttackName: "疾风穿刺",
-                    basicAttackDescription: "凭借高速度抢占先手，快速打击同排前锋并借【伤害提升-20】压低敌方血线。",
-                    ultimateName: "流光瞬影",
-                    ultimateDescription: "高速掠阵干扰敌方出手，对目标施加【伤害降低-25】与【受伤提升-30】（大招·待实装）。",
-                    passivePersistentLayer: "拥有【破击提升-20】;",
-                    passiveTriggerLayer: "我方先手回合开始时，自身获得【破击蓄力-40】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.75),
-
-                CharacterDefinition.CreateTank(
-                    unitId: "星灵_重盾",
-                    displayName: "重盾·磐",
-                    title: "铁卫堡垒",
-                    rarity: RarityTier.TwoStar,
-                    maxHp: 185,
-                    attack: 19,
-                    defense: 16,
-                    speed: 8,
-                    basicAttackName: "铁壁冲撞",
-                    basicAttackDescription: "以高防御驻守前排（1/2/3）迎击敌方主力，凭借【受伤降低-20】稳固阵线。",
-                    ultimateName: "星穹守护",
-                    ultimateDescription: "构筑重型防线，强化自身【护盾-400】与【受伤降低-30】并削弱敌军【伤害降低-20】（大招·待实装）。",
-                    passivePersistentLayer: "拥有【格挡强化-25】;",
-                    passiveTriggerLayer: "战斗开始时，自身获得【护盾-180】，且受击后使攻击者获得【破击乏力-40】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.5),
-
-                // ---- 3星（2 名：高星破阵主攻 / 高星速攻奇袭） ----
-                CharacterDefinition.CreateDps(
-                    unitId: "星灵_援军1",
-                    displayName: "赤霄·曜",
-                    title: "破阵射手",
-                    rarity: RarityTier.ThreeStar,
-                    maxHp: 120,
-                    attack: 35,
-                    defense: 7,
-                    speed: 14,
-                    basicAttackName: "赤霄贯射",
-                    basicAttackDescription: "于中后排锁定敌方同排目标，凭借高攻击与【伤害提升-25】打出稳定压制。",
-                    ultimateName: "曜炎齐射",
-                    ultimateDescription: "倾泻炽炎箭雨，触发【伤害提升-30】并对目标施加【受伤提升-40】（大招·待实装）。",
-                    passivePersistentLayer: "拥有【暴击提升-15】;",
-                    passiveTriggerLayer: "每第 2 回合开始时，自身获得【暴击蓄力-50】并使正面目标获得【防御降低-6】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 2.0),
-
-                CharacterDefinition.CreateSpeedster(
-                    unitId: "星灵_援军2",
-                    displayName: "灵枢·澜",
-                    title: "灵枢奇袭",
-                    rarity: RarityTier.ThreeStar,
-                    maxHp: 105,
-                    attack: 27,
-                    defense: 8,
-                    speed: 22,
-                    basicAttackName: "灵枢快斩",
-                    basicAttackDescription: "高速切入打击同排敌方单位，配合【伤害提升-20】加快团队推进节奏。",
-                    ultimateName: "星芒破袭",
-                    ultimateDescription: "精准扰乱敌方战阵，对目标施加【受伤提升-35】与【伤害降低-25】（大招·待实装）。",
-                    passivePersistentLayer: "拥有【破击提升-25】;",
-                    passiveTriggerLayer: "首次行动前，使同横排最靠前的敌方单位获得【受伤提升-25】与【暴击乏力-40】;",
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.8),
-
+                // ---- 3星（2 名：坦克 / 主攻） ----
                 new CharacterDefinition(
                     unitId: "星灵_磐岩黄金",
                     displayName: "磐岩·黄金",
@@ -392,7 +265,359 @@ namespace StarGrid.Core.Character
                             value: 20,
                             element: ElementType.None,
                             keywords: null)
-                    })
+                    }),
+
+                new CharacterDefinition(
+                    unitId: "寂灭_时空",
+                    displayName: "寂灭·时空",
+                    title: "时空裁决",
+                    roleType: RoleType.DPS,
+                    rarity: RarityTier.ThreeStar,
+                    maxHp: 122,
+                    attack: 36,
+                    defense: 7,
+                    speed: 15,
+                    basicAttackName: "时空逆流倒转",
+                    basicAttackDescription: "逆转时空攻击目标，造成 200% 攻击力伤害并附加【元素附着】。",
+                    ultimateName: "虚空幻影镜破",
+                    ultimateDescription: "攻击判定前自身获得【破击蓄力-20】，造成 400% 攻击力伤害并附加【元素附着】；若本次攻击判定为破击，对目标施加【时空断裂】。",
+                    passivePersistentLayer: "【破击提升-40】",
+                    passiveTriggerLayer: "获得【时空流转】【时空追溯】",
+                    passiveName: "时空掌控",
+                    passiveRoleLayer: "【主攻被动】【元素摆脱-2】",
+                    element: ElementType.Electro,
+                    basicAttackMultiplier: 2.0,
+                    ultimateMultiplier: 4.0,
+                    critRate: null,
+                    critResist: null,
+                    blockRate: null,
+                    pierceRate: null,
+                    maxUltimatePoints: 8,
+                    customKeywords: new[]
+                    {
+                        new CharacterCustomKeyword(
+                            "时空断裂",
+                            "受击伤害结算完毕后，追加 1 次本次实际伤害 100% 的后续伤害；若原目标已阵亡，沿九宫格列主序同横排向后顺延寻找存活目标，后方无存活目标则不触发。"),
+                        new CharacterCustomKeyword(
+                            "时空流转",
+                            "当己方单位受击时，若其正后方（同横排下一列）有存活的【时空流转】持有者，对受击的前方单位施加【点数汲取-1】（前方无角色则不触发）。"),
+                        new CharacterCustomKeyword(
+                            "时空追溯",
+                            "获取大招点数时，若当前点数等于最大点数，立即获得【连携】。")
+                    },
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateStart",
+                            target: "Self",
+                            effect: "ApplyPierceCharge",
+                            condition: null,
+                            value: 20,
+                            element: ElementType.None,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Electro,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: "IsPierce",
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "时空断裂" })
+                    },
+                    basicAttackEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBasicAttackHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Electro,
+                            keywords: null)
+                    }),
+
+                // ---- 2星（5 名：均衡 / 速攻 / 均衡 / 速攻 / 主攻） ----
+                new CharacterDefinition(
+                    unitId: "星灵_炽焰龙炎",
+                    displayName: "炽焰·龙炎",
+                    title: "烈焰狮王",
+                    roleType: RoleType.Balanced,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 150,
+                    attack: 26,
+                    defense: 12,
+                    speed: 12,
+                    basicAttackName: "万兽俯首",
+                    basicAttackDescription: "造成 120% 攻击力伤害。",
+                    ultimateName: "融金裂石",
+                    ultimateDescription: "造成 150% 攻击力伤害并附加【元素附着】，给受击方附加【灵力枷锁】。",
+                    passivePersistentLayer: "免疫【点数汲取】【点数降低】，获得【受伤降低-20】。",
+                    passiveTriggerLayer: "游戏开始时，若处在第一纵列（前排1/2/3），则获得【生命提升-60】。",
+                    passiveName: "燎原狮王",
+                    passiveRoleLayer: "【均衡被动】",
+                    element: ElementType.Pyro,
+                    basicAttackMultiplier: 1.2,
+                    ultimateMultiplier: 1.5,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Pyro,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "灵力枷锁" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "ApplyHpBoost",
+                            condition: "SelfInFrontColumn",
+                            value: 60,
+                            element: ElementType.None,
+                            keywords: null)
+                    }),
+
+                new CharacterDefinition(
+                    unitId: "星灵_疾风落叶",
+                    displayName: "疾风·落叶",
+                    title: "疾风·落叶",
+                    roleType: RoleType.Speedster,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 104,
+                    attack: 25,
+                    defense: 7,
+                    speed: 21,
+                    basicAttackName: "掠风截击",
+                    basicAttackDescription: "对目标造成 100% 攻击力伤害。",
+                    ultimateName: "裂空追刃",
+                    ultimateDescription: "对目标造成 150% 攻击力伤害并附加【元素附着】；触发【点数汲取-1】并使自身或顺位队友触发【连携】。",
+                    passivePersistentLayer: "【破击提升-20】",
+                    passiveTriggerLayer: "战斗开始时，获得【点数储备】",
+                    passiveName: "风刃流光",
+                    passiveRoleLayer: "【速攻被动】",
+                    element: ElementType.Anemo,
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 1.5,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Anemo,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: 1,
+                            element: ElementType.None,
+                            keywords: new[] { "点数汲取-1" }),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "NextAliveAllyDpsOrSpeedster",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "连携" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数储备" })
+                    }),
+
+                new CharacterDefinition(
+                    unitId: "星灵_沧澜水瓶",
+                    displayName: "沧澜·水瓶",
+                    title: "倾潮司律",
+                    roleType: RoleType.Balanced,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 142,
+                    attack: 24,
+                    defense: 11,
+                    speed: 14,
+                    basicAttackName: "涌泉平刺",
+                    basicAttackDescription: "造成 110% 攻击力伤害。",
+                    ultimateName: "倾瓶涌潮",
+                    ultimateDescription: "对前方一排造成合计 360% 攻击力伤害并附加【元素附着】，使受击目标获得【受伤提升-15】。",
+                    passivePersistentLayer: "【受伤降低-15】",
+                    passiveTriggerLayer: "战斗开始时，获得【点数获取-2】。",
+                    passiveName: "潮汐调律",
+                    passiveRoleLayer: "【均衡被动】",
+                    element: ElementType.Hydro,
+                    basicAttackMultiplier: 1.1,
+                    ultimateMultiplier: 3.6,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Hydro,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "受伤提升-15" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数获取-2" })
+                    },
+                    ultimateTargetPattern: AttackTargetPattern.FrontRow,
+                    ultimateMultiplierMode: SkillMultiplierMode.SplitTotal),
+
+                new CharacterDefinition(
+                    unitId: "星灵_霜星天鹅",
+                    displayName: "霜星·天鹅",
+                    title: "凛羽折光",
+                    roleType: RoleType.Speedster,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 108,
+                    attack: 26,
+                    defense: 7,
+                    speed: 20,
+                    basicAttackName: "寒羽掠刺",
+                    basicAttackDescription: "造成 100% 攻击力伤害。",
+                    ultimateName: "极夜羽落",
+                    ultimateDescription: "对后方两个单位造成合计 280% 攻击力伤害并附加【元素附着】；释放后自身获得【隐身】。",
+                    passivePersistentLayer: "【暴击提升-20】",
+                    passiveTriggerLayer: "战斗开始时，获得【点数获取-1】。",
+                    passiveName: "凛翼潜影",
+                    passiveRoleLayer: "【速攻被动】",
+                    element: ElementType.Cryo,
+                    basicAttackMultiplier: 1.0,
+                    ultimateMultiplier: 2.8,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Cryo,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "隐身" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "点数获取-1" })
+                    },
+                    ultimateTargetPattern: AttackTargetPattern.BackTwo,
+                    ultimateMultiplierMode: SkillMultiplierMode.SplitTotal),
+
+                new CharacterDefinition(
+                    unitId: "星灵_翠微室女",
+                    displayName: "翠微·室女",
+                    title: "灵穗裁星",
+                    roleType: RoleType.DPS,
+                    rarity: RarityTier.TwoStar,
+                    maxHp: 116,
+                    attack: 30,
+                    defense: 8,
+                    speed: 14,
+                    basicAttackName: "蔓刃挥斩",
+                    basicAttackDescription: "造成 120% 攻击力伤害。",
+                    ultimateName: "繁枝绽裂",
+                    ultimateDescription: "对前方一纵列造成合计 480% 攻击力伤害并附加【元素附着】；释放后自身获得【生命恢复-15】。",
+                    passivePersistentLayer: "【伤害提升-15】",
+                    passiveTriggerLayer: "战斗开始时，获得【暴击蓄力-40】。",
+                    passiveName: "灵蔓汲生",
+                    passiveRoleLayer: "【主攻被动】",
+                    element: ElementType.Dendro,
+                    basicAttackMultiplier: 1.2,
+                    ultimateMultiplier: 4.8,
+                    ultimateEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateHit",
+                            target: "PrimaryTarget",
+                            effect: "ApplyElementAttachment",
+                            condition: null,
+                            value: null,
+                            element: ElementType.Dendro,
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "生命恢复-15" })
+                    },
+                    passiveEffects: new[]
+                    {
+                        new CharacterEffectEntryDto(
+                            trigger: "OnBattleStart",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "暴击蓄力-40" })
+                    },
+                    ultimateTargetPattern: AttackTargetPattern.FrontColumn,
+                    ultimateMultiplierMode: SkillMultiplierMode.SplitTotal)
             };
 
             return Array.AsReadOnly(definitions);

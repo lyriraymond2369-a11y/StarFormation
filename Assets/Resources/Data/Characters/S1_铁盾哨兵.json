@@ -30,7 +30,7 @@
   },
   "ultimate": {
     "name": "哨塔盾墙",
-    "description": "架起前哨重盾撞击目标并附加【元素附着】，为自身施加【护盾-250】与【受伤降低-25】以拖延推进。",
+    "description": "架起前哨重盾撞击目标并附加【元素附着】，为自身施加【灵盾-20】与【受伤降低-25】以拖延推进。",
     "multiplier": 1.1,
     "effects": [
       {
@@ -47,10 +47,10 @@
         "condition": null,
         "target": "Self",
         "effect": "GrantKeywords",
-        "value": 250,
+        "value": 20,
         "element": "None",
         "keywords": [
-          "护盾"
+          "灵盾"
         ]
       },
       {

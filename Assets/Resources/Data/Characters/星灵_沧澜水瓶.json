@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "unitId": "星灵_沧澜水瓶",
+  "displayName": "沧澜·水瓶",
+  "title": "倾潮司律",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "Balanced",
+  "rarity": "TwoStar",
+  "element": "Hydro",
+  "maxHp": 142,
+  "attack": 24,
+  "defense": 11,
+  "speed": 14,
+  "basicAttack": {
+    "name": "涌泉平刺",
+    "description": "造成 110% 攻击力伤害。",
+    "multiplier": 1.1
+  },
+  "ultimate": {
+    "name": "倾瓶涌潮",
+    "description": "对前方一排造成合计 360% 攻击力伤害并附加【元素附着】，使受击目标获得【受伤提升-15】。",
+    "multiplier": 3.6,
+    "targetPattern": "FrontRow",
+    "multiplierMode": "SplitTotal",
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Hydro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "受伤提升-15"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "潮汐调律",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "【受伤降低-15】",
+    "triggerLayer": "战斗开始时，获得【点数获取-2】。",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数获取-2"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

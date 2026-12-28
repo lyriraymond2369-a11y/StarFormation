@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Stage;
 using StarGrid.Core.Grid;
 
 namespace StarGrid.Core.Config
@@ -291,6 +292,7 @@ namespace StarGrid.Core.Config
         private readonly bool _phase2DodgeOnEvenRounds;
         private readonly int _overloadStacksPerRound;
         private readonly double _overloadDamageRatioPerStack;
+        private readonly BossPhaseTransitionMode _transitionMode;
 
         /// <summary>Boss 单位唯一标识。</summary>
         public string BossUnitId => _bossUnitId;
@@ -310,13 +312,17 @@ namespace StarGrid.Core.Config
         /// <summary>P3 每层【过载】按各自 MaxHp 计算的伤害比例（默认 0.05）。</summary>
         public double OverloadDamageRatioPerStack => _overloadDamageRatioPerStack;
 
+        /// <summary>Boss 阶段切换模式（默认按血量比例，T39 支持按死亡复生次数切换）。</summary>
+        public BossPhaseTransitionMode TransitionMode => _transitionMode;
+
         public BossPhaseConfigDto(
             string bossUnitId,
             double phase1MinHpRatio,
             double phase2MinHpRatio,
             bool phase2DodgeOnEvenRounds,
             int overloadStacksPerRound,
-            double overloadDamageRatioPerStack)
+            double overloadDamageRatioPerStack,
+            BossPhaseTransitionMode transitionMode = BossPhaseTransitionMode.HpRatio)
         {
             if (string.IsNullOrWhiteSpace(bossUnitId))
             {
@@ -367,6 +373,9 @@ namespace StarGrid.Core.Config
             _phase2DodgeOnEvenRounds = phase2DodgeOnEvenRounds;
             _overloadStacksPerRound = overloadStacksPerRound;
             _overloadDamageRatioPerStack = overloadDamageRatioPerStack;
+            _transitionMode = Enum.IsDefined(typeof(BossPhaseTransitionMode), transitionMode)
+                ? transitionMode
+                : BossPhaseTransitionMode.HpRatio;
         }
     }
 

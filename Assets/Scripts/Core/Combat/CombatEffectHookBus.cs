@@ -70,6 +70,15 @@ namespace StarGrid.Core.Combat
         /// <summary>可选诊断告警/日志回调（纯 C# 委托，不依赖 Unity Debug.Log）。</summary>
         public Action<string> DiagnosticSink { get; }
 
+        /// <summary>可选【连携】触发回调（由 BattlePipeline 注入，供房间规则或外部钩子触发连携追加攻击）。</summary>
+        public Func<ICharacterBase, ICharacterBase, bool> TriggerAssistAttack { get; }
+
+        /// <summary>本场战斗先手阵营（供房间规则等外部钩子记录统一事件流）。</summary>
+        public TeamSide FirstMover { get; }
+
+        /// <summary>可选统一战斗事件写入回调（由 BattlePipeline 注入，供房间规则同步 HP 上限/护盾/动态增伤快照）。</summary>
+        public Action<BattleCombatEvent> EmitCombatEvent { get; }
+
         public CombatEffectContext(
             CombatTriggerTiming timing,
             int roundIndex = 0,
@@ -83,7 +92,10 @@ namespace StarGrid.Core.Combat
             IGridFormation enemyFormation = null,
             int damageAmount = 0,
             ElementReactionType reactionType = ElementReactionType.None,
-            Action<string> diagnosticSink = null)
+            Action<string> diagnosticSink = null,
+            Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack = null,
+            TeamSide firstMover = TeamSide.Player,
+            Action<BattleCombatEvent> emitCombatEvent = null)
         {
             Timing = timing;
             RoundIndex = roundIndex;
@@ -98,6 +110,9 @@ namespace StarGrid.Core.Combat
             DamageAmount = damageAmount;
             ReactionType = reactionType;
             DiagnosticSink = diagnosticSink;
+            TriggerAssistAttack = triggerAssistAttack;
+            FirstMover = firstMover;
+            EmitCombatEvent = emitCombatEvent;
         }
 
         /// <summary>若配置了诊断回调，则写入一条可读告警或日志。</summary>

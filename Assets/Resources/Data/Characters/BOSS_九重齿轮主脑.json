@@ -8,7 +8,7 @@
   "roleType": "Balanced",
   "rarity": "ThreeStar",
   "element": "Electro",
-  "maxHp": 460,
+  "maxHp": 600,
   "attack": 34,
   "defense": 12,
   "speed": 15,
@@ -68,19 +68,31 @@
   },
   "passive": {
     "name": null,
-    "roleLayer": "【均衡被动】",
-    "persistentLayer": "拥有【伤害提升-25】;",
-    "triggerLayer": "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;",
+    "roleLayer": "【坦克被动】【boss特性】",
+    "persistentLayer": "开战拥有 2 层【死亡复生-100】;",
+    "triggerLayer": "死亡复生后转换为下一阶段：阶段一获得【集中-全体】；阶段二清除【集中-全体】并获得【战役激增-100】；阶段三每次造成伤害后获得【伤害提升-15】和【战役激增-50】;",
     "effects": [
       {
-        "trigger": "OnRoundStart",
-        "condition": "BossPhase3",
+        "trigger": "OnBattleStart",
+        "condition": null,
         "target": "Self",
         "effect": "GrantKeywords",
-        "value": 50,
+        "value": 100,
         "element": "None",
         "keywords": [
-          "暴击蓄力"
+          "死亡复生",
+          "死亡复生"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "集中-全体"
         ]
       }
     ]

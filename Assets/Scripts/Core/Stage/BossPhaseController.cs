@@ -20,11 +20,19 @@ namespace StarGrid.Core.Stage
         private readonly bool _phase2DodgeOnEvenRounds;
         private readonly int _overloadStacksPerRound;
         private readonly double _overloadDamageRatioPerStack;
+        private readonly BossPhaseTransitionMode _transitionMode;
         private BossPhase _currentPhase;
         private int _overloadStacks;
+        private int _deathReviveCount;
 
         /// <summary>Boss 当前所处阶段（初始为 Phase1）。</summary>
         public BossPhase CurrentPhase => _currentPhase;
+
+        /// <summary>当前阶段切换模式。</summary>
+        public BossPhaseTransitionMode TransitionMode => _transitionMode;
+
+        /// <summary>累计已记录的【死亡复生】次数。</summary>
+        public int DeathReviveCount => _deathReviveCount;
 
         /// <summary>Phase3【过载】当前已叠加层数。</summary>
         public int OverloadStacks => _overloadStacks;
@@ -56,18 +64,23 @@ namespace StarGrid.Core.Stage
             _phase2DodgeOnEvenRounds = phaseConfig != null ? phaseConfig.Phase2DodgeOnEvenRounds : DefaultPhase2DodgeOnEvenRounds;
             _overloadStacksPerRound = phaseConfig != null ? phaseConfig.OverloadStacksPerRound : DefaultOverloadStacksPerRound;
             _overloadDamageRatioPerStack = phaseConfig != null ? phaseConfig.OverloadDamageRatioPerStack : DefaultOverloadDamageRatioPerStack;
+            _transitionMode = phaseConfig != null ? phaseConfig.TransitionMode : BossPhaseTransitionMode.HpRatio;
             _currentPhase = BossPhase.Phase1;
             _overloadStacks = 0;
+            _deathReviveCount = 0;
         }
 
         /// <summary>
-        /// 依据 Boss 当前血量比例评估阶段并在阶段变化时触发 <see cref="PhaseChanged"/>。
-        /// 规则：hpRatio &gt; 0.66 为 Phase1，&gt; 0.33 为 Phase2，&lt;= 0.33 为 Phase3。
+        /// 按当前模式评估 Boss 阶段并在阶段变化时触发 <see cref="PhaseChanged"/>。
+        /// HpRatio 模式：hpRatio &gt; 0.66 为 Phase1，&gt; 0.33 为 Phase2，&lt;= 0.33 为 Phase3。
+        /// DeathReviveCount 模式：按已记录的死亡复生次数决定阶段（0 -&gt; P1，1 -&gt; P2，&gt;=2 -&gt; P3）。
         /// </summary>
         public BossPhase EvaluatePhase()
         {
             double hpRatio = ComputeHpRatio();
-            BossPhase targetPhase = ResolvePhase(hpRatio);
+            BossPhase targetPhase = _transitionMode == BossPhaseTransitionMode.DeathReviveCount
+                ? ResolvePhaseByDeathReviveCount(_deathReviveCount)
+                : ResolvePhase(hpRatio);
 
             if (targetPhase != _currentPhase)
             {
@@ -82,11 +95,34 @@ namespace StarGrid.Core.Stage
         }
 
         /// <summary>
+        /// 记录 1 次 Boss【死亡复生】触发并推进至下一阶段（0 -&gt; P1，1 -&gt; P2，&gt;=2 -&gt; P3）。
+        /// </summary>
+        public BossPhase AdvancePhaseOnDeathRevive()
+        {
+            _deathReviveCount++;
+            BossPhase targetPhase = ResolvePhaseByDeathReviveCount(_deathReviveCount);
+            if (targetPhase != _currentPhase)
+            {
+                BossPhase previousPhase = _currentPhase;
+                _currentPhase = targetPhase;
+                int hpPercent = ComputeClampedHpPercent(ComputeHpRatio());
+                PhaseChanged?.Invoke(new BossPhaseTransition(previousPhase, targetPhase, hpPercent));
+            }
+
+            return _currentPhase;
+        }
+
+        /// <summary>
         /// 判定当前回合 Boss【相位偏移】闪避是否激活。
-        /// 仅在 Phase2 且 <paramref name="roundIndex"/> &gt; 0 且为偶数回合时返回 true。
+        /// 仅在 HpRatio 模式、Phase2 且 <paramref name="roundIndex"/> &gt; 0 且为偶数回合时返回 true。
         /// </summary>
         public bool IsPhaseShiftDodgeActive(int roundIndex)
         {
+            if (_transitionMode == BossPhaseTransitionMode.DeathReviveCount)
+            {
+                return false;
+            }
+
             return _phase2DodgeOnEvenRounds
                 && _currentPhase == BossPhase.Phase2
                 && roundIndex > 0
@@ -94,10 +130,16 @@ namespace StarGrid.Core.Stage
         }
 
         /// <summary>
-        /// 在 Phase3 时叠加【过载】层数（默认每回合 1 层）并返回当前层数；非 Phase3 时不叠层并直接返回原值。
+        /// 在 HpRatio 模式的 Phase3 时叠加【过载】层数（默认每回合 1 层）并返回当前层数；
+        /// 非 Phase3 或 DeathReviveCount 模式下不叠层并直接返回原值。
         /// </summary>
         public int AdvanceOverloadStack()
         {
+            if (_transitionMode == BossPhaseTransitionMode.DeathReviveCount)
+            {
+                return _overloadStacks;
+            }
+
             if (_currentPhase == BossPhase.Phase3)
             {
                 _overloadStacks += _overloadStacksPerRound;
@@ -162,6 +204,21 @@ namespace StarGrid.Core.Stage
             }
 
             return (double)_boss.CurrentHp / _boss.MaxHp;
+        }
+
+        private static BossPhase ResolvePhaseByDeathReviveCount(int deathReviveCount)
+        {
+            if (deathReviveCount <= 0)
+            {
+                return BossPhase.Phase1;
+            }
+
+            if (deathReviveCount == 1)
+            {
+                return BossPhase.Phase2;
+            }
+
+            return BossPhase.Phase3;
         }
 
         private BossPhase ResolvePhase(double hpRatio)

@@ -44,7 +44,7 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_ContainsStealthKeyword_Total64AndImplementedInAuditor()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
             Assert.AreEqual("kw_stealth", KeywordEffectIds.Stealth);
 
             Assert.IsTrue(catalog.TryGetById("kw_stealth", out KeywordDefinition def));
@@ -121,18 +121,17 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void BattlePipeline_StealthedTargetCoveredByFocus_RedirectsDamageToFocusHolder()
+        public void BattlePipeline_StealthAndFocus_ShieldedWhenVisibleAllyExists_ResumesWhenAllStealthed()
         {
-            // 敌方全员隐身，攻击者锁定槽位 1 的隐身目标，但槽位 4 的队友开启【集中-全体】，伤害仍转移给槽位 4
-            var attacker = CreateUnit("p_atk", TeamSide.Player, slot: 1, hp: 500, atk: 80, def: 10, spd: 50);
-            var stealthedTarget = CreateUnit("e_stealth", TeamSide.Enemy, slot: 1, hp: 300, atk: 10, def: 10, spd: 10);
-            var focusHolder = CreateUnit("e_focus", TeamSide.Enemy, slot: 4, hp: 400, atk: 10, def: 10, spd: 10);
+            // 场景 A（规则修订：隐身 > 集中）：存在未隐身队友时，隐身+集中的单位不被选中，也不替未隐身队友分摊倍率
+            var attackerA = CreateUnit("p_atk_a", TeamSide.Player, slot: 1, hp: 500, atk: 80, def: 10, spd: 50);
+            var visibleAlly = CreateUnit("e_visible", TeamSide.Enemy, slot: 4, hp: 300, atk: 10, def: 10, spd: 10);
+            var stealthedFocusHolder = CreateUnit("e_stealth_focus", TeamSide.Enemy, slot: 1, hp: 400, atk: 10, def: 10, spd: 10);
 
-            stealthedTarget.ApplyStealth();
-            focusHolder.ApplyStealth();
-            focusHolder.ApplyFocus(FocusMode.All);
+            stealthedFocusHolder.ApplyStealth();
+            stealthedFocusHolder.ApplyFocus(FocusMode.All);
 
-            var pipeline = new BattlePipeline(
+            var pipelineA = new BattlePipeline(
                 GameConfig.Default,
                 new RowPriorityTargetSelector(GameConfig.Default),
                 new DefaultDamageCalculator(),
@@ -140,19 +139,50 @@ namespace StarGrid.Tests.EditMode
                 effectResolver: null,
                 randomSource: new SeededRandomSource(3501));
 
-            pipeline.Initialize(new ICharacterBase[] { attacker }, new ICharacterBase[] { stealthedTarget, focusHolder });
-            pipeline.StepRound();
+            pipelineA.Initialize(
+                new ICharacterBase[] { attackerA },
+                new ICharacterBase[] { stealthedFocusHolder, visibleAlly });
+            pipelineA.StepRound();
 
-            Assert.AreEqual(300, stealthedTarget.CurrentHp, "受【集中】保护的隐身队友不应掉血。");
-            Assert.Less(focusHolder.CurrentHp, 400, "伤害应转移落到【集中】持有者身上。");
+            Assert.AreEqual(400, stealthedFocusHolder.CurrentHp, "存在未隐身队友时，隐身+集中的单位不得被选中，也不替队友分摊倍率。");
+            Assert.Less(visibleAlly.CurrentHp, 300, "未隐身队友应直接承受攻击，不被隐身集中者拦截。");
 
-            BattleCombatEvent attackEvent = pipeline.CombatEvents.FirstOrDefault(
-                e => e.EventKind == CombatEventKind.Attack && e.AttackerId == "p_atk");
-            Assert.IsNotNull(attackEvent);
-            Assert.AreEqual("e_focus", attackEvent.TargetId);
-            Assert.IsTrue(attackEvent.TriggerTags.Contains("集中转移"));
-            Assert.IsTrue(attackEvent.TargetIsFocused);
-            Assert.IsTrue(attackEvent.TargetIsStealthed);
+            BattleCombatEvent attackEventA = pipelineA.CombatEvents.FirstOrDefault(
+                e => e.EventKind == CombatEventKind.Attack && e.AttackerId == "p_atk_a");
+            Assert.IsNotNull(attackEventA);
+            Assert.AreEqual("e_visible", attackEventA.TargetId);
+            Assert.IsFalse(attackEventA.TriggerTags.Contains("集中转移"));
+
+            // 场景 B：敌方全员隐身时，索敌回退命中隐身单位，且集中恢复生效、正常承接倍率
+            var attackerB = CreateUnit("p_atk_b", TeamSide.Player, slot: 1, hp: 500, atk: 80, def: 10, spd: 50);
+            var stealthedTarget = CreateUnit("e_stealth", TeamSide.Enemy, slot: 1, hp: 300, atk: 10, def: 10, spd: 10);
+            var focusHolder = CreateUnit("e_focus", TeamSide.Enemy, slot: 4, hp: 400, atk: 10, def: 10, spd: 10);
+
+            stealthedTarget.ApplyStealth();
+            focusHolder.ApplyStealth();
+            focusHolder.ApplyFocus(FocusMode.All);
+
+            var pipelineB = new BattlePipeline(
+                GameConfig.Default,
+                new RowPriorityTargetSelector(GameConfig.Default),
+                new DefaultDamageCalculator(),
+                buffHook: null,
+                effectResolver: null,
+                randomSource: new SeededRandomSource(3501));
+
+            pipelineB.Initialize(new ICharacterBase[] { attackerB }, new ICharacterBase[] { stealthedTarget, focusHolder });
+            pipelineB.StepRound();
+
+            Assert.AreEqual(300, stealthedTarget.CurrentHp, "全员隐身时，受【集中】保护的隐身队友不应掉血。");
+            Assert.Less(focusHolder.CurrentHp, 400, "全员隐身时，【集中】恢复生效，伤害应转移落到【集中】持有者身上。");
+
+            BattleCombatEvent attackEventB = pipelineB.CombatEvents.FirstOrDefault(
+                e => e.EventKind == CombatEventKind.Attack && e.AttackerId == "p_atk_b");
+            Assert.IsNotNull(attackEventB);
+            Assert.AreEqual("e_focus", attackEventB.TargetId);
+            Assert.IsTrue(attackEventB.TriggerTags.Contains("集中转移"));
+            Assert.IsTrue(attackEventB.TargetIsFocused);
+            Assert.IsTrue(attackEventB.TargetIsStealthed);
         }
 
         [Test]

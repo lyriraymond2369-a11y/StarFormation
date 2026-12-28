@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using StarGrid.Core.Combat;
 
 namespace StarGrid.Core.Character
 {
@@ -259,7 +260,7 @@ namespace StarGrid.Core.Character
                 basicAttackName: "哨盾撞击",
                 basicAttackDescription: "驻守前排（1/2/3）掩护后方火力，依靠高防御与【受伤降低-20】承受正面冲击。",
                 ultimateName: "哨塔盾墙",
-                ultimateDescription: "架起前哨重盾，为自身施加【护盾-250】与【受伤降低-25】以拖延推进（大招·待实装）。",
+                ultimateDescription: "架起前哨重盾，为自身施加【灵盾-20】与【受伤降低-25】以拖延推进（大招·待实装）。",
                 passiveName: GetRolePassiveName(RoleType.Tank),
                 passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
                 passivePersistentLayer: "拥有【防御提升-6】;",
@@ -372,6 +373,98 @@ namespace StarGrid.Core.Character
                 passiveTriggerLayer: "回合开始时，使同横排最靠前的我方单位获得【伤害降低-20】;",
                 rarity: RarityTier.TwoStar);
 
+            map["S3_破碎的齿轮"] = new CharacterProfile(
+                displayName: "破碎的齿轮",
+                title: "主脑齿轮构件",
+                basicAttackName: "齿轮撞击",
+                basicAttackDescription: "撞击目标并附加【元素附着】。",
+                ultimateName: "熔芯修补",
+                ultimateDescription: "攻击目标并附加【元素附着】，使具有【boss特性】的存活友方角色获得【生命恢复-5】。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【受伤降低-15】;",
+                passiveTriggerLayer: "为具有【boss特性】的友方核心提供生命修补支援;",
+                rarity: RarityTier.TwoStar,
+                element: ElementType.Pyro,
+                ultimateEffects: new[]
+                {
+                    new CharacterEffectEntryDto(
+                        trigger: "OnUltimateHit",
+                        target: "PrimaryTarget",
+                        effect: "ApplyElementAttachment",
+                        condition: null,
+                        value: null,
+                        element: ElementType.Pyro,
+                        keywords: null),
+                    new CharacterEffectEntryDto(
+                        trigger: "OnUltimateResolved",
+                        target: "AllyWithBossTrait",
+                        effect: "GrantKeywords",
+                        condition: null,
+                        value: 5,
+                        element: ElementType.None,
+                        keywords: new[] { "生命恢复-5" })
+                });
+
+            map["S3_生锈的齿轮"] = new CharacterProfile(
+                displayName: "生锈的齿轮",
+                title: "主脑齿轮构件",
+                basicAttackName: "锈齿碾压",
+                basicAttackDescription: "碾压目标并附加【元素附着】。",
+                ultimateName: "铁幕镀层",
+                ultimateDescription: "攻击目标并附加【元素附着】，使具有【boss特性】的存活友方角色获得【灵盾-5】。",
+                passiveName: GetRolePassiveName(RoleType.Tank),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Tank),
+                passivePersistentLayer: "拥有【受伤降低-15】;",
+                passiveTriggerLayer: "为具有【boss特性】的友方核心提供星御屏障支援;",
+                rarity: RarityTier.TwoStar,
+                element: ElementType.Hydro,
+                ultimateEffects: new[]
+                {
+                    new CharacterEffectEntryDto(
+                        trigger: "OnUltimateHit",
+                        target: "PrimaryTarget",
+                        effect: "ApplyElementAttachment",
+                        condition: null,
+                        value: null,
+                        element: ElementType.Hydro,
+                        keywords: null),
+                    new CharacterEffectEntryDto(
+                        trigger: "OnUltimateResolved",
+                        target: "AllyWithBossTrait",
+                        effect: "GrantKeywords",
+                        condition: null,
+                        value: 5,
+                        element: ElementType.None,
+                        keywords: new[] { "灵盾-5" })
+                });
+
+            map["S3_完整的齿轮"] = new CharacterProfile(
+                displayName: "完整的齿轮",
+                title: "主脑齿轮构件",
+                basicAttackName: "精齿啮合",
+                basicAttackDescription: "切击目标并附加【元素附着】。",
+                ultimateName: "连动驱动",
+                ultimateDescription: "攻击敌方全体造成 100% 攻击力伤害并附加【元素附着】。",
+                passiveName: GetRolePassiveName(RoleType.Balanced),
+                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
+                passivePersistentLayer: "拥有【伤害提升-10】;",
+                passiveTriggerLayer: "为具有【boss特性】的友方核心提供连携驱动支援;",
+                rarity: RarityTier.TwoStar,
+                element: ElementType.Dendro,
+                ultimateEffects: new[]
+                {
+                    new CharacterEffectEntryDto(
+                        trigger: "OnUltimateHit",
+                        target: "PrimaryTarget",
+                        effect: "ApplyElementAttachment",
+                        condition: null,
+                        value: null,
+                        element: ElementType.Dendro,
+                        keywords: null)
+                },
+                ultimateTargetPattern: AttackTargetPattern.AllEnemies);
+
             map["BOSS_九重齿轮主脑"] = new CharacterProfile(
                 displayName: "九重齿轮主脑",
                 title: "终局主宰 · 三阶段 Boss",
@@ -380,10 +473,11 @@ namespace StarGrid.Core.Character
                 ultimateName: "九重星枢过载",
                 ultimateDescription: "引爆核心过载力场，赋予自身【伤害提升-35】并对敌方施加【受伤提升-40】（大招·待实装）。",
                 passiveName: GetRolePassiveName(RoleType.Balanced),
-                passiveRoleLayer: GetRolePassiveLayerText(RoleType.Balanced),
-                passivePersistentLayer: "拥有【伤害提升-25】;",
-                passiveTriggerLayer: "三阶段核心：P2（33% < HP <= 66%）偶数回合触发相位偏移免疫直伤；P3（HP <= 33%）每回合叠加过载跳伤并获得【暴击蓄力-50】;",
-                rarity: RarityTier.ThreeStar);
+                passiveRoleLayer: "【坦克被动】【boss特性】",
+                passivePersistentLayer: "开战拥有 2 层【死亡复生-100】;",
+                passiveTriggerLayer: "死亡复生后转换为下一阶段：阶段一获得【集中-全体】；阶段二清除【集中-全体】并获得【战役激增-100】；阶段三每次造成伤害后获得【伤害提升-15】和【战役激增-50】;",
+                rarity: RarityTier.ThreeStar,
+                element: ElementType.Electro);
 
             return new ReadOnlyDictionary<string, CharacterProfile>(map);
         }

@@ -35,6 +35,9 @@ namespace StarGrid.Core
         /// <summary>暴击率（小数形式，如 0.25 表示 25%，默认 0）。</summary>
         double CritRate => 0.0;
 
+        /// <summary>【暴击蓄力】提供的临时暴击率加成（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        double CritChargeBonusRate => 0.0;
+
         /// <summary>防暴率/抗暴击率（小数形式，默认 0）。</summary>
         double CritResist => 0.0;
 
@@ -56,8 +59,20 @@ namespace StarGrid.Core
         /// <summary>暴击伤害加成（小数形式，直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         double CritDamageBonus => 0.0;
 
+        /// <summary>常驻【伤害提升-X】与动态伤害提升之和（小数形式，如 0.15 代表造成伤害提升 15%，默认 0）。</summary>
+        double DamageUpRate => 0.0;
+
+        /// <summary>动态【伤害提升-X】比例（如房间【齿轮协力】按存活敌人数实时计算，阵亡时清零，默认 0）。</summary>
+        double DynamicDamageUpRate => 0.0;
+
+        /// <summary>单次【战役激增-X】攻击力倍率加成比例（小数形式，如 1.0 代表 +100% 攻击力倍率，本次攻击后自动移除，默认 0）。</summary>
+        double BattleSurgeBonusRate => 0.0;
+
         /// <summary>常驻【受伤降低-X】减伤比例（小数形式，如 0.20 代表受击伤害降低 20%，默认 0）。</summary>
         double DamageTakenDownRate => 0.0;
+
+        /// <summary>【受伤提升-X】易伤比例（小数形式，如 0.15 代表受到的伤害提升 15%，默认 0）。</summary>
+        double DamageTakenUpRate => 0.0;
 
         /// <summary>是否免疫【点数汲取】（默认 false）。</summary>
         bool IsImmuneToPointDrain => false;
@@ -214,6 +229,88 @@ namespace StarGrid.Core
         bool ConsumeBlockPowerOnHit() => false;
 
         /// <summary>
+        /// 施加常驻【暴击提升-X】（仅存活单位生效，按 percent / 100.0 提升 CritRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyCritRateBoostPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加单次【暴击蓄力-X】临时暴击率加成（bonusRate 为小数形式，如 0.40 代表 +40% 暴击率；仅存活单位生效）。
+        /// </summary>
+        void ApplyCritCharge(double bonusRate) { }
+
+        /// <summary>
+        /// 施加单次【暴击蓄力-X】临时暴击率加成（percent 为整数百分比，如 40 代表 +40% 暴击率；仅存活单位生效）。
+        /// </summary>
+        void ApplyCritCharge(int percent) => ApplyCritCharge(percent / 100.0);
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【暴击蓄力】，将 CritChargeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        bool ConsumeCritChargeOnAttack() => false;
+
+        /// <summary>
+        /// 施加常驻【伤害提升-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageUpRate），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyDamageUpPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 设置动态【伤害提升-X】比例（如【齿轮协力】按存活人数实时刷新，仅存活单位生效，传 0 清零）。
+        /// </summary>
+        void SetDynamicDamageUpRate(double rate) { }
+
+        /// <summary>
+        /// 施加常驻【格挡强化-X】（仅存活单位生效，按 percent / 100.0 提升 BlockRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyBlockRateBoostPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加单次【战役激增-X】攻击力倍率加成（bonusRate 为小数形式，如 1.0 代表 +100%；仅存活单位生效，本次攻击后自动移除）。
+        /// </summary>
+        void ApplyBattleSurge(double bonusRate) { }
+
+        /// <summary>
+        /// 施加单次【战役激增-X】攻击力倍率加成（percent 为整数百分比，如 100 代表 +100%；仅存活单位生效）。
+        /// </summary>
+        void ApplyBattleSurge(int percent) => ApplyBattleSurge(percent / 100.0);
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【战役激增】，将 BattleSurgeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        bool ConsumeBattleSurgeOnAttack() => false;
+
+        /// <summary>大回合末尾可额外执行的小回合数（【回合获取-X】，可叠加，阵亡时清零）。</summary>
+        int ExtraTurnStacks => 0;
+
+        /// <summary>增加【回合获取】层数（仅存活单位生效），返回实际增加层数。</summary>
+        int AddExtraTurns(int count = 1) => 0;
+
+        /// <summary>消耗 1 层【回合获取】；若当前存活且层数 >= 1 则扣减 1 层并返回 true。</summary>
+        bool ConsumeExtraTurn() => false;
+
+        /// <summary>清空【回合获取】层数。</summary>
+        void ClearExtraTurns() { }
+
+        /// <summary>是否具有【boss特性】（可被 AllyWithBossTrait 目标规则锁定，开战获得伤害提升-15/连击-1/群攻-1）。</summary>
+        bool HasBossTrait => false;
+
+        /// <summary>设置是否具有【boss特性】。</summary>
+        void SetBossTrait(bool hasBossTrait) { }
+
+        /// <summary>单位常驻附加的【连击-N】次数（如【boss特性】赋予的连击-1）。</summary>
+        int BonusMultiHitCount => 0;
+
+        /// <summary>增加单位常驻附加的【连击-N】次数。</summary>
+        void AddMultiHitBonus(int count) { }
+
+        /// <summary>单位常驻附加的【群攻-N】份数（如【boss特性】赋予的群攻-1）。</summary>
+        int BonusAoeExtraCount => 0;
+
+        /// <summary>增加单位常驻附加的【群攻-N】份数。</summary>
+        void AddAoeExtraBonus(int count) { }
+
+        /// <summary>
         /// 施加常驻【破击提升-X】（仅存活单位生效，按 percent / 100.0 提升 PierceRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
         /// </summary>
         double ApplyPierceRateBoostPercent(int percent) => 0.0;
@@ -230,9 +327,14 @@ namespace StarGrid.Core
         bool ConsumePierceChargeOnAttack() => false;
 
         /// <summary>
-        /// 施加常驻【受伤降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
+        /// 施加常驻【受伤降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 0.60]），返回实际增加的小数幅度。
         /// </summary>
         double ApplyDamageTakenDownPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加【受伤提升-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenUpRate），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyDamageTakenUpPercent(int percent) => 0.0;
 
         /// <summary>设置是否免疫【点数汲取】。</summary>
         void SetPointDrainImmunity(bool immune) { }

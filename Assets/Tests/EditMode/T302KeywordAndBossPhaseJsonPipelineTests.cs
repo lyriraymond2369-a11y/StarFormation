@@ -234,20 +234,41 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(defCfg.OverloadStacksPerRound, cfg.OverloadStacksPerRound);
             Assert.AreEqual(defCfg.OverloadDamageRatioPerStack, cfg.OverloadDamageRatioPerStack, 1e-9);
 
-            // 直接构造 BossPhaseController 并验证 P1 -> P2 -> P3 状态切换与偶数回合闪避
+            Assert.AreEqual(BossPhaseTransitionMode.DeathReviveCount, cfg.TransitionMode);
+
+            // 直接构造 BossPhaseController 并验证 DeathReviveCount 模式按复生次数切入 P1 -> P2 -> P3
             CharacterBase boss = CreateUnit("BOSS_TEST", TeamSide.Enemy, 4, maxHp: 100, currentHp: 100);
             var controller = new BossPhaseController(boss, cfg);
             Assert.AreEqual(BossPhase.Phase1, controller.EvaluatePhase());
 
-            boss.TakeDamage(50); // 50% -> Phase2
-            Assert.AreEqual(BossPhase.Phase2, controller.EvaluatePhase());
-            Assert.IsTrue(controller.IsPhaseShiftDodgeActive(2));
-            Assert.IsFalse(controller.IsPhaseShiftDodgeActive(3));
+            boss.TakeDamage(50); // DeathReviveCount 模式下血量下降不提前切阶段
+            Assert.AreEqual(BossPhase.Phase1, controller.EvaluatePhase());
+            Assert.AreEqual(BossPhase.Phase2, controller.AdvancePhaseOnDeathRevive());
+            Assert.IsFalse(controller.IsPhaseShiftDodgeActive(2));
+            Assert.AreEqual(BossPhase.Phase3, controller.AdvancePhaseOnDeathRevive());
 
-            boss.TakeDamage(25); // 25% -> Phase3
-            Assert.AreEqual(BossPhase.Phase3, controller.EvaluatePhase());
-            Assert.AreEqual(1, controller.AdvanceOverloadStack());
-            Assert.AreEqual(5, controller.ComputeOverloadTickDamage(boss));
+            // 同时验证 HpRatio 兼容模式仍按 66%/33% 阈值与偶数回合闪避、过载叠层运行
+            var hpModeCfg = new BossPhaseConfigDto(
+                cfg.BossUnitId,
+                cfg.Phase1MinHpRatio,
+                cfg.Phase2MinHpRatio,
+                cfg.Phase2DodgeOnEvenRounds,
+                cfg.OverloadStacksPerRound,
+                cfg.OverloadDamageRatioPerStack,
+                BossPhaseTransitionMode.HpRatio);
+            CharacterBase hpBoss = CreateUnit("BOSS_HP_TEST", TeamSide.Enemy, 4, maxHp: 100, currentHp: 100);
+            var hpController = new BossPhaseController(hpBoss, hpModeCfg);
+            Assert.AreEqual(BossPhase.Phase1, hpController.EvaluatePhase());
+
+            hpBoss.TakeDamage(50); // 50% -> Phase2
+            Assert.AreEqual(BossPhase.Phase2, hpController.EvaluatePhase());
+            Assert.IsTrue(hpController.IsPhaseShiftDodgeActive(2));
+            Assert.IsFalse(hpController.IsPhaseShiftDodgeActive(3));
+
+            hpBoss.TakeDamage(25); // 25% -> Phase3
+            Assert.AreEqual(BossPhase.Phase3, hpController.EvaluatePhase());
+            Assert.AreEqual(1, hpController.AdvanceOverloadStack());
+            Assert.AreEqual(5, hpController.ComputeOverloadTickDamage(hpBoss));
         }
 
         // ==================================================================

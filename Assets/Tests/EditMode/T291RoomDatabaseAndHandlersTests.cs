@@ -48,7 +48,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(db.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
             Assert.AreEqual(MapNodeType.Boss, bossRoom.NodeType);
             Assert.IsNotNull(bossRoom.CombatPayload);
-            Assert.AreEqual(3, bossRoom.CombatPayload.EnemySlots.Count);
+            Assert.AreEqual(4, bossRoom.CombatPayload.EnemySlots.Count, "Boss room should use the 3 gear minions plus the boss.");
             Assert.AreEqual("BOSS_PROFILE_NINE_GEAR_OVERMIND", bossRoom.CombatPayload.BossPhaseProfileId);
 
             Assert.IsTrue(db.TryGetRoom("ROOM_EVT_星海残响", out RoomDefinition eventRoom));

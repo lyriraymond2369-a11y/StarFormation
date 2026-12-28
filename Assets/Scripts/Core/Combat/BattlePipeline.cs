@@ -24,6 +24,9 @@ namespace StarGrid.Core.Combat
         /// <summary>单小回合内【连携】触发的最大次数/深度上限（防反击/拉人无限递归死循环）。</summary>
         public const int MaxAssistDepth = 8;
 
+        /// <summary>单大回合末尾【回合获取】额外小回合的最大执行次数上限（防无限循环）。</summary>
+        public const int MaxExtraTurnsPerRound = 16;
+
         private readonly IGameConfig _config;
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
@@ -693,11 +696,13 @@ namespace StarGrid.Core.Combat
 
             int turnSequenceInRound = 0;
             int maxPairs = Math.Max(firstQueue.Count, secondQueue.Count);
+            var roundOrder = new List<ICharacterBase>(firstQueue.Count + secondQueue.Count);
 
             for (int i = 0; i < maxPairs; i++)
             {
                 if (i < firstQueue.Count)
                 {
+                    roundOrder.Add(firstQueue[i]);
                     ExecuteActorTurn(firstQueue[i], ref turnSequenceInRound);
                     if (_outcome != BattleOutcome.Ongoing)
                     {
@@ -707,11 +712,50 @@ namespace StarGrid.Core.Combat
 
                 if (i < secondQueue.Count)
                 {
+                    roundOrder.Add(secondQueue[i]);
                     ExecuteActorTurn(secondQueue[i], ref turnSequenceInRound);
                     if (_outcome != BattleOutcome.Ongoing)
                     {
                         return true;
                     }
+                }
+            }
+
+            // T39【回合获取-X】：大回合末尾按本轮原有行动顺序轮流执行额外小回合（各扣 1 层直至全部归零，受安全上限保护）
+            int extraTurnsExecuted = 0;
+            while (_outcome == BattleOutcome.Ongoing && extraTurnsExecuted < MaxExtraTurnsPerRound)
+            {
+                bool anyExecutedInPass = false;
+                for (int i = 0; i < roundOrder.Count; i++)
+                {
+                    if (_outcome != BattleOutcome.Ongoing || extraTurnsExecuted >= MaxExtraTurnsPerRound)
+                    {
+                        break;
+                    }
+
+                    ICharacterBase candidate = roundOrder[i];
+                    if (!IsUnitAlive(candidate) || candidate.ExtraTurnStacks <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (!candidate.ConsumeExtraTurn())
+                    {
+                        continue;
+                    }
+
+                    anyExecutedInPass = true;
+                    extraTurnsExecuted++;
+                    ExecuteActorTurn(candidate, ref turnSequenceInRound);
+                    if (_outcome != BattleOutcome.Ongoing)
+                    {
+                        return true;
+                    }
+                }
+
+                if (!anyExecutedInPass)
+                {
+                    break;
                 }
             }
 
@@ -984,12 +1028,11 @@ namespace StarGrid.Core.Combat
                 }
             }
 
-            ExecuteAttackStrike(
+            ExecutePrimaryAction(
                 actor,
                 primaryTarget,
+                opponents,
                 turnSequenceInRound,
-                allowUltimate: true,
-                extraTags: null,
                 out bool wasUltimate);
 
             // T23【连击-N】：额外对当前主目标追加攻击 N 次
@@ -1011,13 +1054,6 @@ namespace StarGrid.Core.Combat
                     allowUltimate: false,
                     extraTags: new[] { "连击" },
                     out _);
-            }
-
-            // T23【群攻-N】：除当前主目标外无放回随机攻击 N 名其他存活敌方；超出次数改打最前方存活敌方
-            int aoeExtraCount = ResolveUnitAoeExtraCount(actor, wasUltimate);
-            if (aoeExtraCount > 0 && _outcome == BattleOutcome.Ongoing && IsUnitAlive(actor) && HasAliveUnit(opponents))
-            {
-                ExecuteAoeExtraStrikes(actor, primaryTarget, opponents, aoeExtraCount, turnSequenceInRound);
             }
 
             // T23【连携储备】：自己出手后若持有连携储备，消耗 1 层立即触发 1 次【连携】
@@ -1044,6 +1080,335 @@ namespace StarGrid.Core.Combat
             EvaluateWipeoutOutcome();
         }
 
+        /// <summary>
+        /// T38 倍率池解析器：
+        /// 1) 初始目标按 SkillMultiplierMode 分配倍率（PerTarget 每目标满倍率 / SplitTotal 总倍率均摊）；
+        /// 2) 【群攻-N】在基础倍率 base 外追加 N 份等额倍率，按合法候选池无放回补充最多 N 名不同目标，
+        ///    人数不足时溢出份全部累加到最前方（索敌顺位第 1 位）目标上；
+        /// 3) 【集中】倍率化：在伤害计算前对每个份额调用 ResolveFocusRedirectTarget（遵守 隐身 > 集中），
+        ///    将受保护队友的倍率份合并累加到集中持有者名下，确保每名实际承伤单位仅按最终合并倍率结算 1 次伤害。
+        /// </summary>
+        public List<MultiplierShare> ResolveMultiplierShares(
+            ICharacterBase actor,
+            IReadOnlyList<ICharacterBase> initialTargets,
+            IReadOnlyList<ICharacterBase> opponents,
+            double baseMultiplier,
+            SkillMultiplierMode multiplierMode = SkillMultiplierMode.PerTarget,
+            int aoeExtraCount = 0)
+        {
+            var mergedResult = new List<MultiplierShare>();
+            if (!IsUnitAlive(actor) || initialTargets == null || initialTargets.Count == 0)
+            {
+                return mergedResult;
+            }
+
+            if (double.IsNaN(baseMultiplier) || double.IsInfinity(baseMultiplier) || baseMultiplier < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(baseMultiplier), baseMultiplier, "Base multiplier must be non-negative and finite.");
+            }
+
+            if (aoeExtraCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(aoeExtraCount), aoeExtraCount, "AoeExtraCount must be non-negative.");
+            }
+
+            var aliveInitial = new List<ICharacterBase>(initialTargets.Count);
+            var includedIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < initialTargets.Count; i++)
+            {
+                ICharacterBase target = initialTargets[i];
+                if (IsUnitAlive(target) && includedIds.Add(target.InstanceId))
+                {
+                    aliveInitial.Add(target);
+                }
+            }
+
+            if (aliveInitial.Count == 0)
+            {
+                return mergedResult;
+            }
+
+            double initialPerTargetMultiplier = multiplierMode == SkillMultiplierMode.SplitTotal
+                ? baseMultiplier / aliveInitial.Count
+                : baseMultiplier;
+
+            var rawTargets = new List<ICharacterBase>(aliveInitial.Count + Math.Max(0, aoeExtraCount));
+            var rawMultipliers = new List<double>(aliveInitial.Count + Math.Max(0, aoeExtraCount));
+            var rawIsAoeExtra = new List<bool>(aliveInitial.Count + Math.Max(0, aoeExtraCount));
+            var rawHasAoeOverflow = new List<bool>(aliveInitial.Count + Math.Max(0, aoeExtraCount));
+
+            for (int i = 0; i < aliveInitial.Count; i++)
+            {
+                rawTargets.Add(aliveInitial[i]);
+                rawMultipliers.Add(initialPerTargetMultiplier);
+                rawIsAoeExtra.Add(false);
+                rawHasAoeOverflow.Add(false);
+            }
+
+            // Step 2: 【群攻-N】倍率延伸
+            if (aoeExtraCount > 0)
+            {
+                List<ICharacterBase> eligibleCandidates = AttackTargetPatternResolver.FilterEligibleEnemies(
+                    actor,
+                    opponents ?? aliveInitial,
+                    _config.Rows,
+                    _config.Cols);
+
+                var otherAlive = new List<ICharacterBase>(eligibleCandidates.Count);
+                for (int i = 0; i < eligibleCandidates.Count; i++)
+                {
+                    if (!includedIds.Contains(eligibleCandidates[i].InstanceId))
+                    {
+                        otherAlive.Add(eligibleCandidates[i]);
+                    }
+                }
+
+                int pickCount = Math.Min(aoeExtraCount, otherAlive.Count);
+                int overflowCount = aoeExtraCount - pickCount;
+
+                for (int i = 0; i < pickCount; i++)
+                {
+                    int pickIndex = i < otherAlive.Count - 1
+                        ? _randomSource.NextInclusive(i, otherAlive.Count - 1)
+                        : i;
+                    ICharacterBase chosen = otherAlive[pickIndex];
+                    otherAlive[pickIndex] = otherAlive[i];
+                    otherAlive[i] = chosen;
+
+                    includedIds.Add(chosen.InstanceId);
+                    rawTargets.Add(chosen);
+                    rawMultipliers.Add(baseMultiplier);
+                    rawIsAoeExtra.Add(true);
+                    rawHasAoeOverflow.Add(false);
+                }
+
+                if (overflowCount > 0)
+                {
+                    ICharacterBase frontmost = null;
+                    IReadOnlyList<ICharacterBase> frontCandidates = AttackTargetPatternResolver.ResolveTargets(
+                        AttackTargetPattern.FrontOne,
+                        actor,
+                        eligibleCandidates,
+                        _config.Rows,
+                        _config.Cols);
+                    if (frontCandidates.Count > 0)
+                    {
+                        frontmost = frontCandidates[0];
+                    }
+                    else
+                    {
+                        frontmost = rawTargets[0];
+                    }
+
+                    double overflowMultiplier = baseMultiplier * overflowCount;
+                    int existingIndex = -1;
+                    for (int i = 0; i < rawTargets.Count; i++)
+                    {
+                        if (StringComparer.Ordinal.Equals(rawTargets[i].InstanceId, frontmost.InstanceId))
+                        {
+                            existingIndex = i;
+                            break;
+                        }
+                    }
+
+                    if (existingIndex >= 0)
+                    {
+                        rawMultipliers[existingIndex] += overflowMultiplier;
+                        rawHasAoeOverflow[existingIndex] = true;
+                    }
+                    else
+                    {
+                        rawTargets.Add(frontmost);
+                        rawMultipliers.Add(overflowMultiplier);
+                        rawIsAoeExtra.Add(true);
+                        rawHasAoeOverflow.Add(true);
+                    }
+                }
+            }
+
+            // Step 3: 【集中】倍率化（伤害结算前合并受保护队友的倍率份到集中持有者）
+            var receiverIndexMap = new Dictionary<string, int>(StringComparer.Ordinal);
+            var mergedTargets = new List<ICharacterBase>(rawTargets.Count);
+            var mergedMultipliers = new List<double>(rawTargets.Count);
+            var mergedFocusFlags = new List<bool>(rawTargets.Count);
+            var mergedAoeExtraFlags = new List<bool>(rawTargets.Count);
+            var mergedOverflowFlags = new List<bool>(rawTargets.Count);
+
+            for (int i = 0; i < rawTargets.Count; i++)
+            {
+                ICharacterBase intended = rawTargets[i];
+                ICharacterBase receiver = ResolveFocusRedirectTarget(intended);
+                bool redirected = !ReferenceEquals(receiver, intended)
+                    && !StringComparer.Ordinal.Equals(receiver.InstanceId, intended.InstanceId);
+
+                if (receiverIndexMap.TryGetValue(receiver.InstanceId, out int idx))
+                {
+                    mergedMultipliers[idx] += rawMultipliers[i];
+                    mergedFocusFlags[idx] = mergedFocusFlags[idx] || redirected;
+                    mergedAoeExtraFlags[idx] = mergedAoeExtraFlags[idx] && rawIsAoeExtra[i];
+                    mergedOverflowFlags[idx] = mergedOverflowFlags[idx] || rawHasAoeOverflow[i];
+                }
+                else
+                {
+                    receiverIndexMap[receiver.InstanceId] = mergedTargets.Count;
+                    mergedTargets.Add(receiver);
+                    mergedMultipliers.Add(rawMultipliers[i]);
+                    mergedFocusFlags.Add(redirected);
+                    mergedAoeExtraFlags.Add(rawIsAoeExtra[i]);
+                    mergedOverflowFlags.Add(rawHasAoeOverflow[i]);
+                }
+            }
+
+            for (int i = 0; i < mergedTargets.Count; i++)
+            {
+                mergedResult.Add(new MultiplierShare(
+                    target: mergedTargets[i],
+                    multiplier: mergedMultipliers[i],
+                    isFocusRedirected: mergedFocusFlags[i],
+                    isAoeExtra: mergedAoeExtraFlags[i],
+                    hasAoeOverflow: mergedOverflowFlags[i]));
+            }
+
+            return mergedResult;
+        }
+
+        private void ExecutePrimaryAction(
+            ICharacterBase actor,
+            ICharacterBase fallbackPrimaryTarget,
+            List<ICharacterBase> opponents,
+            int turnSequenceInRound,
+            out bool isUltimate)
+        {
+            isUltimate = false;
+            if (!IsUnitAlive(actor))
+            {
+                return;
+            }
+
+            double skillMultiplier = 1.0;
+            if (_enableAutoUltimate && actor.IsUltimateReady)
+            {
+                bool shouldTrigger = _ultimateHook == null
+                    || _ultimateHook.ShouldTriggerUltimate(actor, fallbackPrimaryTarget, _currentRound, _firstMover);
+                if (shouldTrigger && actor.TryConsumeUltimatePoints())
+                {
+                    isUltimate = true;
+                    skillMultiplier = _ultimateHook != null
+                        ? _ultimateHook.GetUltimateDamageMultiplier(actor, fallbackPrimaryTarget, _currentRound, _firstMover)
+                        : (_passiveRuntime.TryResolveStructuredUltimateMultiplier(actor, out double structuredMultiplier)
+                            ? structuredMultiplier
+                            : DefaultUltimateDamageMultiplier);
+
+                    // T25.8 大招攻击判定前结构化效果（如【破击蓄力-20】）
+                    _passiveRuntime.OnUltimateStart(
+                        actor,
+                        fallbackPrimaryTarget,
+                        _currentRound,
+                        turnSequenceInRound,
+                        _firstMover,
+                        _playerUnits,
+                        _enemyUnits,
+                        EmitCombatEvent);
+
+                    DispatchEffectHook(
+                        CombatTriggerTiming.OnUltimateStart,
+                        sourceUnit: actor,
+                        attacker: actor,
+                        targetUnit: fallbackPrimaryTarget,
+                        primaryTarget: fallbackPrimaryTarget);
+                }
+            }
+
+            if (!isUltimate && _passiveRuntime.TryResolveStructuredBasicAttackMultiplier(actor, out double structuredBasicMultiplier))
+            {
+                skillMultiplier = structuredBasicMultiplier;
+            }
+
+            AttackTargetPattern? targetPattern = null;
+            SkillMultiplierMode multiplierMode = SkillMultiplierMode.PerTarget;
+            if (actor is CharacterBase concreteActor && concreteActor.Profile != null)
+            {
+                targetPattern = isUltimate
+                    ? concreteActor.Profile.UltimateTargetPattern
+                    : concreteActor.Profile.BasicAttackTargetPattern;
+                multiplierMode = isUltimate
+                    ? concreteActor.Profile.UltimateMultiplierMode
+                    : concreteActor.Profile.BasicAttackMultiplierMode;
+            }
+
+            IReadOnlyList<ICharacterBase> initialTargets;
+            if (targetPattern.HasValue)
+            {
+                initialTargets = AttackTargetPatternResolver.ResolveTargets(
+                    targetPattern.Value,
+                    actor,
+                    opponents,
+                    _config.Rows,
+                    _config.Cols);
+            }
+            else
+            {
+                initialTargets = IsUnitAlive(fallbackPrimaryTarget)
+                    ? new[] { fallbackPrimaryTarget }
+                    : Array.Empty<ICharacterBase>();
+            }
+
+            if (initialTargets.Count == 0)
+            {
+                return;
+            }
+
+            int aoeExtraCount = ResolveUnitAoeExtraCount(actor, isUltimate);
+            List<MultiplierShare> shares = ResolveMultiplierShares(
+                actor,
+                initialTargets,
+                opponents,
+                skillMultiplier,
+                multiplierMode,
+                aoeExtraCount);
+
+            for (int i = 0; i < shares.Count; i++)
+            {
+                if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor))
+                {
+                    break;
+                }
+
+                MultiplierShare share = shares[i];
+                if (!IsUnitAlive(share.Target))
+                {
+                    continue;
+                }
+
+                List<string> shareTags = null;
+                if (isUltimate)
+                {
+                    shareTags = new List<string>(3) { "大招" };
+                }
+
+                if (share.IsAoeExtra || share.HasAoeOverflow)
+                {
+                    if (shareTags == null)
+                    {
+                        shareTags = new List<string>(2);
+                    }
+
+                    AddUniqueTag(shareTags, "群攻");
+                }
+
+                ExecuteResolvedStrike(
+                    actor,
+                    intendedTarget: share.Target,
+                    damageReceiver: share.Target,
+                    isFocusRedirected: share.IsFocusRedirected,
+                    skillMultiplier: share.Multiplier,
+                    isUltimate: isUltimate,
+                    turnSequenceInRound: turnSequenceInRound,
+                    extraTags: shareTags,
+                    grantActorAttackPoints: !isUltimate && i == 0);
+            }
+        }
+
         private void ExecuteAttackStrike(
             ICharacterBase actor,
             ICharacterBase intendedTarget,
@@ -1058,19 +1423,17 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            int baseRawDamage = _damageCalculator.CalculateDamage(actor, intendedTarget);
-            List<string> triggerTags = null;
+            double skillMultiplier = 1.0;
+            List<string> strikeTags = null;
             if (extraTags != null && extraTags.Count > 0)
             {
-                triggerTags = new List<string>(extraTags.Count + 2);
+                strikeTags = new List<string>(extraTags.Count + 2);
                 for (int i = 0; i < extraTags.Count; i++)
                 {
-                    AddUniqueTag(triggerTags, extraTags[i]);
+                    AddUniqueTag(strikeTags, extraTags[i]);
                 }
             }
 
-            int rawDamage = baseRawDamage;
-            double skillMultiplier = 1.0;
             if (allowUltimate && _enableAutoUltimate && actor.IsUltimateReady)
             {
                 bool shouldTrigger = _ultimateHook == null
@@ -1083,16 +1446,15 @@ namespace StarGrid.Core.Combat
                         : (_passiveRuntime.TryResolveStructuredUltimateMultiplier(actor, out double structuredMultiplier)
                             ? structuredMultiplier
                             : DefaultUltimateDamageMultiplier);
-                    if (triggerTags == null)
+                    if (strikeTags == null)
                     {
-                        triggerTags = new List<string> { "大招" };
+                        strikeTags = new List<string> { "大招" };
                     }
                     else
                     {
-                        AddUniqueTag(triggerTags, "大招");
+                        AddUniqueTag(strikeTags, "大招");
                     }
 
-                    // T25.8 大招攻击判定前结构化效果（如【破击蓄力-20】）
                     _passiveRuntime.OnUltimateStart(
                         actor,
                         intendedTarget,
@@ -1116,6 +1478,86 @@ namespace StarGrid.Core.Combat
             {
                 skillMultiplier = structuredBasicMultiplier;
             }
+
+            ICharacterBase damageReceiver = ResolveFocusRedirectTarget(intendedTarget);
+            bool isFocusRedirected = !ReferenceEquals(damageReceiver, intendedTarget)
+                && !StringComparer.Ordinal.Equals(damageReceiver.InstanceId, intendedTarget.InstanceId);
+
+            ExecuteResolvedStrike(
+                actor,
+                intendedTarget: intendedTarget,
+                damageReceiver: damageReceiver,
+                isFocusRedirected: isFocusRedirected,
+                skillMultiplier: skillMultiplier,
+                isUltimate: isUltimate,
+                turnSequenceInRound: turnSequenceInRound,
+                extraTags: strikeTags,
+                grantActorAttackPoints: !isUltimate);
+        }
+
+        private void ExecuteResolvedStrike(
+            ICharacterBase actor,
+            ICharacterBase intendedTarget,
+            ICharacterBase damageReceiver,
+            bool isFocusRedirected,
+            double skillMultiplier,
+            bool isUltimate,
+            int turnSequenceInRound,
+            IReadOnlyList<string> extraTags,
+            bool grantActorAttackPoints)
+        {
+            if (!IsUnitAlive(actor) || !IsUnitAlive(damageReceiver))
+            {
+                return;
+            }
+
+            int baseRawDamage = _damageCalculator.CalculateDamage(actor, intendedTarget);
+            List<string> triggerTags = null;
+            if (extraTags != null && extraTags.Count > 0)
+            {
+                triggerTags = new List<string>(extraTags.Count + 2);
+                for (int i = 0; i < extraTags.Count; i++)
+                {
+                    AddUniqueTag(triggerTags, extraTags[i]);
+                }
+            }
+
+            // T39 单次【战役激增-X】挂在单位自身时的攻击力倍率加成结算
+            double unitBattleSurgeRate = actor.BattleSurgeBonusRate;
+            if (unitBattleSurgeRate > 0.0)
+            {
+                int surgedAttack = Math.Max(
+                    0,
+                    (int)Math.Round(actor.Attack * (1.0 + unitBattleSurgeRate), MidpointRounding.AwayFromZero));
+                int attackDelta = Math.Max(0, surgedAttack - actor.Attack);
+                if (baseRawDamage > 0)
+                {
+                    baseRawDamage = Math.Max(0, baseRawDamage + attackDelta);
+                }
+                else
+                {
+                    int surgedDamage = Math.Max(0, surgedAttack - intendedTarget.Defense);
+                    if (surgedDamage > baseRawDamage)
+                    {
+                        baseRawDamage = surgedDamage;
+                    }
+                }
+
+                int surgePercent = (int)Math.Round(unitBattleSurgeRate * 100.0, MidpointRounding.AwayFromZero);
+                if (surgePercent > 0)
+                {
+                    if (triggerTags == null)
+                    {
+                        triggerTags = new List<string> { $"战役激增-{surgePercent}" };
+                    }
+                    else
+                    {
+                        AddUniqueTag(triggerTags, $"战役激增-{surgePercent}");
+                    }
+                }
+            }
+
+            int rawDamage = baseRawDamage;
 
             if (_buffHook != null)
             {
@@ -1171,6 +1613,7 @@ namespace StarGrid.Core.Combat
             }
 
             bool targetHadBlockPower = intendedTarget.BlockPowerBonusRate > 0.0;
+            bool actorHadCritCharge = actor.CritChargeBonusRate > 0.0;
             bool actorHadPierceCharge = actor.PierceChargeBonusRate > 0.0;
             DamageResolutionResult finalResolution = EffectResolver.ApplyCombatRolls(
                 baseResolution,
@@ -1190,6 +1633,18 @@ namespace StarGrid.Core.Combat
                 else
                 {
                     AddUniqueTag(triggerTags, "格挡之力");
+                }
+            }
+
+            if (actorHadCritCharge && finalResolution.IsCrit)
+            {
+                if (triggerTags == null)
+                {
+                    triggerTags = new List<string> { "暴击蓄力" };
+                }
+                else
+                {
+                    AddUniqueTag(triggerTags, "暴击蓄力");
                 }
             }
 
@@ -1218,10 +1673,7 @@ namespace StarGrid.Core.Combat
                 }
             }
 
-            // T23【集中】伤害重定向：在扣血前查询受击目标所属阵营当前唯一持有【集中】的存活队友
-            ICharacterBase damageReceiver = ResolveFocusRedirectTarget(intendedTarget);
-            bool isFocusRedirected = !ReferenceEquals(damageReceiver, intendedTarget)
-                && !StringComparer.Ordinal.Equals(damageReceiver.InstanceId, intendedTarget.InstanceId);
+            // T38【集中】倍率化已在 ResolveMultiplierShares 或 ExecuteAttackStrike 提前解析完成
             if (isFocusRedirected)
             {
                 if (triggerTags == null)
@@ -1290,8 +1742,10 @@ namespace StarGrid.Core.Combat
                 damageReceiver.ConsumeBlockPowerOnHit();
             }
 
-            // T25.8【破击蓄力】单次攻击判定完成后立即解除
+            // T25.8【破击蓄力】与【暴击蓄力】与 T39【战役激增】单次攻击判定完成后立即解除
             actor.ConsumePierceChargeOnAttack();
+            actor.ConsumeCritChargeOnAttack();
+            actor.ConsumeBattleSurgeOnAttack();
 
             int totalShieldAbsorbed = finalResolution.ShieldAbsorbed + unitShieldAbsorbed;
             int modifierRemainingShield = Math.Max(0, finalResolution.ShieldAmount - finalResolution.ShieldAbsorbed);
@@ -1332,7 +1786,7 @@ namespace StarGrid.Core.Combat
             CombatEventKind eventKind = actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack;
 
             bool actorReachedFullPoints = false;
-            if (!isUltimate && actor.IsAlive)
+            if (grantActorAttackPoints && !isUltimate && actor.IsAlive)
             {
                 int ultimatePointsGain = finalResolution.IsPierced ? 2 : 1;
                 int actorGained = actor.GainUltimatePoints(ultimatePointsGain);
@@ -1531,6 +1985,20 @@ namespace StarGrid.Core.Combat
 
             ActionExecuted?.Invoke(record);
 
+            // T39 造成伤害后钩子（如【九重齿轮主脑】阶段三：每次造成伤害后获得【伤害提升-15】和【战役激增-50】）
+            int dealtDamage = actualDamage + unitShieldAbsorbed;
+            if (dealtDamage > 0 && IsUnitAlive(actor))
+            {
+                _passiveRuntime.OnAfterDamageDealt(
+                    actor,
+                    damageReceiver,
+                    dealtDamage,
+                    _currentRound,
+                    turnSequenceInRound,
+                    _firstMover,
+                    EmitCombatEvent);
+            }
+
             // T25.8【时空断裂】：大招命中判定为破击时，受击伤害结算完毕后追加 1 次本次实际伤害 100% 的后续伤害
             if (isUltimate
                 && actualDamage > 0
@@ -1615,79 +2083,6 @@ namespace StarGrid.Core.Combat
             }
         }
 
-        private void ExecuteAoeExtraStrikes(
-            ICharacterBase actor,
-            ICharacterBase primaryTarget,
-            List<ICharacterBase> opponents,
-            int aoeExtraCount,
-            int turnSequenceInRound)
-        {
-            List<ICharacterBase> aliveOpponents = BuildSortedAliveQueue(opponents);
-            var otherAlive = new List<ICharacterBase>(aliveOpponents.Count);
-            for (int i = 0; i < aliveOpponents.Count; i++)
-            {
-                if (!StringComparer.Ordinal.Equals(aliveOpponents[i].InstanceId, primaryTarget.InstanceId))
-                {
-                    otherAlive.Add(aliveOpponents[i]);
-                }
-            }
-
-            int randomPickCount = Math.Min(aoeExtraCount, otherAlive.Count);
-            int overflowCount = aoeExtraCount - randomPickCount;
-
-            // 无放回随机抽取 randomPickCount 名其他存活敌方（局部 Fisher-Yates 洗牌）
-            for (int i = 0; i < randomPickCount; i++)
-            {
-                int pickIndex = i < otherAlive.Count - 1
-                    ? _randomSource.NextInclusive(i, otherAlive.Count - 1)
-                    : i;
-                ICharacterBase chosen = otherAlive[pickIndex];
-                otherAlive[pickIndex] = otherAlive[i];
-                otherAlive[i] = chosen;
-
-                if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor) || !HasAliveUnit(opponents))
-                {
-                    return;
-                }
-
-                if (!IsUnitAlive(chosen))
-                {
-                    continue;
-                }
-
-                ExecuteAttackStrike(
-                    actor,
-                    chosen,
-                    turnSequenceInRound,
-                    allowUltimate: false,
-                    extraTags: new[] { "群攻" },
-                    out _);
-            }
-
-            // 超出 (存活敌方数 - 1) 的次数改为攻击敌方最前方（按 RowPriorityTargetSelector 顺位）存活角色
-            for (int i = 0; i < overflowCount; i++)
-            {
-                if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor) || !HasAliveUnit(opponents))
-                {
-                    return;
-                }
-
-                if (!_targetSelector.TrySelectTarget(actor, opponents, out ICharacterBase frontmostTarget)
-                    || !IsUnitAlive(frontmostTarget))
-                {
-                    return;
-                }
-
-                ExecuteAttackStrike(
-                    actor,
-                    frontmostTarget,
-                    turnSequenceInRound,
-                    allowUltimate: false,
-                    extraTags: new[] { "群攻" },
-                    out _);
-            }
-        }
-
         private bool ExecuteAssistAttack(
             ICharacterBase actor,
             ICharacterBase preferredTarget,
@@ -1726,7 +2121,7 @@ namespace StarGrid.Core.Combat
             return true;
         }
 
-        private ICharacterBase ResolveFocusRedirectTarget(ICharacterBase intendedTarget)
+        internal ICharacterBase ResolveFocusRedirectTarget(ICharacterBase intendedTarget)
         {
             if (!IsUnitAlive(intendedTarget))
             {
@@ -1739,6 +2134,7 @@ namespace StarGrid.Core.Combat
                 ICharacterBase candidate = teamUnits[i];
                 if (IsUnitAlive(candidate)
                     && candidate.FocusMode != FocusMode.None
+                    && !AttackTargetPatternResolver.IsShieldedByStealth(candidate, teamUnits)
                     && !StringComparer.Ordinal.Equals(candidate.InstanceId, intendedTarget.InstanceId)
                     && IsCoveredByFocus(candidate, intendedTarget, _config.Rows))
                 {
@@ -1807,28 +2203,30 @@ namespace StarGrid.Core.Combat
 
         private int ResolveUnitMultiHitCount(ICharacterBase actor, bool isUltimate)
         {
+            int bonus = actor != null ? Math.Max(0, actor.BonusMultiHitCount) : 0;
             if (actor != null
                 && !string.IsNullOrWhiteSpace(actor.InstanceId)
                 && _unitMultiHitCounts.TryGetValue(actor.InstanceId, out int configured)
                 && configured > 0)
             {
-                return configured;
+                return configured + bonus;
             }
 
-            return ExtractPositiveKeywordParamFromProfile(actor, isUltimate, KeywordEffectIds.MultiHit);
+            return ExtractPositiveKeywordParamFromProfile(actor, isUltimate, KeywordEffectIds.MultiHit) + bonus;
         }
 
         private int ResolveUnitAoeExtraCount(ICharacterBase actor, bool isUltimate)
         {
+            int bonus = actor != null ? Math.Max(0, actor.BonusAoeExtraCount) : 0;
             if (actor != null
                 && !string.IsNullOrWhiteSpace(actor.InstanceId)
                 && _unitAoeExtraCounts.TryGetValue(actor.InstanceId, out int configured)
                 && configured > 0)
             {
-                return configured;
+                return configured + bonus;
             }
 
-            return ExtractPositiveKeywordParamFromProfile(actor, isUltimate, KeywordEffectIds.AoeExtra);
+            return ExtractPositiveKeywordParamFromProfile(actor, isUltimate, KeywordEffectIds.AoeExtra) + bonus;
         }
 
         private int ExtractPositiveKeywordParamFromProfile(ICharacterBase actor, bool isUltimate, string keywordId)
@@ -2077,6 +2475,14 @@ namespace StarGrid.Core.Combat
                 shieldAmount: unit.CurrentShield,
                 shieldAbsorbed: 0,
                 shieldMax: unit.MaxShield));
+
+            _passiveRuntime.OnUnitDeathRevived(
+                unit,
+                GetTeamUnits(unit.TeamSide),
+                _currentRound,
+                turnSequenceInRound,
+                _firstMover,
+                EmitCombatEvent);
         }
 
         private void ExecutePostHitReactionEffects(
@@ -3147,7 +3553,14 @@ namespace StarGrid.Core.Combat
                 playerFormation: null,
                 enemyFormation: null,
                 damageAmount: damageAmount,
-                reactionType: reactionType);
+                reactionType: reactionType,
+                triggerAssistAttack: (assistActor, preferred) => ExecuteAssistAttack(
+                    assistActor,
+                    preferred,
+                    _activeTurnSequenceInRound,
+                    fromReserve: false),
+                firstMover: _firstMover,
+                emitCombatEvent: EmitCombatEvent);
 
             _hookBus.Dispatch(timing, context);
         }

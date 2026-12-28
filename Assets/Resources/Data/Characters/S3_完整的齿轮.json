@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S3_完整的齿轮",
+  "displayName": "完整的齿轮",
+  "title": "主脑齿轮构件",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "TwoStar",
+  "element": "Dendro",
+  "maxHp": 155,
+  "attack": 22,
+  "defense": 10,
+  "speed": 11,
+  "basicAttack": {
+    "name": "精齿啮合",
+    "description": "切击目标并附加【元素附着】。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Dendro",
+        "keywords": []
+      }
+    ]
+  },
+  "ultimate": {
+    "name": "连动驱动",
+    "description": "攻击敌方全体造成 100% 攻击力伤害并附加【元素附着】。",
+    "multiplier": 1,
+    "targetPattern": "AllEnemies",
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Dendro",
+        "keywords": []
+      }
+    ]
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "拥有【伤害提升-10】;",
+    "triggerLayer": "为具有【boss特性】的友方核心提供连携驱动支援;",
+    "effects": []
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

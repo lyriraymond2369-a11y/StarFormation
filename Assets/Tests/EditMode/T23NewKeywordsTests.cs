@@ -45,8 +45,8 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_RegistersTenT23Keywords_Total53AndEffectDefinitions26()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(64, catalog.Count);
-            Assert.AreEqual(64, KeywordCatalog.Default.Count);
+            Assert.AreEqual(66, catalog.Count);
+            Assert.AreEqual(66, KeywordCatalog.Default.Count);
 
             foreach ((string id, string displayName, KeywordCategory category, bool stackable) in ExpectedT23Keywords)
             {
@@ -167,7 +167,7 @@ namespace StarGrid.Tests.EditMode
 
             Assert.AreEqual("kw_aoe_extra", tokens[1].Keyword.Id);
             Assert.AreEqual(2, tokens[1].NumericValue);
-            Assert.AreEqual("除主目标外再随机攻击 2 名其他存活敌方（超出次数改打最前方存活敌方）", tokens[1].FormattedDescription);
+            Assert.AreEqual("额外延伸 2 份等额倍率至其他存活敌方（人数不足时溢出倍率累加到最前方目标）", tokens[1].FormattedDescription);
 
             Assert.AreEqual("kw_flat_dmg_up", tokens[2].Keyword.Id);
             Assert.AreEqual(20, tokens[2].NumericValue);
@@ -625,13 +625,14 @@ namespace StarGrid.Tests.EditMode
             var records = CollectActions(pipeline, "AO_ACT");
             Assert.IsTrue(pipeline.StepRound());
 
-            // 1 主命中 + 1 随机命中其他敌方（AO_E4）+ 4 次溢出改打最前方存活敌方（AO_E1）
-            Assert.AreEqual(6, records.Count);
+            // T38 倍率延伸：基础 100% + 群攻-5（共 6 份倍率）；2 名敌方 -> 另一敌方 AO_E4 吃 1 份（100%），溢出 4 份全部累加到最前方 AO_E1（1+4=500%）
+            Assert.AreEqual(2, records.Count, "T38 倍率延伸后每名实际承伤单位仅按合并倍率结算 1 次");
             Assert.AreEqual("AO_E1", records[0].TargetId);
-            Assert.AreEqual(5, records.Count(r => string.Equals(r.TargetId, "AO_E1", StringComparison.Ordinal)),
-                "溢出 4 次应全部改打最前方 AO_E1（连同主命中合计 5 次）");
-            Assert.AreEqual(1, records.Count(r => string.Equals(r.TargetId, "AO_E4", StringComparison.Ordinal)));
-            Assert.AreEqual(5, records.Skip(1).Count(r => r.TriggerTags.Contains("群攻")));
+            Assert.AreEqual(500, records[0].ActualDamage, "最前方 AO_E1 应合并承受主倍率 100% + 溢出 400% = 500% 伤害");
+            Assert.IsTrue(records[0].TriggerTags.Contains("群攻"), "吸收溢出倍率的最前方目标应携带群攻标签");
+            Assert.AreEqual("AO_E4", records[1].TargetId);
+            Assert.AreEqual(100, records[1].ActualDamage, "另一敌方 AO_E4 应承受 100% 伤害");
+            Assert.IsTrue(records[1].TriggerTags.Contains("群攻"));
             Assert.AreEqual(4500, front.CurrentHp);
             Assert.AreEqual(4900, other.CurrentHp);
 

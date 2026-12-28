@@ -640,8 +640,8 @@ namespace StarGrid.Tests.EditMode
         {
             IReadOnlyList<UnitTemplate> templates = CharacterTemplateCatalog.Default.CreateUnitTemplates();
             var resolver = new RewardPoolResolver();
-            string[] owned = { "星灵_铁壁", " 星灵_均衡 ", "星灵_破军" };
-            var ownedSet = new HashSet<string>(StringComparer.Ordinal) { "星灵_铁壁", "星灵_均衡", "星灵_破军" };
+            string[] owned = { "星灵_磐岩黄金", " 星灵_炽焰龙炎 ", "星灵_疾风落叶" };
+            var ownedSet = new HashSet<string>(StringComparer.Ordinal) { "星灵_磐岩黄金", "星灵_炽焰龙炎", "星灵_疾风落叶" };
 
             for (int seed = 1; seed <= 40; seed++)
             {
@@ -696,13 +696,21 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(RarityTier.ThreeStar, boss.Rarity, "Boss recruit must be 3-star when 3-star units are unowned.");
             }
 
-            // Battle 无保底：多个 seed 下可出现 1星 援军。
+            // Battle 无保底：使用含 1/2/3星 的独立合成池验证多个 seed 下可出现 1星 援军与无高星候选时的安全回退。
+            var syntheticTierPool = new List<UnitTemplate>
+            {
+                new UnitTemplate("synth_one_a", RoleType.Tank, 150, 18, 14, 9, RarityTier.OneStar),
+                new UnitTemplate("synth_one_b", RoleType.Balanced, 130, 22, 10, 12, RarityTier.OneStar),
+                new UnitTemplate("synth_two", RoleType.DPS, 118, 30, 8, 14, RarityTier.TwoStar),
+                new UnitTemplate("synth_three", RoleType.Speedster, 110, 34, 7, 20, RarityTier.ThreeStar)
+            };
+
             bool battleSawOneStar = false;
             for (int seed = 1; seed <= 40; seed++)
             {
                 UnitTemplate battle = resolver.RollRecruitCandidate(
                     MapNodeType.Battle,
-                    templates,
+                    syntheticTierPool,
                     Array.Empty<string>(),
                     new SeededRandomSource(seed * 13));
                 if (battle != null && battle.Rarity == RarityTier.OneStar)
@@ -715,13 +723,13 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(battleSawOneStar, "Battle tier has no minimum rarity and should be able to roll a 1-star recruit.");
 
             // 无高星候选时安全回退到剩余低星候选（不返回 null 也不越界）。
-            IReadOnlyList<string> ownedExceptOneStar = templates
+            IReadOnlyList<string> ownedExceptOneStar = syntheticTierPool
                 .Where(t => t.Rarity != RarityTier.OneStar)
                 .Select(t => t.UnitId)
                 .ToArray();
             UnitTemplate fallback = resolver.RollRecruitCandidate(
                 MapNodeType.Elite,
-                templates,
+                syntheticTierPool,
                 ownedExceptOneStar,
                 new SeededRandomSource(99));
             Assert.IsNotNull(fallback);
@@ -1157,7 +1165,10 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(seenNames.Add(def.DisplayName), "Duplicate DisplayName: " + def.DisplayName);
                 seenByRarity[def.Rarity]++;
 
-                Assert.IsTrue(def.UnitId.StartsWith("星灵_", StringComparison.Ordinal));
+                Assert.IsTrue(
+                    def.UnitId.StartsWith("星灵_", StringComparison.Ordinal)
+                    || def.UnitId.StartsWith("寂灭_", StringComparison.Ordinal),
+                    "Player UnitId must use an allowed prefix: " + def.UnitId);
                 StringAssert.Contains(CharacterProfileCatalog.GetRolePassiveName(def.RoleType), def.PassiveRoleLayer);
                 Assert.IsTrue(catalog.TryGetDefinition(def.UnitId, out CharacterDefinition lookedUp));
                 Assert.AreSame(def, lookedUp);
@@ -1191,12 +1202,14 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(def.UltimateDescription, catalogProfile.UltimateDescription);
             }
 
+            Assert.AreEqual(7, catalog.Count, "Default formal player catalog should contain 7 units.");
+            Assert.Greater(seenByRarity[RarityTier.TwoStar], 0, "Formal player pool must contain at least one 2-star unit.");
+            Assert.Greater(seenByRarity[RarityTier.ThreeStar], 0, "Formal player pool must contain at least one 3-star unit.");
+
             int rarityTotal = 0;
             foreach (RarityTier tier in Enum.GetValues(typeof(RarityTier)).Cast<RarityTier>())
             {
-                int tierCount = seenByRarity.ContainsKey(tier) ? seenByRarity[tier] : 0;
-                Assert.Greater(tierCount, 0, "Each RarityTier must contain at least one player unit: " + tier);
-                rarityTotal += tierCount;
+                rarityTotal += seenByRarity.ContainsKey(tier) ? seenByRarity[tier] : 0;
             }
 
             Assert.AreEqual(catalog.Count, rarityTotal, "Sum of per-rarity counts must equal catalog.Count.");
@@ -1256,9 +1269,9 @@ namespace StarGrid.Tests.EditMode
             }
 
             Assert.AreEqual(RarityTier.ThreeStar, profiles["BOSS_九重齿轮主脑"].Rarity);
-            Assert.AreEqual(RarityTier.TwoStar, profiles["星灵_重盾"].Rarity);
-            Assert.AreEqual(RarityTier.ThreeStar, profiles["星灵_援军1"].Rarity);
-            Assert.AreEqual(RarityTier.OneStar, profiles["星灵_铁壁"].Rarity);
+            Assert.AreEqual(RarityTier.TwoStar, profiles["星灵_炽焰龙炎"].Rarity);
+            Assert.AreEqual(RarityTier.ThreeStar, profiles["寂灭_时空"].Rarity);
+            Assert.AreEqual(RarityTier.ThreeStar, profiles["星灵_磐岩黄金"].Rarity);
         }
 
         [Test]
@@ -1453,7 +1466,7 @@ namespace StarGrid.Tests.EditMode
 
                 deployHost = new GameObject("T18_DeployRosterCardView_TestHost");
                 var deployCard = deployHost.AddComponent<DeployRosterCardView>();
-                deployCard.BindRosterUnit("星灵_破军", "破军·炎", null, false, RarityTier.TwoStar);
+                deployCard.BindRosterUnit("星灵_炽焰龙炎", "炽焰·龙炎", null, false, RarityTier.TwoStar);
                 Assert.AreEqual(RarityTier.TwoStar, deployCard.Rarity);
                 Assert.AreEqual("2星", deployCard.DisplayedRarityLabel);
                 StringAssert.DoesNotContain("\u25B6", deployCard.DisplayedRarityLabel);

@@ -126,7 +126,7 @@ namespace StarGrid.Tests.EditMode
         public void ConceptKeywords_FiveWorldviewTerms_RegisteredInDefaultCatalog()
         {
             KeywordCatalog catalog = KeywordCatalog.Default;
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
 
             foreach ((string id, string displayName) in ConceptKeywords)
             {

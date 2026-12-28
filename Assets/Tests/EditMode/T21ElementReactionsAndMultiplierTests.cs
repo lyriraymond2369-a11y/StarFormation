@@ -1722,7 +1722,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
             Assert.AreEqual("kw_element_clear", KeywordEffectIds.ElementClear);
             Assert.AreEqual("kw_freeze", KeywordEffectIds.Freeze);
             Assert.AreEqual("kw_electro_charged", KeywordEffectIds.ElectroCharged);
@@ -1914,15 +1914,17 @@ namespace StarGrid.Tests.EditMode
                 passiveTriggerLayer: string.Empty,
                 ultimateMultiplier: -1.0));
 
-            // 默认模板目录：普攻 100%，大招设计倍率 150%–200%（T24 预置试写角色【磐岩·黄金】暂为 100%）且贯穿到档案目录
+            // 默认模板目录：T38-T41 角色倍率数据化后，普攻倍率覆盖 100%–200%、大招覆盖 100%–480%
+            // （多目标 SplitTotal 大招合计倍率可达 480%），并须完整贯穿到档案目录
             CharacterTemplateCatalog templateCatalog = CharacterTemplateCatalog.Default;
             Assert.Greater(templateCatalog.All.Count, 0);
             Assert.AreEqual(CharacterDatabase.Default.GetTemplates().Count, templateCatalog.All.Count);
             foreach (CharacterDefinition def in templateCatalog.All)
             {
-                Assert.AreEqual(1.0, def.BasicAttackMultiplier, 1e-9, "Default basic multiplier must be 100%: " + def.UnitId);
+                Assert.That(def.BasicAttackMultiplier, Is.InRange(1.0, 2.0), "Basic multiplier out of data-driven design range: " + def.UnitId);
                 double expectedMinUltimate = def.UnitId == "星灵_磐岩黄金" ? 1.0 : 1.5;
-                Assert.That(def.UltimateMultiplier, Is.InRange(expectedMinUltimate, 2.0), "Ultimate multiplier out of design range: " + def.UnitId);
+                double expectedMaxUltimate = def.UltimateMultiplierMode == SkillMultiplierMode.SplitTotal ? 4.8 : 4.0;
+                Assert.That(def.UltimateMultiplier, Is.InRange(expectedMinUltimate, expectedMaxUltimate), "Ultimate multiplier out of data-driven design range: " + def.UnitId);
                 CharacterProfile profile = def.ToCharacterProfile();
                 Assert.AreEqual(def.BasicAttackMultiplier, profile.BasicAttackMultiplier, 1e-9);
                 Assert.AreEqual(def.UltimateMultiplier, profile.UltimateMultiplier, 1e-9);
@@ -1934,7 +1936,11 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void SkillMultiplier_CharacterInfoTooltip_IncludesMultiplierLines()
         {
-            UnitTemplate unit = CharacterTemplateCatalog.Default.All[0].ToUnitTemplate();
+            // 模板目录顺序已数据化（首项为磐岩黄金，大招倍率 100%），显式选取标准 100%/150% 角色验证解释窗格式
+            CharacterDefinition standardDef = CharacterTemplateCatalog.Default.All
+                .FirstOrDefault(d => d.UnitId == "星灵_疾风落叶");
+            Assert.IsNotNull(standardDef, "Expected standard hero 星灵_疾风落叶 in default template catalog.");
+            UnitTemplate unit = standardDef.ToUnitTemplate();
             CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
             Assert.AreEqual(1.0, profile.BasicAttackMultiplier, 1e-9);
             Assert.That(profile.UltimateMultiplier, Is.InRange(1.5, 2.0));
@@ -2035,7 +2041,29 @@ namespace StarGrid.Tests.EditMode
             }
 
             Assert.IsNotNull(implementedDef, "Expected at least one character with structured UltimateEffects.");
-            Assert.IsNotNull(pendingDef, "Expected at least one legacy character without structured UltimateEffects.");
+            if (pendingDef == null)
+            {
+                // T38-T41 起默认我方 7 名角色均已实装结构化大招；使用合成旧角色夹具验证“大招·待实装”后缀契约
+                pendingDef = new CharacterDefinition(
+                    unitId: "T37_LEGACY_PENDING",
+                    displayName: "旧版待实装角色",
+                    title: "测试旧角色",
+                    roleType: RoleType.Balanced,
+                    rarity: RarityTier.OneStar,
+                    maxHp: 100,
+                    attack: 10,
+                    defense: 5,
+                    speed: 10,
+                    basicAttackName: "旧版普攻",
+                    basicAttackDescription: "普通攻击。",
+                    ultimateName: "旧版终结技",
+                    ultimateDescription: "旧版终结技尚未配置结构化效果。",
+                    passivePersistentLayer: string.Empty,
+                    passiveTriggerLayer: string.Empty);
+                pendingProfile = pendingDef.ToCharacterProfile();
+            }
+            Assert.IsNotNull(pendingDef, "Expected a legacy character fixture without structured UltimateEffects.");
+            Assert.AreEqual(0, pendingProfile.UltimateEffects.Count, "Pending fixture must not have structured UltimateEffects.");
 
             Type tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");
             Assert.IsNotNull(tmpType, "TMPro.TextMeshProUGUI must be available in the editor.");

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
 using StarGrid.Core.Character;
@@ -34,6 +35,8 @@ namespace StarGrid.UI
         public const int StarterTeamSize = 4;
 
         private const string BossUnitId = "BOSS_九重齿轮主脑";
+        private const string DefaultStage3BossRoomId = "ROOM_BOSS_S3_九重齿轮主脑";
+        private const string DefaultStage3BossRoomResourcePath = "Data/Rooms/Boss/ROOM_BOSS_S3_九重齿轮主脑";
         private static readonly IReadOnlyDictionary<int, string> EmptyDeployedSnapshot = new Dictionary<int, string>(0);
 
         [Header("View Reference")]
@@ -107,6 +110,8 @@ namespace StarGrid.UI
         private bool _skipRequested;
         private bool _pendingNextStageAfterResultModal;
         private int _displayedOverloadStacks;
+        private int _displayedBossDeathReviveStacks;
+        private int _displayedAliveEnemyCount;
         private BossPhase? _displayedBossPhase;
         private Coroutine _playbackRoutine;
         private GameSettingsStorage _settingsStorage;
@@ -137,6 +142,8 @@ namespace StarGrid.UI
         private string _activeRoomBgmKey;
         private string _pendingRedirectRoomId;
         private BossPhaseProfileCatalog _bossPhaseCatalog;
+        private RoomDefinition _cachedDefaultStage3BossRoom;
+        private IReadOnlyList<CombatRoomRuleDefinition> _lastEffectiveCombatRoomRules = Array.Empty<CombatRoomRuleDefinition>();
         private readonly List<string> _lastRoomRuleDiagnostics = new List<string>();
         private readonly List<string> _lastRegisteredRoomRuleHookIds = new List<string>();
         private string _lastAppliedBossPhaseProfileId;
@@ -1365,6 +1372,8 @@ namespace StarGrid.UI
             RebuildPlayerUnitsFromFormation();
             BuildEnemyUnitsForStage(stageIndex);
             _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
+            _displayedBossDeathReviveStacks = ResolveRemainingDeathReviveStacks(_displayedBossPhase);
+            _displayedAliveEnemyCount = CountAliveUnits(_enemyUnits);
 
             mainBattleView.SetBattleReplayMode(false);
             attackTrajectoryVfx?.ClearAll();
@@ -1378,7 +1387,12 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
-            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, 0));
+            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                stageIndex,
+                _displayedBossPhase,
+                _displayedBossDeathReviveStacks,
+                _displayedAliveEnemyCount,
+                ResolveEffectiveCombatRoomRules(stageIndex)));
             mainBattleView.UpdateHeaderStatus(stageIndex, 0, _displayedBossPhase);
             if (_playerUnits.Count == 0)
             {
@@ -1674,8 +1688,29 @@ namespace StarGrid.UI
         {
             int stageIndex = GetCurrentEncounterStageIndex();
             string title = $"第 {stageIndex} 关规则说明";
-            string body = BuildStageRulesDescription(stageIndex);
+            string roomDisplayName = ResolveCurrentStageRulesRoomDisplayName(stageIndex);
+            IReadOnlyList<CombatRoomRuleDefinition> roomRules = ResolveEffectiveCombatRoomRules(stageIndex);
+            string body = BuildStageRulesDescription(stageIndex, roomDisplayName, roomRules, _enemyUnits);
             mainBattleView.ShowStageRulesModal(title, body);
+        }
+
+        private string ResolveCurrentStageRulesRoomDisplayName(int stageIndex)
+        {
+            if (_activeRoomSession?.Room != null && !string.IsNullOrWhiteSpace(_activeRoomSession.Room.DisplayName))
+            {
+                return _activeRoomSession.Room.DisplayName.Trim();
+            }
+
+            if (stageIndex >= 3 || _currentBoss != null)
+            {
+                RoomDefinition defaultBossRoom = ResolveDefaultStage3BossRoom();
+                if (defaultBossRoom != null && !string.IsNullOrWhiteSpace(defaultBossRoom.DisplayName))
+                {
+                    return defaultBossRoom.DisplayName.Trim();
+                }
+            }
+
+            return null;
         }
 
         private void HandleStageRulesCloseRequested()
@@ -2146,7 +2181,13 @@ namespace StarGrid.UI
             }
             else if (unit.TeamSide == TeamSide.Enemy && _currentBoss != null && ReferenceEquals(unit, _currentBoss))
             {
-                IReadOnlyList<string> bossStatuses = BuildEnemyStatusList(GetCurrentEncounterStageIndex(), _displayedBossPhase, _displayedOverloadStacks);
+                int encounterStage = GetCurrentEncounterStageIndex();
+                IReadOnlyList<string> bossStatuses = BuildEnemyStatusList(
+                    encounterStage,
+                    _displayedBossPhase,
+                    _displayedBossDeathReviveStacks,
+                    _displayedAliveEnemyCount,
+                    ResolveEffectiveCombatRoomRules(encounterStage));
                 for (int i = 0; i < bossStatuses.Count; i++)
                 {
                     buffLines.Add(bossStatuses[i]);
@@ -2187,7 +2228,8 @@ namespace StarGrid.UI
 
             CombatEffectHookBus roomRuleHookBus = null;
             RoomRuleDispatcher roomRuleDispatcher = null;
-            IReadOnlyList<CombatRoomRuleDefinition> activeRules = ActiveCombatRoomRules;
+            IReadOnlyList<CombatRoomRuleDefinition> activeRules = ResolveEffectiveCombatRoomRules(GetCurrentEncounterStageIndex());
+            _lastEffectiveCombatRoomRules = activeRules ?? Array.Empty<CombatRoomRuleDefinition>();
             if (activeRules != null && activeRules.Count > 0)
             {
                 roomRuleHookBus = new CombatEffectHookBus();
@@ -2208,6 +2250,9 @@ namespace StarGrid.UI
 
             Action<BossPhaseTransition> onPhaseChanged = transition =>
             {
+                string phaseTag = _bossPhaseController != null && _bossPhaseController.TransitionMode == BossPhaseTransitionMode.DeathReviveCount
+                    ? (transition.To == BossPhase.Phase2 ? "战役激增-100" : "伤害提升-15")
+                    : (transition.To == BossPhase.Phase2 ? "相位偏移" : "过载");
                 pipeline.RecordExternalEvent(new BattleCombatEvent(
                     roundIndex: pipeline.CurrentRound,
                     turnIndex: 0,
@@ -2223,7 +2268,7 @@ namespace StarGrid.UI
                     finalAmount: (int)transition.To,
                     remainingHp: _currentBoss != null ? _currentBoss.CurrentHp : 0,
                     maxHp: _currentBoss != null ? _currentBoss.MaxHp : 0,
-                    triggerTags: new[] { transition.To == BossPhase.Phase2 ? "相位偏移" : "过载" },
+                    triggerTags: new[] { phaseTag },
                     overloadStacks: _bossPhaseController != null ? _bossPhaseController.OverloadStacks : 0,
                     detailText: BuildBossTransitionMessage(transition),
                     shieldAmount: _currentBoss != null ? _currentBoss.CurrentShield : 0,
@@ -2256,6 +2301,7 @@ namespace StarGrid.UI
 
                     if (pipeline.Outcome == BattleOutcome.Ongoing
                         && _bossPhaseController != null
+                        && _bossPhaseController.TransitionMode == BossPhaseTransitionMode.HpRatio
                         && _currentBoss != null
                         && _currentBoss.IsAlive
                         && _bossPhaseController.CurrentPhase == BossPhase.Phase3)
@@ -2352,11 +2398,43 @@ namespace StarGrid.UI
         {
             int stageIndex = GetCurrentEncounterStageIndex();
             _displayedBossPhase = _currentBoss != null ? (BossPhase?)BossPhase.Phase1 : null;
+            _displayedBossDeathReviveStacks = ResolveRemainingDeathReviveStacks(_displayedBossPhase);
+            _displayedAliveEnemyCount = aliveEnemyQueue != null ? aliveEnemyQueue.Count : CountAliveUnits(_enemyUnits);
             _displayedOverloadStacks = 0;
+
+            // T40: 战前先将 Round 0（OnBattleStart）的 HP 上限/护盾快照同步到 UI 血条，确保【生命提升-50】等开战强化在首回合前即刻可见
+            IReadOnlyList<BattleCombatEvent> events = result.CombatEvents;
+            for (int preIndex = 0; preIndex < events.Count; preIndex++)
+            {
+                BattleCombatEvent preEvent = events[preIndex];
+                if (preEvent.RoundIndex > 0)
+                {
+                    break;
+                }
+
+                if (preEvent.EventKind == CombatEventKind.BuffTriggered
+                    && (preEvent.MaxHp > 0 || preEvent.ShieldAmount > 0))
+                {
+                    UnitSlotView preSlot = mainBattleView.GetMainSlotView(preEvent.TargetSide, preEvent.TargetSlot);
+                    if (preSlot != null)
+                    {
+                        int maxHp = preEvent.MaxHp > 0 ? preEvent.MaxHp : preSlot.DisplayMaxHp;
+                        int hp = preEvent.MaxHp > 0 ? preEvent.RemainingHp : preSlot.DisplayHp;
+                        bool alive = preEvent.MaxHp > 0 ? preEvent.RemainingHp > 0 : preSlot.DisplayAlive;
+                        preSlot.ApplyReplaySnapshot(hp, maxHp, alive, preEvent.ShieldAmount, preEvent.ShieldMax);
+                    }
+                }
+            }
 
             mainBattleView.SetFeedbackEnabled(_combatFeedbackEnabled);
             mainBattleView.SetFeedbackSpeedMultiplier(BattleSpeedMultiplier);
             mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
+            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                stageIndex,
+                _displayedBossPhase,
+                _displayedBossDeathReviveStacks,
+                _displayedAliveEnemyCount,
+                _lastEffectiveCombatRoomRules));
             mainBattleView.UpdateCombatTurnQueue(0, result.FirstMover, alivePlayerQueue, aliveEnemyQueue);
             mainBattleView.SetBattleToast(result.FirstMover == TeamSide.Player
                 ? "战斗开始！我方速度占优，获得先手！"
@@ -2367,7 +2445,6 @@ namespace StarGrid.UI
                 yield return WaitForPlaybackOrSkip(actionIntervalDuration);
             }
 
-            IReadOnlyList<BattleCombatEvent> events = result.CombatEvents;
             for (int i = 0; i < events.Count; i++)
             {
                 BattleCombatEvent e = events[i];
@@ -2471,7 +2548,18 @@ namespace StarGrid.UI
 
                         if (!_skipRequested && targetSlot != null)
                         {
+                            if (e.MaxHp > 0 && targetSlot.DisplayMaxHp != e.MaxHp)
+                            {
+                                targetSlot.ApplyReplaySnapshot(
+                                    targetSlot.DisplayHp,
+                                    e.MaxHp,
+                                    targetSlot.DisplayAlive,
+                                    targetSlot.DisplayShield,
+                                    targetSlot.DisplayMaxShield);
+                            }
+
                             bool isBossPhaseDodge = e.EventKind == CombatEventKind.ZeroDamage
+                                && (_bossPhaseController == null || _bossPhaseController.TransitionMode == BossPhaseTransitionMode.HpRatio)
                                 && _displayedBossPhase == BossPhase.Phase2
                                 && e.TargetSide == TeamSide.Enemy
                                 && _currentBoss != null
@@ -2658,15 +2746,35 @@ namespace StarGrid.UI
                     case CombatEventKind.BossPhaseChanged:
                     {
                         _displayedBossPhase = (BossPhase)e.FinalAmount;
+                        _displayedBossDeathReviveStacks = ResolveRemainingDeathReviveStacks(_displayedBossPhase);
                         mainBattleView.UpdateHeaderStatus(stageIndex, e.RoundIndex, _displayedBossPhase);
-                        mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, _displayedOverloadStacks));
+                        mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                            stageIndex,
+                            _displayedBossPhase,
+                            _displayedBossDeathReviveStacks,
+                            _displayedAliveEnemyCount,
+                            _lastEffectiveCombatRoomRules));
                         mainBattleView.SetBattleToast(e.DetailText);
                         mainBattleView.PlayBoardShake(9.5f, 0.22f);
 
                         if (_currentBoss != null)
                         {
                             UnitSlotView bossSlot = mainBattleView.GetMainSlotView(TeamSide.Enemy, _currentBoss.SlotIndex);
-                            bossSlot?.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
+                            if (bossSlot != null)
+                            {
+                                if (e.MaxHp > 0)
+                                {
+                                    bossSlot.ApplyReplaySnapshot(e.RemainingHp, e.MaxHp, e.RemainingHp > 0, e.ShieldAmount, e.ShieldMax);
+                                }
+
+                                if (e.HasElementStateSnapshot)
+                                {
+                                    bossSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                                    bossSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                }
+
+                                bossSlot.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
+                            }
                         }
 
                         yield return WaitForPlaybackOrSkip(phaseToastDuration);
@@ -2678,7 +2786,12 @@ namespace StarGrid.UI
                         if (_displayedOverloadStacks != e.OverloadStacks)
                         {
                             _displayedOverloadStacks = e.OverloadStacks;
-                            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(stageIndex, _displayedBossPhase, _displayedOverloadStacks));
+                            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                                stageIndex,
+                                _displayedBossPhase,
+                                _displayedBossDeathReviveStacks,
+                                _displayedAliveEnemyCount,
+                                _lastEffectiveCombatRoomRules));
                             mainBattleView.SetBattleToast($"Boss【过载】第 {_displayedOverloadStacks} 层触发，对我方全体造成跳伤！");
                         }
 
@@ -2749,6 +2862,16 @@ namespace StarGrid.UI
                         }
 
                         RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);
+                        if (e.TargetSide == TeamSide.Enemy)
+                        {
+                            _displayedAliveEnemyCount = aliveEnemyQueue.Count;
+                            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                                stageIndex,
+                                _displayedBossPhase,
+                                _displayedBossDeathReviveStacks,
+                                _displayedAliveEnemyCount,
+                                _lastEffectiveCombatRoomRules));
+                        }
                         if (unitSpeedByKey.TryGetValue((e.TargetSide, e.TargetSlot), out int lostSpeed))
                         {
                             unitSpeedByKey.Remove((e.TargetSide, e.TargetSlot));
@@ -2948,6 +3071,8 @@ namespace StarGrid.UI
             RebuildPlayerUnitsFromFormation();
             BuildEnemyUnitsForEncounter(context.EncounterStageIndex, context.IsElite);
             _displayedBossPhase = _bossPhaseController != null ? (BossPhase?)_bossPhaseController.CurrentPhase : null;
+            _displayedBossDeathReviveStacks = ResolveRemainingDeathReviveStacks(_displayedBossPhase);
+            _displayedAliveEnemyCount = CountAliveUnits(_enemyUnits);
 
             if (mainBattleView == null)
             {
@@ -2966,7 +3091,12 @@ namespace StarGrid.UI
             mainBattleView.RenderBoard(TeamSide.Enemy, _enemyUnits, FormatUnitTitle);
             mainBattleView.UpdateSpeedAndFirstMoverFromUnits(_playerUnits, _enemyUnits);
             mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
-            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(context.EncounterStageIndex, _displayedBossPhase, 0));
+            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                context.EncounterStageIndex,
+                _displayedBossPhase,
+                _displayedBossDeathReviveStacks,
+                _displayedAliveEnemyCount,
+                ResolveEffectiveCombatRoomRules(context.EncounterStageIndex)));
             mainBattleView.UpdateHeaderStatus(context.EncounterStageIndex, 0, _displayedBossPhase);
             mainBattleView.SetBattleToast(_playerUnits.Count > 0
                 ? $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}，Seed: {context.BattleSeed}）备战中"
@@ -3917,11 +4047,19 @@ namespace StarGrid.UI
                     break;
 
                 default:
-                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 1, _random, "S3_核心护盾A", 165, 21, 12, 9));
-                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 3, _random, "S3_核心护盾B", 165, 21, 12, 9));
-                    _currentBoss = new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 5, _random, BossUnitId, 460, 34, 12, 15);
+                    // T40: 同步 T39 第 3 关 Boss 阵容（0-based 0/1/2/4 对应 1-based 槽位 1/2/3/5）：三只齿轮小怪 + 九重齿轮主脑
+                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 1, _random, "S3_破碎的齿轮", 165, 20, 11, 9));
+                    _enemyUnits.Add(new CharacterBase(RoleType.Tank, TeamSide.Enemy, 2, _random, "S3_生锈的齿轮", 170, 19, 12, 9));
+                    _enemyUnits.Add(new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 3, _random, "S3_完整的齿轮", 155, 22, 10, 11));
+                    _currentBoss = new CharacterBase(RoleType.Balanced, TeamSide.Enemy, 5, _random, BossUnitId, 600, 34, 12, 15);
                     _enemyUnits.Add(_currentBoss);
                     string profileId = ActiveBossPhaseProfileId;
+                    if (string.IsNullOrWhiteSpace(profileId))
+                    {
+                        RoomDefinition defaultBossRoom = ResolveDefaultStage3BossRoom();
+                        profileId = defaultBossRoom?.CombatPayload?.BossPhaseProfileId
+                            ?? BossPhaseProfileCatalog.DefaultNineGearOvermindProfileId;
+                    }
                     BossPhaseConfigDto phaseConfig = ResolveBossPhaseConfig(profileId, out string bossWarning);
                     _lastAppliedBossPhaseProfileId = !string.IsNullOrWhiteSpace(profileId) ? profileId.Trim() : null;
                     _lastAppliedBossPhaseConfig = phaseConfig;
@@ -4650,25 +4788,161 @@ namespace StarGrid.UI
             return profile.DisplayName;
         }
 
-        private static IReadOnlyList<string> BuildEnemyStatusList(int stageIndex, BossPhase? bossPhase, int overloadStacks)
+        private RoomDefinition ResolveDefaultStage3BossRoom()
         {
-            if (stageIndex < 3 || !bossPhase.HasValue)
+            if (RoomDatabase.Default != null
+                && RoomDatabase.Default.TryGetRoom(DefaultStage3BossRoomId, out RoomDefinition fromDatabase))
+            {
+                return fromDatabase;
+            }
+
+            if (_cachedDefaultStage3BossRoom != null)
+            {
+                return _cachedDefaultStage3BossRoom;
+            }
+
+            TextAsset bossRoomAsset = Resources.Load<TextAsset>(DefaultStage3BossRoomResourcePath);
+            if (bossRoomAsset == null || string.IsNullOrWhiteSpace(bossRoomAsset.text))
+            {
+                return null;
+            }
+
+            try
+            {
+                _cachedDefaultStage3BossRoom = RoomDatabaseJsonLoader.ParseRoomDefinition(
+                    bossRoomAsset.text,
+                    DefaultStage3BossRoomId + ".json");
+                return _cachedDefaultStage3BossRoom;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[StarGrid] 解析默认第 3 关 Boss 房间失败：{ex.Message}");
+                return null;
+            }
+        }
+
+        private IReadOnlyList<CombatRoomRuleDefinition> ResolveEffectiveCombatRoomRules(int stageIndex)
+        {
+            IReadOnlyList<CombatRoomRuleDefinition> activeRules = ActiveCombatRoomRules;
+            if (activeRules != null && activeRules.Count > 0)
+            {
+                return activeRules;
+            }
+
+            if (stageIndex >= 3 || _currentBoss != null)
+            {
+                RoomDefinition defaultBossRoom = ResolveDefaultStage3BossRoom();
+                if (defaultBossRoom?.CombatPayload?.Rules != null && defaultBossRoom.CombatPayload.Rules.Count > 0)
+                {
+                    return defaultBossRoom.CombatPayload.Rules;
+                }
+            }
+
+            return Array.Empty<CombatRoomRuleDefinition>();
+        }
+
+        private static int CountAliveUnits(IReadOnlyList<ICharacterBase> units)
+        {
+            if (units == null)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (units[i] != null && units[i].IsAlive)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static int ResolveRemainingDeathReviveStacks(BossPhase? bossPhase)
+        {
+            if (!bossPhase.HasValue)
+            {
+                return 0;
+            }
+
+            switch (bossPhase.Value)
+            {
+                case BossPhase.Phase1:
+                    return 2;
+                case BossPhase.Phase2:
+                    return 1;
+                default:
+                    return 0;
+            }
+        }
+
+        private static IReadOnlyList<string> BuildEnemyStatusList(
+            int stageIndex,
+            BossPhase? bossPhase,
+            int remainingDeathReviveStacks,
+            int aliveEnemyCount,
+            IReadOnlyList<CombatRoomRuleDefinition> activeRoomRules)
+        {
+            bool hasBossStatus = stageIndex >= 3 && bossPhase.HasValue;
+            bool hasRules = activeRoomRules != null && activeRoomRules.Count > 0;
+            if (!hasBossStatus && !hasRules)
             {
                 return Array.Empty<string>();
             }
 
-            var list = new List<string> { "九重齿轮主脑（3阶段Boss）" };
-            switch (bossPhase.Value)
+            var list = new List<string>();
+            if (hasBossStatus)
             {
-                case BossPhase.Phase1:
-                    list.Add("当前 P1（HP > 66%）：常规压制");
-                    break;
-                case BossPhase.Phase2:
-                    list.Add("当前 P2（33% < HP ≤ 66%）：偶数回合触发【相位偏移】免疫伤害");
-                    break;
-                case BossPhase.Phase3:
-                    list.Add($"当前 P3（HP ≤ 33%）：【过载】已叠加 {overloadStacks} 层，每回合全队按层数扣血");
-                    break;
+                int clampedStacks = Math.Max(0, remainingDeathReviveStacks);
+                list.Add($"九重齿轮主脑（3阶段Boss · 剩余【死亡复生-100】×{clampedStacks}）");
+                switch (bossPhase.Value)
+                {
+                    case BossPhase.Phase1:
+                        list.Add("当前 P1：持有【集中-全体】与【boss特性】（伤害提升-15 / 连击-1 / 群攻-1）");
+                        break;
+                    case BossPhase.Phase2:
+                        list.Add("当前 P2：已清除【集中-全体】，触发【战役激增-100】");
+                        break;
+                    case BossPhase.Phase3:
+                        list.Add("当前 P3：每次造成伤害后获得【伤害提升-15】与【战役激增-50】");
+                        break;
+                }
+            }
+
+            if (hasRules)
+            {
+                for (int i = 0; i < activeRoomRules.Count; i++)
+                {
+                    CombatRoomRuleDefinition rule = activeRoomRules[i];
+                    if (rule == null || !rule.IsEnabled)
+                    {
+                        continue;
+                    }
+
+                    string ruleName = !string.IsNullOrWhiteSpace(rule.DisplayName)
+                        ? rule.DisplayName.Trim()
+                        : rule.RuleId;
+                    string summary = !string.IsNullOrWhiteSpace(rule.Description)
+                        ? rule.Description.Trim()
+                        : ruleName;
+
+                    bool isDynamicPerAlive = rule.ExtraParams != null
+                        && rule.ExtraParams.TryGetValue("dynamicPerAliveTarget", out string rawFlag)
+                        && string.Equals(rawFlag?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+                    if (isDynamicPerAlive && rule.Value.HasValue && aliveEnemyCount >= 0)
+                    {
+                        int perUnit = (int)Math.Round(rule.Value.Value, MidpointRounding.AwayFromZero);
+                        int currentBonus = aliveEnemyCount * perUnit;
+                        list.Add($"[房间规则] {ruleName}（当前存活 {aliveEnemyCount} 敌，伤害+{currentBonus}%）：{summary}");
+                    }
+                    else
+                    {
+                        list.Add($"[房间规则] {ruleName}：{summary}");
+                    }
+                }
             }
 
             return list;
@@ -4678,10 +4952,15 @@ namespace StarGrid.UI
         {
             if (transition.To == BossPhase.Phase2)
             {
-                return $"Boss 血量降至 {transition.HpPercent}%，进入 P2【相位偏移】（偶数回合免疫攻击）！";
+                return "九重齿轮主脑触发第 1 次【死亡复生-100】，进入 P2：清除【集中-全体】并获得【战役激增-100】！";
             }
 
-            return $"Boss 血量降至 {transition.HpPercent}%，进入 P3【过载】（每回合叠加全队百分比跳伤）！";
+            if (transition.To == BossPhase.Phase3)
+            {
+                return "九重齿轮主脑触发第 2 次【死亡复生-100】，进入 P3：每次造成伤害后获得【伤害提升-15】与【战役激增-50】！";
+            }
+
+            return "九重齿轮主脑进入 P1：持有【集中-全体】与【boss特性】！";
         }
 
         /// <summary>
@@ -4695,6 +4974,208 @@ namespace StarGrid.UI
                 + "3. 暴击 / 格挡 / 破击：实际暴击率 = Max(0, 暴击率 - 目标防暴率)，格挡命中时受击伤害 ×50%，破击命中时伤害 ×110% 且额外 +1 星频。\n"
                 + "4. 战后 3 选 1 奖励：每关胜利后可从 3 项永久 Buff 中任选 1 项强化全队（也可跳过），并解锁 1 名新援军加入备战池。\n"
                 + "5. 战前备战：开战前可点击“布阵”调整上阵精灵与 3×3 九宫格站位，点击“角色信息”查看角色数值与技能详情。";
+        }
+
+        /// <summary>
+        /// 数据驱动关卡规则说明：直读当前房间规则（<paramref name="roomRules"/>）与敌方阵容（<paramref name="enemyUnits"/>），
+        /// 消除静态文案与 JSON 数据漂移；保留 【关键词-数值】 包裹格式供富文本着色与悬停提示。
+        /// 若房间规则与敌方阵容均为空，则回退至静态默认说明。
+        /// </summary>
+        public static string BuildStageRulesDescription(
+            int stageIndex,
+            string roomDisplayName,
+            IReadOnlyList<CombatRoomRuleDefinition> roomRules,
+            IReadOnlyList<ICharacterBase> enemyUnits)
+        {
+            var enabledRules = new List<CombatRoomRuleDefinition>();
+            if (roomRules != null)
+            {
+                for (int i = 0; i < roomRules.Count; i++)
+                {
+                    CombatRoomRuleDefinition rule = roomRules[i];
+                    if (rule != null && rule.IsEnabled)
+                    {
+                        enabledRules.Add(rule);
+                    }
+                }
+            }
+
+            var validEnemies = new List<ICharacterBase>();
+            if (enemyUnits != null)
+            {
+                for (int i = 0; i < enemyUnits.Count; i++)
+                {
+                    if (enemyUnits[i] != null)
+                    {
+                        validEnemies.Add(enemyUnits[i]);
+                    }
+                }
+            }
+
+            if (enabledRules.Count == 0 && validEnemies.Count == 0)
+            {
+                return BuildStageRulesDescription(stageIndex);
+            }
+
+            string resolvedRoomName = string.IsNullOrWhiteSpace(roomDisplayName)
+                ? GetDefaultStageDisplayName(stageIndex)
+                : roomDisplayName.Trim();
+
+            var sb = new StringBuilder();
+            sb.Append("> 第 ").Append(stageIndex).Append(" 关：").Append(resolvedRoomName);
+
+            // 区块一：环境规则（无有效规则时省略该段）
+            if (enabledRules.Count > 0)
+            {
+                sb.Append('\n').Append("> 环境规则");
+                for (int i = 0; i < enabledRules.Count; i++)
+                {
+                    CombatRoomRuleDefinition rule = enabledRules[i];
+                    sb.Append('\n').Append(i + 1).Append(". ").Append(rule.DisplayName);
+                    if (!string.IsNullOrWhiteSpace(rule.Description))
+                    {
+                        sb.Append("：").Append(rule.Description);
+                    }
+                }
+            }
+
+            // 区块二：敌方阵容与大招（优先展示存活敌方，若全灭则回退初始集合；按槽位升序并按名称去重）
+            if (validEnemies.Count > 0)
+            {
+                var displayEnemies = new List<ICharacterBase>(validEnemies.Count);
+                for (int i = 0; i < validEnemies.Count; i++)
+                {
+                    if (validEnemies[i].IsAlive)
+                    {
+                        displayEnemies.Add(validEnemies[i]);
+                    }
+                }
+
+                if (displayEnemies.Count == 0)
+                {
+                    displayEnemies.AddRange(validEnemies);
+                }
+
+                displayEnemies.Sort((a, b) =>
+                {
+                    int slotCompare = a.SlotIndex.CompareTo(b.SlotIndex);
+                    if (slotCompare != 0)
+                    {
+                        return slotCompare;
+                    }
+
+                    return StringComparer.Ordinal.Compare(a.InstanceId ?? string.Empty, b.InstanceId ?? string.Empty);
+                });
+
+                var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+                var unitLines = new List<string>(displayEnemies.Count);
+
+                for (int i = 0; i < displayEnemies.Count; i++)
+                {
+                    ICharacterBase unit = displayEnemies[i];
+                    CharacterProfile profile = CharacterProfileCatalog.ResolveForUnit(unit);
+                    string unitDisplayName = !string.IsNullOrWhiteSpace(profile.DisplayName)
+                        ? profile.DisplayName.Trim()
+                        : (unit.InstanceId ?? "未知敌方");
+
+                    if (!seenKeys.Add(unitDisplayName))
+                    {
+                        continue;
+                    }
+
+                    string passiveSummary = BuildStageRulesPassiveSummary(profile);
+                    string ultimateDesc = string.IsNullOrWhiteSpace(profile.UltimateDescription)
+                        ? string.Empty
+                        : profile.UltimateDescription.Trim();
+                    string ultimateName = string.IsNullOrWhiteSpace(profile.UltimateName)
+                        ? string.Empty
+                        : profile.UltimateName.Trim();
+
+                    var detailParts = new List<string>(2);
+                    if (!string.IsNullOrEmpty(passiveSummary))
+                    {
+                        detailParts.Add("被动：" + passiveSummary);
+                    }
+
+                    if (!string.IsNullOrEmpty(ultimateDesc))
+                    {
+                        string ultimateLabel = !string.IsNullOrEmpty(ultimateName)
+                            ? $"大招（{ultimateName}）：{ultimateDesc}"
+                            : $"大招：{ultimateDesc}";
+                        detailParts.Add(ultimateLabel);
+                    }
+
+                    string detailText = detailParts.Count > 0
+                        ? string.Join(" | ", detailParts)
+                        : "无特殊技能说明";
+
+                    unitLines.Add($"{unitLines.Count + 1}. {unitDisplayName}：{detailText}");
+                }
+
+                if (unitLines.Count > 0)
+                {
+                    sb.Append('\n').Append("> 敌方阵容与大招");
+                    for (int i = 0; i < unitLines.Count; i++)
+                    {
+                        sb.Append('\n').Append(unitLines[i]);
+                    }
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        private static string GetDefaultStageDisplayName(int stageIndex)
+        {
+            switch (stageIndex)
+            {
+                case 1:
+                    return "前哨巡逻队";
+                case 2:
+                    return "重甲护卫阵";
+                default:
+                    return "九重齿轮主脑（终局 Boss 战）";
+            }
+        }
+
+        private static string BuildStageRulesPassiveSummary(CharacterProfile profile)
+        {
+            if (profile == null)
+            {
+                return string.Empty;
+            }
+
+            var layers = new List<string>(3);
+            AppendTrimmedPassiveLayer(layers, profile.PassiveRoleLayer);
+            AppendTrimmedPassiveLayer(layers, profile.PassivePersistentLayer);
+            AppendTrimmedPassiveLayer(layers, profile.PassiveTriggerLayer);
+
+            if (layers.Count > 0)
+            {
+                return string.Join("；", layers);
+            }
+
+            if (!string.IsNullOrWhiteSpace(profile.PassiveDescription)
+                && !StringComparer.Ordinal.Equals(profile.PassiveDescription.Trim(), "待实装"))
+            {
+                return profile.PassiveDescription.Trim();
+            }
+
+            return string.Empty;
+        }
+
+        private static void AppendTrimmedPassiveLayer(List<string> target, string rawLayer)
+        {
+            if (string.IsNullOrWhiteSpace(rawLayer))
+            {
+                return;
+            }
+
+            string cleaned = rawLayer.Trim().TrimEnd(';', '；');
+            if (!string.IsNullOrEmpty(cleaned))
+            {
+                target.Add(cleaned);
+            }
         }
 
         /// <summary>
@@ -4718,9 +5199,9 @@ namespace StarGrid.UI
 
                 default:
                     return "> 第 3 关：九重齿轮主脑（终局 Boss 战）\n"
-                        + "1. 主脑近卫与 P1 阶段（HP > 66%）：左右双核心护盾携带【护盾-220】与【受伤降低-25】护卫主脑，主脑本体常驻【伤害提升-25】持续施压。\n"
-                        + "2. P2 相位偏移（33% < HP <= 66%）：主脑在偶数回合激活相位偏移，免疫所有直接攻击伤害；建议在奇数回合配合【受伤提升-40】集中抢攻。\n"
-                        + "3. P3 过载倒计时（HP <= 33%）：每回合结束叠加 1 层过载，对我方全体造成 5% × 层数 最大生命伤害，同时主脑获得【暴击蓄力-50】；击败全部敌方单位即可通关！";
+                        + "1. 齿轮阵列与房间强化：三枚齿轮构件（破碎/生锈/完整的齿轮）护卫主脑；开战全敌获得【生命提升-50】【受伤降低-15】【格挡强化-30】，完整大回合按存活敌数施加【灵盾-5】（齿轮相生）并实时提供每敌【伤害提升-5】（齿轮协力），主脑出手后使存活齿轮触发【连携】（主脑协战）。\n"
+                        + "2. 主脑三阶段（死亡复生切换）：九重齿轮主脑开战持有 2 层【死亡复生-100】与【boss特性】；P1 获得【集中-全体】，第 1 次复生进入 P2 清除【集中-全体】并获得【战役激增-100】，第 2 次复生进入 P3 每次造成伤害后获得【伤害提升-15】与【战役激增-50】。\n"
+                        + "3. 破阵要点：优先击破三枚齿轮构件可同时削弱【齿轮协力】增伤与【齿轮相生】灵盾，并阻断其支援（破碎的齿轮：大招使主脑【生命恢复-5】；生锈的齿轮：大招使主脑【灵盾-5】；完整的齿轮：大招攻击敌方全体）；击破主脑 2 次复生并清空敌阵即可通关！";
             }
         }
 

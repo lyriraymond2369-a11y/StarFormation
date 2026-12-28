@@ -49,17 +49,27 @@ namespace StarGrid.Core.Character
         private readonly string _description;
         private readonly double _multiplier;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
+        private readonly AttackTargetPattern? _targetPattern;
+        private readonly SkillMultiplierMode _multiplierMode;
 
         public string Name => _name;
         public string Description => _description;
         public double Multiplier => _multiplier;
         public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
+        /// <summary>可选普攻索敌模式（null 表示沿用既有默认单体索敌）。</summary>
+        public AttackTargetPattern? TargetPattern => _targetPattern;
+
+        /// <summary>可选普攻倍率分配模式（默认 PerTarget）。</summary>
+        public SkillMultiplierMode MultiplierMode => _multiplierMode;
+
         public BasicAttackDto(
             string name,
             string description,
             double multiplier = 1.0,
-            IReadOnlyList<CharacterEffectEntryDto> effects = null)
+            IReadOnlyList<CharacterEffectEntryDto> effects = null,
+            AttackTargetPattern? targetPattern = null,
+            SkillMultiplierMode multiplierMode = SkillMultiplierMode.PerTarget)
         {
             if (name == null)
             {
@@ -89,10 +99,22 @@ namespace StarGrid.Core.Character
                     "BasicAttackDto.Multiplier must be a non-negative finite number.");
             }
 
+            if (targetPattern.HasValue && !Enum.IsDefined(typeof(AttackTargetPattern), targetPattern.Value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(targetPattern), targetPattern.Value, "Invalid AttackTargetPattern.");
+            }
+
+            if (!Enum.IsDefined(typeof(SkillMultiplierMode), multiplierMode))
+            {
+                throw new ArgumentOutOfRangeException(nameof(multiplierMode), multiplierMode, "Invalid SkillMultiplierMode.");
+            }
+
             _name = name.Trim();
             _description = description.Trim();
             _multiplier = multiplier;
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
+            _targetPattern = targetPattern;
+            _multiplierMode = multiplierMode;
         }
     }
 
@@ -274,17 +296,27 @@ namespace StarGrid.Core.Character
         private readonly string _description;
         private readonly double _multiplier;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
+        private readonly AttackTargetPattern? _targetPattern;
+        private readonly SkillMultiplierMode _multiplierMode;
 
         public string Name => _name;
         public string Description => _description;
         public double Multiplier => _multiplier;
         public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
+        /// <summary>可选大招索敌模式（null 表示沿用既有默认单体索敌）。</summary>
+        public AttackTargetPattern? TargetPattern => _targetPattern;
+
+        /// <summary>可选大招倍率分配模式（默认 PerTarget）。</summary>
+        public SkillMultiplierMode MultiplierMode => _multiplierMode;
+
         public UltimateDto(
             string name,
             string description,
             double multiplier = 1.0,
-            IReadOnlyList<CharacterEffectEntryDto> effects = null)
+            IReadOnlyList<CharacterEffectEntryDto> effects = null,
+            AttackTargetPattern? targetPattern = null,
+            SkillMultiplierMode multiplierMode = SkillMultiplierMode.PerTarget)
         {
             if (name == null)
             {
@@ -314,10 +346,22 @@ namespace StarGrid.Core.Character
                     "UltimateDto.Multiplier must be a non-negative finite number.");
             }
 
+            if (targetPattern.HasValue && !Enum.IsDefined(typeof(AttackTargetPattern), targetPattern.Value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(targetPattern), targetPattern.Value, "Invalid AttackTargetPattern.");
+            }
+
+            if (!Enum.IsDefined(typeof(SkillMultiplierMode), multiplierMode))
+            {
+                throw new ArgumentOutOfRangeException(nameof(multiplierMode), multiplierMode, "Invalid SkillMultiplierMode.");
+            }
+
             _name = name.Trim();
             _description = description.Trim();
             _multiplier = multiplier;
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
+            _targetPattern = targetPattern;
+            _multiplierMode = multiplierMode;
         }
     }
 
@@ -644,7 +688,11 @@ namespace StarGrid.Core.Character
                 passiveEffects: _passive.Effects,
                 effects: _effects,
                 basicAttackEffects: _basicAttack.Effects,
-                advancedRoleFlags: _advancedRoleFlags);
+                advancedRoleFlags: _advancedRoleFlags,
+                basicAttackTargetPattern: _basicAttack.TargetPattern,
+                basicAttackMultiplierMode: _basicAttack.MultiplierMode,
+                ultimateTargetPattern: _ultimate.TargetPattern,
+                ultimateMultiplierMode: _ultimate.MultiplierMode);
         }
 
         /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
@@ -692,12 +740,16 @@ namespace StarGrid.Core.Character
                     definition.BasicAttackName,
                     definition.BasicAttackDescription,
                     definition.BasicAttackMultiplier,
-                    definition.BasicAttackEffects),
+                    definition.BasicAttackEffects,
+                    definition.BasicAttackTargetPattern,
+                    definition.BasicAttackMultiplierMode),
                 ultimate: new UltimateDto(
                     definition.UltimateName,
                     definition.UltimateDescription,
                     definition.UltimateMultiplier,
-                    definition.UltimateEffects),
+                    definition.UltimateEffects,
+                    definition.UltimateTargetPattern,
+                    definition.UltimateMultiplierMode),
                 passive: new PassiveLayersDto(
                     name: dtoPassiveName,
                     roleLayer: dtoRoleLayer,

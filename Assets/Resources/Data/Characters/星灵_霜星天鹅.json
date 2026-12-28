@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "unitId": "星灵_霜星天鹅",
+  "displayName": "霜星·天鹅",
+  "title": "凛羽折光",
+  "teamSide": "Player",
+  "isPlayerRoster": true,
+  "roleType": "Speedster",
+  "rarity": "TwoStar",
+  "element": "Cryo",
+  "maxHp": 108,
+  "attack": 26,
+  "defense": 7,
+  "speed": 20,
+  "basicAttack": {
+    "name": "寒羽掠刺",
+    "description": "造成 100% 攻击力伤害。",
+    "multiplier": 1.0
+  },
+  "ultimate": {
+    "name": "极夜羽落",
+    "description": "对后方两个单位造成合计 280% 攻击力伤害并附加【元素附着】；释放后自身获得【隐身】。",
+    "multiplier": 2.8,
+    "targetPattern": "BackTwo",
+    "multiplierMode": "SplitTotal",
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "隐身"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "凛翼潜影",
+    "roleLayer": "【速攻被动】",
+    "persistentLayer": "【暴击提升-20】",
+    "triggerLayer": "战斗开始时，获得【点数获取-1】。",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数获取-1"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

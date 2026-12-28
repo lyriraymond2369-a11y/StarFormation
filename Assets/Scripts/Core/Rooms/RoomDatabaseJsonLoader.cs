@@ -599,8 +599,19 @@ namespace StarGrid.Core.Rooms
             for (int i = 0; i < keywords.Count; i++)
             {
                 string kw = keywords[i];
-                if (!KeywordCatalog.Default.TryGetByDisplayName(kw, out _)
-                    && !KeywordCatalog.Default.TryGetById(kw, out _))
+                bool matched = KeywordCatalog.Default.TryGetByDisplayName(kw, out _)
+                    || KeywordCatalog.Default.TryGetById(kw, out _);
+                if (!matched && !string.IsNullOrEmpty(kw))
+                {
+                    int dashIndex = kw.IndexOf('-');
+                    if (dashIndex > 0)
+                    {
+                        string baseName = kw.Substring(0, dashIndex).Trim();
+                        matched = KeywordCatalog.Default.TryGetByDisplayName(baseName, out _);
+                    }
+                }
+
+                if (!matched)
                 {
                     AddWarning(
                         warnings,

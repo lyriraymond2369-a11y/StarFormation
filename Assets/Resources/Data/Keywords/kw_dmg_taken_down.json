@@ -3,7 +3,7 @@
   "id": "kw_dmg_taken_down",
   "displayName": "受伤降低",
   "category": "Defense",
-  "shortDescription": "受到的伤害降低对应百分比（如 【受伤降低-30】 代表受到的伤害降低 30%）。",
+  "shortDescription": "受到的伤害降低对应百分比（如 【受伤降低-30】 代表受到的伤害降低 30%，最高叠加至 60%）。",
   "isStackable": true,
   "relatedKeywordIds": [],
   "valueDescriptionTemplate": "受到的伤害降低 {0}%",

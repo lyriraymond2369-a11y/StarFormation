@@ -79,6 +79,8 @@ namespace StarGrid.Tests.EditMode
             "kw_block_power",
             "kw_death_revive",
             "kw_stealth",
+            "kw_extra_turn",
+            "kw_boss_trait",
             "kw_concept_star_freq",
             "kw_concept_star_law",
             "kw_concept_star_aegis",
@@ -147,6 +149,8 @@ namespace StarGrid.Tests.EditMode
             "格挡之力",
             "死亡复生",
             "隐身",
+            "回合获取",
+            "boss特性",
             "星频",
             "星律",
             "星御",
@@ -394,7 +398,10 @@ namespace StarGrid.Tests.EditMode
             for (int i = 0; i < catalog.PlayerRosterUnitIds.Count; i++)
             {
                 string rosterId = catalog.PlayerRosterUnitIds[i];
-                Assert.IsTrue(catalog.PlayerRosterUnitIds[i].StartsWith("星灵_", StringComparison.Ordinal), "Roster ID 异常：" + rosterId);
+                Assert.IsTrue(
+                    rosterId.StartsWith("星灵_", StringComparison.Ordinal)
+                    || rosterId.StartsWith("寂灭_", StringComparison.Ordinal),
+                    "Roster ID 异常：" + rosterId);
                 Assert.IsTrue(catalog.ProfilesByUnitId.ContainsKey(rosterId), "Roster 单位缺少档案：" + rosterId);
             }
 
@@ -420,14 +427,14 @@ namespace StarGrid.Tests.EditMode
                 "Boss 阶段配置缺少角色档案：" + configSnapshot.BossPhase.BossUnitId);
 
             // 关键角色可定位（T15.5：效果令牌均带具体数值后缀）
-            Assert.AreEqual("铁壁·岳", catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName);
+            Assert.AreEqual("磐岩·黄金", catalog.ProfilesByUnitId["星灵_磐岩黄金"].DisplayName);
             Assert.AreEqual("九重齿轮主脑", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].DisplayName);
             StringAssert.Contains("Boss", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].Title);
             StringAssert.Contains("【伤害提升-30】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].BasicAttackDescription);
             StringAssert.Contains("【受伤提升-40】", catalog.ProfilesByUnitId["BOSS_九重齿轮主脑"].UltimateDescription);
 
-            Assert.IsTrue(catalog.TryGetProfile("  星灵_铁壁  ", out CharacterProfile trimmedHit));
-            Assert.AreEqual("铁壁·岳", trimmedHit.DisplayName);
+            Assert.IsTrue(catalog.TryGetProfile("  星灵_磐岩黄金  ", out CharacterProfile trimmedHit));
+            Assert.AreEqual("磐岩·黄金", trimmedHit.DisplayName);
             Assert.IsFalse(catalog.TryGetProfile(null, out _));
             Assert.IsFalse(catalog.TryGetProfile("   ", out _));
             Assert.IsFalse(catalog.TryGetProfile("不存在的单位", out _));
@@ -469,8 +476,12 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(profile.PassivePersistentLayer, lines[1].Substring(3), "第 2 层内容不匹配：" + unitId);
                 Assert.AreEqual(profile.PassiveTriggerLayer, lines[2].Substring(3), "第 3 层内容不匹配：" + unitId);
 
-                // 第 1 层为职业层，必含对应职业被动令牌
-                StringAssert.Contains("【" + profile.PassiveName + "】", lines[0], "第 1 层应包含职业被动令牌：" + unitId);
+                // 第 1 层为职业层，必含四类职业被动令牌之一（角色专属被动名由 PassiveName 单独承载）
+                bool hasRolePassiveToken = lines[0].Contains("【坦克被动】")
+                    || lines[0].Contains("【均衡被动】")
+                    || lines[0].Contains("【主攻被动】")
+                    || lines[0].Contains("【速攻被动】");
+                Assert.IsTrue(hasRolePassiveToken, "第 1 层应包含职业被动令牌：" + unitId + " -> " + lines[0]);
 
                 // 每一层都必须含 【】 词条标记，且所有令牌均为已登记词条
                 HashSet<string> customNames = CustomKeywordNames(profile);
@@ -569,8 +580,8 @@ namespace StarGrid.Tests.EditMode
 
             CharacterProfileCatalog catalog = CharacterProfileCatalog.Default;
 
-            CharacterBase catalogBacked = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_铁壁");
-            Assert.AreSame(catalog.ProfilesByUnitId["星灵_铁壁"], catalogBacked.Profile);
+            CharacterBase catalogBacked = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_磐岩黄金");
+            Assert.AreSame(catalog.ProfilesByUnitId["星灵_磐岩黄金"], catalogBacked.Profile);
             Assert.AreSame(catalogBacked.Profile, CharacterProfileCatalog.ResolveForUnit(catalogBacked));
 
             CharacterProfile explicitProfile = new CharacterProfile(
@@ -580,7 +591,7 @@ namespace StarGrid.Tests.EditMode
                 "攻击目标并获得[伤害提升]。",
                 "测试大招",
                 "对目标施加[受伤提升]（大招·待实装）。");
-            CharacterBase explicitUnit = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_铁壁", profile: explicitProfile);
+            CharacterBase explicitUnit = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_磐岩黄金", profile: explicitProfile);
             Assert.AreSame(explicitProfile, CharacterProfileCatalog.ResolveForUnit(explicitUnit));
 
             CharacterBase unknownUnit = CreateUnit(RoleType.Speedster, TeamSide.Enemy, "S9_未登记机兵");
@@ -600,23 +611,25 @@ namespace StarGrid.Tests.EditMode
         {
             CharacterProfileCatalog catalog = CharacterProfileCatalog.Default;
 
-            CharacterBase first = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_铁壁");
-            CharacterBase second = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_铁壁");
+            CharacterBase first = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_磐岩黄金");
+            CharacterBase second = CreateUnit(RoleType.Tank, TeamSide.Player, "星灵_磐岩黄金");
 
             Assert.IsTrue(AllProfileFieldsNonEmpty(first.Profile));
-            Assert.AreSame(catalog.ProfilesByUnitId["星灵_铁壁"], first.Profile);
+            Assert.AreSame(catalog.ProfilesByUnitId["星灵_磐岩黄金"], first.Profile);
             Assert.AreSame(first.Profile, second.Profile, "同一已登记 UnitId 应确定性解析为同一档案实例。");
-            Assert.AreEqual("铁壁·岳", first.Profile.DisplayName);
-            Assert.AreEqual("前排护卫", first.Profile.Title);
-            Assert.AreEqual("玄岩重击", first.Profile.BasicAttackName);
-            Assert.AreEqual("玄岩壁垒", first.Profile.UltimateName);
-            StringAssert.Contains("【受伤降低-20】", first.Profile.BasicAttackDescription);
-            StringAssert.Contains("【受伤降低-30】", first.Profile.UltimateDescription);
+            Assert.AreEqual("磐岩·黄金", first.Profile.DisplayName);
+            Assert.AreEqual("鎏金壁垒", first.Profile.Title);
+            Assert.AreEqual("岩锤重击", first.Profile.BasicAttackName);
+            Assert.AreEqual("鎏金敕令", first.Profile.UltimateName);
+            StringAssert.Contains("100% 攻击力伤害", first.Profile.BasicAttackDescription);
+            StringAssert.Contains("【元素附着】", first.Profile.UltimateDescription);
 
             // 覆盖角色数据库中登记的全部 UnitId
             foreach (string unitId in CharacterProfileCatalog.Default.ProfilesByUnitId.Keys)
             {
-                TeamSide side = unitId.StartsWith("星灵_", StringComparison.Ordinal) ? TeamSide.Player : TeamSide.Enemy;
+                TeamSide side = (unitId.StartsWith("星灵_", StringComparison.Ordinal) || unitId.StartsWith("寂灭_", StringComparison.Ordinal))
+                    ? TeamSide.Player
+                    : TeamSide.Enemy;
                 RoleType role = unitId.StartsWith("BOSS_", StringComparison.Ordinal) ? RoleType.Balanced : RoleType.Tank;
                 CharacterBase unit = CreateUnit(role, side, unitId);
 
@@ -649,22 +662,22 @@ namespace StarGrid.Tests.EditMode
                 "自定义大招",
                 "对目标施加[伤害降低]与[受伤提升]（大招·待实装）。");
 
-            CharacterBase unitWithKnownId = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_铁壁", profile: explicitProfile);
+            CharacterBase unitWithKnownId = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_磐岩黄金", profile: explicitProfile);
 
             Assert.AreSame(explicitProfile, unitWithKnownId.Profile, "显式传入 profile 必须原样保留。");
             Assert.AreEqual("自定义角色·星", unitWithKnownId.Profile.DisplayName);
             Assert.AreEqual("自定义称号", unitWithKnownId.Profile.Title);
             Assert.AreEqual("自定义普攻", unitWithKnownId.Profile.BasicAttackName);
             Assert.AreEqual("自定义大招", unitWithKnownId.Profile.UltimateName);
-            Assert.AreNotEqual(catalog.ProfilesByUnitId["星灵_铁壁"].DisplayName, unitWithKnownId.Profile.DisplayName);
+            Assert.AreNotEqual(catalog.ProfilesByUnitId["星灵_磐岩黄金"].DisplayName, unitWithKnownId.Profile.DisplayName);
 
             CharacterBase unitWithUnknownId = CreateUnit(RoleType.Speedster, TeamSide.Player, "S9_未知机兵", profile: explicitProfile);
             Assert.AreSame(explicitProfile, unitWithUnknownId.Profile);
             Assert.AreEqual("自定义称号", unitWithUnknownId.Profile.Title);
 
             // 不传 profile（默认 null）时同一 UnitId 仍回退到目录档案，证明显式参数是唯一覆盖路径
-            CharacterBase defaultUnit = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_铁壁");
-            Assert.AreSame(catalog.ProfilesByUnitId["星灵_铁壁"], defaultUnit.Profile);
+            CharacterBase defaultUnit = CreateUnit(RoleType.DPS, TeamSide.Enemy, "星灵_磐岩黄金");
+            Assert.AreSame(catalog.ProfilesByUnitId["星灵_磐岩黄金"], defaultUnit.Profile);
         }
 
         [Test]
@@ -800,9 +813,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(64, catalog.Count);
-            Assert.AreEqual(64, catalog.All.Count);
-            Assert.AreEqual(64, KeywordCatalog.Default.Count);
+            Assert.AreEqual(66, catalog.Count);
+            Assert.AreEqual(66, catalog.All.Count);
+            Assert.AreEqual(66, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -814,7 +827,8 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.DisplayName));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(def.ShortDescription));
                 bool isPassive = def.Id.StartsWith("kw_passive_", StringComparison.Ordinal);
-                bool isTurnConcept = def.Id.EndsWith("_turn", StringComparison.Ordinal);
+                bool isTurnConcept = def.Id.EndsWith("_turn", StringComparison.Ordinal)
+                    && !StringComparer.Ordinal.Equals(def.Id, "kw_extra_turn");
                 bool isElementAttach = StringComparer.Ordinal.Equals(def.Id, "kw_element_attach");
                 bool isT21NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_element_clear")
                     || StringComparer.Ordinal.Equals(def.Id, "kw_freeze")
@@ -826,6 +840,7 @@ namespace StarGrid.Tests.EditMode
                     || StringComparer.Ordinal.Equals(def.Id, "kw_spirit_shackle");
                 bool isT28NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_element_convert");
                 bool isT35NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_stealth");
+                bool isT39NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_boss_trait");
                 bool isConceptKeyword = def.Id.StartsWith("kw_concept_", StringComparison.Ordinal);
                 if (!isTurnConcept && !isConceptKeyword)
                 {
@@ -833,7 +848,7 @@ namespace StarGrid.Tests.EditMode
                         "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 }
 
-                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable && !isT28NonStackable && !isT35NonStackable && !isConceptKeyword, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着、元素转化、T21/T23/T28/T35 及概念词条不可叠层：" + def.Id);
+                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable && !isT28NonStackable && !isT35NonStackable && !isT39NonStackable && !isConceptKeyword, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着、元素转化、T21/T23/T28/T35/T39 及概念词条不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -890,7 +905,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
 
             var expected = new[]
             {
@@ -925,7 +940,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(64, catalog.Count);
+            Assert.AreEqual(66, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

@@ -349,13 +349,17 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(7, result.Database.Count);
 
             Assert.IsTrue(result.Database.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
-            Assert.AreEqual(1, bossRoom.CombatPayload.Rules.Count);
-            CombatRoomRuleDefinition bossRule = bossRoom.CombatPayload.Rules[0];
-            Assert.AreEqual("RULE_OVERMIND_GEAR_SYNC", bossRule.RuleId);
-            Assert.AreEqual(CombatTriggerTiming.OnFullRoundStart, bossRule.Trigger);
-            Assert.AreEqual(RoomRuleEffectKind.GrantKeywords, bossRule.EffectKind);
-            Assert.AreEqual(2, bossRule.Keywords.Count);
-            Assert.IsTrue(bossRule.ExtraParams.ContainsKey("syncIntervalRounds"));
+            Assert.AreEqual(4, bossRoom.CombatPayload.Rules.Count);
+            CombatRoomRuleDefinition openingRule = bossRoom.CombatPayload.Rules[0];
+            Assert.AreEqual("RULE_OVERMIND_OPENING_FORTIFY", openingRule.RuleId);
+            Assert.AreEqual(CombatTriggerTiming.OnBattleStart, openingRule.Trigger);
+            Assert.AreEqual(RoomRuleEffectKind.GrantKeywords, openingRule.EffectKind);
+            Assert.AreEqual(3, openingRule.Keywords.Count);
+
+            CombatRoomRuleDefinition synergyRule = bossRoom.CombatPayload.Rules[1];
+            Assert.AreEqual("RULE_OVERMIND_GEAR_SYNERGY", synergyRule.RuleId);
+            Assert.AreEqual(CombatTriggerTiming.OnFullRoundStart, synergyRule.Trigger);
+            Assert.IsTrue(synergyRule.ExtraParams.ContainsKey("scaleByAliveTargetCount"));
 
             Assert.IsTrue(result.Database.TryGetRoom("ROOM_EVT_星海残响", out RoomDefinition eventRoom));
             Assert.IsTrue(eventRoom.EventPayload.HasDialogueTree);
@@ -368,9 +372,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("rwd_open", rewardRoom.RewardPayload.DialogueTree.StartNodeId);
             Assert.AreEqual(2, rewardRoom.RewardPayload.DialogueTree.Nodes.Count);
 
-            // Boss 示例含自定义词条与 extraParams，应产出非阻断告警而非抛异常
+            // Boss 示例含 extraParams 扩展键，应产出非阻断告警而非抛异常，且不再含旧占位词“齿轮共鸣”
             Assert.IsTrue(result.HasWarnings);
-            Assert.IsTrue(warnings.Any(w => w.Contains("齿轮共鸣")));
+            Assert.IsFalse(warnings.Any(w => w.Contains("齿轮共鸣")));
         }
     }
 }

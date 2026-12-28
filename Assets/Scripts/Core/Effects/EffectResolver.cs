@@ -420,7 +420,10 @@ namespace StarGrid.Core.Effects
 
             double effectiveCritRate = Math.Max(
                 0.0,
-                attacker.CritRate + modifierResult.CritRateBonusPercent - modifierResult.CritRateReductionPercent);
+                attacker.CritRate
+                    + attacker.CritChargeBonusRate
+                    + modifierResult.CritRateBonusPercent
+                    - modifierResult.CritRateReductionPercent);
             double critChance = Math.Max(0.0, effectiveCritRate - defender.CritResist);
             bool isCrit = RollProbability(critChance, randomSource);
 
@@ -450,9 +453,14 @@ namespace StarGrid.Core.Effects
                 isPierced = RollProbability(Math.Abs(netBlock), randomSource);
             }
 
-            double passiveIncomingReduction = Math.Min(1.0, Math.Max(0.0, defender.DamageTakenDownRate));
+            double passiveOutgoingIncrease = Math.Max(0.0, attacker.DamageUpRate);
+            double passiveIncomingReduction = Math.Min(0.60, Math.Max(0.0, defender.DamageTakenDownRate));
+            double passiveIncomingIncrease = Math.Max(0.0, defender.DamageTakenUpRate);
+            bool hasPassiveOutgoingChange = passiveOutgoingIncrease > 0.0;
+            bool hasPassiveIncomingChange = passiveIncomingReduction > 0.0 || passiveIncomingIncrease > 0.0;
+            bool hasPassiveDamageRateChange = hasPassiveOutgoingChange || hasPassiveIncomingChange;
             bool isDefaultSkill = Math.Abs(skillMultiplier - 1.0) < 1e-12;
-            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill && passiveIncomingReduction <= 0.0)
+            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill && !hasPassiveDamageRateChange)
             {
                 return modifierResult;
             }
@@ -470,16 +478,24 @@ namespace StarGrid.Core.Effects
                 ? BlockDamageMultiplier
                 : (isPierced ? PierceDamageMultiplier : 1.0);
 
+            double nextOutgoingBonus = modifierResult.OutgoingBonusPercent + passiveOutgoingIncrease;
+            double nextOutgoingMultiplier = hasPassiveOutgoingChange
+                ? Math.Max(
+                    DamageModifierContext.MinMultiplier,
+                    1.0 + nextOutgoingBonus - modifierResult.OutgoingReductionPercent)
+                : modifierResult.OutgoingMultiplier;
+
+            double nextIncomingBonus = modifierResult.IncomingBonusPercent + passiveIncomingIncrease;
             double nextIncomingReduction = modifierResult.IncomingReductionPercent + passiveIncomingReduction;
-            double nextIncomingMultiplier = passiveIncomingReduction > 0.0
+            double nextIncomingMultiplier = hasPassiveIncomingChange
                 ? Math.Max(
                     DamageModifierContext.MinMultiplier,
-                    1.0 + modifierResult.IncomingBonusPercent - nextIncomingReduction)
+                    1.0 + nextIncomingBonus - nextIncomingReduction)
                 : modifierResult.IncomingMultiplier;
-            double baseNetMultiplier = passiveIncomingReduction > 0.0
+            double baseNetMultiplier = hasPassiveDamageRateChange
                 ? Math.Max(
                     DamageModifierContext.MinMultiplier,
-                    modifierResult.OutgoingMultiplier * nextIncomingMultiplier)
+                    nextOutgoingMultiplier * nextIncomingMultiplier)
                 : modifierResult.NetMultiplier;
 
             double totalMultiplier = Math.Max(
@@ -491,10 +507,28 @@ namespace StarGrid.Core.Effects
             int shieldAbsorbed = Math.Min(preShieldDamage, modifierResult.ShieldAmount);
             int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
-            var tags = new List<string>(modifierResult.AppliedTags.Count + 4);
+            var tags = new List<string>(modifierResult.AppliedTags.Count + 5);
             for (int i = 0; i < modifierResult.AppliedTags.Count; i++)
             {
                 AddUniqueTag(tags, modifierResult.AppliedTags[i]);
+            }
+
+            if (passiveOutgoingIncrease > 0.0)
+            {
+                int increasePercent = (int)Math.Round(passiveOutgoingIncrease * 100.0, MidpointRounding.AwayFromZero);
+                if (increasePercent > 0)
+                {
+                    AddUniqueTag(tags, $"伤害提升-{increasePercent}");
+                }
+            }
+
+            if (passiveIncomingIncrease > 0.0)
+            {
+                int increasePercent = (int)Math.Round(passiveIncomingIncrease * 100.0, MidpointRounding.AwayFromZero);
+                if (increasePercent > 0)
+                {
+                    AddUniqueTag(tags, $"受伤提升-{increasePercent}");
+                }
             }
 
             if (passiveIncomingReduction > 0.0)
@@ -523,14 +557,14 @@ namespace StarGrid.Core.Effects
             return new DamageResolutionResult(
                 baseDamage: modifierResult.BaseDamage,
                 finalDamage: finalDamage,
-                outgoingMultiplier: modifierResult.OutgoingMultiplier,
+                outgoingMultiplier: nextOutgoingMultiplier,
                 incomingMultiplier: nextIncomingMultiplier,
                 netMultiplier: totalMultiplier,
-                outgoingBonusPercent: modifierResult.OutgoingBonusPercent,
+                outgoingBonusPercent: nextOutgoingBonus,
                 outgoingReductionPercent: modifierResult.OutgoingReductionPercent,
-                incomingBonusPercent: modifierResult.IncomingBonusPercent,
+                incomingBonusPercent: nextIncomingBonus,
                 incomingReductionPercent: nextIncomingReduction,
-                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill || passiveIncomingReduction > 0.0,
+                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill || hasPassiveDamageRateChange,
                 appliedTags: tags,
                 critDamageBonusPercent: modifierResult.CritDamageBonusPercent,
                 isCrit: isCrit,

@@ -368,7 +368,9 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.HpBoost,
             KeywordEffectIds.BlockPower,
             KeywordEffectIds.DeathRevive,
-            KeywordEffectIds.Stealth
+            KeywordEffectIds.Stealth,
+            KeywordEffectIds.ExtraTurn,
+            KeywordEffectIds.BossTrait
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>

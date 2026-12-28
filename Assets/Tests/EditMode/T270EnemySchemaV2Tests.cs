@@ -84,10 +84,20 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreNotEqual(ElementType.None, dto.Element, unitId + " element must not be None.");
 
                 Assert.IsNotNull(dto.Passive, unitId + " passive must not be null.");
-                Assert.AreEqual(
-                    ExpectedRoleLayer(dto.RoleType),
-                    dto.Passive.RoleLayer,
-                    unitId + " passive.roleLayer must strictly match roleType " + dto.RoleType + ".");
+                if (StringComparer.Ordinal.Equals(unitId, "BOSS_九重齿轮主脑"))
+                {
+                    Assert.AreEqual(
+                        "【坦克被动】【boss特性】",
+                        dto.Passive.RoleLayer,
+                        unitId + " T39 passive.roleLayer must be 【坦克被动】【boss特性】.");
+                }
+                else
+                {
+                    Assert.AreEqual(
+                        ExpectedRoleLayer(dto.RoleType),
+                        dto.Passive.RoleLayer,
+                        unitId + " passive.roleLayer must strictly match roleType " + dto.RoleType + ".");
+                }
             }
         }
 

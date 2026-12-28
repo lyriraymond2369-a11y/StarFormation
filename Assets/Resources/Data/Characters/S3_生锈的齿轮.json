@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S3_生锈的齿轮",
+  "displayName": "生锈的齿轮",
+  "title": "主脑齿轮构件",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "TwoStar",
+  "element": "Hydro",
+  "maxHp": 170,
+  "attack": 19,
+  "defense": 12,
+  "speed": 9,
+  "basicAttack": {
+    "name": "锈齿碾压",
+    "description": "碾压目标并附加【元素附着】。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Hydro",
+        "keywords": []
+      }
+    ]
+  },
+  "ultimate": {
+    "name": "铁幕镀层",
+    "description": "攻击目标并附加【元素附着】，使具有【boss特性】的存活友方角色获得【灵盾-5】。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Hydro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "AllyWithBossTrait",
+        "effect": "GrantKeywords",
+        "value": 5,
+        "element": "None",
+        "keywords": [
+          "灵盾-5"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": "【坦克被动】",
+    "persistentLayer": "拥有【受伤降低-15】;",
+    "triggerLayer": "为具有【boss特性】的友方核心提供星御屏障支援;",
+    "effects": []
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

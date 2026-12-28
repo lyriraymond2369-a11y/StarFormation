@@ -417,14 +417,18 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("BOSS_PROFILE_NINE_GEAR_OVERMIND", combatAdapter.BossPhaseProfileId);
             Assert.AreEqual("bgm_boss_overmind", combatAdapter.BgmKey);
 
-            Assert.AreEqual(3, combatAdapter.EnemySlots.Count);
+            Assert.AreEqual(4, combatAdapter.EnemySlots.Count);
             Assert.AreEqual(0, combatAdapter.EnemySlots[0].SlotIndex);
-            Assert.AreEqual("S3_核心护盾A", combatAdapter.EnemySlots[0].EnemyUnitId);
-            Assert.AreEqual(4, combatAdapter.EnemySlots[2].SlotIndex);
-            Assert.AreEqual("BOSS_九重齿轮主脑", combatAdapter.EnemySlots[2].EnemyUnitId);
+            Assert.AreEqual("S3_破碎的齿轮", combatAdapter.EnemySlots[0].EnemyUnitId);
+            Assert.AreEqual(1, combatAdapter.EnemySlots[1].SlotIndex);
+            Assert.AreEqual("S3_生锈的齿轮", combatAdapter.EnemySlots[1].EnemyUnitId);
+            Assert.AreEqual(2, combatAdapter.EnemySlots[2].SlotIndex);
+            Assert.AreEqual("S3_完整的齿轮", combatAdapter.EnemySlots[2].EnemyUnitId);
+            Assert.AreEqual(4, combatAdapter.EnemySlots[3].SlotIndex);
+            Assert.AreEqual("BOSS_九重齿轮主脑", combatAdapter.EnemySlots[3].EnemyUnitId);
 
-            Assert.AreEqual(1, combatAdapter.Rules.Count);
-            Assert.AreEqual("RULE_OVERMIND_GEAR_SYNC", combatAdapter.Rules[0].RuleId);
+            Assert.AreEqual(4, combatAdapter.Rules.Count);
+            Assert.AreEqual("RULE_OVERMIND_OPENING_FORTIFY", combatAdapter.Rules[0].RuleId);
             Assert.AreEqual(RoomRuleEffectKind.GrantKeywords, combatAdapter.Rules[0].EffectKind);
             Assert.IsTrue(combatAdapter.Rules[0].IsEnabled);
 

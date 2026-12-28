@@ -126,7 +126,7 @@ namespace StarGrid.Core.Combat
             return slotIndex >= 1 && slotIndex <= _totalSlots;
         }
 
-        private static int GetRowPriorityRank(int attackerRow, int candidateRow)
+        internal static int GetRowPriorityRank(int attackerRow, int candidateRow)
         {
             if (candidateRow == attackerRow)
             {

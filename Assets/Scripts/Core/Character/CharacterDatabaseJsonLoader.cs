@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Serialization;
 
 namespace StarGrid.Core.Character
@@ -48,6 +49,14 @@ namespace StarGrid.Core.Character
             writer.WriteProperty("name", dto.BasicAttack.Name);
             writer.WriteProperty("description", dto.BasicAttack.Description);
             writer.WriteProperty("multiplier", dto.BasicAttack.Multiplier);
+            if (dto.BasicAttack.TargetPattern.HasValue)
+            {
+                writer.WriteProperty("targetPattern", dto.BasicAttack.TargetPattern.Value.ToString());
+            }
+            if (dto.BasicAttack.MultiplierMode != SkillMultiplierMode.PerTarget)
+            {
+                writer.WriteProperty("multiplierMode", dto.BasicAttack.MultiplierMode.ToString());
+            }
             if (dto.BasicAttack.Effects.Count > 0)
             {
                 WriteEffectsProperty(writer, "effects", dto.BasicAttack.Effects);
@@ -59,6 +68,14 @@ namespace StarGrid.Core.Character
             writer.WriteProperty("name", dto.Ultimate.Name);
             writer.WriteProperty("description", dto.Ultimate.Description);
             writer.WriteProperty("multiplier", dto.Ultimate.Multiplier);
+            if (dto.Ultimate.TargetPattern.HasValue)
+            {
+                writer.WriteProperty("targetPattern", dto.Ultimate.TargetPattern.Value.ToString());
+            }
+            if (dto.Ultimate.MultiplierMode != SkillMultiplierMode.PerTarget)
+            {
+                writer.WriteProperty("multiplierMode", dto.Ultimate.MultiplierMode.ToString());
+            }
             if (dto.Ultimate.Effects.Count > 0)
             {
                 WriteEffectsProperty(writer, "effects", dto.Ultimate.Effects);
@@ -382,6 +399,17 @@ namespace StarGrid.Core.Character
             string name = RequireString(obj, "name", JoinPath(prefix, "name"), sourceName);
             string description = RequireString(obj, "description", JoinPath(prefix, "description"), sourceName);
             double multiplier = OptionalDouble(obj, "multiplier", 1.0, JoinPath(prefix, "multiplier"), sourceName);
+            AttackTargetPattern? targetPattern = OptionalNullableEnum<AttackTargetPattern>(
+                obj,
+                "targetPattern",
+                JoinPath(prefix, "targetPattern"),
+                sourceName);
+            SkillMultiplierMode multiplierMode = OptionalEnum(
+                obj,
+                "multiplierMode",
+                SkillMultiplierMode.PerTarget,
+                JoinPath(prefix, "multiplierMode"),
+                sourceName);
             IReadOnlyList<CharacterEffectEntryDto> effects = ParseOptionalEffects(
                 obj,
                 "effects",
@@ -390,7 +418,7 @@ namespace StarGrid.Core.Character
 
             try
             {
-                return new BasicAttackDto(name, description, multiplier, effects);
+                return new BasicAttackDto(name, description, multiplier, effects, targetPattern, multiplierMode);
             }
             catch (ArgumentException ex)
             {
@@ -406,6 +434,17 @@ namespace StarGrid.Core.Character
             string name = RequireString(obj, "name", JoinPath(prefix, "name"), sourceName);
             string description = RequireString(obj, "description", JoinPath(prefix, "description"), sourceName);
             double multiplier = OptionalDouble(obj, "multiplier", 1.0, JoinPath(prefix, "multiplier"), sourceName);
+            AttackTargetPattern? targetPattern = OptionalNullableEnum<AttackTargetPattern>(
+                obj,
+                "targetPattern",
+                JoinPath(prefix, "targetPattern"),
+                sourceName);
+            SkillMultiplierMode multiplierMode = OptionalEnum(
+                obj,
+                "multiplierMode",
+                SkillMultiplierMode.PerTarget,
+                JoinPath(prefix, "multiplierMode"),
+                sourceName);
             IReadOnlyList<CharacterEffectEntryDto> effects = ParseOptionalEffects(
                 obj,
                 "effects",
@@ -414,7 +453,7 @@ namespace StarGrid.Core.Character
 
             try
             {
-                return new UltimateDto(name, description, multiplier, effects);
+                return new UltimateDto(name, description, multiplier, effects, targetPattern, multiplierMode);
             }
             catch (ArgumentException ex)
             {
@@ -657,6 +696,26 @@ namespace StarGrid.Core.Character
             where TEnum : struct
         {
             return SimpleJsonReader.OptionalEnum(obj, key, defaultValue, path, sourceName);
+        }
+
+        private static TEnum? OptionalNullableEnum<TEnum>(
+            Dictionary<string, object> obj,
+            string key,
+            string path,
+            string sourceName)
+            where TEnum : struct
+        {
+            if (!obj.TryGetValue(key, out object raw) || raw == null)
+            {
+                return null;
+            }
+
+            if (raw is string text && string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            return SimpleJsonReader.RequireEnum<TEnum>(obj, key, path, sourceName);
         }
 
         private static AdvancedRoleFlags OptionalAdvancedRoleFlags(

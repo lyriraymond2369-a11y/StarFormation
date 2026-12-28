@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S3_破碎的齿轮",
+  "displayName": "破碎的齿轮",
+  "title": "主脑齿轮构件",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "TwoStar",
+  "element": "Pyro",
+  "maxHp": 165,
+  "attack": 20,
+  "defense": 11,
+  "speed": 9,
+  "basicAttack": {
+    "name": "齿轮撞击",
+    "description": "撞击目标并附加【元素附着】。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnBasicAttackHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      }
+    ]
+  },
+  "ultimate": {
+    "name": "熔芯修补",
+    "description": "攻击目标并附加【元素附着】，使具有【boss特性】的存活友方角色获得【生命恢复-5】。",
+    "multiplier": 1,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "AllyWithBossTrait",
+        "effect": "GrantKeywords",
+        "value": 5,
+        "element": "None",
+        "keywords": [
+          "生命恢复-5"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": null,
+    "roleLayer": "【坦克被动】",
+    "persistentLayer": "拥有【受伤降低-15】;",
+    "triggerLayer": "为具有【boss特性】的友方核心提供生命修补支援;",
+    "effects": []
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": []
+}

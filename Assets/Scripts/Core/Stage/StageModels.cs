@@ -24,6 +24,15 @@ namespace StarGrid.Core.Stage
     }
 
     /// <summary>
+    /// Boss 阶段切换模式：按血量比例阈值切换（默认兼容），或按【死亡复生】触发次数切换（T39）。
+    /// </summary>
+    public enum BossPhaseTransitionMode
+    {
+        HpRatio = 0,
+        DeathReviveCount = 1
+    }
+
+    /// <summary>
     /// Boss 阶段切换事件载荷（不可变值对象）。
     /// </summary>
     public sealed class BossPhaseTransition

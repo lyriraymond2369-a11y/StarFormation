@@ -59,7 +59,8 @@ namespace StarGrid.Core.Stage
             "phase2MinHpRatio",
             "phase2DodgeOnEvenRounds",
             "overloadStacksPerRound",
-            "overloadDamageRatioPerStack"
+            "overloadDamageRatioPerStack",
+            "transitionMode"
         };
 
         /// <summary>从单份 Boss 阶段配置档 JSON 文本严格解析并校验 <see cref="BossPhaseProfileDefinition"/>。</summary>
@@ -384,6 +385,26 @@ namespace StarGrid.Core.Stage
                     sourceName);
             }
 
+            string transitionModePath = SimpleJsonReader.JoinPath(prefix, "transitionMode");
+            string rawTransitionMode = SimpleJsonReader.OptionalString(
+                phaseObj,
+                "transitionMode",
+                null,
+                transitionModePath,
+                sourceName);
+            BossPhaseTransitionMode transitionMode = BossPhaseTransitionMode.HpRatio;
+            if (!string.IsNullOrWhiteSpace(rawTransitionMode))
+            {
+                if (!Enum.TryParse(rawTransitionMode.Trim(), ignoreCase: true, out transitionMode)
+                    || !Enum.IsDefined(typeof(BossPhaseTransitionMode), transitionMode))
+                {
+                    throw new BossPhaseDataValidationException(
+                        $"Property 'transitionMode' has unsupported value '{rawTransitionMode}'.",
+                        transitionModePath,
+                        sourceName);
+                }
+            }
+
             foreach (KeyValuePair<string, object> kv in phaseObj)
             {
                 if (!KnownPhaseConfigKeys.Contains(kv.Key))
@@ -404,7 +425,8 @@ namespace StarGrid.Core.Stage
                     phase2MinHpRatio: phase2MinHpRatio,
                     phase2DodgeOnEvenRounds: phase2DodgeOnEvenRounds,
                     overloadStacksPerRound: overloadStacksPerRound,
-                    overloadDamageRatioPerStack: overloadDamageRatioPerStack);
+                    overloadDamageRatioPerStack: overloadDamageRatioPerStack,
+                    transitionMode: transitionMode);
             }
             catch (ConfigValidationException ex)
             {

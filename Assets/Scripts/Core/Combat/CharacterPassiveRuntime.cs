@@ -45,9 +45,20 @@ namespace StarGrid.Core.Combat
         /// <summary>【寂灭·时空】专有词条：时空追溯。</summary>
         public const string SpacetimeTraceTag = "时空追溯";
 
+        /// <summary>【九重齿轮主脑】Boss 标准 UnitId。</summary>
+        public const string NineGearOvermindUnitId = "BOSS_九重齿轮主脑";
+
+        /// <summary>【九重齿轮主脑】Boss 标准显示名。</summary>
+        public const string NineGearOvermindDisplayName = "九重齿轮主脑";
+
+        /// <summary>【boss特性】正式词条名称。</summary>
+        public const string BossTraitTag = "boss特性";
+
         private readonly HashSet<string> _goldenShieldGlowUnitIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _spacetimeFlowUnitIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _spacetimeTraceUnitIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _bossTraitUnitIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _overmindPhaseByUnitId = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
 
         /// <summary>当前战斗中是否有任意单位激活了【金盾鎏辉】。</summary>
@@ -76,6 +87,8 @@ namespace StarGrid.Core.Combat
             _goldenShieldGlowUnitIds.Clear();
             _spacetimeFlowUnitIds.Clear();
             _spacetimeTraceUnitIds.Clear();
+            _bossTraitUnitIds.Clear();
+            _overmindPhaseByUnitId.Clear();
             ScanTeamForBattleStartPassives(playerUnits);
             ScanTeamForBattleStartPassives(enemyUnits);
 
@@ -84,6 +97,231 @@ namespace StarGrid.Core.Combat
 
             ApplyBattleStartPersistentPassivesForTeam(firstTeam, firstMover, emitEvent);
             ApplyBattleStartPersistentPassivesForTeam(secondTeam, firstMover, emitEvent);
+        }
+
+        /// <summary>查询【九重齿轮主脑】当前局内阶段（1/2/3；未登记时返回 0）。</summary>
+        public int GetOvermindBossPhase(ICharacterBase unit)
+        {
+            return unit != null ? GetOvermindBossPhase(unit.InstanceId) : 0;
+        }
+
+        /// <summary>按 InstanceId 查询【九重齿轮主脑】当前局内阶段（1/2/3；未登记时返回 0）。</summary>
+        public int GetOvermindBossPhase(string unitInstanceId)
+        {
+            if (string.IsNullOrWhiteSpace(unitInstanceId))
+            {
+                return 0;
+            }
+
+            return _overmindPhaseByUnitId.TryGetValue(unitInstanceId, out int phase) ? phase : 0;
+        }
+
+        /// <summary>判断目标单位是否具有【boss特性】（运行时标记或被动文案声明）。</summary>
+        public static bool HasBossTrait(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return false;
+            }
+
+            if (unit.HasBossTrait)
+            {
+                return true;
+            }
+
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null)
+            {
+                return false;
+            }
+
+            const string Token = "【boss特性】";
+            if (!string.IsNullOrEmpty(profile.PassiveRoleLayer)
+                && profile.PassiveRoleLayer.IndexOf(Token, StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(profile.PassivePersistentLayer)
+                && profile.PassivePersistentLayer.IndexOf(Token, StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+
+            // 仅未配置结构化三层被动的旧档案才回退扫描整段被动描述，避免将“为具有【boss特性】的友方提供支援”等目标引用误判为自身持有
+            return !profile.HasStructuredPassive
+                && !string.IsNullOrEmpty(profile.PassiveDescription)
+                && profile.PassiveDescription.IndexOf(Token, StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>判断目标单位是否为【九重齿轮主脑】Boss。</summary>
+        public static bool IsNineGearOvermindBoss(ICharacterBase unit)
+        {
+            if (unit == null)
+            {
+                return false;
+            }
+
+            if (StringComparer.Ordinal.Equals(unit.InstanceId, NineGearOvermindUnitId))
+            {
+                return true;
+            }
+
+            if (unit is CharacterBase characterBase
+                && characterBase.Profile != null
+                && StringComparer.Ordinal.Equals(characterBase.Profile.DisplayName, NineGearOvermindDisplayName))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 单位触发【死亡复生】后调用：驱动【九重齿轮主脑】阶段转换（P1 -> P2 -> P3）。
+        /// </summary>
+        public void OnUnitDeathRevived(
+            ICharacterBase unit,
+            IReadOnlyList<ICharacterBase> teamUnits,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            if (!IsUnitAlive(unit) || string.IsNullOrWhiteSpace(unit.InstanceId))
+            {
+                return;
+            }
+
+            if (!_overmindPhaseByUnitId.TryGetValue(unit.InstanceId, out int currentPhase))
+            {
+                if (!IsNineGearOvermindBoss(unit))
+                {
+                    return;
+                }
+
+                currentPhase = 1;
+            }
+
+            if (currentPhase <= 1)
+            {
+                _overmindPhaseByUnitId[unit.InstanceId] = 2;
+                unit.ClearFocus();
+                unit.ApplyBattleSurge(100);
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BossPhaseChanged,
+                    attackerSide: unit.TeamSide,
+                    attackerId: unit.InstanceId,
+                    attackerSlot: unit.SlotIndex,
+                    targetSide: unit.TeamSide,
+                    targetId: unit.InstanceId,
+                    targetSlot: unit.SlotIndex,
+                    rawAmount: 100,
+                    finalAmount: 2,
+                    remainingHp: unit.CurrentHp,
+                    maxHp: unit.MaxHp,
+                    triggerTags: new[] { "阶段二", "战役激增-100" },
+                    detailText: "死亡复生切换至阶段二：清除集中-全体，获得战役激增-100",
+                    shieldAmount: unit.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: unit.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: unit.AttachedElement,
+                    targetIsFrozen: unit.IsFrozen,
+                    targetIsStealthed: unit.IsStealthed,
+                    targetIsFocused: unit.HasFocus,
+                    targetIsShackled: unit.IsSpiritShackled));
+            }
+            else if (currentPhase == 2)
+            {
+                _overmindPhaseByUnitId[unit.InstanceId] = 3;
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BossPhaseChanged,
+                    attackerSide: unit.TeamSide,
+                    attackerId: unit.InstanceId,
+                    attackerSlot: unit.SlotIndex,
+                    targetSide: unit.TeamSide,
+                    targetId: unit.InstanceId,
+                    targetSlot: unit.SlotIndex,
+                    rawAmount: 100,
+                    finalAmount: 3,
+                    remainingHp: unit.CurrentHp,
+                    maxHp: unit.MaxHp,
+                    triggerTags: new[] { "阶段三" },
+                    detailText: "死亡复生切换至阶段三：每次造成伤害后获得伤害提升-15与战役激增-50",
+                    shieldAmount: unit.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: unit.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: unit.AttachedElement,
+                    targetIsFrozen: unit.IsFrozen,
+                    targetIsStealthed: unit.IsStealthed,
+                    targetIsFocused: unit.HasFocus,
+                    targetIsShackled: unit.IsSpiritShackled));
+            }
+        }
+
+        /// <summary>
+        /// 单位造成伤害后调用：驱动【九重齿轮主脑】阶段三触发被动（每次造成伤害后获得【伤害提升-15】与【战役激增-50】）。
+        /// </summary>
+        public void OnAfterDamageDealt(
+            ICharacterBase attacker,
+            ICharacterBase receiver,
+            int dealtDamage,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent)
+        {
+            if (!IsUnitAlive(attacker) || dealtDamage <= 0 || string.IsNullOrWhiteSpace(attacker.InstanceId))
+            {
+                return;
+            }
+
+            if (!_overmindPhaseByUnitId.TryGetValue(attacker.InstanceId, out int phase) || phase < 3)
+            {
+                return;
+            }
+
+            ApplyDamageUp(
+                source: attacker,
+                target: attacker,
+                percent: 15,
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                emitEvent: emitEvent,
+                sourcePassiveTag: "阶段三");
+
+            attacker.ApplyBattleSurge(50);
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: attacker.TeamSide,
+                attackerId: attacker.InstanceId,
+                attackerSlot: attacker.SlotIndex,
+                targetSide: attacker.TeamSide,
+                targetId: attacker.InstanceId,
+                targetSlot: attacker.SlotIndex,
+                rawAmount: 50,
+                finalAmount: 50,
+                remainingHp: attacker.CurrentHp,
+                maxHp: attacker.MaxHp,
+                triggerTags: new[] { "阶段三", "战役激增-50" },
+                detailText: "阶段三 战役激增-50",
+                shieldAmount: attacker.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: attacker.MaxShield));
         }
 
         /// <summary>
@@ -175,6 +413,74 @@ namespace StarGrid.Core.Combat
                 KeywordTextToken token = parsed.Tokens[i];
                 if (token.IsKeyword
                     && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.HpBoost)
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    totalPercent += token.NumericValue.Value;
+                }
+            }
+
+            if (totalPercent <= 0)
+            {
+                return 0;
+            }
+
+            return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 从指定文案中提取所有有效【暴击提升-X】（X &gt; 0）的累计百分比。
+        /// </summary>
+        public static int ExtractCritRateBoostPercent(string text, KeywordTextParser parser = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return 0;
+            }
+
+            KeywordTextParser activeParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            KeywordParseResult parsed = activeParser.Parse(text, maxExpandDepth: 0);
+            long totalPercent = 0;
+
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.CritRateUp)
+                    && token.NumericValue.HasValue
+                    && token.NumericValue.Value > 0)
+                {
+                    totalPercent += token.NumericValue.Value;
+                }
+            }
+
+            if (totalPercent <= 0)
+            {
+                return 0;
+            }
+
+            return totalPercent >= int.MaxValue ? int.MaxValue : (int)totalPercent;
+        }
+
+        /// <summary>
+        /// 从指定文案中提取所有有效【伤害提升-X】（X &gt; 0）的累计百分比。
+        /// </summary>
+        public static int ExtractDamageUpPercent(string text, KeywordTextParser parser = null)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return 0;
+            }
+
+            KeywordTextParser activeParser = parser ?? new KeywordTextParser(KeywordCatalog.Default);
+            KeywordParseResult parsed = activeParser.Parse(text, maxExpandDepth: 0);
+            long totalPercent = 0;
+
+            for (int i = 0; i < parsed.Tokens.Count; i++)
+            {
+                KeywordTextToken token = parsed.Tokens[i];
+                if (token.IsKeyword
+                    && StringComparer.Ordinal.Equals(token.Keyword.Id, KeywordEffectIds.DamageUp)
                     && token.NumericValue.HasValue
                     && token.NumericValue.Value > 0)
                 {
@@ -313,6 +619,142 @@ namespace StarGrid.Core.Combat
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// 通用常驻【暴击提升-X】结算辅助方法：
+        /// 对存活目标调用 <see cref="ICharacterBase.ApplyCritRateBoostPercent"/> 常驻提升暴击率，
+        /// 并发出 BuffTriggered 事件。
+        /// </summary>
+        public static double ApplyCritRateBoost(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double appliedDelta = target.ApplyCritRateBoostPercent(percent);
+            if (appliedDelta <= 0.0)
+            {
+                return 0.0;
+            }
+
+            int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+            string critTag = $"暴击提升-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { critTag }
+                : new[] { sourcePassiveTag, critTag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? critTag
+                    : $"{sourcePassiveTag} {critTag}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: percent,
+                finalAmount: appliedPercent,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return appliedDelta;
+        }
+
+        /// <summary>
+        /// 通用常驻【伤害提升-X】结算辅助方法：
+        /// 对存活目标调用 <see cref="ICharacterBase.ApplyDamageUpPercent"/> 常驻提升造成伤害比例，
+        /// 并发出 BuffTriggered 事件。
+        /// </summary>
+        public static double ApplyDamageUp(
+            ICharacterBase source,
+            ICharacterBase target,
+            int percent,
+            int roundIndex,
+            int turnIndex,
+            TeamSide firstMover,
+            Action<BattleCombatEvent> emitEvent,
+            string sourcePassiveTag = null,
+            string detailText = null)
+        {
+            if (!IsUnitAlive(target) || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double appliedDelta = target.ApplyDamageUpPercent(percent);
+            if (appliedDelta <= 0.0)
+            {
+                return 0.0;
+            }
+
+            int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+            string dmgTag = $"伤害提升-{percent}";
+            string[] triggerTags = string.IsNullOrWhiteSpace(sourcePassiveTag)
+                ? new[] { dmgTag }
+                : new[] { sourcePassiveTag, dmgTag };
+
+            string resolvedDetailText = !string.IsNullOrWhiteSpace(detailText)
+                ? detailText
+                : (string.IsNullOrWhiteSpace(sourcePassiveTag)
+                    ? dmgTag
+                    : $"{sourcePassiveTag} {dmgTag}");
+
+            TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+            string sourceId = source != null ? source.InstanceId : target.InstanceId;
+            int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+            emitEvent?.Invoke(new BattleCombatEvent(
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                eventKind: CombatEventKind.BuffTriggered,
+                attackerSide: sourceSide,
+                attackerId: sourceId,
+                attackerSlot: sourceSlot,
+                targetSide: target.TeamSide,
+                targetId: target.InstanceId,
+                targetSlot: target.SlotIndex,
+                rawAmount: percent,
+                finalAmount: appliedPercent,
+                remainingHp: target.CurrentHp,
+                maxHp: target.MaxHp,
+                triggerTags: triggerTags,
+                overloadStacks: 0,
+                detailText: resolvedDetailText,
+                shieldAmount: target.CurrentShield,
+                shieldAbsorbed: 0,
+                shieldMax: target.MaxShield));
+
+            return appliedDelta;
         }
 
         /// <summary>
@@ -1203,6 +1645,7 @@ namespace StarGrid.Core.Combat
                         sourceSkillTag,
                         actor,
                         effectTarget,
+                        allyTeamUnits,
                         roundIndex,
                         turnIndex,
                         firstMover,
@@ -1301,6 +1744,20 @@ namespace StarGrid.Core.Combat
                 return targets;
             }
 
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "AllyWithBossTrait"))
+            {
+                List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+                for (int i = 0; i < aliveAllies.Count; i++)
+                {
+                    if (HasBossTrait(aliveAllies[i]))
+                    {
+                        targets.Add(aliveAllies[i]);
+                    }
+                }
+
+                return targets;
+            }
+
             return targets;
         }
 
@@ -1371,6 +1828,7 @@ namespace StarGrid.Core.Combat
             string sourceSkillTag,
             ICharacterBase actor,
             ICharacterBase effectTarget,
+            IReadOnlyList<ICharacterBase> allyTeamUnits,
             int roundIndex,
             int turnIndex,
             TeamSide firstMover,
@@ -1523,6 +1981,7 @@ namespace StarGrid.Core.Combat
                         sourceSkillTag,
                         actor,
                         effectTarget,
+                        allyTeamUnits,
                         roundIndex,
                         turnIndex,
                         firstMover,
@@ -1539,6 +1998,7 @@ namespace StarGrid.Core.Combat
             string sourceSkillTag,
             ICharacterBase actor,
             ICharacterBase effectTarget,
+            IReadOnlyList<ICharacterBase> allyTeamUnits,
             int roundIndex,
             int turnIndex,
             TeamSide firstMover,
@@ -1773,7 +2233,615 @@ namespace StarGrid.Core.Combat
                         shieldAbsorbed: 0,
                         shieldMax: effectTarget.MaxShield));
                 }
+
+                return;
             }
+
+            if (StringComparer.Ordinal.Equals(keyword, "点数获取")
+                || keyword.StartsWith("点数获取-", StringComparison.Ordinal))
+            {
+                int gainAmount = ParseStructuredKeywordIntAmount(keyword, "点数获取-", value, defaultAmount: 1);
+                if (gainAmount <= 0)
+                {
+                    return;
+                }
+
+                UltimatePointEffectResult gainResult = EffectResolver.ResolvePointGain(effectTarget, gainAmount);
+                string gainTag = $"点数获取-{gainAmount}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { gainTag }
+                    : new[] { sourceSkillTag, gainTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? gainTag
+                    : $"{sourceSkillTag} {gainTag}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: gainAmount,
+                    finalAmount: gainResult.SourcePointsGained,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "隐身"))
+            {
+                effectTarget.ApplyStealth();
+                if (effectTarget.IsStealthed)
+                {
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { "隐身" }
+                        : new[] { sourceSkillTag, "隐身" };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? "隐身"
+                        : $"{sourceSkillTag} 隐身";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: effectTarget.AttachedElement,
+                        targetIsFrozen: effectTarget.IsFrozen,
+                        targetIsStealthed: effectTarget.IsStealthed,
+                        targetIsFocused: effectTarget.HasFocus,
+                        targetIsShackled: effectTarget.IsSpiritShackled));
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "生命恢复")
+                || keyword.StartsWith("生命恢复-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "生命恢复-", value, defaultAmount: 0);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                double ratio = percent / 100.0;
+                int rawHeal = ElementReactionResolver.ScaleReactionAmount(effectTarget.MaxHp, ratio);
+                int actualHeal = effectTarget.HealByMaxHpPercent(ratio);
+                string regenTag = $"生命恢复-{percent}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { regenTag }
+                    : new[] { sourceSkillTag, regenTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? $"生命恢复 +{actualHeal}"
+                    : $"{sourceSkillTag} 生命恢复+{actualHeal}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.Heal,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: rawHeal,
+                    finalAmount: actualHeal,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "暴击蓄力")
+                || keyword.StartsWith("暴击蓄力-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "暴击蓄力-", value, defaultAmount: 0);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                effectTarget.ApplyCritCharge(percent);
+                string critChargeTag = $"暴击蓄力-{percent}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { critChargeTag }
+                    : new[] { sourceSkillTag, critChargeTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? critChargeTag
+                    : $"{sourceSkillTag} {critChargeTag}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: percent,
+                    finalAmount: percent,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "受伤提升")
+                || keyword.StartsWith("受伤提升-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "受伤提升-", value, defaultAmount: 0);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                double appliedDelta = effectTarget.ApplyDamageTakenUpPercent(percent);
+                if (appliedDelta > 0.0)
+                {
+                    int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+                    string vulnTag = $"受伤提升-{percent}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { vulnTag }
+                        : new[] { sourceSkillTag, vulnTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? vulnTag
+                        : $"{sourceSkillTag} {vulnTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: percent,
+                        finalAmount: appliedPercent,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "灵盾")
+                || keyword.StartsWith("灵盾-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "灵盾-", value, defaultAmount: 0);
+                if (percent > 0)
+                {
+                    ApplySpiritShield(
+                        source: actor,
+                        target: effectTarget,
+                        percent: percent,
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent,
+                        sourcePassiveTag: sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "生命补给")
+                || keyword.StartsWith("生命补给-", StringComparison.Ordinal))
+            {
+                int healAmount = ParseStructuredKeywordIntAmount(keyword, "生命补给-", value, defaultAmount: 0);
+                if (healAmount <= 0)
+                {
+                    return;
+                }
+
+                int actualHeal = effectTarget.Heal(healAmount);
+                string supplyTag = $"生命补给-{healAmount}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { supplyTag }
+                    : new[] { sourceSkillTag, supplyTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? $"生命补给 +{actualHeal}"
+                    : $"{sourceSkillTag} 生命补给+{actualHeal}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.Heal,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: healAmount,
+                    finalAmount: actualHeal,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "护盾")
+                || keyword.StartsWith("护盾-", StringComparison.Ordinal))
+            {
+                int shieldAmount = ParseStructuredKeywordIntAmount(keyword, "护盾-", value, defaultAmount: 0);
+                if (shieldAmount <= 0)
+                {
+                    return;
+                }
+
+                int actualShield = effectTarget.GainShield(shieldAmount);
+                string shieldTag = $"护盾-{shieldAmount}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { shieldTag }
+                    : new[] { sourceSkillTag, shieldTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? $"护盾 +{actualShield}"
+                    : $"{sourceSkillTag} 护盾+{actualShield}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: shieldAmount,
+                    finalAmount: actualShield,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "伤害提升")
+                || keyword.StartsWith("伤害提升-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "伤害提升-", value, defaultAmount: 0);
+                if (percent > 0)
+                {
+                    ApplyDamageUp(actor, effectTarget, percent, roundIndex, turnIndex, firstMover, emitEvent, sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "受伤降低")
+                || keyword.StartsWith("受伤降低-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "受伤降低-", value, defaultAmount: 0);
+                if (percent > 0)
+                {
+                    ApplyDamageTakenDown(actor, effectTarget, percent, roundIndex, turnIndex, firstMover, emitEvent, sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "生命提升")
+                || keyword.StartsWith("生命提升-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "生命提升-", value, defaultAmount: 0);
+                if (percent > 0)
+                {
+                    ApplyHpBoost(actor, effectTarget, percent, roundIndex, turnIndex, firstMover, emitEvent, sourceSkillTag);
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "格挡强化")
+                || keyword.StartsWith("格挡强化-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "格挡强化-", value, defaultAmount: 0);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                double appliedDelta = effectTarget.ApplyBlockRateBoostPercent(percent);
+                if (appliedDelta > 0.0)
+                {
+                    int appliedPercent = (int)Math.Round(appliedDelta * 100.0, MidpointRounding.AwayFromZero);
+                    string blockUpTag = $"格挡强化-{percent}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { blockUpTag }
+                        : new[] { sourceSkillTag, blockUpTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? blockUpTag
+                        : $"{sourceSkillTag} {blockUpTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: percent,
+                        finalAmount: appliedPercent,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "死亡复生")
+                || keyword.StartsWith("死亡复生-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "死亡复生-", value, defaultAmount: 100);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                effectTarget.AddDeathRevive(percent);
+                string reviveTag = $"死亡复生-{percent}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { reviveTag }
+                    : new[] { sourceSkillTag, reviveTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? reviveTag
+                    : $"{sourceSkillTag} {reviveTag}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: percent,
+                    finalAmount: effectTarget.DeathReviveStacks,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "战役激增")
+                || keyword.StartsWith("战役激增-", StringComparison.Ordinal))
+            {
+                int percent = ParseStructuredKeywordIntAmount(keyword, "战役激增-", value, defaultAmount: 0);
+                if (percent <= 0)
+                {
+                    return;
+                }
+
+                effectTarget.ApplyBattleSurge(percent);
+                string surgeTag = $"战役激增-{percent}";
+                string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? new[] { surgeTag }
+                    : new[] { sourceSkillTag, surgeTag };
+                string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                    ? surgeTag
+                    : $"{sourceSkillTag} {surgeTag}";
+
+                emitEvent?.Invoke(new BattleCombatEvent(
+                    roundIndex: roundIndex,
+                    turnIndex: turnIndex,
+                    firstMover: firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: actor.TeamSide,
+                    attackerId: actor.InstanceId,
+                    attackerSlot: actor.SlotIndex,
+                    targetSide: effectTarget.TeamSide,
+                    targetId: effectTarget.InstanceId,
+                    targetSlot: effectTarget.SlotIndex,
+                    rawAmount: percent,
+                    finalAmount: percent,
+                    remainingHp: effectTarget.CurrentHp,
+                    maxHp: effectTarget.MaxHp,
+                    triggerTags: tags,
+                    detailText: detail,
+                    shieldAmount: effectTarget.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: effectTarget.MaxShield));
+                return;
+            }
+
+            if (StringComparer.Ordinal.Equals(keyword, "回合获取")
+                || keyword.StartsWith("回合获取-", StringComparison.Ordinal))
+            {
+                int turns = ParseStructuredKeywordIntAmount(keyword, "回合获取-", value, defaultAmount: 1);
+                if (turns <= 0)
+                {
+                    return;
+                }
+
+                int added = effectTarget.AddExtraTurns(turns);
+                if (added > 0)
+                {
+                    string extraTurnTag = $"回合获取-{turns}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { extraTurnTag }
+                        : new[] { sourceSkillTag, extraTurnTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? extraTurnTag
+                        : $"{sourceSkillTag} {extraTurnTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: turns,
+                        finalAmount: added,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield));
+                }
+
+                return;
+            }
+
+            if (keyword.StartsWith("集中-", StringComparison.Ordinal))
+            {
+                string modeSuffix = keyword.Substring("集中-".Length).Trim();
+                FocusMode focusMode = FocusMode.None;
+                if (StringComparer.Ordinal.Equals(modeSuffix, "全体"))
+                {
+                    focusMode = FocusMode.All;
+                }
+                else if (StringComparer.Ordinal.Equals(modeSuffix, "横向"))
+                {
+                    focusMode = FocusMode.Horizontal;
+                }
+                else if (StringComparer.Ordinal.Equals(modeSuffix, "纵向"))
+                {
+                    focusMode = FocusMode.Vertical;
+                }
+
+                if (focusMode != FocusMode.None)
+                {
+                    CharacterBase.ApplyTeamFocus(effectTarget, focusMode, allyTeamUnits);
+                    string focusTag = $"集中-{modeSuffix}";
+                    string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? new[] { "集中", focusTag }
+                        : new[] { sourceSkillTag, "集中", focusTag };
+                    string detail = string.IsNullOrWhiteSpace(sourceSkillTag)
+                        ? focusTag
+                        : $"{sourceSkillTag} {focusTag}";
+
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: roundIndex,
+                        turnIndex: turnIndex,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: effectTarget.TeamSide,
+                        targetId: effectTarget.InstanceId,
+                        targetSlot: effectTarget.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: effectTarget.CurrentHp,
+                        maxHp: effectTarget.MaxHp,
+                        triggerTags: tags,
+                        detailText: detail,
+                        shieldAmount: effectTarget.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: effectTarget.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: effectTarget.AttachedElement,
+                        targetIsFrozen: effectTarget.IsFrozen,
+                        targetIsStealthed: effectTarget.IsStealthed,
+                        targetIsFocused: effectTarget.HasFocus,
+                        targetIsShackled: effectTarget.IsSpiritShackled));
+                }
+            }
+        }
+
+        private static int ParseStructuredKeywordIntAmount(
+            string keyword,
+            string prefix,
+            double? value,
+            int defaultAmount)
+        {
+            if (!string.IsNullOrEmpty(keyword) && keyword.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                string suffix = keyword.Substring(prefix.Length).Trim();
+                if (int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                {
+                    return parsed > 0 ? parsed : 0;
+                }
+            }
+
+            if (value.HasValue)
+            {
+                int rounded = (int)Math.Round(value.Value, MidpointRounding.AwayFromZero);
+                return rounded > 0 ? rounded : 0;
+            }
+
+            return defaultAmount;
         }
 
         private static int ParseStructuredPointDrainAmount(string keyword, double? value)
@@ -1806,6 +2874,66 @@ namespace StarGrid.Core.Combat
             for (int i = 0; i < aliveSorted.Count; i++)
             {
                 ICharacterBase unit = aliveSorted[i];
+
+                // T39【boss特性】：开战自动获得【伤害提升-15】【连击-1】【群攻-1】
+                if (HasBossTrait(unit) && !string.IsNullOrWhiteSpace(unit.InstanceId) && _bossTraitUnitIds.Add(unit.InstanceId))
+                {
+                    unit.SetBossTrait(true);
+                    ApplyDamageUp(
+                        source: unit,
+                        target: unit,
+                        percent: 15,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent,
+                        sourcePassiveTag: BossTraitTag);
+
+                    unit.AddMultiHitBonus(1);
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: unit.TeamSide,
+                        attackerId: unit.InstanceId,
+                        attackerSlot: unit.SlotIndex,
+                        targetSide: unit.TeamSide,
+                        targetId: unit.InstanceId,
+                        targetSlot: unit.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: unit.CurrentHp,
+                        maxHp: unit.MaxHp,
+                        triggerTags: new[] { BossTraitTag, "连击-1" },
+                        detailText: "boss特性 连击-1",
+                        shieldAmount: unit.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: unit.MaxShield));
+
+                    unit.AddAoeExtraBonus(1);
+                    emitEvent?.Invoke(new BattleCombatEvent(
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: unit.TeamSide,
+                        attackerId: unit.InstanceId,
+                        attackerSlot: unit.SlotIndex,
+                        targetSide: unit.TeamSide,
+                        targetId: unit.InstanceId,
+                        targetSlot: unit.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: unit.CurrentHp,
+                        maxHp: unit.MaxHp,
+                        triggerTags: new[] { BossTraitTag, "群攻-1" },
+                        detailText: "boss特性 群攻-1",
+                        shieldAmount: unit.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: unit.MaxShield));
+                }
+
                 int hpBoostPercent = ResolvePersistentHpBoostPercent(unit);
                 if (hpBoostPercent > 0)
                 {
@@ -1813,6 +2941,32 @@ namespace StarGrid.Core.Combat
                         source: unit,
                         target: unit,
                         percent: hpBoostPercent,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent);
+                }
+
+                int critBoostPercent = ResolvePersistentCritRateBoostPercent(unit);
+                if (critBoostPercent > 0)
+                {
+                    ApplyCritRateBoost(
+                        source: unit,
+                        target: unit,
+                        percent: critBoostPercent,
+                        roundIndex: 0,
+                        turnIndex: 0,
+                        firstMover: firstMover,
+                        emitEvent: emitEvent);
+                }
+
+                int damageUpPercent = ResolvePersistentDamageUpPercent(unit);
+                if (damageUpPercent > 0)
+                {
+                    ApplyDamageUp(
+                        source: unit,
+                        target: unit,
+                        percent: damageUpPercent,
                         roundIndex: 0,
                         turnIndex: 0,
                         firstMover: firstMover,
@@ -1900,6 +3054,48 @@ namespace StarGrid.Core.Combat
                             applySpiritShackle: null);
                     }
                 }
+
+                // T39【九重齿轮主脑】：开战确保 2 层【死亡复生-100】与阶段一【集中-全体】
+                if (IsNineGearOvermindBoss(unit) && !string.IsNullOrWhiteSpace(unit.InstanceId))
+                {
+                    _overmindPhaseByUnitId[unit.InstanceId] = 1;
+                    if (unit.DeathReviveStacks == 0)
+                    {
+                        unit.AddDeathRevive(100);
+                        unit.AddDeathRevive(100);
+                    }
+
+                    if (!unit.HasFocus)
+                    {
+                        CharacterBase.ApplyTeamFocus(unit, FocusMode.All, teamUnits);
+                        emitEvent?.Invoke(new BattleCombatEvent(
+                            roundIndex: 0,
+                            turnIndex: 0,
+                            firstMover: firstMover,
+                            eventKind: CombatEventKind.BuffTriggered,
+                            attackerSide: unit.TeamSide,
+                            attackerId: unit.InstanceId,
+                            attackerSlot: unit.SlotIndex,
+                            targetSide: unit.TeamSide,
+                            targetId: unit.InstanceId,
+                            targetSlot: unit.SlotIndex,
+                            rawAmount: 1,
+                            finalAmount: 1,
+                            remainingHp: unit.CurrentHp,
+                            maxHp: unit.MaxHp,
+                            triggerTags: new[] { "阶段一", "集中", "集中-全体" },
+                            detailText: "阶段一 集中-全体",
+                            shieldAmount: unit.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: unit.MaxShield,
+                            hasElementStateSnapshot: true,
+                            targetAttachedElement: unit.AttachedElement,
+                            targetIsFrozen: unit.IsFrozen,
+                            targetIsStealthed: unit.IsStealthed,
+                            targetIsFocused: unit.HasFocus,
+                            targetIsShackled: unit.IsSpiritShackled));
+                    }
+                }
             }
         }
 
@@ -1912,6 +3108,28 @@ namespace StarGrid.Core.Combat
             }
 
             return ExtractHpBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private int ResolvePersistentCritRateBoostPercent(ICharacterBase unit)
+        {
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.PassivePersistentLayer))
+            {
+                return 0;
+            }
+
+            return ExtractCritRateBoostPercent(profile.PassivePersistentLayer, _keywordParser);
+        }
+
+        private int ResolvePersistentDamageUpPercent(ICharacterBase unit)
+        {
+            CharacterProfile profile = ResolveProfileForPassiveScan(unit);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.PassivePersistentLayer))
+            {
+                return 0;
+            }
+
+            return ExtractDamageUpPercent(profile.PassivePersistentLayer, _keywordParser);
         }
 
         private int ResolvePersistentPierceBoostPercent(ICharacterBase unit)

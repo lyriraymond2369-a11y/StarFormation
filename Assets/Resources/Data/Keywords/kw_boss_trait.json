@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_boss_trait",
+  "displayName": "boss特性",
+  "category": "Special",
+  "shortDescription": "开战时使持有者自动获得【伤害提升-15】【连击-1】【群攻-1】，并可作为具有【boss特性】的角色被技能目标规则锁定。",
+  "isStackable": false,
+  "relatedKeywordIds": [
+    "kw_dmg_up",
+    "kw_multi_hit",
+    "kw_aoe_extra"
+  ],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

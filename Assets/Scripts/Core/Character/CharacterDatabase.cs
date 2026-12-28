@@ -396,6 +396,30 @@ namespace StarGrid.Core.Character
                     defense = spawn.Defense;
                     speed = spawn.Speed;
                 }
+                else if (StringComparer.Ordinal.Equals(unitId, "S3_破碎的齿轮"))
+                {
+                    roleType = RoleType.Tank;
+                    maxHp = 165;
+                    attack = 20;
+                    defense = 11;
+                    speed = 9;
+                }
+                else if (StringComparer.Ordinal.Equals(unitId, "S3_生锈的齿轮"))
+                {
+                    roleType = RoleType.Tank;
+                    maxHp = 170;
+                    attack = 19;
+                    defense = 12;
+                    speed = 9;
+                }
+                else if (StringComparer.Ordinal.Equals(unitId, "S3_完整的齿轮"))
+                {
+                    roleType = RoleType.Balanced;
+                    maxHp = 155;
+                    attack = 22;
+                    defense = 10;
+                    speed = 11;
+                }
 
                 string defaultPassiveName = CharacterDefinition.GetDefaultRolePassiveName(roleType);
                 string defaultRoleLayer = CharacterDefinition.GetDefaultRolePassiveLayerText(roleType);
@@ -431,11 +455,16 @@ namespace StarGrid.Core.Character
                         profile.BasicAttackName,
                         profile.BasicAttackDescription,
                         profile.BasicAttackMultiplier,
-                        profile.BasicAttackEffects),
+                        profile.BasicAttackEffects,
+                        profile.BasicAttackTargetPattern,
+                        profile.BasicAttackMultiplierMode),
                     ultimate: new UltimateDto(
                         profile.UltimateName,
                         profile.UltimateDescription,
-                        profile.UltimateMultiplier),
+                        profile.UltimateMultiplier,
+                        profile.UltimateEffects,
+                        profile.UltimateTargetPattern,
+                        profile.UltimateMultiplierMode),
                     passive: new PassiveLayersDto(
                         name: dtoPassiveName,
                         roleLayer: dtoRoleLayer,

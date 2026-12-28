@@ -164,6 +164,12 @@ namespace StarGrid.Core.Effects
 
         /// <summary>隐身：常规索敌退居末位，全员隐身时仍按横排顺位受击，阵亡自动移除。</summary>
         public const string Stealth = "kw_stealth";
+
+        /// <summary>回合获取：大回合末尾额外获取对应数量的小回合，按本轮原有行动顺序轮流出手，阵亡时清零。</summary>
+        public const string ExtraTurn = "kw_extra_turn";
+
+        /// <summary>boss特性：开战自动获得【伤害提升-15】【连击-1】【群攻-1】，并可作为具有【boss特性】的角色被技能目标规则锁定。</summary>
+        public const string BossTrait = "kw_boss_trait";
     }
 
     /// <summary>

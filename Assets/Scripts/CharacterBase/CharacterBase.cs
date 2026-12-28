@@ -39,9 +39,9 @@ namespace StarGrid.Core
         private int _attack;
         private int _defense;
         private int _speed;
-        private readonly double _critRate;
+        private double _critRate;
         private readonly double _critResist;
-        private readonly double _blockRate;
+        private double _blockRate;
         private double _pierceRate;
         private readonly double _critDamageBonus;
         private readonly int _maxUltimatePoints;
@@ -68,8 +68,17 @@ namespace StarGrid.Core
         private bool _isStealthed;
         private int _shackleResistStacks;
         private double _blockPowerBonusRate;
+        private double _critChargeBonusRate;
         private double _pierceChargeBonusRate;
+        private double _battleSurgeBonusRate;
+        private double _damageUpRate;
+        private double _dynamicDamageUpRate;
         private double _damageTakenDownRate;
+        private double _damageTakenUpRate;
+        private int _extraTurnStacks;
+        private bool _hasBossTrait;
+        private int _bonusMultiHitCount;
+        private int _bonusAoeExtraCount;
         private bool _isImmuneToPointDrain;
         private bool _isImmuneToPointLoss;
         private bool _deathRaised;
@@ -111,6 +120,9 @@ namespace StarGrid.Core
         /// <summary>暴击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double CritRate => _critRate;
 
+        /// <summary>【暴击蓄力】提供的临时暴击率加成（小数形式，初始 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        public double CritChargeBonusRate => _critChargeBonusRate;
+
         /// <summary>防暴率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double CritResist => _critResist;
 
@@ -132,8 +144,32 @@ namespace StarGrid.Core
         /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         public double CritDamageBonus => _critDamageBonus;
 
+        /// <summary>常驻【伤害提升-X】与动态伤害提升之和（小数形式，如 0.15 代表造成伤害提升 15%，默认 0）。</summary>
+        public double DamageUpRate => _damageUpRate + _dynamicDamageUpRate;
+
+        /// <summary>动态【伤害提升-X】比例（如房间【齿轮协力】按存活敌人数实时计算，阵亡时清零，默认 0）。</summary>
+        public double DynamicDamageUpRate => _dynamicDamageUpRate;
+
+        /// <summary>单次【战役激增-X】攻击力倍率加成比例（小数形式，如 1.0 代表 +100% 攻击力倍率，本次攻击后自动移除，默认 0）。</summary>
+        public double BattleSurgeBonusRate => _battleSurgeBonusRate;
+
+        /// <summary>大回合末尾可额外执行的小回合数（【回合获取-X】，可叠加，阵亡时清零）。</summary>
+        public int ExtraTurnStacks => _extraTurnStacks;
+
+        /// <summary>是否具有【boss特性】。</summary>
+        public bool HasBossTrait => _hasBossTrait;
+
+        /// <summary>单位常驻附加的【连击-N】次数。</summary>
+        public int BonusMultiHitCount => _bonusMultiHitCount;
+
+        /// <summary>单位常驻附加的【群攻-N】份数。</summary>
+        public int BonusAoeExtraCount => _bonusAoeExtraCount;
+
         /// <summary>常驻【受伤降低-X】减伤比例（小数形式，如 0.20 代表受击伤害降低 20%，默认 0）。</summary>
         public double DamageTakenDownRate => _damageTakenDownRate;
+
+        /// <summary>【受伤提升-X】易伤比例（小数形式，如 0.15 代表受到的伤害提升 15%，默认 0）。</summary>
+        public double DamageTakenUpRate => _damageTakenUpRate;
 
         /// <summary>是否免疫【点数汲取】。</summary>
         public bool IsImmuneToPointDrain => _isImmuneToPointDrain;
@@ -386,8 +422,11 @@ namespace StarGrid.Core
             _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _critChargeBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            _damageUpRate = 0.0;
             _damageTakenDownRate = 0.0;
+            _damageTakenUpRate = 0.0;
             _isImmuneToPointDrain = ResolveInitialKeywordImmunity(_profile, "点数汲取");
             _isImmuneToPointLoss = ResolveInitialKeywordImmunity(_profile, "点数降低");
             _currentHp = _maxHp;
@@ -613,6 +652,236 @@ namespace StarGrid.Core
         }
 
         /// <summary>
+        /// 施加常驻【暴击提升-X】：仅存活单位生效，按 percent / 100.0 提升 CritRate 并钳制在 [0.0, 1.0]，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyCritRateBoostPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critRate;
+            double next = Math.Min(1.0, Math.Max(0.0, _critRate + (percent / 100.0)));
+            _critRate = next;
+            return Math.Max(0.0, _critRate - previous);
+        }
+
+        /// <summary>
+        /// 施加单次【暴击蓄力-X】临时暴击率加成（bonusRate 为小数形式，如 0.40 代表 +40% 暴击率）：
+        /// 仅存活单位生效，bonusRate &lt;= 0 时安全忽略，单次攻击判定完成后由管线自动解除。
+        /// </summary>
+        public void ApplyCritCharge(double bonusRate)
+        {
+            if (double.IsNaN(bonusRate) || double.IsInfinity(bonusRate))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bonusRate),
+                    bonusRate,
+                    "CritCharge bonusRate must be a finite number.");
+            }
+
+            if (!IsAlive || bonusRate <= 0.0)
+            {
+                return;
+            }
+
+            _critChargeBonusRate = Math.Min(1.0, _critChargeBonusRate + bonusRate);
+        }
+
+        /// <summary>
+        /// 施加单次【暴击蓄力-X】临时暴击率加成（percent 为整数百分比，如 40 代表 +40% 暴击率）：
+        /// 仅存活单位生效，percent &lt;= 0 时安全忽略，单次攻击判定完成后由管线自动解除。
+        /// </summary>
+        public void ApplyCritCharge(int percent)
+        {
+            if (percent <= 0)
+            {
+                return;
+            }
+
+            ApplyCritCharge(percent / 100.0);
+        }
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【暴击蓄力】，将 CritChargeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        public bool ConsumeCritChargeOnAttack()
+        {
+            if (_critChargeBonusRate <= 0.0)
+            {
+                _critChargeBonusRate = 0.0;
+                return false;
+            }
+
+            _critChargeBonusRate = 0.0;
+            return true;
+        }
+
+        /// <summary>
+        /// 施加常驻【伤害提升-X】：仅存活单位生效，按 percent / 100.0 叠加至 DamageUpRate，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyDamageUpPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageUpRate;
+            double next = Math.Max(0.0, _damageUpRate + (percent / 100.0));
+            _damageUpRate = next;
+            return Math.Max(0.0, _damageUpRate - previous);
+        }
+
+        /// <summary>
+        /// 设置动态【伤害提升-X】比例（如【齿轮协力】按存活人数实时刷新，仅存活单位生效，传 0 清零）。
+        /// </summary>
+        public void SetDynamicDamageUpRate(double rate)
+        {
+            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate <= 0.0 || !IsAlive)
+            {
+                _dynamicDamageUpRate = 0.0;
+                return;
+            }
+
+            _dynamicDamageUpRate = rate;
+        }
+
+        /// <summary>
+        /// 施加常驻【格挡强化-X】：仅存活单位生效，按 percent / 100.0 提升 BlockRate 并钳制在 [0.0, 1.0]，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyBlockRateBoostPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _blockRate;
+            double next = Math.Min(1.0, Math.Max(0.0, _blockRate + (percent / 100.0)));
+            _blockRate = next;
+            return Math.Max(0.0, _blockRate - previous);
+        }
+
+        /// <summary>
+        /// 施加单次【战役激增-X】攻击力倍率加成（bonusRate 为小数形式，如 1.0 代表 +100%）：
+        /// 仅存活单位生效，bonusRate &lt;= 0 时安全忽略，单次攻击判定完成后由管线自动解除。
+        /// </summary>
+        public void ApplyBattleSurge(double bonusRate)
+        {
+            if (double.IsNaN(bonusRate) || double.IsInfinity(bonusRate))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bonusRate),
+                    bonusRate,
+                    "BattleSurge bonusRate must be a finite number.");
+            }
+
+            if (!IsAlive || bonusRate <= 0.0)
+            {
+                return;
+            }
+
+            _battleSurgeBonusRate += bonusRate;
+        }
+
+        /// <summary>
+        /// 施加单次【战役激增-X】攻击力倍率加成（percent 为整数百分比，如 100 代表 +100%）。
+        /// </summary>
+        public void ApplyBattleSurge(int percent)
+        {
+            if (percent <= 0)
+            {
+                return;
+            }
+
+            ApplyBattleSurge(percent / 100.0);
+        }
+
+        /// <summary>
+        /// 单次攻击判定完成后解除【战役激增】，将 BattleSurgeBonusRate 归零；
+        /// 若原本存在临时加成则返回 true，否则返回 false。
+        /// </summary>
+        public bool ConsumeBattleSurgeOnAttack()
+        {
+            if (_battleSurgeBonusRate <= 0.0)
+            {
+                _battleSurgeBonusRate = 0.0;
+                return false;
+            }
+
+            _battleSurgeBonusRate = 0.0;
+            return true;
+        }
+
+        /// <summary>增加【回合获取】层数（仅存活单位生效），返回实际增加层数。</summary>
+        public int AddExtraTurns(int count = 1)
+        {
+            if (!IsAlive || count <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _extraTurnStacks;
+            long next = (long)_extraTurnStacks + count;
+            _extraTurnStacks = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _extraTurnStacks - previous;
+        }
+
+        /// <summary>消耗 1 层【回合获取】；若当前存活且层数 >= 1 则扣减 1 层并返回 true。</summary>
+        public bool ConsumeExtraTurn()
+        {
+            if (!IsAlive || _extraTurnStacks <= 0)
+            {
+                return false;
+            }
+
+            _extraTurnStacks--;
+            return true;
+        }
+
+        /// <summary>清空【回合获取】层数。</summary>
+        public void ClearExtraTurns()
+        {
+            _extraTurnStacks = 0;
+        }
+
+        /// <summary>设置是否具有【boss特性】。</summary>
+        public void SetBossTrait(bool hasBossTrait)
+        {
+            _hasBossTrait = hasBossTrait;
+        }
+
+        /// <summary>增加单位常驻附加的【连击-N】次数。</summary>
+        public void AddMultiHitBonus(int count)
+        {
+            if (!IsAlive || count <= 0)
+            {
+                return;
+            }
+
+            long next = (long)_bonusMultiHitCount + count;
+            _bonusMultiHitCount = next >= int.MaxValue ? int.MaxValue : (int)next;
+        }
+
+        /// <summary>增加单位常驻附加的【群攻-N】份数。</summary>
+        public void AddAoeExtraBonus(int count)
+        {
+            if (!IsAlive || count <= 0)
+            {
+                return;
+            }
+
+            long next = (long)_bonusAoeExtraCount + count;
+            _bonusAoeExtraCount = next >= int.MaxValue ? int.MaxValue : (int)next;
+        }
+
+        /// <summary>
         /// 施加常驻【破击提升-X】：仅存活单位生效，按 percent / 100.0 提升 PierceRate 并钳制在 [0.0, 1.0]，
         /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
         /// </summary>
@@ -668,7 +937,7 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 施加常驻【受伤降低-X】：仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 1.0]，
+        /// 施加常驻【受伤降低-X】：仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenDownRate 并钳制在 [0.0, 0.60]（最高 60%），
         /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
         /// </summary>
         public double ApplyDamageTakenDownPercent(int percent)
@@ -679,9 +948,26 @@ namespace StarGrid.Core
             }
 
             double previous = _damageTakenDownRate;
-            double next = Math.Min(1.0, Math.Max(0.0, _damageTakenDownRate + (percent / 100.0)));
+            double next = Math.Min(0.60, Math.Max(0.0, _damageTakenDownRate + (percent / 100.0)));
             _damageTakenDownRate = next;
             return Math.Max(0.0, _damageTakenDownRate - previous);
+        }
+
+        /// <summary>
+        /// 施加【受伤提升-X】：仅存活单位生效，按 percent / 100.0 叠加至 DamageTakenUpRate，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyDamageTakenUpPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageTakenUpRate;
+            double next = Math.Max(0.0, _damageTakenUpRate + (percent / 100.0));
+            _damageTakenUpRate = next;
+            return Math.Max(0.0, _damageTakenUpRate - previous);
         }
 
         /// <summary>设置是否免疫【点数汲取】。</summary>
@@ -1601,7 +1887,11 @@ namespace StarGrid.Core
             _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _critChargeBonusRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            _battleSurgeBonusRate = 0.0;
+            _dynamicDamageUpRate = 0.0;
+            _extraTurnStacks = 0;
             ClearDeathRevive();
         }
 

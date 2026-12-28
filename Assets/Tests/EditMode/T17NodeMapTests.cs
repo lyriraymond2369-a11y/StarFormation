@@ -1673,7 +1673,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual("L2_BOSS", launched[2].NodeId);
                 Assert.IsNotNull(GetPrivateField<ICharacterBase>(presenter, "_currentBoss"));
                 Assert.IsNotNull(GetPrivateField<object>(presenter, "_bossPhaseController"));
-                Assert.AreEqual(3, GetPrivateField<List<ICharacterBase>>(presenter, "_enemyUnits").Count);
+                Assert.AreEqual(4, GetPrivateField<List<ICharacterBase>>(presenter, "_enemyUnits").Count, "Boss encounter should use the 3 gear minions plus the boss.");
                 Assert.IsTrue(controller.IsCurrentNodeInProgress);
                 Assert.IsFalse(controller.IsRunCompleted);
 
