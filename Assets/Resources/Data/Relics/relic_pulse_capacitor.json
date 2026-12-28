@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "relicId": "relic_pulse_capacitor",
   "displayName": "脉冲电容",
   "rarity": "TwoStar",
@@ -15,5 +15,16 @@
     "speedFlat": 3,
     "damageReductionFlat": 0,
     "armorPierceFlat": 0
-  }
+  },
+  "triggerEffects": [
+    {
+      "effectId": "pierce_rate_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【破击提升-10】",
+      "value": 10
+    }
+  ]
 }

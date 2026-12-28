@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "relicId": "relic_astral_siphon",
   "displayName": "星穹虹吸器",
   "rarity": "ThreeStar",
@@ -15,5 +15,16 @@
     "speedFlat": 0,
     "damageReductionFlat": 0,
     "armorPierceFlat": 0
-  }
+  },
+  "triggerEffects": [
+    {
+      "effectId": "astral_points_gain",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ModifyPoints",
+      "keywordToken": "【点数获取-1】",
+      "value": 1
+    }
+  ]
 }

@@ -177,7 +177,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（共 67 项，含 T42 新增【疗愈衰减】）。</summary>
+        /// <summary>创建默认只读词条目录（共 68 项，含 T44 新增【燃烧】）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -487,6 +487,13 @@ namespace StarGrid.Core.Keywords
                     displayName: "冻结",
                     category: KeywordCategory.Control,
                     shortDescription: "冰元素攻击命中水附着目标触发的控制状态（【冻结】）：下一次轮到该单位出手时取消本次出手并解除冻结；冻结目标在反应判定中视同附着冰元素，被火/雷/风/岩命中将触发对应反应并解除冻结。",
+                    isStackable: false),
+
+                new KeywordDefinition(
+                    id: "kw_burning",
+                    displayName: "燃烧",
+                    category: KeywordCategory.Control,
+                    shortDescription: "火+草（可逆向）触发的持续灼烧状态（【燃烧】）：每个完整小回合扣除最大生命值 5%，受到水或冰元素附着或新的完整大回合开始时解除。",
                     isStackable: false),
 
                 new KeywordDefinition(

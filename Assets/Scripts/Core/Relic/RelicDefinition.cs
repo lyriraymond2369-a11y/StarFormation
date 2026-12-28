@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using StarGrid.Core.Buff;
 
 namespace StarGrid.Core.Relic
@@ -15,6 +16,7 @@ namespace StarGrid.Core.Relic
         private readonly string _description;
         private readonly string _effectTag;
         private readonly StatBonus _passiveStatBonus;
+        private readonly IReadOnlyList<RelicEffectEntry> _triggerEffects;
 
         /// <summary>遗物唯一标识。</summary>
         public string RelicId => _relicId;
@@ -34,13 +36,17 @@ namespace StarGrid.Core.Relic
         /// <summary>遗物附带的常驻基础属性加成（可选，默认零加成）。</summary>
         public StatBonus PassiveStatBonus => _passiveStatBonus;
 
+        /// <summary>遗物附带的战斗触发效果列表（可选，默认空只读列表）。</summary>
+        public IReadOnlyList<RelicEffectEntry> TriggerEffects => _triggerEffects;
+
         public RelicDefinition(
             string relicId,
             string displayName,
             string description,
             string effectTag,
             RarityTier rarity = RarityTier.TwoStar,
-            StatBonus passiveStatBonus = default)
+            StatBonus passiveStatBonus = default,
+            IReadOnlyList<RelicEffectEntry> triggerEffects = null)
         {
             if (relicId == null)
             {
@@ -90,6 +96,28 @@ namespace StarGrid.Core.Relic
             _description = description.Trim();
             _effectTag = effectTag.Trim();
             _passiveStatBonus = passiveStatBonus;
+
+            if (triggerEffects == null || triggerEffects.Count == 0)
+            {
+                _triggerEffects = Array.Empty<RelicEffectEntry>();
+            }
+            else
+            {
+                var copy = new RelicEffectEntry[triggerEffects.Count];
+                for (int i = 0; i < triggerEffects.Count; i++)
+                {
+                    if (triggerEffects[i] == null)
+                    {
+                        throw new ArgumentException(
+                            "TriggerEffects cannot contain null RelicEffectEntry.",
+                            nameof(triggerEffects));
+                    }
+
+                    copy[i] = triggerEffects[i];
+                }
+
+                _triggerEffects = Array.AsReadOnly(copy);
+            }
         }
     }
 }

@@ -228,8 +228,8 @@ namespace StarGrid.Tests.EditMode
         public void T42_03_HealReductionKeyword_CatalogDiskAuditor_AndReducesSupplyAndRegenClampedTo100()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(67, catalog.Count);
-            Assert.AreEqual(67, KeywordCatalog.Default.Count);
+            Assert.AreEqual(68, catalog.Count);
+            Assert.AreEqual(68, KeywordCatalog.Default.Count);
             Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.HealReduction, out KeywordDefinition def));
             Assert.AreEqual("疗愈衰减", def.DisplayName);
             Assert.AreEqual(KeywordCategory.Control, def.Category);
@@ -240,7 +240,7 @@ namespace StarGrid.Tests.EditMode
                 KeywordsDirectory,
                 out IReadOnlyList<string> warnings);
             Assert.AreEqual(0, warnings.Count);
-            Assert.AreEqual(67, diskKeywords.Count);
+            Assert.AreEqual(68, diskKeywords.Count);
             Assert.IsTrue(diskKeywords.TryGetById("kw_heal_reduction", out KeywordDefinition diskDef));
             Assert.AreEqual("疗愈衰减", diskDef.DisplayName);
 

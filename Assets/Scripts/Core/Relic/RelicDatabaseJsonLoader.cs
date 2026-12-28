@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Serialization;
 
 namespace StarGrid.Core.Relic
@@ -39,7 +40,7 @@ namespace StarGrid.Core.Relic
     /// </summary>
     public static class RelicDatabaseJsonLoader
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         private const char ForbiddenTriangleChar = '\u25B6';
         private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -52,7 +53,21 @@ namespace StarGrid.Core.Relic
             "rarity",
             "description",
             "effectTag",
-            "passiveStatBonus"
+            "passiveStatBonus",
+            "triggerEffects"
+        };
+
+        private static readonly HashSet<string> KnownTriggerEffectKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "effectId",
+            "isEnabled",
+            "trigger",
+            "targetScope",
+            "effectType",
+            "keywordToken",
+            "value",
+            "duration",
+            "extraParams"
         };
 
         private static readonly HashSet<string> KnownStatBonusKeys = new HashSet<string>(StringComparer.Ordinal)
@@ -277,6 +292,15 @@ namespace StarGrid.Core.Relic
             Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
             StatBonus passiveStatBonus = ParseStatBonus(bonusObj, bonusPath, sourceName, relicId, warnings);
 
+            string triggerEffectsPath = SimpleJsonReader.JoinPath(prefix, "triggerEffects");
+            List<object> triggerEffectsArray = SimpleJsonReader.OptionalArray(root, "triggerEffects", triggerEffectsPath, sourceName);
+            IReadOnlyList<RelicEffectEntry> triggerEffects = ParseTriggerEffects(
+                triggerEffectsArray,
+                triggerEffectsPath,
+                sourceName,
+                relicId,
+                warnings);
+
             foreach (KeyValuePair<string, object> kv in root)
             {
                 if (!KnownRelicKeys.Contains(kv.Key))
@@ -297,12 +321,152 @@ namespace StarGrid.Core.Relic
                     description: description,
                     effectTag: effectTag,
                     rarity: rarity,
-                    passiveStatBonus: passiveStatBonus);
+                    passiveStatBonus: passiveStatBonus,
+                    triggerEffects: triggerEffects);
             }
             catch (ArgumentException ex)
             {
                 throw new RelicDataValidationException(ex.Message, prefix, sourceName);
             }
+        }
+
+        private static IReadOnlyList<RelicEffectEntry> ParseTriggerEffects(
+            List<object> rawArray,
+            string prefix,
+            string sourceName,
+            string relicId,
+            List<string> warnings)
+        {
+            if (rawArray == null || rawArray.Count == 0)
+            {
+                return Array.Empty<RelicEffectEntry>();
+            }
+
+            var entries = new List<RelicEffectEntry>(rawArray.Count);
+            var seenEffectIds = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < rawArray.Count; i++)
+            {
+                string itemPath = $"{prefix}[{i}]";
+                Dictionary<string, object> obj = SimpleJsonReader.RequireObject(rawArray[i], itemPath, sourceName);
+
+                string effectIdPath = SimpleJsonReader.JoinPath(itemPath, "effectId");
+                string effectId = SimpleJsonReader.RequireString(obj, "effectId", effectIdPath, sourceName).Trim();
+                RejectForbiddenChar(effectId, effectIdPath, sourceName);
+
+                if (!seenEffectIds.Add(effectId))
+                {
+                    throw new RelicDataValidationException(
+                        $"Duplicate triggerEffect effectId '{effectId}' on relic '{relicId}'.",
+                        effectIdPath,
+                        sourceName);
+                }
+
+                bool isEnabled = SimpleJsonReader.OptionalBool(
+                    obj,
+                    "isEnabled",
+                    true,
+                    SimpleJsonReader.JoinPath(itemPath, "isEnabled"),
+                    sourceName);
+
+                string triggerPath = SimpleJsonReader.JoinPath(itemPath, "trigger");
+                string rawTrigger = SimpleJsonReader.OptionalString(obj, "trigger", null, triggerPath, sourceName);
+                CombatTriggerTiming trigger = CombatTriggerTimingHelper.ParseOrCustom(rawTrigger, out string triggerWarning);
+                if (!string.IsNullOrEmpty(triggerWarning))
+                {
+                    AddWarning(warnings, sourceName, triggerPath, $"Relic '{relicId}' effect '{effectId}': {triggerWarning}");
+                }
+
+                string targetScopePath = SimpleJsonReader.JoinPath(itemPath, "targetScope");
+                string rawTargetScope = SimpleJsonReader.OptionalString(obj, "targetScope", null, targetScopePath, sourceName);
+                CombatTargetSelector targetScope = CombatTargetSelectorHelper.ParseOrCustom(rawTargetScope, out string targetWarning);
+                if (!string.IsNullOrEmpty(targetWarning))
+                {
+                    AddWarning(warnings, sourceName, targetScopePath, $"Relic '{relicId}' effect '{effectId}': {targetWarning}");
+                }
+
+                string effectTypePath = SimpleJsonReader.JoinPath(itemPath, "effectType");
+                string rawEffectType = SimpleJsonReader.OptionalString(obj, "effectType", null, effectTypePath, sourceName);
+                RelicEffectType effectType = RelicEffectTypeHelper.ParseOrCustom(rawEffectType, out string effectTypeWarning);
+                if (!string.IsNullOrEmpty(effectTypeWarning))
+                {
+                    AddWarning(warnings, sourceName, effectTypePath, $"Relic '{relicId}' effect '{effectId}': {effectTypeWarning}");
+                }
+
+                string keywordTokenPath = SimpleJsonReader.JoinPath(itemPath, "keywordToken");
+                string keywordToken = SimpleJsonReader.OptionalString(obj, "keywordToken", string.Empty, keywordTokenPath, sourceName);
+                RejectForbiddenChar(keywordToken, keywordTokenPath, sourceName);
+
+                string valuePath = SimpleJsonReader.JoinPath(itemPath, "value");
+                double? value = SimpleJsonReader.OptionalNullableDouble(obj, "value", valuePath, sourceName);
+                if (value.HasValue && (double.IsNaN(value.Value) || double.IsInfinity(value.Value)))
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'value' on triggerEffect '{effectId}' must be a finite number.",
+                        valuePath,
+                        sourceName);
+                }
+
+                string durationPath = SimpleJsonReader.JoinPath(itemPath, "duration");
+                int? duration = SimpleJsonReader.OptionalNullableInt(obj, "duration", durationPath, sourceName);
+                if (duration.HasValue && duration.Value < 0)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'duration' on triggerEffect '{effectId}' must be >= 0, got {duration.Value}.",
+                        durationPath,
+                        sourceName);
+                }
+
+                string extraParamsPath = SimpleJsonReader.JoinPath(itemPath, "extraParams");
+                Dictionary<string, object> rawExtraParams = SimpleJsonReader.OptionalObject(obj, "extraParams", extraParamsPath, sourceName);
+                Dictionary<string, string> extraParams = null;
+                if (rawExtraParams != null && rawExtraParams.Count > 0)
+                {
+                    extraParams = new Dictionary<string, string>(rawExtraParams.Count, StringComparer.Ordinal);
+                    foreach (KeyValuePair<string, object> kv in rawExtraParams)
+                    {
+                        string paramPath = SimpleJsonReader.JoinPath(extraParamsPath, kv.Key);
+                        string stringified = SimpleJsonReader.StringifyValue(kv.Value);
+                        RejectForbiddenChar(stringified, paramPath, sourceName);
+                        extraParams[kv.Key] = stringified;
+                    }
+                }
+
+                foreach (KeyValuePair<string, object> kv in obj)
+                {
+                    if (!KnownTriggerEffectKeys.Contains(kv.Key))
+                    {
+                        AddWarning(
+                            warnings,
+                            sourceName,
+                            SimpleJsonReader.JoinPath(itemPath, kv.Key),
+                            $"Unknown extension property '{kv.Key}' on triggerEffect '{effectId}' of relic '{relicId}'; ignored for forward compatibility.");
+                    }
+                }
+
+                try
+                {
+                    entries.Add(new RelicEffectEntry(
+                        effectId: effectId,
+                        trigger: trigger,
+                        targetScope: targetScope,
+                        effectType: effectType,
+                        isEnabled: isEnabled,
+                        rawTrigger: rawTrigger,
+                        rawTargetScope: rawTargetScope,
+                        rawEffectType: rawEffectType,
+                        keywordToken: keywordToken,
+                        value: value,
+                        duration: duration,
+                        extraParams: extraParams));
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new RelicDataValidationException(ex.Message, itemPath, sourceName);
+                }
+            }
+
+            return Array.AsReadOnly(entries.ToArray());
         }
 
         private static StatBonus ParseStatBonus(

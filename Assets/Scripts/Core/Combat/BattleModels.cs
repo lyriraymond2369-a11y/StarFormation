@@ -68,6 +68,7 @@ namespace StarGrid.Core.Combat
         public bool TargetIsStealthed { get; }
         public bool TargetIsFocused { get; }
         public bool TargetIsShackled { get; }
+        public bool TargetIsBurning { get; }
 
         public BattleCombatEvent(
             int roundIndex,
@@ -102,7 +103,8 @@ namespace StarGrid.Core.Combat
             bool targetIsFrozen = false,
             bool targetIsStealthed = false,
             bool targetIsFocused = false,
-            bool targetIsShackled = false)
+            bool targetIsShackled = false,
+            bool targetIsBurning = false)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             ElementReactionTypeUtility.Validate(reactionType, nameof(reactionType));
@@ -140,6 +142,7 @@ namespace StarGrid.Core.Combat
             TargetIsStealthed = targetIsStealthed;
             TargetIsFocused = targetIsFocused;
             TargetIsShackled = targetIsShackled;
+            TargetIsBurning = targetIsBurning;
         }
 
         /// <summary>
@@ -181,7 +184,8 @@ namespace StarGrid.Core.Combat
                 targetIsFrozen: isFrozen,
                 targetIsStealthed: TargetIsStealthed,
                 targetIsFocused: TargetIsFocused,
-                targetIsShackled: TargetIsShackled);
+                targetIsShackled: TargetIsShackled,
+                targetIsBurning: TargetIsBurning);
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)

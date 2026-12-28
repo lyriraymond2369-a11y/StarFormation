@@ -2194,6 +2194,11 @@ namespace StarGrid.UI
                 }
             }
 
+            if (unit.IsAlive && unit.IsBurning)
+            {
+                buffLines.Add("[Debuff] 【燃烧】：每个完整小回合扣除最大生命值 5%，受到水或冰元素附着或新的完整大回合开始时解除");
+            }
+
             mainBattleView.ShowUnitHoverTooltip(title, statsLine, profile, buffLines, screenPosition);
         }
 
@@ -2290,7 +2295,11 @@ namespace StarGrid.UI
 
             try
             {
-                pipeline.Initialize(_playerUnits, _enemyUnits, clearResidualElementalStatuses: true);
+                pipeline.Initialize(
+                    _playerUnits,
+                    _enemyUnits,
+                    clearResidualElementalStatuses: true,
+                    ownedRelics: OwnedRelics);
 
                 while (pipeline.Outcome == BattleOutcome.Ongoing)
                 {
@@ -2470,7 +2479,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                             }
                         }
 
@@ -2592,7 +2601,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                             }
 
                             if (HasEventTag(e, "集中转移") && actorSlot != null && targetSlot != null)
@@ -2723,7 +2732,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 slot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                slot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                slot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                             }
 
                             PlayStatusBuffTriggeredVfx(e, slot);
@@ -2770,7 +2779,7 @@ namespace StarGrid.UI
                                 if (e.HasElementStateSnapshot)
                                 {
                                     bossSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                    bossSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                    bossSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                                 }
 
                                 bossSlot.PlayCategorizedFloatingText($"Boss {_displayedBossPhase}", FloatingFeedbackKind.BossPhaseOrOverload);
@@ -2819,7 +2828,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                             }
 
                             if (!fullyAbsorbed && e.ShieldAbsorbed > 0)
@@ -2857,7 +2866,7 @@ namespace StarGrid.UI
                             if (e.HasElementStateSnapshot)
                             {
                                 defeatedSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                defeatedSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed);
+                                defeatedSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
                             }
                         }
 
@@ -4708,6 +4717,15 @@ namespace StarGrid.UI
             else if (HasEventTag(e, "隐身解除"))
             {
                 vfx.PlayStealthBreak(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+            }
+
+            if (HasEventTag(e, "燃烧"))
+            {
+                vfx.PlayBurningApplied(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
+            }
+            else if (HasEventTag(e, "燃烧解除"))
+            {
+                vfx.PlayBurningCleared(slot, statusHost, () => BattleSpeedMultiplier, () => _skipRequested);
             }
         }
 

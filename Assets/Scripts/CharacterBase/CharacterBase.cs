@@ -43,7 +43,7 @@ namespace StarGrid.Core
         private readonly double _critResist;
         private double _blockRate;
         private double _pierceRate;
-        private readonly double _critDamageBonus;
+        private double _critDamageBonus;
         private readonly int _maxUltimatePoints;
         private int _currentUltimatePoints;
         private int _currentShield;
@@ -56,6 +56,7 @@ namespace StarGrid.Core
         private int _pendingDeathRevivePercent;
         private int _pendingDeathReviveRestoredHp;
         private bool _isFrozen;
+        private bool _isBurning;
         private int _elementClearMaxTurns;
         private int _elementClearRemainingTurns;
         private int _superconductVulnerabilityTurns;
@@ -220,6 +221,9 @@ namespace StarGrid.Core
         /// <summary>当前单位是否处于【冻结】状态。</summary>
         public bool IsFrozen => _isFrozen;
 
+        /// <summary>当前单位是否处于【燃烧】状态（火+草可逆向触发，不可叠加）。</summary>
+        public bool IsBurning => _isBurning;
+
         /// <summary>用于元素反应判定的有效底元素：若处于【冻结】则视同 ElementType.Cryo，否则返回 AttachedElement。</summary>
         public ElementType EffectiveAttachedElement => _isFrozen ? ElementType.Cryo : _attachedElement;
 
@@ -325,6 +329,9 @@ namespace StarGrid.Core
         /// <summary>单位冻结状态发生变化时触发：(self, isFrozen)。</summary>
         public event Action<ICharacterBase, bool> FreezeStateChanged;
 
+        /// <summary>单位燃烧状态发生变化时触发：(self, isBurning)。</summary>
+        public event Action<ICharacterBase, bool> BurningStateChanged;
+
         /// <summary>
         /// 构造并初始化角色属性。
         /// 手动传入 override 值时严格对齐作者设定值且不触发随机浮动（也不会消耗随机源调用）；
@@ -414,6 +421,7 @@ namespace StarGrid.Core
             _pendingDeathRevivePercent = 0;
             _pendingDeathReviveRestoredHp = 0;
             _isFrozen = false;
+            _isBurning = false;
             _elementClearMaxTurns = ResolveInitialElementClearTurns(_profile);
             _elementClearRemainingTurns = 0;
             _superconductVulnerabilityTurns = 0;
@@ -700,6 +708,23 @@ namespace StarGrid.Core
             double next = Math.Min(1.0, Math.Max(0.0, _critRate + (percent / 100.0)));
             _critRate = next;
             return Math.Max(0.0, _critRate - previous);
+        }
+
+        /// <summary>
+        /// 施加常驻【暴伤提升-X】：仅存活单位生效，按 percent / 100.0 叠加至 CritDamageBonus，
+        /// 返回实际增加的小数幅度；percent &lt;= 0 或已阵亡时安全返回 0。
+        /// </summary>
+        public double ApplyCritDamageBoostPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critDamageBonus;
+            double next = Math.Max(0.0, _critDamageBonus + (percent / 100.0));
+            _critDamageBonus = next;
+            return Math.Max(0.0, _critDamageBonus - previous);
         }
 
         /// <summary>
@@ -1314,7 +1339,18 @@ namespace StarGrid.Core
         {
             ElementTypeUtility.Validate(element, nameof(element));
 
-            if (!IsAlive || !ElementTypeUtility.IsDirectlyAttachable(element))
+            if (!IsAlive)
+            {
+                return;
+            }
+
+            // T44 燃烧解除规则：受到水（Hydro）或冰（Cryo）元素附着时立刻解除【燃烧】
+            if (element == ElementType.Hydro || element == ElementType.Cryo)
+            {
+                ClearBurning();
+            }
+
+            if (!ElementTypeUtility.IsDirectlyAttachable(element))
             {
                 return;
             }
@@ -1367,6 +1403,30 @@ namespace StarGrid.Core
 
             _isFrozen = false;
             FreezeStateChanged?.Invoke(this, false);
+        }
+
+        /// <summary>施加【燃烧】状态（仅存活单位生效，不可叠加，重复施加保持/刷新）。</summary>
+        public void ApplyBurning()
+        {
+            if (!IsAlive || _isBurning)
+            {
+                return;
+            }
+
+            _isBurning = true;
+            BurningStateChanged?.Invoke(this, true);
+        }
+
+        /// <summary>显式解除【燃烧】状态。</summary>
+        public void ClearBurning()
+        {
+            if (!_isBurning)
+            {
+                return;
+            }
+
+            _isBurning = false;
+            BurningStateChanged?.Invoke(this, false);
         }
 
         /// <summary>
@@ -1667,12 +1727,13 @@ namespace StarGrid.Core
             return true;
         }
 
-        /// <summary>清空全部元素附着与元素反应持续状态（附着、转化、冻结、超导、电流感应、寄生）。</summary>
+        /// <summary>清空全部元素附着与元素反应持续状态（附着、转化、冻结、燃烧、超导、电流感应、寄生）。</summary>
         public void ClearAllElementalStatuses()
         {
             ClearElementAttachment();
             ClearElementConvert();
             ClearFreeze();
+            ClearBurning();
             _superconductVulnerabilityTurns = 0;
             _hasElectroChargedMark = false;
             _parasiteEffect = ParasiteEffect.None;
@@ -1945,6 +2006,7 @@ namespace StarGrid.Core
             ShieldChanged = null;
             ElementAttachmentChanged = null;
             FreezeStateChanged = null;
+            BurningStateChanged = null;
         }
 
         private void ClampHpValue()

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "relicId": "relic_bastion_heart",
   "displayName": "铁穹之心",
   "rarity": "ThreeStar",
@@ -15,5 +15,16 @@
     "speedFlat": 0,
     "damageReductionFlat": 0,
     "armorPierceFlat": 0
-  }
+  },
+  "triggerEffects": [
+    {
+      "effectId": "damage_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-12】",
+      "value": 12
+    }
+  ]
 }

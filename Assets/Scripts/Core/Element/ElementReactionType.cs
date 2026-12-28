@@ -3,8 +3,8 @@ using System;
 namespace StarGrid.Core
 {
     /// <summary>
-    /// T21 / T21.1 元素反应类型枚举（零 UnityEngine 依赖）：
-    /// 覆盖蒸发、融化、超导、超载、感电、绽放（水/雷）、扩散、结晶与冻结（共 10 个非 None 枚举值）。
+    /// T21 / T21.1 / T44 元素反应类型枚举（零 UnityEngine 依赖）：
+    /// 覆盖蒸发、融化、超导、超载、感电、绽放（水/雷）、扩散、结晶、冻结与燃烧（共 11 个非 None 枚举值）。
     /// </summary>
     public enum ElementReactionType
     {
@@ -18,7 +18,8 @@ namespace StarGrid.Core
         BloomElectro = 7,   // 绽放（雷）（草+雷 / 雷+草，可逆向）
         Swirl = 8,          // 扩散（风+水/火/雷/冰，不可逆向）
         Crystallize = 9,    // 结晶（岩+水/火/雷/冰，不可逆向）
-        Freeze = 10         // 冻结（冰+水，不可逆向）
+        Freeze = 10,        // 冻结（冰+水，不可逆向）
+        Burning = 11        // 燃烧（火+草 / 草+火，可逆向）
     }
 
     /// <summary>
@@ -26,10 +27,10 @@ namespace StarGrid.Core
     /// </summary>
     public static class ElementReactionTypeUtility
     {
-        /// <summary>判断元素反应枚举值是否合法（None=0 .. Freeze=10）。</summary>
+        /// <summary>判断元素反应枚举值是否合法（None=0 .. Burning=11）。</summary>
         public static bool IsDefined(ElementReactionType reaction)
         {
-            return reaction >= ElementReactionType.None && reaction <= ElementReactionType.Freeze;
+            return reaction >= ElementReactionType.None && reaction <= ElementReactionType.Burning;
         }
 
         /// <summary>校验元素反应枚举值是否合法，非法时抛出 ArgumentOutOfRangeException。</summary>
@@ -40,7 +41,7 @@ namespace StarGrid.Core
                 throw new ArgumentOutOfRangeException(
                     paramName,
                     reaction,
-                    "ElementReactionType must be within [None(0), Freeze(10)].");
+                    "ElementReactionType must be within [None(0), Burning(11)].");
             }
         }
 
@@ -69,6 +70,8 @@ namespace StarGrid.Core
                     return "结晶";
                 case ElementReactionType.Freeze:
                     return "冻结";
+                case ElementReactionType.Burning:
+                    return "燃烧";
                 default:
                     return "无";
             }

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// 元素反应主视觉形态分类（驱动 10 种反应的差异化程序化贴图与动态曲线）。
+    /// 元素反应主视觉形态分类（驱动 11 种反应的差异化程序化贴图与动态曲线）。
     /// </summary>
     public enum ReactionVfxShapeKind
     {
@@ -21,7 +21,8 @@ namespace StarGrid.UI
         ElectroBloom = 7,
         AnemoSwirl = 8,
         GeoCrystallize = 9,
-        FrostLock = 10
+        FrostLock = 10,
+        BurningEmber = 11
     }
 
     /// <summary>
@@ -99,6 +100,7 @@ namespace StarGrid.UI
             public float BaseScale;
             public float SelfSpinDeg;
             public bool UseSecondaryColor;
+            public Color? ColorOverride;
         }
 
         private sealed class ActiveReactionNode
@@ -133,6 +135,9 @@ namespace StarGrid.UI
         private static readonly Color AnemoWhite = new Color(0.860f, 1.000f, 0.960f, 0.90f);
         private static readonly Color FreezeCyan = new Color(0.600f, 0.920f, 1.000f, 0.96f);
         private static readonly Color FreezeWhite = new Color(0.940f, 0.990f, 1.000f, 0.95f);
+        private static readonly Color BurningFlameOrange = new Color(1.000f, 0.420f, 0.169f, 0.96f); // #FF6B2B 炽橙红
+        private static readonly Color BurningEmberGold = new Color(0.961f, 0.620f, 0.043f, 0.94f);   // #F59E0B 灼金余烬
+        private static readonly Color BurningDendroSpark = new Color(0.290f, 0.871f, 0.502f, 0.92f); // #4ADE80 少量翠绿火花
 
         private const float CenterVerticalBias = 8f;
         private const int ReactionOverlaySortingOrder = 20;
@@ -341,6 +346,24 @@ namespace StarGrid.UI
                         boardShakeAmplitude: 0f,
                         boardShakeDuration: 0f,
                         particleCount: 6);
+
+                case ElementReactionType.Burning:
+                    return new ReactionVfxSpec(
+                        reactionType: ElementReactionType.Burning,
+                        shapeKind: ReactionVfxShapeKind.BurningEmber,
+                        primaryColor: BurningFlameOrange,
+                        secondaryColor: BurningEmberGold,
+                        baseRadius: 76f,
+                        duration: 0.68f,
+                        hasShockRing: true,
+                        hasRays: true,
+                        hasArcs: false,
+                        hasRotation: true,
+                        rotationSpeedDeg: 85f,
+                        hasBoardShake: false,
+                        boardShakeAmplitude: 0f,
+                        boardShakeDuration: 0f,
+                        particleCount: 9);
 
                 default:
                     return default;
@@ -620,11 +643,12 @@ namespace StarGrid.UI
                 node.RingRect = ring.rectTransform;
                 node.RingImage = ring;
 
-                // 蒸发/超载/感电/扩散附加第二层互补色内环，强化层次感
+                // 蒸发/超载/感电/扩散/燃烧附加第二层互补色内环，强化层次感
                 if (spec.ShapeKind == ReactionVfxShapeKind.SteamRing
                     || spec.ShapeKind == ReactionVfxShapeKind.OverloadBlast
                     || spec.ShapeKind == ReactionVfxShapeKind.ElectroSurge
-                    || spec.ShapeKind == ReactionVfxShapeKind.AnemoSwirl)
+                    || spec.ShapeKind == ReactionVfxShapeKind.AnemoSwirl
+                    || spec.ShapeKind == ReactionVfxShapeKind.BurningEmber)
                 {
                     Image innerRing = CreateVfxImage(
                         "SecondaryRing",
@@ -675,6 +699,7 @@ namespace StarGrid.UI
                 float endRadiusRatio;
                 float selfSpin = 0f;
                 bool useSecondary;
+                Color? colorOverride = null;
 
                 switch (spec.ShapeKind)
                 {
@@ -776,6 +801,21 @@ namespace StarGrid.UI
                         useSecondary = (i % 2 == 0);
                         break;
 
+                    case ReactionVfxShapeKind.BurningEmber:
+                        // 燃烧：炽橙红与灼金余烬外绽，夹杂少量翠绿草元素火花
+                        sprite = GetOrCreatePetalDiamondSprite();
+                        bool isDendroSpark = (i % 4 == 3);
+                        size = isDendroSpark ? new Vector2(14f, 24f) : new Vector2(18f, 34f);
+                        startRadiusRatio = 0.22f;
+                        endRadiusRatio = isDendroSpark ? 1.26f : 1.16f;
+                        selfSpin = isDendroSpark ? 70f : 35f;
+                        useSecondary = !isDendroSpark && (i % 2 == 1);
+                        if (isDendroSpark)
+                        {
+                            colorOverride = BurningDendroSpark;
+                        }
+                        break;
+
                     default:
                         sprite = GetOrCreatePetalDiamondSprite();
                         size = new Vector2(18f, 28f);
@@ -785,7 +825,7 @@ namespace StarGrid.UI
                         break;
                 }
 
-                Color tint = useSecondary ? spec.SecondaryColor : spec.PrimaryColor;
+                Color tint = colorOverride ?? (useSecondary ? spec.SecondaryColor : spec.PrimaryColor);
                 Image img = CreateVfxImage($"Orbital_{i}", node.RootRect, sprite, tint, size);
                 node.Orbitals.Add(new OrbitalElement
                 {
@@ -796,7 +836,8 @@ namespace StarGrid.UI
                     EndRadiusRatio = endRadiusRatio,
                     BaseScale = 1f,
                     SelfSpinDeg = selfSpin,
-                    UseSecondaryColor = useSecondary
+                    UseSecondaryColor = useSecondary,
+                    ColorOverride = colorOverride
                 });
             }
         }
@@ -892,7 +933,7 @@ namespace StarGrid.UI
                 }
 
                 item.Rect.localScale = new Vector3(pulseScale, pulseScale, 1f);
-                Color baseColor = item.UseSecondaryColor ? spec.SecondaryColor : spec.PrimaryColor;
+                Color baseColor = item.ColorOverride ?? (item.UseSecondaryColor ? spec.SecondaryColor : spec.PrimaryColor);
                 SetImageAlpha(item.Image, baseColor.a * envelopeAlpha * flicker);
             }
         }

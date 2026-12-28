@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Combat;
 
 namespace StarGrid.Core.Relic
 {
@@ -219,7 +220,17 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 20,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "block_rate_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【格挡强化-10】",
+                            value: 10)
+                    }),
 
                 new RelicDefinition(
                     relicId: "relic_pulse_capacitor",
@@ -236,7 +247,17 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 0,
                         speedFlat: 3,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "pierce_rate_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【破击提升-10】",
+                            value: 10)
+                    }),
 
                 // ---- 3星遗物（4 件） ----
                 new RelicDefinition(
@@ -254,7 +275,17 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 0,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "damage_up_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-12】",
+                            value: 12)
+                    }),
 
                 new RelicDefinition(
                     relicId: "relic_bastion_heart",
@@ -271,7 +302,17 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 0,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "damage_taken_down",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【受伤降低-12】",
+                            value: 12)
+                    }),
 
                 new RelicDefinition(
                     relicId: "relic_shatter_lens",
@@ -288,7 +329,24 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 0,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "crit_rate_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴击提升-15】",
+                            value: 15),
+                        new RelicEffectEntry(
+                            effectId: "crit_damage_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴伤提升-20】",
+                            value: 20)
+                    }),
 
                 new RelicDefinition(
                     relicId: "relic_astral_siphon",
@@ -305,7 +363,17 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 25,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0))
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "astral_points_gain",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ModifyPoints,
+                            keywordToken: "【点数获取-1】",
+                            value: 1)
+                    })
             };
 
             return new RelicCatalog(relics);

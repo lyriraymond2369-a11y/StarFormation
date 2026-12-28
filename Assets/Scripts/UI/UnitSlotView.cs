@@ -158,6 +158,8 @@ namespace StarGrid.UI
         private Image _shackleOverlayImage;
         private GameObject _runtimeStealthOverlayObject;
         private Image _stealthOverlayImage;
+        private GameObject _runtimeBurningOverlayObject;
+        private Image _burningOverlayImage;
         private Material _elementBorderMaterial;
         private bool _elementBorderActive;
         private Color _elementBorderPrimaryColor = Color.clear;
@@ -171,11 +173,13 @@ namespace StarGrid.UI
         private bool _replayIsFocused;
         private bool _replayIsShackled;
         private bool _replayIsStealthed;
+        private bool _replayIsBurning;
         private float _statusOverlayAnimTime;
         private const float StealthCardAlpha = 0.45f;
         private static readonly Color FocusOverlayColor = new Color(1.000f, 0.800f, 0.240f, 0.92f);
         private static readonly Color ShackleOverlayColor = new Color(0.680f, 0.340f, 0.980f, 0.90f);
         private static readonly Color StealthOverlayColor = new Color(0.700f, 0.900f, 1.000f, 0.82f);
+        private static readonly Color BurningOverlayColor = new Color(1.000f, 0.420f, 0.169f, 0.88f);
         private float _feedbackSpeedMultiplier = 1f;
         private float _hpDelayRatio;
         private float _hpDelayHoldTimer;
@@ -217,6 +221,7 @@ namespace StarGrid.UI
         public bool IsStatusFocusedVisible => _focusOverlayImage != null && _focusOverlayImage.gameObject.activeSelf;
         public bool IsStatusShackledVisible => _shackleOverlayImage != null && _shackleOverlayImage.gameObject.activeSelf;
         public bool IsStatusStealthedVisible => _stealthOverlayImage != null && _stealthOverlayImage.gameObject.activeSelf;
+        public bool IsStatusBurningVisible => _burningOverlayImage != null && _burningOverlayImage.gameObject.activeSelf;
         public Color CurrentElementBorderColor => _elementBorderPrimaryColor;
         public int CurrentElementBorderPatternMode => _elementBorderPatternMode;
         public bool IsUsingElementBorderShader => _elementBorderMaterial != null;
@@ -322,6 +327,8 @@ namespace StarGrid.UI
             _shackleOverlayImage = null;
             DestroyRuntimeObject(ref _runtimeStealthOverlayObject);
             _stealthOverlayImage = null;
+            DestroyRuntimeObject(ref _runtimeBurningOverlayObject);
+            _burningOverlayImage = null;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -422,6 +429,7 @@ namespace StarGrid.UI
             _replayIsFocused = false;
             _replayIsShackled = false;
             _replayIsStealthed = false;
+            _replayIsBurning = false;
             RefreshElementBorderOverlay();
             RefreshStatusEffectOverlays();
         }
@@ -454,14 +462,15 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 在战斗回放期按当前事件快照同步本槽位的【集中 / 灵力枷锁 / 隐身】常驻视觉。
+        /// 在战斗回放期按当前事件快照同步本槽位的【集中 / 灵力枷锁 / 隐身 / 燃烧】常驻视觉。
         /// </summary>
-        public void ApplyReplayStatusState(bool isFocused, bool isShackled, bool isStealthed)
+        public void ApplyReplayStatusState(bool isFocused, bool isShackled, bool isStealthed, bool isBurning = false)
         {
             _hasReplayStatusState = true;
             _replayIsFocused = isFocused;
             _replayIsShackled = isShackled;
             _replayIsStealthed = isStealthed;
+            _replayIsBurning = isBurning;
             RefreshStatusEffectOverlays();
         }
 
@@ -623,6 +632,7 @@ namespace StarGrid.UI
             _boundUnit.SlotChanged += HandleUnitSlotChanged;
             _boundUnit.ElementAttachmentChanged += HandleUnitElementAttachmentChanged;
             _boundUnit.FreezeStateChanged += HandleUnitFreezeStateChanged;
+            _boundUnit.BurningStateChanged += HandleUnitBurningStateChanged;
             if (_boundUnit is CharacterBase characterBase)
             {
                 characterBase.ShieldChanged += HandleUnitShieldChanged;
@@ -645,6 +655,7 @@ namespace StarGrid.UI
                 _boundUnit.SlotChanged -= HandleUnitSlotChanged;
                 _boundUnit.ElementAttachmentChanged -= HandleUnitElementAttachmentChanged;
                 _boundUnit.FreezeStateChanged -= HandleUnitFreezeStateChanged;
+                _boundUnit.BurningStateChanged -= HandleUnitBurningStateChanged;
                 if (_boundUnit is CharacterBase characterBase)
                 {
                     characterBase.ShieldChanged -= HandleUnitShieldChanged;
@@ -673,6 +684,7 @@ namespace StarGrid.UI
             _replayIsFocused = false;
             _replayIsShackled = false;
             _replayIsStealthed = false;
+            _replayIsBurning = false;
 
             ResetCombatFeedback();
             RefreshVisualState(snapHpDelay: true);
@@ -1212,6 +1224,16 @@ namespace StarGrid.UI
             RefreshVisualState();
         }
 
+        private void HandleUnitBurningStateChanged(ICharacterBase unit, bool isBurning)
+        {
+            if (_replayMode || unit != _boundUnit)
+            {
+                return;
+            }
+
+            RefreshVisualState();
+        }
+
         /// <summary>
         /// 强制切换元素附着边框为无 Shader 的纯色 Tint + Alpha 呼吸兜底模式（便于 EditMode 确定性验证与低端兜底）。
         /// </summary>
@@ -1296,6 +1318,12 @@ namespace StarGrid.UI
             {
                 if (sb.Length > 0) sb.Append(' ');
                 sb.Append("[冻结]");
+            }
+
+            if (unit.IsBurning)
+            {
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append("[燃烧]");
             }
 
             if (unit.HasElectroChargedMark)
@@ -1573,24 +1601,28 @@ namespace StarGrid.UI
             bool showFocus;
             bool showShackle;
             bool showStealth;
+            bool showBurning;
 
             if (!aliveAndPresent)
             {
                 showFocus = false;
                 showShackle = false;
                 showStealth = false;
+                showBurning = false;
             }
             else if (_replayMode || _hasReplayStatusState)
             {
                 showFocus = _hasReplayStatusState && _replayIsFocused;
                 showShackle = _hasReplayStatusState && _replayIsShackled;
                 showStealth = _hasReplayStatusState && _replayIsStealthed;
+                showBurning = _hasReplayStatusState && _replayIsBurning;
             }
             else
             {
                 showFocus = _boundUnit.HasFocus;
                 showShackle = _boundUnit.IsSpiritShackled;
                 showStealth = _boundUnit.IsStealthed;
+                showBurning = _boundUnit.IsBurning;
             }
 
             if (showFocus)
@@ -1645,6 +1677,24 @@ namespace StarGrid.UI
             else if (_stealthOverlayImage != null)
             {
                 _stealthOverlayImage.gameObject.SetActive(false);
+            }
+
+            if (showBurning)
+            {
+                Image burningImg = EnsureStatusOverlayImage(
+                    ref _runtimeBurningOverlayObject,
+                    ref _burningOverlayImage,
+                    "StatusBurningOverlay",
+                    StatusEffectVfx.GetOrCreateBurningFlameSprite(),
+                    BurningOverlayColor);
+                if (burningImg != null)
+                {
+                    burningImg.gameObject.SetActive(true);
+                }
+            }
+            else if (_burningOverlayImage != null)
+            {
+                _burningOverlayImage.gameObject.SetActive(false);
             }
 
             // 同步隐身半透明淡化（约 0.45）及清除后恢复 1.0
@@ -1739,6 +1789,14 @@ namespace StarGrid.UI
                 Color c = StealthOverlayColor;
                 c.a = Mathf.Lerp(0.42f, 0.88f, wave);
                 _stealthOverlayImage.color = c;
+            }
+
+            if (_burningOverlayImage != null && _burningOverlayImage.gameObject.activeSelf)
+            {
+                float wave = Mathf.Sin(_statusOverlayAnimTime * 6.2f) * 0.5f + 0.5f;
+                Color c = BurningOverlayColor;
+                c.a = Mathf.Lerp(0.54f, 0.96f, wave);
+                _burningOverlayImage.color = c;
             }
         }
 

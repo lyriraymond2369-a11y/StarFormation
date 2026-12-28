@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "relicId": "relic_shatter_lens",
   "displayName": "裂星目镜",
   "rarity": "ThreeStar",
@@ -15,5 +15,25 @@
     "speedFlat": 0,
     "damageReductionFlat": 0,
     "armorPierceFlat": 0
-  }
+  },
+  "triggerEffects": [
+    {
+      "effectId": "crit_rate_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-15】",
+      "value": 15
+    },
+    {
+      "effectId": "crit_damage_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-20】",
+      "value": 20
+    }
+  ]
 }

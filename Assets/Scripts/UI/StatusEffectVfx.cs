@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// T35 状态特效类型分类（【集中】【灵力枷锁】【隐身】的施加/触发/解除）。
+    /// T35 / T44 状态特效类型分类（【集中】【灵力枷锁】【隐身】【燃烧】的施加/触发/解除）。
     /// </summary>
     public enum StatusVfxKind
     {
@@ -16,7 +16,9 @@ namespace StarGrid.UI
         ShackleApplied = 3,
         ShackleBreak = 4,
         StealthApplied = 5,
-        StealthBreak = 6
+        StealthBreak = 6,
+        BurningApplied = 7,
+        BurningCleared = 8
     }
 
     /// <summary>
@@ -60,6 +62,8 @@ namespace StarGrid.UI
         private static readonly Color ShackleMagenta = new Color(0.900f, 0.520f, 1.000f, 0.92f);
         private static readonly Color StealthMist = new Color(0.620f, 0.860f, 0.980f, 0.88f);
         private static readonly Color StealthCyan = new Color(0.840f, 0.960f, 1.000f, 0.92f);
+        private static readonly Color BurningFlameOrange = new Color(1.000f, 0.420f, 0.169f, 0.96f); // #FF6B2B
+        private static readonly Color BurningEmberGold = new Color(0.961f, 0.620f, 0.043f, 0.92f);   // #F59E0B
 
         private static Sprite _cachedFocusCornerSprite;
         private static Sprite _cachedFocusArcSprite;
@@ -67,6 +71,7 @@ namespace StarGrid.UI
         private static Sprite _cachedShackleCrossSprite;
         private static Sprite _cachedDashedFrameSprite;
         private static Sprite _cachedMistBandSprite;
+        private static Sprite _cachedBurningFlameSprite;
 
         private readonly List<ActiveStatusNode> _activeNodes = new List<ActiveStatusNode>();
         private RectTransform _overlayRect;
@@ -291,6 +296,52 @@ namespace StarGrid.UI
             Image mist = CreateVfxImage("StealthBreakMist", node.RootRect, GetOrCreateMistBandSprite(), StealthMist, new Vector2(136f, 48f));
             node.PrimaryRect = frame.rectTransform;
             node.PrimaryImage = frame;
+            node.SecondaryRect = mist.rectTransform;
+            node.SecondaryImage = mist;
+            _activeNodes.Add(node);
+            ApplyFrame(node, 0f);
+        }
+
+        /// <summary>播放【燃烧】施加瞬时微效（炽橙红火焰环 + 灼金余烬弧闪耀）。</summary>
+        public void PlayBurningApplied(
+            UnitSlotView targetSlot,
+            Transform overlayHost = null,
+            Func<float> speedMultiplierProvider = null,
+            Func<bool> shouldCancel = null)
+        {
+            if (!TryPrepareSlotEffect(targetSlot, overlayHost, shouldCancel, out RectTransform overlay, out Vector2 centerLocal))
+            {
+                return;
+            }
+
+            ActiveStatusNode node = CreateNode(StatusVfxKind.BurningApplied, overlay, centerLocal, 0.56f, speedMultiplierProvider, shouldCancel);
+            Image flame = CreateVfxImage("BurningFlame", node.RootRect, GetOrCreateBurningFlameSprite(), BurningFlameOrange, new Vector2(118f, 118f));
+            Image ember = CreateVfxImage("BurningEmber", node.RootRect, GetOrCreateFocusArcSprite(), BurningEmberGold, new Vector2(98f, 98f));
+            node.PrimaryRect = flame.rectTransform;
+            node.PrimaryImage = flame;
+            node.SecondaryRect = ember.rectTransform;
+            node.SecondaryImage = ember;
+            _activeNodes.Add(node);
+            ApplyFrame(node, 0f);
+        }
+
+        /// <summary>播放【燃烧】解除/熄灭瞬时微效（余烬外散消融）。</summary>
+        public void PlayBurningCleared(
+            UnitSlotView targetSlot,
+            Transform overlayHost = null,
+            Func<float> speedMultiplierProvider = null,
+            Func<bool> shouldCancel = null)
+        {
+            if (!TryPrepareSlotEffect(targetSlot, overlayHost, shouldCancel, out RectTransform overlay, out Vector2 centerLocal))
+            {
+                return;
+            }
+
+            ActiveStatusNode node = CreateNode(StatusVfxKind.BurningCleared, overlay, centerLocal, 0.44f, speedMultiplierProvider, shouldCancel);
+            Image flame = CreateVfxImage("BurningClearFlame", node.RootRect, GetOrCreateBurningFlameSprite(), BurningEmberGold, new Vector2(114f, 114f));
+            Image mist = CreateVfxImage("BurningClearMist", node.RootRect, GetOrCreateMistBandSprite(), StealthMist, new Vector2(126f, 40f));
+            node.PrimaryRect = flame.rectTransform;
+            node.PrimaryImage = flame;
             node.SecondaryRect = mist.rectTransform;
             node.SecondaryImage = mist;
             _activeNodes.Add(node);
@@ -579,6 +630,39 @@ namespace StarGrid.UI
                         float mistScale = Mathf.Lerp(0.85f, 1.35f, easeOut);
                         node.SecondaryRect.localScale = new Vector3(mistScale, mistScale, 1f);
                         SetImageAlpha(node.SecondaryImage, StealthMist.a * (1f - u));
+                    }
+                    break;
+
+                case StatusVfxKind.BurningApplied:
+                    if (node.PrimaryRect != null && node.PrimaryImage != null)
+                    {
+                        float flameScale = Mathf.Lerp(1.24f, 0.96f, easeOut);
+                        node.PrimaryRect.localScale = new Vector3(flameScale, flameScale, 1f);
+                        SetImageAlpha(node.PrimaryImage, BurningFlameOrange.a * envelope);
+                    }
+
+                    if (node.SecondaryRect != null && node.SecondaryImage != null)
+                    {
+                        float emberScale = Mathf.Lerp(0.62f, 1.26f, easeOut);
+                        node.SecondaryRect.localScale = new Vector3(emberScale, emberScale, 1f);
+                        node.SecondaryRect.localRotation = Quaternion.Euler(0f, 0f, u * 65f);
+                        SetImageAlpha(node.SecondaryImage, BurningEmberGold.a * envelope);
+                    }
+                    break;
+
+                case StatusVfxKind.BurningCleared:
+                    if (node.PrimaryRect != null && node.PrimaryImage != null)
+                    {
+                        float fadeScale = Mathf.Lerp(0.96f, 1.32f, easeOut);
+                        node.PrimaryRect.localScale = new Vector3(fadeScale, fadeScale, 1f);
+                        SetImageAlpha(node.PrimaryImage, BurningEmberGold.a * (1f - u));
+                    }
+
+                    if (node.SecondaryRect != null && node.SecondaryImage != null)
+                    {
+                        float mistScale = Mathf.Lerp(0.85f, 1.30f, easeOut);
+                        node.SecondaryRect.localScale = new Vector3(mistScale, mistScale, 1f);
+                        SetImageAlpha(node.SecondaryImage, StealthMist.a * (1f - u) * 0.85f);
                     }
                     break;
             }
@@ -1025,6 +1109,64 @@ namespace StarGrid.UI
             _cachedMistBandSprite = Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
             _cachedMistBandSprite.hideFlags = HideFlags.HideAndDontSave;
             return _cachedMistBandSprite;
+        }
+
+        /// <summary>
+        /// 7. 燃烧余烬框（64x64 底部与侧缘跃动火舌轮廓，中心透明不遮挡立绘与血条）。
+        /// </summary>
+        internal static Sprite GetOrCreateBurningFlameSprite()
+        {
+            if (_cachedBurningFlameSprite != null)
+            {
+                return _cachedBurningFlameSprite;
+            }
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "StatusVfx_BurningFlame_64",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                float dv = Mathf.Min(v, 1f - v);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float du = Mathf.Min(u, 1f - u);
+                    float edgeDist = Mathf.Min(du, dv);
+
+                    float alpha = 0f;
+                    // 底部锯齿火舌微效（靠近卡面底缘向上跃动）
+                    float flameHeight = 0.14f + 0.08f * Mathf.Abs(Mathf.Sin(u * Mathf.PI * 5f));
+                    if (v <= flameHeight && u >= 0.05f && u <= 0.95f)
+                    {
+                        float t = 1f - (v / Mathf.Max(0.01f, flameHeight));
+                        alpha = Mathf.Max(alpha, Mathf.Pow(Mathf.Clamp01(t), 0.65f));
+                    }
+
+                    // 四周轻薄炽焰边缘光晕
+                    if (edgeDist >= 0.02f && edgeDist <= 0.095f)
+                    {
+                        float rim = 1f - Mathf.Abs(edgeDist - 0.055f) / 0.042f;
+                        float flicker = 0.72f + 0.28f * Mathf.Sin((u * 14f) + (v * 11f));
+                        alpha = Mathf.Max(alpha, Mathf.Clamp01(rim) * flicker * 0.85f);
+                    }
+
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            _cachedBurningFlameSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+            _cachedBurningFlameSprite.hideFlags = HideFlags.HideAndDontSave;
+            return _cachedBurningFlameSprite;
         }
     }
 }

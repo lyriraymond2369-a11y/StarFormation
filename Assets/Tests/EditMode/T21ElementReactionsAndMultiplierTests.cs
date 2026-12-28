@@ -146,8 +146,10 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(ElementReactionTypeUtility.IsDefined(ElementReactionType.Freeze));
             Assert.IsTrue(ElementReactionTypeUtility.IsDefined((ElementReactionType)10));
             Assert.IsFalse(ElementReactionTypeUtility.IsDefined((ElementReactionType)(-1)));
-            Assert.IsFalse(ElementReactionTypeUtility.IsDefined((ElementReactionType)11));
-            Assert.Throws<ArgumentOutOfRangeException>(() => ElementReactionTypeUtility.Validate((ElementReactionType)11, "reaction"));
+            Assert.IsTrue(ElementReactionTypeUtility.IsDefined(ElementReactionType.Burning));
+            Assert.IsTrue(ElementReactionTypeUtility.IsDefined((ElementReactionType)11));
+            Assert.IsFalse(ElementReactionTypeUtility.IsDefined((ElementReactionType)12));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ElementReactionTypeUtility.Validate((ElementReactionType)12, "reaction"));
             Assert.DoesNotThrow(() => ElementReactionTypeUtility.Validate(ElementReactionType.Freeze, "reaction"));
 
             Assert.AreEqual("无", ElementReactionTypeUtility.FormatDisplayName(ElementReactionType.None));
@@ -1722,7 +1724,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(67, catalog.Count);
+            Assert.AreEqual(68, catalog.Count);
             Assert.AreEqual("kw_element_clear", KeywordEffectIds.ElementClear);
             Assert.AreEqual("kw_freeze", KeywordEffectIds.Freeze);
             Assert.AreEqual("kw_electro_charged", KeywordEffectIds.ElectroCharged);

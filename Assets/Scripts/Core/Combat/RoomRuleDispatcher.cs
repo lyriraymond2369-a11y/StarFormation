@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using StarGrid.Core.Rooms;
 
 namespace StarGrid.Core.Combat
@@ -367,235 +366,93 @@ namespace StarGrid.Core.Combat
                         continue;
                     }
 
-                    ParseKeywordAndValue(rawKeyword.Trim(), _rule.Value, out string keywordName, out int parsedValue);
+                    CombatEffectExecutor.TryParseKeywordToken(
+                        rawKeyword,
+                        _rule.Value,
+                        out string keywordName,
+                        out int parsedValue);
                     int effectiveValue = scaleByAliveCount ? parsedValue * aliveTargetCount : parsedValue;
 
-                    if (StringComparer.Ordinal.Equals(keywordName, "生命提升"))
+                    if (StringComparer.Ordinal.Equals(keywordName, "伤害提升") && dynamicPerAlive)
                     {
+                        int totalPercent = aliveTargetCount * parsedValue;
+                        double dynamicRate = totalPercent / 100.0;
+                        ICharacterBase firstAlive = null;
                         for (int i = 0; i < targets.Count; i++)
                         {
                             ICharacterBase target = targets[i];
-                            if (target != null && target.IsAlive && effectiveValue > 0)
+                            if (target != null && target.IsAlive)
                             {
-                                int hpBefore = target.MaxHp;
-                                target.ApplyHpBoostPercent(effectiveValue);
-                                int delta = Math.Max(0, target.MaxHp - hpBefore);
-                                EmitRoomRuleBuffEvent(
+                                target.SetDynamicDamageUpRate(dynamicRate);
+                                if (firstAlive == null)
+                                {
+                                    firstAlive = target;
+                                }
+                            }
+                        }
+
+                        if (firstAlive != null)
+                        {
+                            string countLabel = excludeBossTraitFromCount
+                                ? $"存活{aliveTargetCount}枚非Boss齿轮"
+                                : $"存活{aliveTargetCount}敌";
+                            CombatEffectExecutor.EmitBuffTriggeredEvent(
+                                context,
+                                firstAlive,
+                                rawAmount: aliveTargetCount,
+                                finalAmount: totalPercent,
+                                triggerTags: new[] { _rule.DisplayName, $"伤害提升-{totalPercent}" },
+                                detailText: $"{_rule.DisplayName}（{countLabel}，伤害+{totalPercent}%）");
+                        }
+
+                        continue;
+                    }
+
+                    bool handled = CombatEffectExecutor.ApplyParsedKeywordStatus(
+                        targets,
+                        keywordName,
+                        effectiveValue,
+                        context,
+                        (target, appliedKeyword, rawAmt, finalAmt) =>
+                        {
+                            if (StringComparer.Ordinal.Equals(appliedKeyword, "生命提升"))
+                            {
+                                CombatEffectExecutor.EmitBuffTriggeredEvent(
                                     context,
                                     target,
-                                    rawAmount: effectiveValue,
-                                    finalAmount: delta,
-                                    triggerTags: new[] { _rule.DisplayName, $"生命提升-{effectiveValue}" },
-                                    detailText: $"{_rule.DisplayName} 生命提升-{effectiveValue}");
+                                    rawAmount: rawAmt,
+                                    finalAmount: finalAmt,
+                                    triggerTags: new[] { _rule.DisplayName, $"生命提升-{rawAmt}" },
+                                    detailText: $"{_rule.DisplayName} 生命提升-{rawAmt}");
                             }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "受伤降低"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
+                            else if (StringComparer.Ordinal.Equals(appliedKeyword, "灵盾"))
                             {
-                                targets[i].ApplyDamageTakenDownPercent(effectiveValue);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "格挡强化"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
-                            {
-                                targets[i].ApplyBlockRateBoostPercent(effectiveValue);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "灵盾"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            ICharacterBase target = targets[i];
-                            if (target != null && target.IsAlive && effectiveValue > 0)
-                            {
-                                int shield = CharacterPassiveRuntime.CalculateSpiritShieldAmount(target.MaxHp, effectiveValue);
-                                if (shield > 0)
-                                {
-                                    target.GainShield(shield);
-                                    EmitRoomRuleBuffEvent(
-                                        context,
-                                        target,
-                                        rawAmount: effectiveValue,
-                                        finalAmount: shield,
-                                        triggerTags: new[] { _rule.DisplayName, $"灵盾-{effectiveValue}" },
-                                        detailText: $"{_rule.DisplayName} 灵盾+{shield}");
-                                }
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "护盾"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            ICharacterBase target = targets[i];
-                            if (target != null && target.IsAlive && effectiveValue > 0)
-                            {
-                                target.GainShield(effectiveValue);
-                                EmitRoomRuleBuffEvent(
+                                CombatEffectExecutor.EmitBuffTriggeredEvent(
                                     context,
                                     target,
-                                    rawAmount: effectiveValue,
-                                    finalAmount: effectiveValue,
-                                    triggerTags: new[] { _rule.DisplayName, $"护盾-{effectiveValue}" },
-                                    detailText: $"{_rule.DisplayName} 护盾+{effectiveValue}");
+                                    rawAmount: rawAmt,
+                                    finalAmount: finalAmt,
+                                    triggerTags: new[] { _rule.DisplayName, $"灵盾-{rawAmt}" },
+                                    detailText: $"{_rule.DisplayName} 灵盾+{finalAmt}");
                             }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "伤害提升"))
-                    {
-                        if (dynamicPerAlive)
-                        {
-                            int totalPercent = aliveTargetCount * parsedValue;
-                            double dynamicRate = totalPercent / 100.0;
-                            ICharacterBase firstAlive = null;
-                            for (int i = 0; i < targets.Count; i++)
+                            else if (StringComparer.Ordinal.Equals(appliedKeyword, "护盾"))
                             {
-                                ICharacterBase target = targets[i];
-                                if (target != null && target.IsAlive)
-                                {
-                                    target.SetDynamicDamageUpRate(dynamicRate);
-                                    if (firstAlive == null)
-                                    {
-                                        firstAlive = target;
-                                    }
-                                }
-                            }
-
-                            if (firstAlive != null)
-                            {
-                                string countLabel = excludeBossTraitFromCount
-                                    ? $"存活{aliveTargetCount}枚非Boss齿轮"
-                                    : $"存活{aliveTargetCount}敌";
-                                EmitRoomRuleBuffEvent(
+                                CombatEffectExecutor.EmitBuffTriggeredEvent(
                                     context,
-                                    firstAlive,
-                                    rawAmount: aliveTargetCount,
-                                    finalAmount: totalPercent,
-                                    triggerTags: new[] { _rule.DisplayName, $"伤害提升-{totalPercent}" },
-                                    detailText: $"{_rule.DisplayName}（{countLabel}，伤害+{totalPercent}%）");
+                                    target,
+                                    rawAmount: rawAmt,
+                                    finalAmount: finalAmt,
+                                    triggerTags: new[] { _rule.DisplayName, $"护盾-{rawAmt}" },
+                                    detailText: $"{_rule.DisplayName} 护盾+{finalAmt}");
                             }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < targets.Count; i++)
-                            {
-                                if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
-                                {
-                                    targets[i].ApplyDamageUpPercent(effectiveValue);
-                                }
-                            }
-                        }
+                        });
 
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "受伤提升"))
+                    if (!handled)
                     {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
-                            {
-                                targets[i].ApplyDamageTakenUpPercent(effectiveValue);
-                            }
-                        }
-
-                        continue;
+                        _reportDiagnostic(
+                            $"[RoomRuleDispatcher] Rule '{_rule.RuleId}' keyword '{rawKeyword}' is not implemented in runtime yet; skipped gracefully.",
+                            context);
                     }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "连携"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive)
-                            {
-                                context.TriggerAssistAttack?.Invoke(targets[i], null);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "连携储备"))
-                    {
-                        int stacks = effectiveValue > 0 ? effectiveValue : 1;
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive)
-                            {
-                                targets[i].AddAssistReserve(stacks);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "生命补给"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
-                            {
-                                targets[i].Heal(effectiveValue);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "生命恢复"))
-                    {
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive && effectiveValue > 0)
-                            {
-                                targets[i].HealByMaxHpPercent(effectiveValue / 100.0);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    if (StringComparer.Ordinal.Equals(keywordName, "回合获取"))
-                    {
-                        int turns = effectiveValue > 0 ? effectiveValue : 1;
-                        for (int i = 0; i < targets.Count; i++)
-                        {
-                            if (targets[i] != null && targets[i].IsAlive)
-                            {
-                                targets[i].AddExtraTurns(turns);
-                            }
-                        }
-
-                        continue;
-                    }
-
-                    _reportDiagnostic(
-                        $"[RoomRuleDispatcher] Rule '{_rule.RuleId}' keyword '{rawKeyword}' is not implemented in runtime yet; skipped gracefully.",
-                        context);
                 }
             }
 
@@ -619,27 +476,6 @@ namespace StarGrid.Core.Combat
                 return count;
             }
 
-            private static void ParseKeywordAndValue(string rawKeyword, double? fallbackValue, out string keywordName, out int value)
-            {
-                int dashIndex = rawKeyword.IndexOf('-');
-                if (dashIndex > 0 && dashIndex < rawKeyword.Length - 1)
-                {
-                    string prefix = rawKeyword.Substring(0, dashIndex).Trim();
-                    string suffix = rawKeyword.Substring(dashIndex + 1).Trim();
-                    if (int.TryParse(suffix, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-                    {
-                        keywordName = prefix;
-                        value = parsed;
-                        return;
-                    }
-                }
-
-                keywordName = rawKeyword;
-                value = fallbackValue.HasValue
-                    ? (int)Math.Round(fallbackValue.Value, MidpointRounding.AwayFromZero)
-                    : 0;
-            }
-
             private void ExecuteApplyShield(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
             {
                 int shieldAmount = (int)Math.Round(_rule.Value ?? 0.0, MidpointRounding.AwayFromZero);
@@ -651,19 +487,12 @@ namespace StarGrid.Core.Combat
                     return;
                 }
 
-                for (int i = 0; i < targets.Count; i++)
-                {
-                    ICharacterBase target = targets[i];
-                    if (target != null && target.IsAlive)
-                    {
-                        target.GainShield(shieldAmount);
-                    }
-                }
+                CombatEffectExecutor.AddShield(targets, shieldAmount);
             }
 
             private void ExecuteHealPercent(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
             {
-                double ratio = NormalizePercentRatio(_rule.Value ?? 0.0);
+                double ratio = CombatEffectExecutor.NormalizePercentRatio(_rule.Value ?? 0.0);
                 if (ratio <= 0.0)
                 {
                     _reportDiagnostic(
@@ -674,17 +503,13 @@ namespace StarGrid.Core.Combat
 
                 for (int i = 0; i < targets.Count; i++)
                 {
-                    ICharacterBase target = targets[i];
-                    if (target != null && target.IsAlive)
-                    {
-                        target.HealByMaxHpPercent(ratio);
-                    }
+                    CombatEffectExecutor.HealUnitByMaxHpPercent(targets[i], ratio);
                 }
             }
 
             private void ExecuteDamagePercent(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
             {
-                double ratio = NormalizePercentRatio(_rule.Value ?? 0.0);
+                double ratio = CombatEffectExecutor.NormalizePercentRatio(_rule.Value ?? 0.0);
                 if (ratio <= 0.0)
                 {
                     _reportDiagnostic(
@@ -695,24 +520,7 @@ namespace StarGrid.Core.Combat
 
                 for (int i = 0; i < targets.Count; i++)
                 {
-                    ICharacterBase target = targets[i];
-                    if (target == null || !target.IsAlive)
-                    {
-                        continue;
-                    }
-
-                    int rawDamage = (int)Math.Round(target.MaxHp * ratio, MidpointRounding.AwayFromZero);
-                    if (rawDamage <= 0)
-                    {
-                        continue;
-                    }
-
-                    int absorbed = target.AbsorbDamageWithShield(rawDamage);
-                    int hpDamage = Math.Max(0, rawDamage - absorbed);
-                    if (hpDamage > 0)
-                    {
-                        target.TakeDamage(hpDamage);
-                    }
+                    CombatEffectExecutor.DealDirectDamageByMaxHpPercent(targets[i], ratio);
                 }
             }
 
@@ -742,57 +550,6 @@ namespace StarGrid.Core.Combat
                         target.ApplyElementAttachment(_rule.Element);
                     }
                 }
-            }
-
-            private static void EmitRoomRuleBuffEvent(
-                CombatEffectContext context,
-                ICharacterBase target,
-                int rawAmount,
-                int finalAmount,
-                IReadOnlyList<string> triggerTags,
-                string detailText)
-            {
-                if (context?.EmitCombatEvent == null || target == null)
-                {
-                    return;
-                }
-
-                context.EmitCombatEvent(new BattleCombatEvent(
-                    roundIndex: context.RoundIndex,
-                    turnIndex: 0,
-                    firstMover: context.FirstMover,
-                    eventKind: CombatEventKind.BuffTriggered,
-                    attackerSide: target.TeamSide,
-                    attackerId: target.InstanceId,
-                    attackerSlot: target.SlotIndex,
-                    targetSide: target.TeamSide,
-                    targetId: target.InstanceId,
-                    targetSlot: target.SlotIndex,
-                    rawAmount: rawAmount,
-                    finalAmount: finalAmount,
-                    remainingHp: target.CurrentHp,
-                    maxHp: target.MaxHp,
-                    triggerTags: triggerTags,
-                    detailText: detailText,
-                    shieldAmount: target.CurrentShield,
-                    shieldAbsorbed: 0,
-                    shieldMax: target.MaxShield,
-                    hasElementStateSnapshot: true,
-                    targetAttachedElement: target.AttachedElement,
-                    targetIsFrozen: target.IsFrozen,
-                    targetIsStealthed: target.IsStealthed,
-                    targetIsFocused: target.HasFocus,
-                    targetIsShackled: target.IsSpiritShackled));
-            }
-
-            private static double NormalizePercentRatio(double rawValue)
-            {
-                if (double.IsNaN(rawValue) || double.IsInfinity(rawValue) || rawValue <= 0.0)
-                {
-                    return 0.0;
-                }
-
-                return rawValue > 1.0 ? rawValue / 100.0 : rawValue;
             }
         }
     }

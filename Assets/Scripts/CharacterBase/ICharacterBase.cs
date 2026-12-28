@@ -162,6 +162,9 @@ namespace StarGrid.Core
         /// <summary>当前单位是否处于【冻结】状态。</summary>
         bool IsFrozen => false;
 
+        /// <summary>当前单位是否处于【燃烧】状态（火+草可逆向触发，不可叠加）。</summary>
+        bool IsBurning => false;
+
         /// <summary>用于元素反应判定的有效底元素：若处于【冻结】则视同 ElementType.Cryo，否则返回 AttachedElement。</summary>
         ElementType EffectiveAttachedElement => IsFrozen ? ElementType.Cryo : AttachedElement;
 
@@ -180,6 +183,12 @@ namespace StarGrid.Core
 
         /// <summary>显式解除【冻结】状态。</summary>
         void ClearFreeze() { }
+
+        /// <summary>施加【燃烧】状态（仅存活单位生效，不可叠加，重复施加保持/刷新）。</summary>
+        void ApplyBurning() { }
+
+        /// <summary>显式解除【燃烧】状态。</summary>
+        void ClearBurning() { }
 
         /// <summary>
         /// 单位回合行动开始时检查并消耗【冻结】：
@@ -235,6 +244,11 @@ namespace StarGrid.Core
         /// 施加常驻【暴击提升-X】（仅存活单位生效，按 percent / 100.0 提升 CritRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
         /// </summary>
         double ApplyCritRateBoostPercent(int percent) => 0.0;
+
+        /// <summary>
+        /// 施加常驻【暴伤提升-X】（仅存活单位生效，按 percent / 100.0 叠加至 CritDamageBonus），返回实际增加的小数幅度。
+        /// </summary>
+        double ApplyCritDamageBoostPercent(int percent) => 0.0;
 
         /// <summary>
         /// 施加单次【暴击蓄力-X】临时暴击率加成（bonusRate 为小数形式，如 0.40 代表 +40% 暴击率；仅存活单位生效）。
@@ -483,6 +497,13 @@ namespace StarGrid.Core
 
         /// <summary>单位冻结状态发生实际变更时触发：(self, isFrozen)。</summary>
         event Action<ICharacterBase, bool> FreezeStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        /// <summary>单位燃烧状态发生实际变更时触发：(self, isBurning)。</summary>
+        event Action<ICharacterBase, bool> BurningStateChanged
         {
             add { }
             remove { }

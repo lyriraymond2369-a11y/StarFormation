@@ -5,7 +5,7 @@ namespace StarGrid.Core
     /// <summary>
     /// 纯 C# 元素反应方向性解析器与核心规则常量（sealed，零 UnityEngine 依赖）：
     /// 约定 X + Y 表示「攻击携带 X 元素」命中「目标已附着（或冻结视同冰）Y 元素」：
-    /// - 可逆向：蒸发（水/火）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）；
+    /// - 可逆向：蒸发（水/火）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）、燃烧（火/草）；
     /// - 不可逆向：融化（仅火+冰）、冻结（仅冰+水）、扩散（仅风+水/火/雷/冰）、结晶（仅岩+水/火/雷/冰）；
     /// - 风+草 / 岩+草 / 岩+风 / 风+岩 / 同元素 / 任一方为 None：不触发反应（返回 None）。
     /// </summary>
@@ -55,6 +55,12 @@ namespace StarGrid.Core
 
         /// <summary>结晶攻击者获取护盾比例（本次伤害 50%）。</summary>
         public const double CrystallizeShieldRatio = 0.50;
+
+        /// <summary>燃烧每完整小回合扣除最大生命值百分比（5%）。</summary>
+        public const int BurningMaxHpPercent = 5;
+
+        /// <summary>燃烧每完整小回合扣除最大生命值比例（0.05）。</summary>
+        public const double BurningDamageMaxHpRatio = 0.05;
 
         private static readonly ElementReactionResolver DefaultInstance = new ElementReactionResolver();
 
@@ -142,6 +148,13 @@ namespace StarGrid.Core
                 return ElementReactionType.Crystallize;
             }
 
+            // 11) 燃烧：火+草 / 草+火（可逆向）
+            if ((attackElement == ElementType.Pyro && targetElement == ElementType.Dendro)
+                || (attackElement == ElementType.Dendro && targetElement == ElementType.Pyro))
+            {
+                return ElementReactionType.Burning;
+            }
+
             return ElementReactionType.None;
         }
 
@@ -174,6 +187,23 @@ namespace StarGrid.Core
             }
 
             return Math.Max(0, (int)Math.Round(scaled, MidpointRounding.AwayFromZero));
+        }
+
+        /// <summary>计算【燃烧】单次完整小回合持续扣血量：最大生命值 5% 向下取整，最低 1 点（maxHp &lt;= 0 返回 0）。</summary>
+        public static int CalculateBurningDamage(int maxHp)
+        {
+            if (maxHp <= 0)
+            {
+                return 0;
+            }
+
+            long raw = (long)maxHp * BurningMaxHpPercent / 100L;
+            if (raw >= int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return Math.Max(1, (int)raw);
         }
 
         /// <summary>实例委托入口，便于通过实例或接口风格调用。</summary>

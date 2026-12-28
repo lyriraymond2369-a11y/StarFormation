@@ -173,6 +173,9 @@ namespace StarGrid.Core.Effects
 
         /// <summary>疗愈衰减：使自身受到的【生命补给】【生命恢复】治疗效果降低对应百分比（最高降低 100%）。</summary>
         public const string HealReduction = "kw_heal_reduction";
+
+        /// <summary>燃烧：火+草（可逆向）触发，每个完整小回合扣除最大生命值 5%，受到水或冰元素附着或新的完整大回合开始时解除。</summary>
+        public const string Burning = "kw_burning";
     }
 
     /// <summary>

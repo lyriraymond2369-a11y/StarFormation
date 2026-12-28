@@ -87,9 +87,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(67, catalog.Count);
-            Assert.AreEqual(67, catalog.All.Count);
-            Assert.AreEqual(67, KeywordCatalog.Default.Count);
+            Assert.AreEqual(68, catalog.Count);
+            Assert.AreEqual(68, catalog.All.Count);
+            Assert.AreEqual(68, KeywordCatalog.Default.Count);
 
             Assert.IsTrue(catalog.TryGetById("kw_hp_boost", out KeywordDefinition hpBoost));
             Assert.AreEqual("kw_hp_boost", KeywordEffectIds.HpBoost);

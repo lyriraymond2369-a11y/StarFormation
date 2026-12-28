@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_burning",
+  "displayName": "燃烧",
+  "category": "Control",
+  "shortDescription": "火+草（可逆向）触发的持续灼烧状态（【燃烧】）：每个完整小回合扣除最大生命值 5%，受到水或冰元素附着或新的完整大回合开始时解除。",
+  "isStackable": false,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "",
+  "isCharacterExclusive": false
+}

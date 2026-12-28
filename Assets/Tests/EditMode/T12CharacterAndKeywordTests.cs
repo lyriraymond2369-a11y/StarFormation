@@ -60,6 +60,7 @@ namespace StarGrid.Tests.EditMode
             "kw_element_convert",
             "kw_element_clear",
             "kw_freeze",
+            "kw_burning",
             "kw_electro_charged",
             "kw_parasite",
             "kw_crystal_shield",
@@ -131,6 +132,7 @@ namespace StarGrid.Tests.EditMode
             "元素转化",
             "元素摆脱",
             "冻结",
+            "燃烧",
             "电流感应",
             "寄生",
             "结晶护盾",
@@ -815,9 +817,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(67, catalog.Count);
-            Assert.AreEqual(67, catalog.All.Count);
-            Assert.AreEqual(67, KeywordCatalog.Default.Count);
+            Assert.AreEqual(68, catalog.Count);
+            Assert.AreEqual(68, catalog.All.Count);
+            Assert.AreEqual(68, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -843,6 +845,7 @@ namespace StarGrid.Tests.EditMode
                 bool isT28NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_element_convert");
                 bool isT35NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_stealth");
                 bool isT39NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_boss_trait");
+                bool isT44NonStackable = StringComparer.Ordinal.Equals(def.Id, "kw_burning");
                 bool isConceptKeyword = def.Id.StartsWith("kw_concept_", StringComparison.Ordinal);
                 if (!isTurnConcept && !isConceptKeyword)
                 {
@@ -850,7 +853,7 @@ namespace StarGrid.Tests.EditMode
                         "词条说明应包含明确 【效果名】 示例：" + def.Id);
                 }
 
-                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable && !isT28NonStackable && !isT35NonStackable && !isT39NonStackable && !isConceptKeyword, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着、元素转化、T21/T23/T28/T35/T39 及概念词条不可叠层：" + def.Id);
+                Assert.AreEqual(!isPassive && !isTurnConcept && !isElementAttach && !isT21NonStackable && !isT23NonStackable && !isT28NonStackable && !isT35NonStackable && !isT39NonStackable && !isT44NonStackable && !isConceptKeyword, def.IsStackable, "仅 4 项职业被动、4 项回合概念、元素附着、元素转化、T21/T23/T28/T35/T39/T44 及概念词条不可叠层：" + def.Id);
                 Assert.IsTrue(Enum.IsDefined(typeof(KeywordCategory), def.Category), "非法分类：" + def.Id);
                 Assert.IsTrue(ids.Add(def.Id), "词条 Id 重复：" + def.Id);
                 Assert.IsTrue(displayNames.Add(def.DisplayName), "词条 DisplayName 重复：" + def.DisplayName);
@@ -907,7 +910,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(67, catalog.Count);
+            Assert.AreEqual(68, catalog.Count);
 
             var expected = new[]
             {
@@ -942,7 +945,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(67, catalog.Count);
+            Assert.AreEqual(68, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));
