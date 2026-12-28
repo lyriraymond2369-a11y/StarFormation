@@ -839,9 +839,17 @@ namespace StarGrid.UI
                 {
                     bool hasUltimate = profile != null && !string.IsNullOrWhiteSpace(profile.UltimateName);
                     ultimateNameText.gameObject.SetActive(hasUltimate);
-                    ultimateNameText.text = hasUltimate
-                        ? FormatTextWithKeywordLinks($"> 大招：{profile.UltimateName}（大招·待实装）", parser)
-                        : string.Empty;
+                    if (hasUltimate)
+                    {
+                        string rawUltimateHeader = IsUltimateImplemented(profile)
+                            ? $"> 大招：{profile.UltimateName}"
+                            : $"> 大招：{profile.UltimateName}（大招·待实装）";
+                        ultimateNameText.text = FormatTextWithKeywordLinks(rawUltimateHeader, parser);
+                    }
+                    else
+                    {
+                        ultimateNameText.text = string.Empty;
+                    }
                 }
 
                 if (ultimateDescriptionText != null)
@@ -1808,6 +1816,13 @@ namespace StarGrid.UI
             return result;
         }
 
+        internal static bool IsUltimateImplemented(CharacterProfile profile)
+        {
+            return profile != null
+                && profile.UltimateEffects != null
+                && profile.UltimateEffects.Count > 0;
+        }
+
         private static string FormatUltimateDescription(
             CharacterProfile profile,
             KeywordParseResult ultimateParseResult)
@@ -1818,6 +1833,11 @@ namespace StarGrid.UI
             }
 
             string formatted = KeywordTooltipCardView.FormatRichText(ultimateParseResult, profile.CustomKeywords);
+            if (IsUltimateImplemented(profile))
+            {
+                return formatted;
+            }
+
             if (!string.IsNullOrEmpty(profile.UltimateDescription)
                 && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0)
             {

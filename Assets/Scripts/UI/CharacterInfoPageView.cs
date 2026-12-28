@@ -713,8 +713,10 @@ namespace StarGrid.UI
 
                 default:
                     slotTitle = $"> 大招：{profile.UltimateName}";
-                    string rawUltimateDesc = !string.IsNullOrWhiteSpace(profile.UltimateDescription)
-                        && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0
+                    bool isUltimateImplemented = UnitHoverTooltipView.IsUltimateImplemented(profile);
+                    string rawUltimateDesc = isUltimateImplemented
+                        || (!string.IsNullOrWhiteSpace(profile.UltimateDescription)
+                            && profile.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0)
                         ? profile.UltimateDescription
                         : $"{profile.UltimateDescription}（大招·待实装）";
                     slotDescription = $"{CharacterProfile.FormatMultiplierLine(profile.UltimateMultiplier)}\n{rawUltimateDesc}";

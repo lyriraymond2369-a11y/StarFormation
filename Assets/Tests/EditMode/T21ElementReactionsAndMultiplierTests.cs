@@ -1974,19 +1974,163 @@ namespace StarGrid.Tests.EditMode
                     "Basic attack tooltip must start with the multiplier line: " + basicText);
                 Assert.IsFalse(basicText.Contains("\u25B6"));
 
-                // 大招解释窗：包含设计倍率行与“待实装”
+                // 大招解释窗：包含设计倍率行，仅未配置结构化大招时显示“待实装”
                 infoView.ShowSkillSlotTooltip(CharacterInfoPageView.SkillSlotKind.Ultimate, Vector2.zero);
                 string ultimateText = (string)textProperty.GetValue(descComponent, null);
                 string expectedUltimateLine = CharacterProfile.FormatMultiplierLine(profile.UltimateMultiplier);
                 Assert.IsFalse(string.IsNullOrEmpty(ultimateText));
                 Assert.AreEqual(0, ultimateText.IndexOf(expectedUltimateLine, StringComparison.Ordinal),
                     "Ultimate tooltip must start with the multiplier line: " + ultimateText);
-                StringAssert.Contains("待实装", ultimateText);
+                bool hasImplementedUltimate = profile.UltimateEffects != null && profile.UltimateEffects.Count > 0;
+                if (hasImplementedUltimate)
+                {
+                    StringAssert.DoesNotContain("待实装", ultimateText);
+                }
+                else
+                {
+                    StringAssert.Contains("待实装", ultimateText);
+                }
+
                 Assert.IsFalse(ultimateText.Contains("\u25B6"));
             }
             finally
             {
                 DestroySafe(descGo);
+                DestroySafe(tooltipHost);
+                DestroySafe(infoHost);
+            }
+        }
+
+        [Test]
+        public void UltimatePendingSuffix_ReflectsStructuredUltimateEffects_AcrossTooltipAndInfoPage()
+        {
+            CharacterDefinition implementedDef = null;
+            CharacterProfile implementedProfile = null;
+            CharacterDefinition pendingDef = null;
+            CharacterProfile pendingProfile = null;
+
+            foreach (CharacterDefinition def in CharacterTemplateCatalog.Default.All)
+            {
+                CharacterProfile resolved = CharacterProfileCatalog.Default.Resolve(def.UnitId, def.RoleType, TeamSide.Player);
+                bool hasStructuredUltimate = resolved.UltimateEffects != null && resolved.UltimateEffects.Count > 0;
+                bool rawHasPending = !string.IsNullOrEmpty(resolved.UltimateDescription)
+                    && resolved.UltimateDescription.IndexOf("待实装", StringComparison.Ordinal) >= 0;
+
+                if (implementedDef == null && hasStructuredUltimate && !rawHasPending)
+                {
+                    implementedDef = def;
+                    implementedProfile = resolved;
+                }
+                else if (pendingDef == null && !hasStructuredUltimate)
+                {
+                    // 现网数据中未配置结构化大招的旧角色，原始描述本身已带“待实装”，故不再附加 rawHasPending 过滤
+                    pendingDef = def;
+                    pendingProfile = resolved;
+                }
+
+                if (implementedDef != null && pendingDef != null)
+                {
+                    break;
+                }
+            }
+
+            Assert.IsNotNull(implementedDef, "Expected at least one character with structured UltimateEffects.");
+            Assert.IsNotNull(pendingDef, "Expected at least one legacy character without structured UltimateEffects.");
+
+            Type tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");
+            Assert.IsNotNull(tmpType, "TMPro.TextMeshProUGUI must be available in the editor.");
+            PropertyInfo textProperty = tmpType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
+            Assert.IsNotNull(textProperty, "TMPro.TMP_Text.text property must exist.");
+
+            MethodInfo formatUltimateMethod = typeof(UnitHoverTooltipView).GetMethod(
+                "FormatUltimateDescription",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(formatUltimateMethod, "FormatUltimateDescription method must exist.");
+
+            GameObject infoHost = new GameObject("T37_InfoPageHost", typeof(RectTransform));
+            infoHost.SetActive(false);
+            CharacterInfoPageView infoView = infoHost.AddComponent<CharacterInfoPageView>();
+
+            GameObject tooltipHost = new GameObject("T37_TooltipHost", typeof(RectTransform));
+            tooltipHost.SetActive(false);
+            UnitHoverTooltipView tooltipView = tooltipHost.AddComponent<UnitHoverTooltipView>();
+
+            GameObject skillDescGo = new GameObject("T37_SkillDesc", typeof(RectTransform));
+            Component skillDescComponent = skillDescGo.AddComponent(tmpType);
+            GameObject ultNameGo = new GameObject("T37_UltName", typeof(RectTransform));
+            Component ultNameComponent = ultNameGo.AddComponent(tmpType);
+            GameObject ultDescGo = new GameObject("T37_UltDesc", typeof(RectTransform));
+            Component ultDescComponent = ultDescGo.AddComponent(tmpType);
+
+            try
+            {
+                SetPrivateField(tooltipView, "_initialized", true);
+                SetPrivateField(tooltipView, "skillDescriptionText", skillDescComponent);
+                SetPrivateField(tooltipView, "ultimateNameText", ultNameComponent);
+                SetPrivateField(tooltipView, "ultimateDescriptionText", ultDescComponent);
+                SetPrivateField(infoView, "hoverTooltipView", tooltipView);
+
+                var parser = new KeywordTextParser(KeywordCatalog.Default);
+                var roster = (IList)GetPrivateField<object>(infoView, "_roster");
+                Assert.IsNotNull(roster);
+                roster.Add(implementedDef.ToUnitTemplate());
+                roster.Add(pendingDef.ToUnitTemplate());
+
+                // 1) 已配置结构化大招：三处均不含“待实装”
+                tooltipView.Show(
+                    implementedProfile.DisplayName,
+                    string.Empty,
+                    implementedProfile,
+                    Array.Empty<string>(),
+                    Vector2.zero,
+                    parser);
+                string implUltName = (string)textProperty.GetValue(ultNameComponent, null);
+                string implUltDesc = (string)textProperty.GetValue(ultDescComponent, null);
+                string implFormattedDesc = (string)formatUltimateMethod.Invoke(
+                    null,
+                    new object[] { implementedProfile, parser.Parse(implementedProfile.UltimateDescription) });
+
+                SetPrivateField(infoView, "_selectedUnitId", implementedDef.UnitId);
+                infoView.ShowSkillSlotTooltip(CharacterInfoPageView.SkillSlotKind.Ultimate, Vector2.zero);
+                string implSlotDesc = (string)textProperty.GetValue(skillDescComponent, null);
+
+                StringAssert.DoesNotContain("待实装", implUltName);
+                StringAssert.DoesNotContain("待实装", implUltDesc);
+                StringAssert.DoesNotContain("待实装", implFormattedDesc);
+                StringAssert.DoesNotContain("待实装", implSlotDesc);
+                Assert.IsFalse(implUltName.Contains("\u25B6"));
+                Assert.IsFalse(implSlotDesc.Contains("\u25B6"));
+
+                // 2) 未配置结构化大招：三处均包含“大招·待实装”
+                tooltipView.Show(
+                    pendingProfile.DisplayName,
+                    string.Empty,
+                    pendingProfile,
+                    Array.Empty<string>(),
+                    Vector2.zero,
+                    parser);
+                string pendingUltName = (string)textProperty.GetValue(ultNameComponent, null);
+                string pendingUltDesc = (string)textProperty.GetValue(ultDescComponent, null);
+                string pendingFormattedDesc = (string)formatUltimateMethod.Invoke(
+                    null,
+                    new object[] { pendingProfile, parser.Parse(pendingProfile.UltimateDescription) });
+
+                SetPrivateField(infoView, "_selectedUnitId", pendingDef.UnitId);
+                infoView.ShowSkillSlotTooltip(CharacterInfoPageView.SkillSlotKind.Ultimate, Vector2.zero);
+                string pendingSlotDesc = (string)textProperty.GetValue(skillDescComponent, null);
+
+                StringAssert.Contains("大招·待实装", pendingUltName);
+                StringAssert.Contains("大招·待实装", pendingUltDesc);
+                StringAssert.Contains("大招·待实装", pendingFormattedDesc);
+                StringAssert.Contains("大招·待实装", pendingSlotDesc);
+                Assert.IsFalse(pendingUltName.Contains("\u25B6"));
+                Assert.IsFalse(pendingSlotDesc.Contains("\u25B6"));
+            }
+            finally
+            {
+                DestroySafe(ultDescGo);
+                DestroySafe(ultNameGo);
+                DestroySafe(skillDescGo);
                 DestroySafe(tooltipHost);
                 DestroySafe(infoHost);
             }
