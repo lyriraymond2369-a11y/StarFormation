@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.147289">
+  <test-suite type="TestSuite" id="1000" name="StarFormation" fullname="StarFormation" runstate="Runnable" testcasecount="1100" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.147289" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2219" name="StarGrid.Tests.EditMode.dll" fullname="E:/UnityProjects/StarFormation/Library/ScriptAssemblies/StarGrid.Tests.EditMode.dll" runstate="Runnable" testcasecount="1100" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.126499" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31596" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2220" name="StarGrid" fullname="StarGrid" runstate="Runnable" testcasecount="1100" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.113413" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2221" name="Tests" fullname="StarGrid.Tests" runstate="Runnable" testcasecount="1100" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.102242" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2222" name="EditMode" fullname="StarGrid.Tests.EditMode" runstate="Runnable" testcasecount="1100" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.091512" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="2206" name="T39BossEncounterReworkTests" fullname="StarGrid.Tests.EditMode.T39BossEncounterReworkTests" classname="StarGrid.Tests.EditMode.T39BossEncounterReworkTests" runstate="Runnable" testcasecount="9" result="Failed" site="Child" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.080295" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="2213" name="T39_07_ThreeGearMinions_Ultimates_HealShieldBoss_AndIntactGearHitsAllEnemies" fullname="StarGrid.Tests.EditMode.T39BossEncounterReworkTests.T39_07_ThreeGearMinions_Ultimates_HealShieldBoss_AndIntactGearHitsAllEnemies" methodname="T39_07_ThreeGearMinions_Ultimates_HealShieldBoss_AndIntactGearHitsAllEnemies" classname="StarGrid.Tests.EditMode.T39BossEncounterReworkTests" runstate="Runnable" seed="1268530399" result="Failed" start-time="2026-12-28 10:52:13Z" end-time="2026-12-28 10:52:14Z" duration="0.067242" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  破碎的齿轮大招应使具有【boss特性】的 Boss 获得【生命恢复-5】。brokenTrait=False brokenAoe=0 brokenMulti=0 effects=2 ACTIONS=[S3_破碎的齿轮->P_DUMMY:ult=True:dmg=10:tags=大招,元素附着-火 || P_DUMMY->BOSS_九重齿轮主脑:ult=False:dmg=0:tags=集中转移 || S3_生锈的齿轮->P_DUMMY_2:ult=True:dmg=9:tags=大招,元素附着-水 || P_DUMMY_2->BOSS_九重齿轮主脑:ult=False:dmg=0:tags=集中转移 || S3_完整的齿轮->P_DUMMY:ult=True:dmg=13:tags=大招,伤害提升-10,元素附着-草 || S3_完整的齿轮->P_DUMMY_2:ult=True:dmg=13:tags=大招,伤害提升-10,绽放（水） || BOSS_九重齿轮主脑->P_DUMMY_2:ult=False:dmg=28:tags=伤害提升-15,元素附着-雷 || BOSS_九重齿轮主脑->P_DUMMY:ult=False:dmg=28:tags=群攻,伤害提升-15,绽放（雷） || BOSS_九重齿轮主脑->P_DUMMY_2:ult=False:dmg=28:tags=连击,伤害提升-15,元素附着-雷] HEALS=[BOSS_九重齿轮主脑+30:熔芯修补,生命恢复-5 || BOSS_九重齿轮主脑+30:绽放（雷）,生命补给-30]
+  Expected: 430
+  But was:  460
+]]></message>
+                  <stack-trace><![CDATA[at StarGrid.Tests.EditMode.T39BossEncounterReworkTests.T39_07_ThreeGearMinions_Ultimates_HealShieldBoss_AndIntactGearHitsAllEnemies () [0x004aa] in E:\UnityProjects\StarFormation\Assets\Tests\EditMode\T39BossEncounterReworkTests.cs:395
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/zwt/AppData/LocalLow/DefaultCompany/StarFormation\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

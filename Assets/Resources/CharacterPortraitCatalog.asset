@@ -16,3 +16,12 @@ MonoBehaviour:
   - unitId: "\u5BC2\u706D_\u65F6\u7A7A"
     avatarSprite: {fileID: 21300000, guid: 53d7686318ad5104ab31ba400e851f35, type: 3}
     portraitSprite: {fileID: 21300000, guid: 58a9d3a881aa811438c8b231f721b9e7, type: 3}
+  - unitId: "\u661F\u7075_\u75BE\u98CE\u843D\u53F6"
+    avatarSprite: {fileID: 21300000, guid: c972b48c89451c84dbe4a9fdc0c3da62, type: 3}
+    portraitSprite: {fileID: 21300000, guid: b1bc178e3731f6b4b84486464fba7f6a, type: 3}
+  - unitId: "\u661F\u7075_\u78D0\u5CA9\u9EC4\u91D1"
+    avatarSprite: {fileID: 21300000, guid: 151774d034135c047a8fcfd8a77ef0ac, type: 3}
+    portraitSprite: {fileID: 21300000, guid: bbed3ee23ee967644b2aa0740815682c, type: 3}
+  - unitId: "\u661F\u7075_\u971C\u661F\u5929\u9E45"
+    avatarSprite: {fileID: 21300000, guid: e3d3c2c0cf642074ab13a9b1e1c42f92, type: 3}
+    portraitSprite: {fileID: 21300000, guid: 02850ba5a34a1614bb4385839806aa24, type: 3}

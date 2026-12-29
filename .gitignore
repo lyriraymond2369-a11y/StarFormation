@@ -42,3 +42,6 @@ sysinfo.txt
 Assets/AssetStoreTools*
 Assets/Plugins/Editor/JetBrains*
 
+# CI / EditMode temporary test results
+TestResults_EditMode.xml
+

@@ -155,7 +155,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: -318, y: 74}
+  m_AnchoredPosition: {x: -462, y: 74}
   m_SizeDelta: {x: 260, y: 84}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &6676311
@@ -415,8 +415,16 @@ MonoBehaviour:
   slotButton: {fileID: 13156617}
   backgroundImage: {fileID: 546605867}
   borderImage: {fileID: 13156616}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 214823743}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 2110647686}
   slotNumberText: {fileID: 804912981}
   roleLabelText: {fileID: 1202146291}
@@ -440,11 +448,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &13156614
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -1138,8 +1165,16 @@ MonoBehaviour:
   slotButton: {fileID: 43079690}
   backgroundImage: {fileID: 1041978350}
   borderImage: {fileID: 43079689}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 226849269}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 2075631568}
   slotNumberText: {fileID: 964367153}
   roleLabelText: {fileID: 1759651751}
@@ -1163,11 +1198,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &43079687
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -1384,8 +1438,16 @@ MonoBehaviour:
   slotButton: {fileID: 43180437}
   backgroundImage: {fileID: 1081795788}
   borderImage: {fileID: 43180433}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 587456229}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 47338214}
   slotNumberText: {fileID: 304611038}
   roleLabelText: {fileID: 1995280554}
@@ -1409,11 +1471,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &43180436
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -2833,6 +2914,8 @@ GameObject:
   m_Component:
   - component: {fileID: 88974718}
   - component: {fileID: 88974717}
+  - component: {fileID: 88974720}
+  - component: {fileID: 88974719}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -2906,6 +2989,58 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!81 &88974719
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 88974716}
+  m_Enabled: 1
+--- !u!114 &88974720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 88974716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &92532540
 GameObject:
   m_ObjectHideFlags: 0
@@ -4661,8 +4796,16 @@ MonoBehaviour:
   slotButton: {fileID: 135917287}
   backgroundImage: {fileID: 455626670}
   borderImage: {fileID: 135917286}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 581362090}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 609235320}
   slotNumberText: {fileID: 1213484199}
   roleLabelText: {fileID: 169139777}
@@ -4686,11 +4829,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &135917284
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -5256,7 +5418,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1286, y: -382}
+  m_AnchoredPosition: {x: 108, y: -458}
   m_SizeDelta: {x: 538, y: 420}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &153933223
@@ -5983,6 +6145,9 @@ MonoBehaviour:
   gameRulesCloseButton: {fileID: 0}
   titleText: {fileID: 893845856}
   versionText: {fileID: 0}
+  heroVideoBackground: {fileID: 216430895}
+  heroVideoPlayer: {fileID: 216430894}
+  heroLeftGradientScrim: {fileID: 797947244}
 --- !u!224 &175892729
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5995,6 +6160,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 216430892}
+  - {fileID: 797947246}
   - {fileID: 1513353755}
   - {fileID: 1742899625}
   - {fileID: 150457112}
@@ -7476,6 +7643,113 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &216430891
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 216430892}
+  - component: {fileID: 216430893}
+  - component: {fileID: 216430895}
+  - component: {fileID: 216430894}
+  m_Layer: 0
+  m_Name: HeroVideoBackground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &216430892
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 216430891}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 175892729}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &216430893
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 216430891}
+  m_CullTransparentMesh: 1
+--- !u!328 &216430894
+VideoPlayer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 216430891}
+  m_Enabled: 1
+  m_VideoClip: {fileID: 32900000, guid: 97cbe4bd02fcea8489924471f3f89553, type: 3}
+  m_TargetCameraAlpha: 1
+  m_TargetCamera3DLayout: 0
+  m_TargetCamera: {fileID: 0}
+  m_TargetTexture: {fileID: 8400000, guid: d1e4eb426f028764d9db35264c247d0a, type: 2}
+  m_TimeReference: 0
+  m_TargetMaterialRenderer: {fileID: 0}
+  m_TargetMaterialProperty: <noninit>
+  m_RenderMode: 2
+  m_AspectRatio: 5
+  m_DataSource: 0
+  m_TimeUpdateMode: 2
+  m_PlaybackSpeed: 1
+  m_AudioOutputMode: 0
+  m_TargetAudioSources: []
+  m_DirectAudioVolumes: []
+  m_Url: 
+  m_EnabledAudioTracks: 
+  m_DirectAudioMutes: 
+  m_ControlledAudioTrackCount: 0
+  m_PlayOnAwake: 0
+  m_SkipOnDrop: 1
+  m_Looping: 1
+  m_WaitForFirstFrame: 1
+  m_FrameReadyEventEnabled: 0
+  m_VideoShaders: []
+--- !u!114 &216430895
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 216430891}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Texture: {fileID: 8400000, guid: d1e4eb426f028764d9db35264c247d0a, type: 2}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
 --- !u!1 &226849266
 GameObject:
   m_ObjectHideFlags: 0
@@ -7589,8 +7863,16 @@ MonoBehaviour:
   slotButton: {fileID: 230400775}
   backgroundImage: {fileID: 1408875791}
   borderImage: {fileID: 230400774}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1460030952}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1419580025}
   slotNumberText: {fileID: 2092912490}
   roleLabelText: {fileID: 685651007}
@@ -7614,11 +7896,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &230400772
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -9088,6 +9389,143 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &272347499
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 272347500}
+  - component: {fileID: 272347502}
+  - component: {fileID: 272347501}
+  m_Layer: 0
+  m_Name: Label
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &272347500
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 272347499}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 933579404}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: -16, y: -4}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &272347501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 272347499}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: "\u654C\u65B9\u8BE6\u60C5"
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: fd15b21bdc186ff4eb2d489b4aa86c33, type: 2}
+  m_sharedMaterial: {fileID: 2375072325517727792, guid: fd15b21bdc186ff4eb2d489b4aa86c33, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 0.9137255, g: 0.9490196, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: 0
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 30
+  m_fontSizeBase: 30
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 0
+  m_fontSizeMax: 0
+  m_fontStyle: 0
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 0
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 1
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 00000000
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 0
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &272347502
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 272347499}
+  m_CullTransparentMesh: 1
 --- !u!1 &274141248
 GameObject:
   m_ObjectHideFlags: 0
@@ -10037,14 +10475,12 @@ VideoPlayer:
   m_TimeUpdateMode: 2
   m_PlaybackSpeed: 1
   m_AudioOutputMode: 0
-  m_TargetAudioSources:
-  - {fileID: 0}
-  m_DirectAudioVolumes:
-  - 1
+  m_TargetAudioSources: []
+  m_DirectAudioVolumes: []
   m_Url: 
-  m_EnabledAudioTracks: 01
-  m_DirectAudioMutes: 00
-  m_ControlledAudioTrackCount: 1
+  m_EnabledAudioTracks: 
+  m_DirectAudioMutes: 
+  m_ControlledAudioTrackCount: 0
   m_PlayOnAwake: 1
   m_SkipOnDrop: 1
   m_Looping: 1
@@ -12823,8 +13259,16 @@ MonoBehaviour:
   slotButton: {fileID: 396461010}
   backgroundImage: {fileID: 135102061}
   borderImage: {fileID: 396461006}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1654019352}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1096652072}
   slotNumberText: {fileID: 2000370371}
   roleLabelText: {fileID: 1698420939}
@@ -12848,11 +13292,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &396461009
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -13357,8 +13820,16 @@ MonoBehaviour:
   slotButton: {fileID: 409244177}
   backgroundImage: {fileID: 538799237}
   borderImage: {fileID: 409244173}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 972355288}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 674152747}
   slotNumberText: {fileID: 160242129}
   roleLabelText: {fileID: 901834012}
@@ -13382,11 +13853,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &409244176
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -14168,6 +14658,9 @@ MonoBehaviour:
   scopeText: {fileID: 1239313846}
   descriptionText: {fileID: 1915550341}
   stackText: {fileID: 1636111923}
+  cardBackgroundImage: {fileID: 0}
+  cardOutline: {fileID: 0}
+  selectStateText: {fileID: 0}
 --- !u!1 &452939322
 GameObject:
   m_ObjectHideFlags: 0
@@ -15102,8 +15595,16 @@ MonoBehaviour:
   slotButton: {fileID: 472368026}
   backgroundImage: {fileID: 1299699088}
   borderImage: {fileID: 472368022}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 208756293}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1191948716}
   slotNumberText: {fileID: 153933225}
   roleLabelText: {fileID: 471660000}
@@ -15127,11 +15628,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &472368025
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -15287,8 +15807,16 @@ MonoBehaviour:
   slotButton: {fileID: 476535135}
   backgroundImage: {fileID: 161937441}
   borderImage: {fileID: 476535131}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1308297952}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 437239008}
   slotNumberText: {fileID: 308983364}
   roleLabelText: {fileID: 1823514254}
@@ -15312,11 +15840,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &476535134
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -16218,8 +16765,16 @@ MonoBehaviour:
   slotButton: {fileID: 506112471}
   backgroundImage: {fileID: 210169897}
   borderImage: {fileID: 506112470}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 270498166}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 853826810}
   slotNumberText: {fileID: 285969499}
   roleLabelText: {fileID: 1638508920}
@@ -16243,11 +16798,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &506112468
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -16539,8 +17113,16 @@ MonoBehaviour:
   slotButton: {fileID: 511186708}
   backgroundImage: {fileID: 1974617669}
   borderImage: {fileID: 511186704}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1249113491}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 2006337278}
   slotNumberText: {fileID: 870234644}
   roleLabelText: {fileID: 740844654}
@@ -16564,11 +17146,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &511186707
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -20024,8 +20625,16 @@ MonoBehaviour:
   slotButton: {fileID: 605739157}
   backgroundImage: {fileID: 1781843149}
   borderImage: {fileID: 605739153}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1791441487}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1209825611}
   slotNumberText: {fileID: 408089926}
   roleLabelText: {fileID: 66307836}
@@ -20049,11 +20658,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &605739156
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -20483,8 +21111,16 @@ MonoBehaviour:
   slotButton: {fileID: 609230581}
   backgroundImage: {fileID: 1453748069}
   borderImage: {fileID: 609230577}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 377044035}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 589890182}
   slotNumberText: {fileID: 774114309}
   roleLabelText: {fileID: 452939325}
@@ -20508,11 +21144,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &609230580
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -21095,8 +21750,16 @@ MonoBehaviour:
   slotButton: {fileID: 646719469}
   backgroundImage: {fileID: 534690044}
   borderImage: {fileID: 646719465}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1188526138}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 638141838}
   slotNumberText: {fileID: 1419789150}
   roleLabelText: {fileID: 1383808554}
@@ -21120,11 +21783,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &646719468
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -22495,8 +23177,16 @@ MonoBehaviour:
   slotButton: {fileID: 679142200}
   backgroundImage: {fileID: 1154738488}
   borderImage: {fileID: 679142196}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 86328218}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1774396629}
   slotNumberText: {fileID: 104410120}
   roleLabelText: {fileID: 232388581}
@@ -22520,11 +23210,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &679142199
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -23688,8 +24397,16 @@ MonoBehaviour:
   slotButton: {fileID: 695492935}
   backgroundImage: {fileID: 664610353}
   borderImage: {fileID: 695492931}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 2129320295}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 601005499}
   slotNumberText: {fileID: 359088043}
   roleLabelText: {fileID: 672270068}
@@ -23713,11 +24430,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &695492934
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -24100,7 +24836,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &717104102
 RectTransform:
   m_ObjectHideFlags: 0
@@ -25291,6 +26027,7 @@ RectTransform:
   - {fileID: 181063529}
   - {fileID: 383451629}
   - {fileID: 1320075638}
+  - {fileID: 933579404}
   - {fileID: 1049467436}
   - {fileID: 1883527476}
   - {fileID: 1942812339}
@@ -26073,8 +26810,16 @@ MonoBehaviour:
   slotButton: {fileID: 787631037}
   backgroundImage: {fileID: 532754816}
   borderImage: {fileID: 787631033}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 284750191}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 997811344}
   slotNumberText: {fileID: 1366180317}
   roleLabelText: {fileID: 1587002490}
@@ -26098,11 +26843,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &787631036
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -26905,6 +27669,81 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &797947243
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 797947246}
+  - component: {fileID: 797947245}
+  - component: {fileID: 797947244}
+  m_Layer: 0
+  m_Name: HeroLeftGradientScrim
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &797947244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797947243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.015, g: 0.027, b: 0.055, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 86b3e05e852672f489ce88411503ce63, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &797947245
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797947243}
+  m_CullTransparentMesh: 1
+--- !u!224 &797947246
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797947243}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 175892729}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0.52, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &798881933
 GameObject:
   m_ObjectHideFlags: 0
@@ -31569,8 +32408,16 @@ MonoBehaviour:
   slotButton: {fileID: 913200073}
   backgroundImage: {fileID: 60110430}
   borderImage: {fileID: 913200069}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 2133147393}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 825374436}
   slotNumberText: {fileID: 309170185}
   roleLabelText: {fileID: 1233677029}
@@ -31594,11 +32441,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &913200072
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -31906,8 +32772,16 @@ MonoBehaviour:
   slotButton: {fileID: 916770885}
   backgroundImage: {fileID: 2094854852}
   borderImage: {fileID: 916770881}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 547473302}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1702208181}
   slotNumberText: {fileID: 1748658771}
   roleLabelText: {fileID: 2027850027}
@@ -31931,11 +32805,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &916770884
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -32681,6 +33574,127 @@ CanvasRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 932081086}
+  m_CullTransparentMesh: 1
+--- !u!1 &933579403
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 933579404}
+  - component: {fileID: 933579407}
+  - component: {fileID: 933579406}
+  - component: {fileID: 933579405}
+  m_Layer: 0
+  m_Name: Btn_EnemyDetail
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &933579404
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933579403}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 272347500}
+  m_Father: {fileID: 759527935}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0}
+  m_AnchorMax: {x: 0.5, y: 0}
+  m_AnchoredPosition: {x: 462, y: 74}
+  m_SizeDelta: {x: 260, y: 84}
+  m_Pivot: {x: 0.5, y: 0}
+--- !u!114 &933579405
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933579403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.87058824, g: 0.9490196, b: 1, a: 1}
+    m_PressedColor: {r: 0.6784314, g: 0.81960785, b: 0.9254902, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 933579406}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &933579406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933579403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.2, g: 0.25490198, b: 0.33333334, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &933579407
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933579403}
   m_CullTransparentMesh: 1
 --- !u!1 &945663006
 GameObject:
@@ -34284,6 +35298,9 @@ MonoBehaviour:
   scopeText: {fileID: 1033482820}
   descriptionText: {fileID: 231073758}
   stackText: {fileID: 1824443168}
+  cardBackgroundImage: {fileID: 0}
+  cardOutline: {fileID: 0}
+  selectStateText: {fileID: 0}
 --- !u!1 &1000307246
 GameObject:
   m_ObjectHideFlags: 0
@@ -34596,8 +35613,16 @@ MonoBehaviour:
   slotButton: {fileID: 1006026414}
   backgroundImage: {fileID: 848259717}
   borderImage: {fileID: 1006026410}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 690019708}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 123615246}
   slotNumberText: {fileID: 239692227}
   roleLabelText: {fileID: 98995129}
@@ -34621,11 +35646,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1006026413
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -39941,8 +40985,16 @@ MonoBehaviour:
   slotButton: {fileID: 1223103808}
   backgroundImage: {fileID: 1378280219}
   borderImage: {fileID: 1223103807}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1907076871}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 686646296}
   slotNumberText: {fileID: 1346207142}
   roleLabelText: {fileID: 1008438835}
@@ -39966,11 +41018,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1223103805
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -43379,7 +44450,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 318, y: 74}
+  m_AnchoredPosition: {x: 174, y: 74}
   m_SizeDelta: {x: 260, y: 84}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!1 &1321834178
@@ -43494,7 +44565,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 112, y: -378}
+  m_AnchoredPosition: {x: 64, y: -102}
   m_SizeDelta: {x: 710, y: 332}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1335713854
@@ -45183,6 +46254,9 @@ MonoBehaviour:
   scopeText: {fileID: 1248599621}
   descriptionText: {fileID: 1192834667}
   stackText: {fileID: 668421550}
+  cardBackgroundImage: {fileID: 0}
+  cardOutline: {fileID: 0}
+  selectStateText: {fileID: 0}
 --- !u!1 &1401855747
 GameObject:
   m_ObjectHideFlags: 0
@@ -47428,8 +48502,16 @@ MonoBehaviour:
   slotButton: {fileID: 1462290957}
   backgroundImage: {fileID: 1828583613}
   borderImage: {fileID: 1462290953}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 344668773}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1103391375}
   slotNumberText: {fileID: 1637784632}
   roleLabelText: {fileID: 1909249967}
@@ -47453,11 +48535,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1462290956
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -48493,7 +49594,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1513353754}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -48850,8 +49951,16 @@ MonoBehaviour:
   slotButton: {fileID: 1532458413}
   backgroundImage: {fileID: 1424795549}
   borderImage: {fileID: 1532458409}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 462842410}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 203341984}
   slotNumberText: {fileID: 605994762}
   roleLabelText: {fileID: 1210905224}
@@ -48875,11 +49984,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1532458412
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -49184,7 +50312,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 74}
+  m_AnchoredPosition: {x: -144, y: 74}
   m_SizeDelta: {x: 320, y: 84}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1546920733
@@ -50500,8 +51628,20 @@ MonoBehaviour:
   startPageView: {fileID: 175892728}
   settingsPanelView: {fileID: 885365708}
   characterInfoPageView: {fileID: 1883527479}
+  enemyDetailPageView: {fileID: 0}
   mainPageRoot: {fileID: 759527934}
   nodeMapPageView: {fileID: 2056209638}
+  useLargeNodeMapByDefault: 1
+  defaultMapConfigId: MAP_DEFAULT_ACT1
+  nextNodeChoicePageView: {fileID: 0}
+  rewardPageView: {fileID: 0}
+  eventPageView: {fileID: 0}
+  shopPageView: {fileID: 0}
+  restPageView: {fileID: 0}
+  bgmController: {fileID: 0}
+  mainMenuBgmClip: {fileID: 0}
+  sfxController: {fileID: 0}
+  attackTrajectoryVfx: {fileID: 0}
   maxRoundsPerBattle: 50
   actionHighlightDuration: 0.22
   actionIntervalDuration: 0.25
@@ -50568,6 +51708,7 @@ MonoBehaviour:
   startBattleButton: {fileID: 1546920733}
   stageRulesButton: {fileID: 895187595}
   characterInfoButton: {fileID: 1320075635}
+  enemyDetailButton: {fileID: 933579405}
   returnToStartButton: {fileID: 181063530}
   settingsButton: {fileID: 383451630}
   panelDeploy: {fileID: 1825235485}
@@ -50658,6 +51799,12 @@ MonoBehaviour:
   restartButton: {fileID: 172870240}
   restartButtonLabel: {fileID: 1119696907}
   resultReturnMainButton: {fileID: 1262836735}
+  boardShakeTargetRect: {fileID: 0}
+  floatingTextLayerRoot: {fileID: 0}
+  combatFeedbackEnabled: 1
+  boardShakeAmplitude: 8
+  boardShakeDuration: 0.18
+  floatingTextPoolCapacity: 32
 --- !u!1 &1585166662
 GameObject:
   m_ObjectHideFlags: 0
@@ -53652,8 +54799,16 @@ MonoBehaviour:
   slotButton: {fileID: 1678264332}
   backgroundImage: {fileID: 348403740}
   borderImage: {fileID: 1678264331}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 1684791285}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1890291375}
   slotNumberText: {fileID: 233402149}
   roleLabelText: {fileID: 2144173909}
@@ -53677,11 +54832,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1678264329
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -55277,7 +56451,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1742899625
 RectTransform:
   m_ObjectHideFlags: 0
@@ -55585,8 +56759,16 @@ MonoBehaviour:
   slotButton: {fileID: 1756720350}
   backgroundImage: {fileID: 187343044}
   borderImage: {fileID: 1756720349}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 214628945}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1201363653}
   slotNumberText: {fileID: 1277946024}
   roleLabelText: {fileID: 1451175875}
@@ -55610,11 +56792,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &1756720347
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -58021,7 +59222,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1823093740
 RectTransform:
   m_ObjectHideFlags: 0
@@ -60010,6 +61211,7 @@ MonoBehaviour:
   ultimateSlot: {fileID: 1142412661}
   ultimateSlotLabel: {fileID: 1816998877}
   hoverTooltipView: {fileID: 1942812338}
+  conceptKeywordPopupCard: {fileID: 0}
   rosterScrollRect: {fileID: 684253489}
   rosterContentRoot: {fileID: 973234783}
   rosterGridLayout: {fileID: 973234785}
@@ -64782,8 +65984,16 @@ MonoBehaviour:
   slotButton: {fileID: 2037434570}
   backgroundImage: {fileID: 1762646396}
   borderImage: {fileID: 2037434566}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 129793471}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 1881577587}
   slotNumberText: {fileID: 1601961957}
   roleLabelText: {fileID: 1675634293}
@@ -64807,11 +66017,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &2037434569
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -65626,6 +66855,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StarGrid.UI::StarGrid.UI.NodeMapPageView
   panelRoot: {fileID: 2056209637}
   mapViewportRect: {fileID: 674339604}
+  mapContentRect: {fileID: 0}
   edgesContainer: {fileID: 781623031}
   nodesContainer: {fileID: 1018356315}
   titleText: {fileID: 2107503994}
@@ -65636,8 +66866,10 @@ MonoBehaviour:
   fontSourceText: {fileID: 2107503994}
   availableFillColor: {r: 0.098, g: 0.29, b: 0.447, a: 0.96}
   availableEliteFillColor: {r: 0.376, g: 0.212, b: 0.086, a: 0.96}
+  availableRewardFillColor: {r: 0.11, g: 0.365, b: 0.267, a: 0.96}
   availableBossFillColor: {r: 0.459, g: 0.114, b: 0.161, a: 0.98}
   availableBorderColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  availableRewardBorderColor: {r: 0.984, g: 0.827, b: 0.255, a: 1}
   currentFillColor: {r: 0.439, g: 0.314, b: 0.082, a: 0.98}
   currentBorderColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   clearedFillColor: {r: 0.227, g: 0.255, b: 0.298, a: 0.85}
@@ -66343,8 +67575,16 @@ MonoBehaviour:
   slotButton: {fileID: 2072177947}
   backgroundImage: {fileID: 1458565058}
   borderImage: {fileID: 2072177946}
+  elementBorderOverlay: {fileID: 0}
   portraitImage: {fileID: 0}
+  hpBarBackgroundImage: {fileID: 0}
+  hpDelayFillImage: {fileID: 0}
   hpFillImage: {fileID: 768249290}
+  hitFlashOverlayImage: {fileID: 0}
+  shakeTargetRect: {fileID: 0}
+  shieldBarRoot: {fileID: 0}
+  shieldBarBackgroundImage: {fileID: 0}
+  shieldFillImage: {fileID: 0}
   unitContentRoot: {fileID: 841061995}
   slotNumberText: {fileID: 192072713}
   roleLabelText: {fileID: 1993861041}
@@ -66368,11 +67608,30 @@ MonoBehaviour:
   hpHealthyColor: {r: 0.133, g: 0.773, b: 0.369, a: 1}
   hpWarningColor: {r: 0.961, g: 0.62, b: 0.043, a: 1}
   hpCriticalColor: {r: 0.937, g: 0.267, b: 0.267, a: 1}
+  barTrackBackgroundColor: {r: 0.055, g: 0.082, b: 0.145, a: 0.92}
+  shieldFillColor: {r: 0.22, g: 0.882, b: 0.973, a: 1}
+  hideShieldBarWhenEmpty: 1
   floatingDamageColor: {r: 0.973, g: 0.443, b: 0.443, a: 1}
+  floatingCritColor: {r: 1, g: 0.69, b: 0.125, a: 1}
+  floatingBlockColor: {r: 0.22, g: 0.741, b: 0.973, a: 1}
+  floatingPierceColor: {r: 0.91, g: 0.475, b: 0.976, a: 1}
+  floatingShieldAbsorbColor: {r: 0.404, g: 0.91, b: 0.976, a: 1}
   floatingZeroDamageColor: {r: 0.886, g: 0.91, b: 0.941, a: 1}
   floatingHealColor: {r: 0.204, g: 0.827, b: 0.6, a: 1}
   floatingBuffTagColor: {r: 0.984, g: 0.749, b: 0.141, a: 1}
   floatingOverloadColor: {r: 0.753, g: 0.518, b: 0.988, a: 1}
+  feedbackEnabled: 1
+  hpDelayFillColor: {r: 1, g: 0.953, b: 0.769, a: 0.9}
+  hpDelayHoldDuration: 0.15
+  hpDelayCatchUpSpeed: 1.5
+  hitFlashDuration: 0.1
+  hitFlashOverlayAlpha: 0.55
+  hitShakeAmplitude: 6
+  heavyHitShakeAmplitude: 8
+  hitShakeDuration: 0.12
+  floatingTextDuration: 0.78
+  floatingTextRiseDistance: 46
+  floatingCritScale: 1.32
 --- !u!225 &2072177944
 CanvasGroup:
   m_ObjectHideFlags: 0
