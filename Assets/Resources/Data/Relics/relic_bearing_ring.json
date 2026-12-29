@@ -4,22 +4,22 @@
   "displayName": "低阻轴承环",
   "star": 1,
   "rarity": "OneStar",
-  "description": "全队速度 +2。",
-  "effectTag": "速度 +2",
+  "description": "开战时全队获得【速度提升-2】。",
+  "effectTag": "【速度提升-2】",
   "loreText": "几乎不存在摩擦损耗的磁浮轴承，让每次相位切换都快出极细微的一拍。",
   "loreTag": "LORE_SUPPLY_DRIFT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_STAR_TRACK_SCOUT",
   "eventThreadId": null,
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 2,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "bearing_ring_spd_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-2】",
+      "value": 2
+    }
+  ]
 }

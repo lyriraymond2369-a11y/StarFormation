@@ -77,6 +77,12 @@ namespace StarGrid.Core
         /// <summary>【疗愈衰减-X】治疗效果削减比例（小数形式，钳制在 [0.0, 1.0]，如 0.30 代表受到的治疗降低 30%，默认 0）。</summary>
         double HealReductionRate => 0.0;
 
+        /// <summary>常驻【固伤提升-X】固定增加伤害点数（在乘区结算后、护盾吸收前加算，默认 0）。</summary>
+        int FlatDamageUpAmount => 0;
+
+        /// <summary>常驻【固伤降低-X】固定降低伤害点数（在乘区结算后、护盾吸收前扣减，最低钳制为 0，默认 0）。</summary>
+        int FlatDamageDownAmount => 0;
+
         /// <summary>是否免疫【点数汲取】（默认 false）。</summary>
         bool IsImmuneToPointDrain => false;
 
@@ -228,6 +234,27 @@ namespace StarGrid.Core
         /// MaxHp 与 CurrentHp 同步增加 delta 并触发对应事件；percent &lt;= 0 或单位已阵亡时安全返回 0。
         /// </summary>
         int ApplyHpBoostPercent(int percent) => 0;
+
+        /// <summary>施加常驻【攻击提升-X】（仅存活单位生效，直接提升 Attack 固定点数，返回实际增量）。</summary>
+        int ApplyAttackUpFlat(int amount) => 0;
+
+        /// <summary>施加常驻【攻击降低-X】（仅存活单位生效，直接降低 Attack 固定点数，最低降至 0，返回实际降幅）。</summary>
+        int ApplyAttackDownFlat(int amount) => 0;
+
+        /// <summary>施加常驻【防御提升-X】（仅存活单位生效，直接提升 Defense 固定点数，返回实际增量）。</summary>
+        int ApplyDefenseUpFlat(int amount) => 0;
+
+        /// <summary>施加常驻【防御降低-X】（仅存活单位生效，直接降低 Defense 固定点数，最低降至 0，返回实际降幅）。</summary>
+        int ApplyDefenseDownFlat(int amount) => 0;
+
+        /// <summary>施加常驻【速度提升-X】（仅存活单位生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
+        int ApplySpeedUpFlat(int amount) => 0;
+
+        /// <summary>施加常驻【固伤提升-X】（仅存活单位生效，叠加至 FlatDamageUpAmount，返回实际增量）。</summary>
+        int ApplyFlatDamageUp(int amount) => 0;
+
+        /// <summary>施加常驻【固伤降低-X】（仅存活单位生效，叠加至 FlatDamageDownAmount，返回实际增量）。</summary>
+        int ApplyFlatDamageDown(int amount) => 0;
 
         /// <summary>
         /// 施加【格挡之力-X】临时格挡率加成（bonusRate 为小数形式，如 0.30 代表 +30% 格挡率；仅存活单位生效）。

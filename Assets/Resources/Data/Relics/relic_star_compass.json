@@ -4,22 +4,31 @@
   "displayName": "星轨罗盘",
   "star": 1,
   "rarity": "OneStar",
-  "description": "校准星阵坐标，全队获得【攻击提升-4】与速度 +2。",
+  "description": "校准星阵坐标，开战时全队获得【攻击提升-4】与【速度提升-2】。",
   "effectTag": "【攻击提升-4】",
   "loreText": "昔日航道测绘艇上的辅助定向仪。虽无法替代主星盘，却仍能在裂隙噪声里勉强指认出尚未偏移的短跃迁坐标。",
   "loreTag": "LORE_BEACON_ECHO",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_STAR_TRACK_SCOUT",
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
-  "passiveStatBonus": {
-    "attackFlat": 4,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 2,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "star_compass_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-4】",
+      "value": 4
+    },
+    {
+      "effectId": "star_compass_spd_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-2】",
+      "value": 2
+    }
+  ]
 }

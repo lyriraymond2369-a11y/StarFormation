@@ -4,22 +4,22 @@
   "displayName": "碎光准星",
   "star": 1,
   "rarity": "OneStar",
-  "description": "全队破防 +4。",
-  "effectTag": "破防 +4",
+  "description": "开战时敌方全体获得【防御降低-4】。",
+  "effectTag": "【防御降低-4】",
   "loreText": "退役炮台遗落的机械光学准星，镜片边缘缺了一角，但校准线依旧笔直。",
   "loreTag": "LORE_SUPPLY_DRIFT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_RIFT_WRECKAGE",
   "eventThreadId": null,
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 4
-  }
+  "triggerEffects": [
+    {
+      "effectId": "focus_shard_def_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御降低-4】",
+      "value": 4
+    }
+  ]
 }

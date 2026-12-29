@@ -224,7 +224,10 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(RarityTier.OneStar, relic.Rarity);
                 AssertNarrativeMetadataPopulated(relic, requireEventThread: false);
                 Assert.IsNull(relic.SpecialMechanismTag);
-                Assert.AreEqual(0, relic.TriggerEffects.Count, $"Pure-stat 1-star relic '{relic.RelicId}' should not define triggerEffects.");
+                Assert.Greater(relic.TriggerEffects.Count, 0, $"T58 migrated 1-star relic '{relic.RelicId}' must define keyword triggerEffects.");
+                Assert.IsFalse(
+                    RelicDatabaseJsonLoader.HasNonZeroPassiveStatBonus(relic.PassiveStatBonus),
+                    $"T58 migrated 1-star relic '{relic.RelicId}' must not carry raw passiveStatBonus.");
             }
 
             for (int i = 0; i < expectedTwoStar.Length; i++)

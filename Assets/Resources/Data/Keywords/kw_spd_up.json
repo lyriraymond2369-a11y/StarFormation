@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_spd_up",
+  "displayName": "速度提升",
+  "category": "Support",
+  "shortDescription": "提高速度对应数值（如 【速度提升-4】 代表速度提升 4 点）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "速度提升 {0} 点",
+  "isCharacterExclusive": false
+}

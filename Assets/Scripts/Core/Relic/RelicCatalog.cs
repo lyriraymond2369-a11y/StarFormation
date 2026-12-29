@@ -7,7 +7,8 @@ using StarGrid.Core.Combat;
 namespace StarGrid.Core.Relic
 {
     /// <summary>
-    /// 只读遗物目录（25 件默认遗物：12 件 1星 + 9 件 2星 + 4 件 3星特殊机制，零 UnityEngine 依赖）。
+    /// 只读遗物目录（25 件默认遗物：12 件 1星 + 9 件 2星 + 4 件 3星特殊机制，零 UnityEngine 依赖；
+    /// T58 起全部遗物 100% 通过标准词条 triggerEffects[] 生效，严禁裸 passiveStatBonus）。
     /// </summary>
     public sealed class RelicCatalog
     {
@@ -170,23 +171,30 @@ namespace StarGrid.Core.Relic
         {
             var relics = new[]
             {
-                // ---- 1星遗物（12 件：4 件既有 + 8 件纯常驻属性） ----
+                // ---- 1星遗物（12 件：100% 标准词条 triggerEffects） ----
                 new RelicDefinition(
                     relicId: "relic_star_compass",
                     displayName: "星轨罗盘",
-                    description: "校准星阵坐标，全队获得【攻击提升-4】与速度 +2。",
+                    description: "校准星阵坐标，开战时全队获得【攻击提升-4】与【速度提升-2】。",
                     effectTag: "【攻击提升-4】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 4,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 2,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "star_compass_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-4】",
+                            value: 4),
+                        new RelicEffectEntry(
+                            effectId: "star_compass_spd_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度提升-2】",
+                            value: 2)
+                    },
                     loreText: "昔日航道测绘艇上的辅助定向仪。虽无法替代主星盘，却仍能在裂隙噪声里勉强指认出尚未偏移的短跃迁坐标。",
                     loreTag: "LORE_BEACON_ECHO",
                     faction: "star_track_neutrals",
@@ -196,19 +204,26 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_aegis_prism",
                     displayName: "棱光护符",
-                    description: "折射前线炮火，全队获得【防御提升-4】与最大生命 +15。",
+                    description: "折射前线炮火，开战时全队获得【防御提升-4】与【护盾-15】。",
                     effectTag: "【防御提升-4】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 4,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 15,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "aegis_prism_def_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御提升-4】",
+                            value: 4),
+                        new RelicEffectEntry(
+                            effectId: "aegis_prism_shield",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【护盾-15】",
+                            value: 15)
+                    },
                     loreText: "由旧星枢观测台边缘切割下的折光棱晶片，表面刻有极细的拓扑纹路，能将正面袭来的粒子流偏转成无害的冷光。",
                     loreTag: "LORE_SUPPLY_CACHE",
                     faction: "star_compass_accord",
@@ -218,19 +233,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_vanguard_emblem",
                     displayName: "先锋徽记",
-                    description: "强化前哨阵型韧性，全队获得【格挡强化-10】与最大生命 +20。",
+                    description: "强化前哨阵型韧性，开战时全队获得【格挡强化-10】与【生命提升-10】。",
                     effectTag: "【格挡强化-10】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 20,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -239,6 +244,13 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【格挡强化-10】",
+                            value: 10),
+                        new RelicEffectEntry(
+                            effectId: "vanguard_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-10】",
                             value: 10)
                     },
                     loreText: "失事护航舰舰首剥落的合金铭牌，编号早已被裂隙抹平，唯独边缘仍保持着撞击瞬间的冷硬折角。",
@@ -250,19 +262,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_pulse_capacitor",
                     displayName: "脉冲电容",
-                    description: "蓄积高频冲击波，全队获得【破击提升-10】与速度 +3。",
+                    description: "蓄积高频冲击波，开战时全队获得【破击提升-10】与【速度提升-3】。",
                     effectTag: "【破击提升-10】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 3,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -271,7 +273,14 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【破击提升-10】",
-                            value: 10)
+                            value: 10),
+                        new RelicEffectEntry(
+                            effectId: "pulse_speed_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度提升-3】",
+                            value: 3)
                     },
                     loreText: "旧星轨中继站的高频储能管。它发出单调的蜂鸣，提醒着持有者：在一切停摆的深空里，慢半拍就意味着永久静默。",
                     loreTag: "LORE_RIFT_BLOCKADE",
@@ -282,19 +291,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_alloy_plate",
                     displayName: "星舰蒙皮片",
-                    description: "全队防御 +3。",
-                    effectTag: "防御 +3",
+                    description: "开战时全队获得【防御提升-3】。",
+                    effectTag: "【防御提升-3】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 3,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "alloy_plate_def_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御提升-3】",
+                            value: 3)
+                    },
                     loreText: "失事护航舰外壳上裁下的复合合金薄片，虽有划痕，仍能挡下零碎粒子冲击。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -304,19 +313,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_baffle_sheet",
                     displayName: "阻尼衬板",
-                    description: "全队固定减伤 +2。",
-                    effectTag: "减伤 +2",
+                    description: "开战时全队获得【固伤降低-2】。",
+                    effectTag: "【固伤降低-2】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 2,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "baffle_sheet_flat_dmg_down",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【固伤降低-2】",
+                            value: 2)
+                    },
                     loreText: "夹在星御发生器背面的吸震薄板，用来吞掉多余的共振抖动。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -326,19 +335,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_bearing_ring",
                     displayName: "低阻轴承环",
-                    description: "全队速度 +2。",
-                    effectTag: "速度 +2",
+                    description: "开战时全队获得【速度提升-2】。",
+                    effectTag: "【速度提升-2】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 2,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "bearing_ring_spd_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度提升-2】",
+                            value: 2)
+                    },
                     loreText: "几乎不存在摩擦损耗的磁浮轴承，让每次相位切换都快出极细微的一拍。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -348,19 +357,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_brass_pinion",
                     displayName: "校准小齿轮",
-                    description: "全队攻击 +3。",
-                    effectTag: "攻击 +3",
+                    description: "开战时全队获得【攻击提升-3】。",
+                    effectTag: "【攻击提升-3】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 3,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "brass_pinion_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-3】",
+                            value: 3)
+                    },
                     loreText: "从旧星轨哨站脱落的精密传动齿，刃口仍保留着出厂时的冷光。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -370,19 +379,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_bulkhead_brace",
                     displayName: "舱壁支撑栓",
-                    description: "全队最大生命 +5%。",
-                    effectTag: "生命 +5%",
+                    description: "开战时全队获得【生命提升-5】。",
+                    effectTag: "【生命提升-5】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.05,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "bulkhead_brace_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-5】",
+                            value: 5)
+                    },
                     loreText: "曾固定在微型驿站承重梁上的六角钢栓，简单、笨重、从不出错。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -392,19 +401,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_capacitor_fuse",
                     displayName: "备燃保险丝",
-                    description: "全队攻击 +5%。",
-                    effectTag: "攻击 +5%",
+                    description: "开战时全队获得【伤害提升-5】。",
+                    effectTag: "【伤害提升-5】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.05,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "capacitor_fuse_dmg_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-5】",
+                            value: 5)
+                    },
                     loreText: "串联在能量回路末端的旧式限流件，短接后能勉强榨出多一丝输出。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -414,19 +423,19 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_coolant_cell",
                     displayName: "微型冷却管",
-                    description: "全队最大生命 +25。",
-                    effectTag: "生命 +25",
+                    description: "开战时全队获得【护盾-25】。",
+                    effectTag: "【护盾-25】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 25,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "coolant_cell_shield",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【护盾-25】",
+                            value: 25)
+                    },
                     loreText: "封存着淡蓝以太冷却液的短管，接入阵列后能让构体结构多支撑片刻。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
@@ -436,42 +445,32 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_focus_shard",
                     displayName: "碎光准星",
-                    description: "全队破防 +4。",
-                    effectTag: "破防 +4",
+                    description: "开战时敌方全体获得【防御降低-4】。",
+                    effectTag: "【防御降低-4】",
                     rarity: RarityTier.OneStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 4),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "focus_shard_def_down",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveEnemies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御降低-4】",
+                            value: 4)
+                    },
                     loreText: "退役炮台遗落的机械光学准星，镜片边缘缺了一角，但校准线依旧笔直。",
                     loreTag: "LORE_SUPPLY_DRIFT",
                     faction: "star_track_neutrals",
                     originTag: "ORIGIN_RIFT_WRECKAGE",
                     eventThreadId: null),
 
-                // ---- 2星遗物（9 件） ----
+                // ---- 2星遗物（9 件：100% 标准词条 triggerEffects） ----
                 new RelicDefinition(
                     relicId: "relic_solar_core",
                     displayName: "耀星核心",
-                    description: "点燃星核增幅，全队获得【伤害提升-12】与【攻击提升-6】。",
+                    description: "点燃星核增幅，开战时全队获得【伤害提升-12】与【攻击提升-6】。",
                     effectTag: "【伤害提升-12】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 6,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -480,7 +479,14 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【伤害提升-12】",
-                            value: 12)
+                            value: 12),
+                        new RelicEffectEntry(
+                            effectId: "solar_core_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-6】",
+                            value: 6)
                     },
                     loreText: "原本在恒星钟盘约束下稳定燃烧的微型恒星种子。失去轨道节流后，它开始向四周持续辐射高热与白光，随时可能灼穿承载它的船体。",
                     loreTag: "LORE_GEAR_RUINS_FINALE",
@@ -491,19 +497,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_bastion_heart",
                     displayName: "铁穹之心",
-                    description: "展开恒星力场，全队获得【受伤降低-12】与【防御提升-5】。",
+                    description: "展开恒星力场，开战时全队获得【受伤降低-12】与【防御提升-5】。",
                     effectTag: "【受伤降低-12】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 5,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -512,7 +508,14 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【受伤降低-12】",
-                            value: 12)
+                            value: 12),
+                        new RelicEffectEntry(
+                            effectId: "bastion_heart_def_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御提升-5】",
+                            value: 5)
                     },
                     loreText: "前代星海为抵御超新星余波而铸造的微型引力炉心，在主轴断裂时被强行从哨站底座剥离。它只记得一个指令：在彻底熄灭前，把几何护壁张开到极限。",
                     loreTag: "LORE_SUPPLY_CACHE",
@@ -523,19 +526,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_shatter_lens",
                     displayName: "裂星目镜",
-                    description: "锁定敌方核心弱点，全队获得【暴击提升-15】与【暴伤提升-20】。",
+                    description: "锁定敌方核心弱点，开战时全队获得【暴击提升-15】、【暴伤提升-20】与【攻击提升-3】。",
                     effectTag: "【暴击提升-15】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 3,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -551,7 +544,14 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【暴伤提升-20】",
-                            value: 20)
+                            value: 20),
+                        new RelicEffectEntry(
+                            effectId: "shatter_lens_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-3】",
+                            value: 3)
                     },
                     loreText: "从废弃观测站拆解出的多棱聚焦透镜。透过它观测深空时，恒星不再是光球，而是布满应力裂纹的几何壳体——它能直接指出任何结构最脆弱的那条缝隙。",
                     loreTag: "LORE_STAR_MERCHANT",
@@ -562,19 +562,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_astral_siphon",
                     displayName: "星穹虹吸器",
-                    description: "捕获战阵逸散星能，强化全队【点数获取-1】节奏并提升最大生命 +25。",
+                    description: "捕获战阵逸散星能，开战时全队获得【点数获取-1】与【生命提升-12】。",
                     effectTag: "【点数获取-1】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 25,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -583,7 +573,14 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ModifyPoints,
                             keywordToken: "【点数获取-1】",
-                            value: 1)
+                            value: 1),
+                        new RelicEffectEntry(
+                            effectId: "astral_siphon_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-12】",
+                            value: 12)
                     },
                     loreText: "旧钟盘用于在星轨节点间回收逸散以太的微型虹吸井。裂隙撕开后，它的过滤网早已失效，如今连时空断层里的残响与余波也会一并抽入核心。",
                     loreTag: "LORE_GEAR_RUINS_FINALE",
@@ -594,19 +591,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_astrolabe_shard",
                     displayName: "星盘·碎片",
-                    description: "残存主星盘频段，全队攻击 +4、最大生命 +20；开战时全队获得【伤害提升-8】。",
+                    description: "残存主星盘频段，开战时全队获得【伤害提升-8】、【攻击提升-4】与【生命提升-10】。",
                     effectTag: "【伤害提升-8】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 4,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 20,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -615,7 +602,21 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【伤害提升-8】",
-                            value: 8)
+                            value: 8),
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_shard_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-4】",
+                            value: 4),
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_shard_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-10】",
+                            value: 10)
                     },
                     loreText: "主星盘在主轴断裂瞬间崩解出的高维残片，外壳仍残留着微弱的基准频段与断裂瞬间的报错校验码。",
                     loreTag: "LORE_SPINDLE_ECHO",
@@ -626,21 +627,18 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_drift_chronometer",
                     displayName: "慢行时计",
-                    description: "全队速度 +4；第 1 个大回合开始时全队获得【受伤降低-10】。",
+                    description: "开战时全队获得【速度提升-4】；第 1 个大回合开始时全队获得【受伤降低-10】。",
                     effectTag: "【受伤降低-10】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 4,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
+                        new RelicEffectEntry(
+                            effectId: "drift_chrono_spd_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度提升-4】",
+                            value: 4),
                         new RelicEffectEntry(
                             effectId: "drift_chrono_r1_guard",
                             trigger: CombatTriggerTiming.OnFullRoundStart,
@@ -662,27 +660,25 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_ether_vial",
                     displayName: "冷凝以太瓶",
-                    description: "全队最大生命 +15；触发元素反应时为全队触发【生命恢复-4】（每回合限 1 次）。",
-                    effectTag: "反应【生命恢复-4】",
+                    description: "开战时全队获得【生命提升-8】；触发元素反应时全队获得【生命恢复-4】（每回合限 1 次）。",
+                    effectTag: "【生命恢复-4】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 15,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
+                        new RelicEffectEntry(
+                            effectId: "ether_vial_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-8】",
+                            value: 8),
                         new RelicEffectEntry(
                             effectId: "ether_vial_reaction_heal",
                             trigger: CombatTriggerTiming.OnElementReaction,
                             targetScope: CombatTargetSelector.AllAliveAllies,
-                            effectType: RelicEffectType.HealPercent,
-                            value: 0.04,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命恢复-4】",
+                            value: 4,
                             extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
                             {
                                 ["maxTriggersPerRound"] = "1"
@@ -697,19 +693,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_merchant_seal",
                     displayName: "渡星暗印",
-                    description: "全队攻击 +3、速度 +2；开战时全队获得【暴击提升-10】。",
+                    description: "开战时全队获得【暴击提升-10】、【攻击提升-3】与【速度提升-2】。",
                     effectTag: "【暴击提升-10】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 3,
-                        defenseFlat: 0,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 0,
-                        speedFlat: 2,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -718,7 +704,21 @@ namespace StarGrid.Core.Relic
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【暴击提升-10】",
-                            value: 10)
+                            value: 10),
+                        new RelicEffectEntry(
+                            effectId: "merchant_seal_atk_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击提升-3】",
+                            value: 3),
+                        new RelicEffectEntry(
+                            effectId: "merchant_seal_spd_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度提升-2】",
+                            value: 2)
                     },
                     loreText: "游走于星轨夹缝间的回收商船签发的匿名通行印记，表面没有文字，只在靠近旧纪元残骸时发出微弱震动。",
                     loreTag: "LORE_STAR_MERCHANT",
@@ -729,27 +729,32 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_spark_ember",
                     displayName: "余温燃料棒",
-                    description: "全队防御 +2、最大生命 +20；开战时我方前排获得【灵盾-12】（12% 最大生命星御）。",
-                    effectTag: "前排【灵盾-12】",
+                    description: "开战时全队获得【防御提升-2】与【生命提升-10】，我方前排获得【灵盾-12】。",
+                    effectTag: "【灵盾-12】",
                     rarity: RarityTier.TwoStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 0,
-                        defenseFlat: 2,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 20,
-                        speedFlat: 0,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
+                        new RelicEffectEntry(
+                            effectId: "spark_ember_def_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御提升-2】",
+                            value: 2),
+                        new RelicEffectEntry(
+                            effectId: "spark_ember_hp_boost",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【生命提升-10】",
+                            value: 10),
                         new RelicEffectEntry(
                             effectId: "spark_ember_front_shield",
                             trigger: CombatTriggerTiming.OnBattleStart,
                             targetScope: CombatTargetSelector.FrontRowAllies,
-                            effectType: RelicEffectType.AddShieldPercent,
-                            value: 0.12)
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【灵盾-12】",
+                            value: 12)
                     },
                     loreText: "从濒临断电的微型驿站反应堆中抽出的备用棒芯，仅剩微弱余热，却足以在深空寒夜里多校准一次星御。",
                     loreTag: "LORE_STARFIRE_STATION",
@@ -757,7 +762,7 @@ namespace StarGrid.Core.Relic
                     originTag: "ORIGIN_AEGIS_FOUNDRY",
                     eventThreadId: "THREAD_GOLDEN_BASTION"),
 
-                // ---- 3星特殊机制遗物（4 件） ----
+                // ---- 3星特殊机制遗物（4 件，保留特殊机制定位，零裸 passiveStatBonus） ----
                 new RelicDefinition(
                     relicId: "relic_void_pendulum",
                     displayName: "虚无摆锤",
@@ -869,7 +874,7 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_echo_blackbox",
                     displayName: "分意识黑匣",
-                    description: "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方展开 25% 最大生命护盾并赋予【点数储备】。",
+                    description: "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方施加【灵盾-25】并赋予【点数储备】。",
                     effectTag: "【逆时校盾】",
                     rarity: RarityTier.ThreeStar,
                     triggerEffects: new[]
@@ -886,6 +891,7 @@ namespace StarGrid.Core.Relic
                             trigger: CombatTriggerTiming.OnBeforeDeath,
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.AddShieldPercent,
+                            keywordToken: "【灵盾-25】",
                             value: 0.25,
                             extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
                             {
@@ -914,19 +920,9 @@ namespace StarGrid.Core.Relic
                 new RelicDefinition(
                     relicId: "relic_astrolabe_core",
                     displayName: "星盘",
-                    description: "【基准同频】开战时全队获得【点数获取-1】与 12% 最大生命的护盾；每个大回合开始时全队获得【伤害提升-10】，第 4 个大回合起每回合承受 6% 最大生命的无视护盾误差反噬。",
+                    description: "【基准同频】开战时全队获得【点数获取-1】与【灵盾-12】；每个大回合开始时全队获得【伤害提升-10】，第 4 个大回合起每回合承受 6% 最大生命的无视护盾误差反噬。",
                     effectTag: "【基准同频】",
                     rarity: RarityTier.ThreeStar,
-                    passiveStatBonus: new StatBonus(
-                        attackFlat: 6,
-                        defenseFlat: 4,
-                        speedPercent: 0.0,
-                        maxHpPercent: 0.0,
-                        attackPercent: 0.0,
-                        maxHpFlat: 30,
-                        speedFlat: 2,
-                        damageReductionFlat: 0,
-                        armorPierceFlat: 0),
                     triggerEffects: new[]
                     {
                         new RelicEffectEntry(
@@ -941,6 +937,7 @@ namespace StarGrid.Core.Relic
                             trigger: CombatTriggerTiming.OnBattleStart,
                             targetScope: CombatTargetSelector.AllAliveAllies,
                             effectType: RelicEffectType.AddShieldPercent,
+                            keywordToken: "【灵盾-12】",
                             value: 0.12),
                         new RelicEffectEntry(
                             effectId: "astrolabe_core_round_dmg",

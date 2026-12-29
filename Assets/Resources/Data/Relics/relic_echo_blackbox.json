@@ -5,7 +5,7 @@
   "star": 3,
   "rarity": "ThreeStar",
   "specialMechanismTag": "【逆时校盾】",
-  "description": "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方展开 25% 最大生命护盾并赋予【点数储备】。",
+  "description": "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方施加【灵盾-25】并赋予【点数储备】。",
   "effectTag": "【逆时校盾】",
   "loreText": "主轴断裂时被一并抛射出的破损备份匣，内部封存着无数个未能醒来、或已化作星尘的执棋人分意识留下的最后一条校准日志。",
   "loreTag": "LORE_STARFIRE_STATION",
@@ -28,6 +28,7 @@
       "trigger": "OnBeforeDeath",
       "targetScope": "AllAliveAllies",
       "effectType": "AddShieldPercent",
+      "keywordToken": "【灵盾-25】",
       "value": 0.25,
       "extraParams": {
         "maxTriggersPerBattle": "1",

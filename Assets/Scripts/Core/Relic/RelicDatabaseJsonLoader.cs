@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using StarGrid.Core.Buff;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Serialization;
@@ -44,6 +45,125 @@ namespace StarGrid.Core.Relic
 
         private const char ForbiddenTriangleChar = '\u25B6';
         private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+        /// <summary>匹配未纳入【...】词条体系的裸属性+数值表述（如 攻击+3、攻击力+6、防御 +3、生命 +5%、速度 +2、减伤 +2、破防 +4、ATK +3）。</summary>
+        private static readonly Regex RawStatPlusRegex = new Regex(
+            @"(?:最大生命值?|生命上限|生命值?|攻击力?|防御力?|速度|暴击率?|暴伤|暴击伤害|格挡率?|破击率?|破防|固定减伤|减伤|护盾|星御|固伤|ATK|DEF|HP|SPD)\s*[+＋]\s*\d+(?:\.\d+)?\s*%?",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        /// <summary>匹配未纳入【...】词条体系的动词+裸属性数值或裸百分比护盾表述（如 提升最大生命 20、获得 12% 最大生命的护盾）。</summary>
+        private static readonly Regex RawStatVerbOrShieldRegex = new Regex(
+            @"(?:(?:提升|增加|提高|获得|附加|展开)\s*(?:全队|我方|自身|前排|中排|后排|全体存活友方|全体友方|存活友方)?\s*(?:最大生命值?|生命上限|生命值?|攻击力?|防御力?|速度|固定减伤|减伤|破防|护盾|星御)\s*\d+(?:\.\d+)?\s*(?:%|点)?|\d+(?:\.\d+)?\s*%\s*最大生命(?:值)?(?:的)?\s*(?:护盾|星御))",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        /// <summary>判断 <see cref="StatBonus"/> 是否包含任何非零裸常驻属性加成。</summary>
+        public static bool HasNonZeroPassiveStatBonus(StatBonus bonus)
+        {
+            return bonus.AttackFlat != 0
+                || bonus.DefenseFlat != 0
+                || Math.Abs(bonus.SpeedPercent) > 1e-12
+                || Math.Abs(bonus.MaxHpPercent) > 1e-12
+                || Math.Abs(bonus.AttackPercent) > 1e-12
+                || bonus.MaxHpFlat != 0
+                || bonus.SpeedFlat != 0
+                || bonus.DamageReductionFlat != 0
+                || bonus.ArmorPierceFlat != 0;
+        }
+
+        /// <summary>剥离文本中的全部 【...】 标准词条令牌，仅保留括号外的普通正文供裸数值扫描。</summary>
+        public static string StripBracketedKeywordTokens(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(text.Length);
+            int index = 0;
+            while (index < text.Length)
+            {
+                if (text[index] == '【')
+                {
+                    int close = text.IndexOf('】', index + 1);
+                    if (close > index)
+                    {
+                        sb.Append(' ');
+                        index = close + 1;
+                        continue;
+                    }
+                }
+
+                sb.Append(text[index]);
+                index++;
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>扫描文本在 【...】 词条括号之外是否存在裸数值属性加成表述，返回全部命中片段。</summary>
+        public static IReadOnlyList<string> FindRawStatBoostPhrases(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return Array.Empty<string>();
+            }
+
+            string outsideBrackets = StripBracketedKeywordTokens(text);
+            if (string.IsNullOrWhiteSpace(outsideBrackets))
+            {
+                return Array.Empty<string>();
+            }
+
+            var matches = new List<string>();
+            MatchCollection plusMatches = RawStatPlusRegex.Matches(outsideBrackets);
+            for (int i = 0; i < plusMatches.Count; i++)
+            {
+                string val = plusMatches[i].Value.Trim();
+                if (!string.IsNullOrEmpty(val) && !matches.Contains(val))
+                {
+                    matches.Add(val);
+                }
+            }
+
+            MatchCollection verbMatches = RawStatVerbOrShieldRegex.Matches(outsideBrackets);
+            for (int i = 0; i < verbMatches.Count; i++)
+            {
+                string val = verbMatches[i].Value.Trim();
+                if (!string.IsNullOrEmpty(val) && !matches.Contains(val))
+                {
+                    matches.Add(val);
+                }
+            }
+
+            return matches.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(matches.ToArray());
+        }
+
+        /// <summary>校验单个遗物定义是否严格满足 T58 纯词条规范（无非零裸常驻属性、无括号外裸数值文案、无 U+25B6）。</summary>
+        public static void ValidateKeywordOnlyContract(RelicDefinition relic, string sourceName = null)
+        {
+            if (relic == null)
+            {
+                throw new ArgumentNullException(nameof(relic));
+            }
+
+            RejectForbiddenChar(relic.RelicId, "relicId", sourceName);
+            RejectForbiddenChar(relic.DisplayName, "displayName", sourceName);
+            RejectForbiddenChar(relic.Description, "description", sourceName);
+            RejectForbiddenChar(relic.EffectTag, "effectTag", sourceName);
+            RejectForbiddenChar(relic.LoreText, "loreText", sourceName);
+            RejectForbiddenChar(relic.SpecialMechanismTag, "specialMechanismTag", sourceName);
+
+            RejectRawStatBoostText(relic.Description, "description", sourceName);
+            RejectRawStatBoostText(relic.EffectTag, "effectTag", sourceName);
+
+            if (HasNonZeroPassiveStatBonus(relic.PassiveStatBonus))
+            {
+                throw new RelicDataValidationException(
+                    $"Relic '{relic.RelicId}' contains non-zero passiveStatBonus; all relic effects must use standard keyword triggerEffects[].",
+                    "passiveStatBonus",
+                    sourceName);
+            }
+        }
 
         private static readonly HashSet<string> KnownRelicKeys = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -327,6 +447,21 @@ namespace StarGrid.Core.Relic
             string bonusPath = SimpleJsonReader.JoinPath(prefix, "passiveStatBonus");
             Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
             StatBonus passiveStatBonus = ParseStatBonus(bonusObj, bonusPath, sourceName, relicId, warnings);
+
+            // T58 硬性校验（schemaVersion >= 2）：严禁在【...】词条外出现裸数值属性加成表述或非零 passiveStatBonus
+            if (schemaVersion >= CurrentSchemaVersion)
+            {
+                RejectRawStatBoostText(description, descriptionPath, sourceName);
+                RejectRawStatBoostText(effectTag, effectTagPath, sourceName);
+
+                if (HasNonZeroPassiveStatBonus(passiveStatBonus))
+                {
+                    throw new RelicDataValidationException(
+                        $"Relic '{relicId}' (schemaVersion {schemaVersion}) forbids non-zero passiveStatBonus; migrate all effects to standard keyword triggerEffects[].",
+                        bonusPath,
+                        sourceName);
+                }
+            }
 
             string triggerEffectsPath = SimpleJsonReader.JoinPath(prefix, "triggerEffects");
             List<object> triggerEffectsArray = SimpleJsonReader.OptionalArray(root, "triggerEffects", triggerEffectsPath, sourceName);
@@ -729,6 +864,18 @@ namespace StarGrid.Core.Relic
             {
                 throw new RelicDataValidationException(
                     "Text contains forbidden character U+25B6 (replace with ASCII '>' or remove).",
+                    path,
+                    sourceName);
+            }
+        }
+
+        private static void RejectRawStatBoostText(string value, string path, string sourceName)
+        {
+            IReadOnlyList<string> rawPhrases = FindRawStatBoostPhrases(value);
+            if (rawPhrases.Count > 0)
+            {
+                throw new RelicDataValidationException(
+                    $"Text contains raw stat boost phrase(s) outside 【...】 keyword tokens: {string.Join(", ", rawPhrases)}. Use standard 【词条名-数值】 tokens instead.",
                     path,
                     sourceName);
             }

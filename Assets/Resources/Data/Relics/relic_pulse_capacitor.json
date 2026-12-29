@@ -4,24 +4,13 @@
   "displayName": "脉冲电容",
   "star": 1,
   "rarity": "OneStar",
-  "description": "蓄积高频冲击波，全队获得【破击提升-10】与速度 +3。",
+  "description": "蓄积高频冲击波，开战时全队获得【破击提升-10】与【速度提升-3】。",
   "effectTag": "【破击提升-10】",
   "loreText": "旧星轨中继站的高频储能管。它发出单调的蜂鸣，提醒着持有者：在一切停摆的深空里，慢半拍就意味着永久静默。",
   "loreTag": "LORE_RIFT_BLOCKADE",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_STAR_TRACK_SCOUT",
   "eventThreadId": "THREAD_DRIFTING_WIND",
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 3,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "pierce_rate_boost",
@@ -31,6 +20,15 @@
       "effectType": "ApplyKeywordStatus",
       "keywordToken": "【破击提升-10】",
       "value": 10
+    },
+    {
+      "effectId": "pulse_speed_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-3】",
+      "value": 3
     }
   ]
 }

@@ -4,24 +4,13 @@
   "displayName": "耀星核心",
   "star": 2,
   "rarity": "TwoStar",
-  "description": "点燃星核增幅，全队获得【伤害提升-12】与【攻击提升-6】。",
+  "description": "点燃星核增幅，开战时全队获得【伤害提升-12】与【攻击提升-6】。",
   "effectTag": "【伤害提升-12】",
   "loreText": "原本在恒星钟盘约束下稳定燃烧的微型恒星种子。失去轨道节流后，它开始向四周持续辐射高热与白光，随时可能灼穿承载它的船体。",
   "loreTag": "LORE_GEAR_RUINS_FINALE",
   "faction": "clockwork_overmind",
   "originTag": "ORIGIN_SOLAR_FORGE",
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
-  "passiveStatBonus": {
-    "attackFlat": 6,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "damage_up_boost",
@@ -31,6 +20,15 @@
       "effectType": "ApplyKeywordStatus",
       "keywordToken": "【伤害提升-12】",
       "value": 12
+    },
+    {
+      "effectId": "solar_core_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-6】",
+      "value": 6
     }
   ]
 }

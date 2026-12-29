@@ -4,24 +4,13 @@
   "displayName": "渡星暗印",
   "star": 2,
   "rarity": "TwoStar",
-  "description": "全队攻击 +3、速度 +2；开战时全队获得【暴击提升-10】。",
+  "description": "开战时全队获得【暴击提升-10】、【攻击提升-3】与【速度提升-2】。",
   "effectTag": "【暴击提升-10】",
   "loreText": "游走于星轨夹缝间的回收商船签发的匿名通行印记，表面没有文字，只在靠近旧纪元残骸时发出微弱震动。",
   "loreTag": "LORE_STAR_MERCHANT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_CRYO_OBSERVATORY",
   "eventThreadId": "THREAD_FROST_MIRROR",
-  "passiveStatBonus": {
-    "attackFlat": 3,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 2,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "merchant_seal_crit",
@@ -31,6 +20,24 @@
       "effectType": "ApplyKeywordStatus",
       "keywordToken": "【暴击提升-10】",
       "value": 10
+    },
+    {
+      "effectId": "merchant_seal_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-3】",
+      "value": 3
+    },
+    {
+      "effectId": "merchant_seal_spd_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-2】",
+      "value": 2
     }
   ]
 }

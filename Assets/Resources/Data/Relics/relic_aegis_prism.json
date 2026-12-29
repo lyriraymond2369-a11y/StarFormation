@@ -4,22 +4,31 @@
   "displayName": "棱光护符",
   "star": 1,
   "rarity": "OneStar",
-  "description": "折射前线炮火，全队获得【防御提升-4】与最大生命 +15。",
+  "description": "折射前线炮火，开战时全队获得【防御提升-4】与【护盾-15】。",
   "effectTag": "【防御提升-4】",
   "loreText": "由旧星枢观测台边缘切割下的折光棱晶片，表面刻有极细的拓扑纹路，能将正面袭来的粒子流偏转成无害的冷光。",
   "loreTag": "LORE_SUPPLY_CACHE",
   "faction": "star_compass_accord",
   "originTag": "ORIGIN_AEGIS_FOUNDRY",
   "eventThreadId": "THREAD_GOLDEN_BASTION",
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 4,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 15,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "aegis_prism_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-4】",
+      "value": 4
+    },
+    {
+      "effectId": "aegis_prism_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【护盾-15】",
+      "value": 15
+    }
+  ]
 }

@@ -77,6 +77,8 @@ namespace StarGrid.Core
         private double _damageTakenDownRate;
         private double _damageTakenUpRate;
         private double _healReductionRate;
+        private int _flatDamageUpAmount;
+        private int _flatDamageDownAmount;
         private int _extraTurnStacks;
         private bool _hasBossTrait;
         private int _bonusMultiHitCount;
@@ -175,6 +177,12 @@ namespace StarGrid.Core
 
         /// <summary>【疗愈衰减-X】治疗效果削减比例（小数形式，钳制在 [0.0, 1.0]，如 0.30 代表受到的治疗降低 30%，默认 0）。</summary>
         public double HealReductionRate => _healReductionRate;
+
+        /// <summary>常驻【固伤提升-X】固定增加伤害点数（在乘区结算后、护盾吸收前加算，默认 0）。</summary>
+        public int FlatDamageUpAmount => _flatDamageUpAmount;
+
+        /// <summary>常驻【固伤降低-X】固定降低伤害点数（在乘区结算后、护盾吸收前扣减，最低钳制为 0，默认 0）。</summary>
+        public int FlatDamageDownAmount => _flatDamageDownAmount;
 
         /// <summary>是否免疫【点数汲取】。</summary>
         public bool IsImmuneToPointDrain => _isImmuneToPointDrain;
@@ -653,6 +661,104 @@ namespace StarGrid.Core
             }
 
             return appliedDelta;
+        }
+
+        /// <summary>施加常驻【攻击提升-X】（仅存活单位生效，直接提升 Attack 固定点数，返回实际增量）。</summary>
+        public int ApplyAttackUpFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _attack;
+            long next = (long)_attack + amount;
+            _attack = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _attack - previous;
+        }
+
+        /// <summary>施加常驻【攻击降低-X】（仅存活单位生效，直接降低 Attack 固定点数，最低降至 0，返回实际降幅）。</summary>
+        public int ApplyAttackDownFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0 || _attack <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _attack;
+            long next = (long)_attack - amount;
+            _attack = next <= 0 ? 0 : (int)next;
+            return previous - _attack;
+        }
+
+        /// <summary>施加常驻【防御提升-X】（仅存活单位生效，直接提升 Defense 固定点数，返回实际增量）。</summary>
+        public int ApplyDefenseUpFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _defense;
+            long next = (long)_defense + amount;
+            _defense = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _defense - previous;
+        }
+
+        /// <summary>施加常驻【防御降低-X】（仅存活单位生效，直接降低 Defense 固定点数，最低降至 0，返回实际降幅）。</summary>
+        public int ApplyDefenseDownFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0 || _defense <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _defense;
+            long next = (long)_defense - amount;
+            _defense = next <= 0 ? 0 : (int)next;
+            return previous - _defense;
+        }
+
+        /// <summary>施加常驻【速度提升-X】（仅存活单位生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
+        public int ApplySpeedUpFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _speed;
+            long next = (long)_speed + amount;
+            _speed = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _speed - previous;
+        }
+
+        /// <summary>施加常驻【固伤提升-X】（仅存活单位生效，叠加至 FlatDamageUpAmount，返回实际增量）。</summary>
+        public int ApplyFlatDamageUp(int amount)
+        {
+            if (!IsAlive || amount <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _flatDamageUpAmount;
+            long next = (long)_flatDamageUpAmount + amount;
+            _flatDamageUpAmount = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _flatDamageUpAmount - previous;
+        }
+
+        /// <summary>施加常驻【固伤降低-X】（仅存活单位生效，叠加至 FlatDamageDownAmount，返回实际增量）。</summary>
+        public int ApplyFlatDamageDown(int amount)
+        {
+            if (!IsAlive || amount <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _flatDamageDownAmount;
+            long next = (long)_flatDamageDownAmount + amount;
+            _flatDamageDownAmount = next >= int.MaxValue ? int.MaxValue : (int)next;
+            return _flatDamageDownAmount - previous;
         }
 
         /// <summary>

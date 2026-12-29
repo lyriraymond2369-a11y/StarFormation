@@ -270,7 +270,7 @@ namespace StarGrid.Tests.EditMode
                 ""relicId"": ""relic_dup"",
                 ""displayName"": ""测试遗物"",
                 ""rarity"": ""TwoStar"",
-                ""description"": ""全队攻击 +2"",
+                ""description"": ""开战时全队获得【攻击提升-2】。"",
                 ""effectTag"": ""【攻击提升-2】""
             }";
 

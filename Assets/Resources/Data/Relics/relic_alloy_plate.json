@@ -4,22 +4,22 @@
   "displayName": "星舰蒙皮片",
   "star": 1,
   "rarity": "OneStar",
-  "description": "全队防御 +3。",
-  "effectTag": "防御 +3",
+  "description": "开战时全队获得【防御提升-3】。",
+  "effectTag": "【防御提升-3】",
   "loreText": "失事护航舰外壳上裁下的复合合金薄片，虽有划痕，仍能挡下零碎粒子冲击。",
   "loreTag": "LORE_SUPPLY_DRIFT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_RIFT_WRECKAGE",
   "eventThreadId": null,
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 3,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "alloy_plate_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-3】",
+      "value": 3
+    }
+  ]
 }

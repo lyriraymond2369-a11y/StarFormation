@@ -4,24 +4,13 @@
   "displayName": "裂星目镜",
   "star": 2,
   "rarity": "TwoStar",
-  "description": "锁定敌方核心弱点，全队获得【暴击提升-15】与【暴伤提升-20】。",
+  "description": "锁定敌方核心弱点，开战时全队获得【暴击提升-15】、【暴伤提升-20】与【攻击提升-3】。",
   "effectTag": "【暴击提升-15】",
   "loreText": "从废弃观测站拆解出的多棱聚焦透镜。透过它观测深空时，恒星不再是光球，而是布满应力裂纹的几何壳体——它能直接指出任何结构最脆弱的那条缝隙。",
   "loreTag": "LORE_STAR_MERCHANT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_CRYO_OBSERVATORY",
   "eventThreadId": "THREAD_FROST_MIRROR",
-  "passiveStatBonus": {
-    "attackFlat": 3,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "crit_rate_boost",
@@ -40,6 +29,15 @@
       "effectType": "ApplyKeywordStatus",
       "keywordToken": "【暴伤提升-20】",
       "value": 20
+    },
+    {
+      "effectId": "shatter_lens_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-3】",
+      "value": 3
     }
   ]
 }

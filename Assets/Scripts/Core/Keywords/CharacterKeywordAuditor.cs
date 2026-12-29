@@ -372,7 +372,8 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.ExtraTurn,
             KeywordEffectIds.BossTrait,
             KeywordEffectIds.HealReduction,
-            KeywordEffectIds.Burning
+            KeywordEffectIds.Burning,
+            KeywordEffectIds.SpeedUp
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>
@@ -413,7 +414,9 @@ namespace StarGrid.Core.Keywords
                 { "眩晕", new[] { "灵力枷锁", "冻结" } },
                 { "免控", new[] { "枷锁抵抗" } },
                 { "固伤", new[] { "固伤提升", "固伤降低" } },
-                { "真伤", new[] { "固伤提升" } }
+                { "真伤", new[] { "固伤提升" } },
+                { "加速", new[] { "速度提升" } },
+                { "提速", new[] { "速度提升" } }
             };
 
         private static readonly string[] ValidElementAttachExamples =

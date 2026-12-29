@@ -4,24 +4,13 @@
   "displayName": "星盘·碎片",
   "star": 2,
   "rarity": "TwoStar",
-  "description": "残存主星盘频段，全队攻击 +4、最大生命 +20；开战时全队获得【伤害提升-8】。",
+  "description": "残存主星盘频段，开战时全队获得【伤害提升-8】、【攻击提升-4】与【生命提升-10】。",
   "effectTag": "【伤害提升-8】",
   "loreText": "主星盘在主轴断裂瞬间崩解出的高维残片，外壳仍残留着微弱的基准频段与断裂瞬间的报错校验码。",
   "loreTag": "LORE_SPINDLE_ECHO",
   "faction": "star_compass_accord",
   "originTag": "ORIGIN_CLOCKWORK_EXILE",
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
-  "passiveStatBonus": {
-    "attackFlat": 4,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 20,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "astrolabe_shard_dmg_up",
@@ -31,6 +20,24 @@
       "effectType": "ApplyKeywordStatus",
       "keywordToken": "【伤害提升-8】",
       "value": 8
+    },
+    {
+      "effectId": "astrolabe_shard_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-4】",
+      "value": 4
+    },
+    {
+      "effectId": "astrolabe_shard_hp_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【生命提升-10】",
+      "value": 10
     }
   ]
 }

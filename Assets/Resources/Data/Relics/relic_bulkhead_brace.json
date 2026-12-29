@@ -4,22 +4,22 @@
   "displayName": "舱壁支撑栓",
   "star": 1,
   "rarity": "OneStar",
-  "description": "全队最大生命 +5%。",
-  "effectTag": "生命 +5%",
+  "description": "开战时全队获得【生命提升-5】。",
+  "effectTag": "【生命提升-5】",
   "loreText": "曾固定在微型驿站承重梁上的六角钢栓，简单、笨重、从不出错。",
   "loreTag": "LORE_SUPPLY_DRIFT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_AEGIS_FOUNDRY",
   "eventThreadId": null,
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.05,
-    "attackPercent": 0.0,
-    "maxHpFlat": 0,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "bulkhead_brace_hp_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【生命提升-5】",
+      "value": 5
+    }
+  ]
 }

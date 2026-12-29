@@ -4,22 +4,22 @@
   "displayName": "微型冷却管",
   "star": 1,
   "rarity": "OneStar",
-  "description": "全队最大生命 +25。",
-  "effectTag": "生命 +25",
+  "description": "开战时全队获得【护盾-25】。",
+  "effectTag": "【护盾-25】",
   "loreText": "封存着淡蓝以太冷却液的短管，接入阵列后能让构体结构多支撑片刻。",
   "loreTag": "LORE_SUPPLY_DRIFT",
   "faction": "star_track_neutrals",
   "originTag": "ORIGIN_ETHER_CONDUIT",
   "eventThreadId": null,
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 25,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  }
+  "triggerEffects": [
+    {
+      "effectId": "coolant_cell_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【护盾-25】",
+      "value": 25
+    }
+  ]
 }

@@ -39,9 +39,9 @@ namespace StarGrid.Tests.EditMode
                 out IReadOnlyList<string> keywordWarnings);
 
             Assert.AreEqual(0, relicWarnings.Count, "All 25 relic JSON files must load with zero warnings.");
-            Assert.AreEqual(0, keywordWarnings.Count, "All 68 keyword JSON files must load with zero warnings.");
+            Assert.AreEqual(0, keywordWarnings.Count, "All 69 keyword JSON files must load with zero warnings.");
             Assert.AreEqual(25, relicCatalog.Count);
-            Assert.AreEqual(68, keywordCatalog.Count);
+            Assert.AreEqual(69, keywordCatalog.Count);
 
             var parser = new KeywordTextParser(keywordCatalog);
             string[] files = Directory.GetFiles(RelicsDirectory, "*.json", SearchOption.TopDirectoryOnly);
@@ -224,11 +224,15 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(0, dispatcher.Diagnostics.Count);
             });
 
-            // 5) relic_spark_ember（余温燃料棒）：开战仅我方前排获得 12% MaxHp 护盾
+            // 5) relic_spark_ember（余温燃料棒）：开战全队【防御提升-2】【生命提升-10】，前排【灵盾-12】（200 -> 220 MaxHp 后 12% = 26 护盾）
             RunRelicHookTest(catalog, "relic_spark_ember", (bus, dispatcher, front, back, enemy) =>
             {
                 DispatchTiming(bus, CombatTriggerTiming.OnBattleStart, 0, new ICharacterBase[] { front, back }, new ICharacterBase[] { enemy });
-                Assert.AreEqual(24, front.CurrentShield, "Front-row ally (MaxHp 200) must gain 12% MaxHp shield (24).");
+                Assert.AreEqual(7, front.Defense, "Front-row ally should gain +2 DEF via 【防御提升-2】.");
+                Assert.AreEqual(7, back.Defense, "Back-row ally should gain +2 DEF via 【防御提升-2】.");
+                Assert.AreEqual(220, front.MaxHp, "Front-row ally should gain +10% MaxHp via 【生命提升-10】.");
+                Assert.AreEqual(110, back.MaxHp, "Back-row ally should gain +10% MaxHp via 【生命提升-10】.");
+                Assert.AreEqual(26, front.CurrentShield, "Front-row ally (boosted MaxHp 220) must gain 12% MaxHp shield (26) via 【灵盾-12】.");
                 Assert.AreEqual(0, back.CurrentShield, "Back-row ally must not receive front-row-only shield.");
                 Assert.AreEqual(0, enemy.CurrentShield);
                 Assert.AreEqual(0, dispatcher.Diagnostics.Count);
@@ -240,10 +244,10 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void T51_04_EightNewOneStarPureStatRelics_AggregatePassiveBonuses_AndAstrolabeCoreIsolatedFromRegularPools()
+        public void T51_04_EightNewOneStarRelics_ExecuteKeywordTriggerEffects_AndAstrolabeCoreIsolatedFromRegularPools()
         {
             RelicCatalog catalog = RelicDatabaseJsonLoader.LoadFromDirectory(RelicsDirectory);
-            string[] eightPureStatIds =
+            string[] eightOneStarIds =
             {
                 "relic_alloy_plate",
                 "relic_baffle_sheet",
@@ -256,23 +260,36 @@ namespace StarGrid.Tests.EditMode
             };
 
             var inventory = new RelicInventory();
-            for (int i = 0; i < eightPureStatIds.Length; i++)
+            for (int i = 0; i < eightOneStarIds.Length; i++)
             {
-                Assert.IsTrue(catalog.TryGetById(eightPureStatIds[i], out RelicDefinition relic));
+                Assert.IsTrue(catalog.TryGetById(eightOneStarIds[i], out RelicDefinition relic));
                 Assert.AreEqual(1, relic.Star);
-                Assert.AreEqual(0, relic.TriggerEffects.Count);
+                Assert.Greater(relic.TriggerEffects.Count, 0, $"T58 migrated 1-star relic '{relic.RelicId}' must use triggerEffects.");
+                Assert.IsFalse(RelicDatabaseJsonLoader.HasNonZeroPassiveStatBonus(relic.PassiveStatBonus));
                 Assert.IsTrue(inventory.TryAdd(relic));
             }
 
-            StatBonus total = inventory.ComputeTotalStatBonus();
-            Assert.AreEqual(3, total.AttackFlat);
-            Assert.AreEqual(3, total.DefenseFlat);
-            Assert.AreEqual(25, total.MaxHpFlat);
-            Assert.AreEqual(2, total.SpeedFlat);
-            Assert.AreEqual(2, total.DamageReductionFlat);
-            Assert.AreEqual(4, total.ArmorPierceFlat);
-            Assert.AreEqual(0.05, total.AttackPercent, 1e-9);
-            Assert.AreEqual(0.05, total.MaxHpPercent, 1e-9);
+            // T58: 全部 8 件 1 星遗物均不再携带裸 passiveStatBonus，而是在开战通过标准词条结算
+            Assert.IsFalse(RelicDatabaseJsonLoader.HasNonZeroPassiveStatBonus(inventory.ComputeTotalStatBonus()));
+
+            var bus = new CombatEffectHookBus(strictMode: true);
+            var dispatcher = new RelicEffectDispatcher();
+            dispatcher.RegisterRelics(bus, inventory.OwnedRelics, basePriority: 100);
+
+            CharacterBase ally = CreateUnit("p_all8", TeamSide.Player, slotIndex: 1, maxHp: 200, attack: 20, defense: 5, speed: 10);
+            CharacterBase enemy = CreateUnit("e_all8", TeamSide.Enemy, slotIndex: 1, maxHp: 200, attack: 20, defense: 10, speed: 10);
+            DispatchTiming(bus, CombatTriggerTiming.OnBattleStart, roundIndex: 0, new ICharacterBase[] { ally }, new ICharacterBase[] { enemy });
+
+            Assert.AreEqual(23, ally.Attack, "relic_brass_pinion 【攻击提升-3】");
+            Assert.AreEqual(8, ally.Defense, "relic_alloy_plate 【防御提升-3】");
+            Assert.AreEqual(12, ally.Speed, "relic_bearing_ring 【速度提升-2】");
+            Assert.AreEqual(210, ally.MaxHp, "relic_bulkhead_brace 【生命提升-5】");
+            Assert.AreEqual(210, ally.CurrentHp, "relic_bulkhead_brace 【生命提升-5】");
+            Assert.AreEqual(0.05, ally.DamageUpRate, 1e-9, "relic_capacitor_fuse 【伤害提升-5】");
+            Assert.AreEqual(25, ally.CurrentShield, "relic_coolant_cell 【护盾-25】");
+            Assert.AreEqual(2, ally.FlatDamageDownAmount, "relic_baffle_sheet 【固伤降低-2】");
+            Assert.AreEqual(6, enemy.Defense, "relic_focus_shard 【防御降低-4】");
+            Assert.AreEqual(0, dispatcher.Diagnostics.Count);
 
             // 验证 relic_astrolabe_core（3★）严格隔离于常规奖励/商店池，仅可通过 Boss 池掉落
             var resolver = new RewardPoolResolver(catalog);

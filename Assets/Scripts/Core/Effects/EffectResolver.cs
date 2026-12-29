@@ -456,11 +456,14 @@ namespace StarGrid.Core.Effects
             double passiveOutgoingIncrease = Math.Max(0.0, attacker.DamageUpRate);
             double passiveIncomingReduction = Math.Min(0.60, Math.Max(0.0, defender.DamageTakenDownRate));
             double passiveIncomingIncrease = Math.Max(0.0, defender.DamageTakenUpRate);
+            int passiveFlatDamageUp = Math.Max(0, attacker.FlatDamageUpAmount);
+            int passiveFlatDamageDown = Math.Max(0, defender.FlatDamageDownAmount);
             bool hasPassiveOutgoingChange = passiveOutgoingIncrease > 0.0;
             bool hasPassiveIncomingChange = passiveIncomingReduction > 0.0 || passiveIncomingIncrease > 0.0;
             bool hasPassiveDamageRateChange = hasPassiveOutgoingChange || hasPassiveIncomingChange;
+            bool hasPassiveFlatDamageChange = passiveFlatDamageUp > 0 || passiveFlatDamageDown > 0;
             bool isDefaultSkill = Math.Abs(skillMultiplier - 1.0) < 1e-12;
-            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill && !hasPassiveDamageRateChange)
+            if (!isCrit && !isBlocked && !isPierced && isDefaultSkill && !hasPassiveDamageRateChange && !hasPassiveFlatDamageChange)
             {
                 return modifierResult;
             }
@@ -503,14 +506,28 @@ namespace StarGrid.Core.Effects
                 baseNetMultiplier * skillMultiplier * critMult * blockOrPierceMult);
 
             int multipliedDamage = ComputeFinalDamage(modifierResult.EffectiveBaseDamage, totalMultiplier);
-            int preShieldDamage = ApplyFlatDamageModifiers(multipliedDamage, modifierResult.FlatDamageUp, modifierResult.FlatDamageDown);
+            long combinedFlatUpLong = (long)modifierResult.FlatDamageUp + passiveFlatDamageUp;
+            long combinedFlatDownLong = (long)modifierResult.FlatDamageDown + passiveFlatDamageDown;
+            int totalFlatDamageUp = combinedFlatUpLong >= int.MaxValue ? int.MaxValue : (int)combinedFlatUpLong;
+            int totalFlatDamageDown = combinedFlatDownLong >= int.MaxValue ? int.MaxValue : (int)combinedFlatDownLong;
+            int preShieldDamage = ApplyFlatDamageModifiers(multipliedDamage, totalFlatDamageUp, totalFlatDamageDown);
             int shieldAbsorbed = Math.Min(preShieldDamage, modifierResult.ShieldAmount);
             int finalDamage = Math.Max(0, preShieldDamage - shieldAbsorbed);
 
-            var tags = new List<string>(modifierResult.AppliedTags.Count + 5);
+            var tags = new List<string>(modifierResult.AppliedTags.Count + 7);
             for (int i = 0; i < modifierResult.AppliedTags.Count; i++)
             {
                 AddUniqueTag(tags, modifierResult.AppliedTags[i]);
+            }
+
+            if (passiveFlatDamageUp > 0)
+            {
+                AddUniqueTag(tags, $"固伤提升-{passiveFlatDamageUp}");
+            }
+
+            if (passiveFlatDamageDown > 0)
+            {
+                AddUniqueTag(tags, $"固伤降低-{passiveFlatDamageDown}");
             }
 
             if (passiveOutgoingIncrease > 0.0)
@@ -564,7 +581,7 @@ namespace StarGrid.Core.Effects
                 outgoingReductionPercent: modifierResult.OutgoingReductionPercent,
                 incomingBonusPercent: nextIncomingBonus,
                 incomingReductionPercent: nextIncomingReduction,
-                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill || hasPassiveDamageRateChange,
+                hasModifiersApplied: modifierResult.HasModifiersApplied || isCrit || isBlocked || isPierced || !isDefaultSkill || hasPassiveDamageRateChange || hasPassiveFlatDamageChange,
                 appliedTags: tags,
                 critDamageBonusPercent: modifierResult.CritDamageBonusPercent,
                 isCrit: isCrit,
@@ -590,8 +607,8 @@ namespace StarGrid.Core.Effects
                 pointLossAmount: modifierResult.PointLossAmount,
                 pointDrainAmount: modifierResult.PointDrainAmount,
                 attachedElement: modifierResult.AttachedElement,
-                flatDamageUp: modifierResult.FlatDamageUp,
-                flatDamageDown: modifierResult.FlatDamageDown,
+                flatDamageUp: totalFlatDamageUp,
+                flatDamageDown: totalFlatDamageDown,
                 attackMultiplierBonusPercent: modifierResult.AttackMultiplierBonusPercent);
         }
 

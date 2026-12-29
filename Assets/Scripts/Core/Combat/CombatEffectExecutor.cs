@@ -110,6 +110,132 @@ namespace StarGrid.Core.Combat
                 return IsSupportedKeyword(keywordName);
             }
 
+            if (StringComparer.Ordinal.Equals(keywordName, "攻击提升"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyAttackUpFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "攻击降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyAttackDownFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "防御提升"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyDefenseUpFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "防御降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyDefenseDownFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "速度提升"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplySpeedUpFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "固伤提升"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyFlatDamageUp(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "固伤降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplyFlatDamageDown(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
             if (StringComparer.Ordinal.Equals(keywordName, "暴击提升"))
             {
                 for (int i = 0; i < targets.Count; i++)
@@ -857,6 +983,13 @@ namespace StarGrid.Core.Combat
         {
             switch (keywordName)
             {
+                case "攻击提升":
+                case "攻击降低":
+                case "防御提升":
+                case "防御降低":
+                case "速度提升":
+                case "固伤提升":
+                case "固伤降低":
                 case "暴击提升":
                 case "暴伤提升":
                 case "破击提升":

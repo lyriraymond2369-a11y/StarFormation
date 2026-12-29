@@ -43,6 +43,7 @@ namespace StarGrid.Tests.EditMode
             "kw_atk_down",
             "kw_def_up",
             "kw_def_down",
+            "kw_spd_up",
             "kw_shield",
             "kw_spirit_shield",
             "kw_point_gain",
@@ -115,6 +116,7 @@ namespace StarGrid.Tests.EditMode
             "攻击降低",
             "防御提升",
             "防御降低",
+            "速度提升",
             "护盾",
             "灵盾",
             "点数获取",
@@ -817,9 +819,9 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(68, catalog.Count);
-            Assert.AreEqual(68, catalog.All.Count);
-            Assert.AreEqual(68, KeywordCatalog.Default.Count);
+            Assert.AreEqual(69, catalog.Count);
+            Assert.AreEqual(69, catalog.All.Count);
+            Assert.AreEqual(69, KeywordCatalog.Default.Count);
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var displayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -910,7 +912,7 @@ namespace StarGrid.Tests.EditMode
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
 
-            Assert.AreEqual(68, catalog.Count);
+            Assert.AreEqual(69, catalog.Count);
 
             var expected = new[]
             {
@@ -945,7 +947,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = DefaultParser();
 
-            Assert.AreEqual(68, catalog.Count);
+            Assert.AreEqual(69, catalog.Count);
 
             // 【灵盾】 属性与护盾类第 6 项：按自身最大生命值百分比计算护盾
             Assert.IsTrue(catalog.TryGetById("kw_spirit_shield", out KeywordDefinition spiritShield));

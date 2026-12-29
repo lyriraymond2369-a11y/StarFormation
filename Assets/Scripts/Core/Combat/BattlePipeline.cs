@@ -402,6 +402,11 @@ namespace StarGrid.Core.Combat
 
             DispatchEffectHook(CombatTriggerTiming.OnBattleStart);
 
+            // 若开战词条/遗物修改了双方单位速度（如【速度提升-X】），立即以最新速度总和刷新先手阵营
+            long updatedPlayerSpeedSum = SumAliveSpeed(_playerUnits);
+            long updatedEnemySpeedSum = SumAliveSpeed(_enemyUnits);
+            _firstMover = updatedPlayerSpeedSum >= updatedEnemySpeedSum ? TeamSide.Player : TeamSide.Enemy;
+
             if (!HasAliveUnit(_playerUnits))
             {
                 _outcome = BattleOutcome.EnemyWin;

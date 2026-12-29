@@ -4,24 +4,13 @@
   "displayName": "星穹虹吸器",
   "star": 2,
   "rarity": "TwoStar",
-  "description": "捕获战阵逸散星能，强化全队【点数获取-1】节奏并提升最大生命 +25。",
+  "description": "捕获战阵逸散星能，开战时全队获得【点数获取-1】与【生命提升-12】。",
   "effectTag": "【点数获取-1】",
   "loreText": "旧钟盘用于在星轨节点间回收逸散以太的微型虹吸井。裂隙撕开后，它的过滤网早已失效，如今连时空断层里的残响与余波也会一并抽入核心。",
   "loreTag": "LORE_GEAR_RUINS_FINALE",
   "faction": "oblivion_arbiter",
   "originTag": "ORIGIN_CLOCKWORK_EXILE",
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
-  "passiveStatBonus": {
-    "attackFlat": 0,
-    "defenseFlat": 0,
-    "speedPercent": 0.0,
-    "maxHpPercent": 0.0,
-    "attackPercent": 0.0,
-    "maxHpFlat": 25,
-    "speedFlat": 0,
-    "damageReductionFlat": 0,
-    "armorPierceFlat": 0
-  },
   "triggerEffects": [
     {
       "effectId": "astral_points_gain",
@@ -31,6 +20,15 @@
       "effectType": "ModifyPoints",
       "keywordToken": "【点数获取-1】",
       "value": 1
+    },
+    {
+      "effectId": "astral_siphon_hp_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【生命提升-12】",
+      "value": 12
     }
   ]
 }
