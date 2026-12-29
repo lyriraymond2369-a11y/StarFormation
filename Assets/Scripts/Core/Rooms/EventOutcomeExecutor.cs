@@ -43,12 +43,139 @@ namespace StarGrid.Core.Rooms
     }
 
     /// <summary>
-    /// T49 事件房间统一结算执行器（纯 C#，零 UnityEngine 依赖）：
-    /// 将事件选项的 <see cref="EventOutcomeDefinition"/> 列表统一落地到编队生命（复用 <see cref="CombatEffectExecutor"/>）、
-    /// 永久 Buff（<see cref="BuffSystem"/>）、遗物背包（<see cref="RelicInventory"/>）、货币与隐藏战斗重定向。
+    /// T49 / T56 事件房间统一结算执行器（纯 C#，零 UnityEngine 依赖）：
+    /// - 复用 <see cref="NarrativeConditionEvaluator"/> 求值选项前置条件（`conditionTags` 与旧 `requirementTag`）；
+    /// - 复用 <see cref="CombatEffectExecutor"/> 结算编队恢复（`HealPercent`）与反噬伤害（`DamagePercent`），
+    ///   并落地永久 Buff（`GrantBuff`）、遗物背包（`GrantRelic`）、星尘货币（`ModifyCurrency`）与隐藏战斗重定向（`RedirectToRoom`）。
     /// </summary>
     public static class EventOutcomeExecutor
     {
+        /// <summary>
+        /// 复用 <see cref="NarrativeConditionEvaluator"/> 求值对话树选项的前置条件。
+        /// </summary>
+        public static NarrativeConditionResult EvaluateChoiceConditions(
+            DialogueChoiceNode choice,
+            NarrativeEvaluationContext narrativeContext)
+        {
+            if (choice == null)
+            {
+                throw new ArgumentNullException(nameof(choice));
+            }
+
+            return NarrativeConditionEvaluator.Evaluate(
+                narrativeContext,
+                choice.ConditionTags,
+                choice.RequirementTag);
+        }
+
+        /// <summary>
+        /// 复用 <see cref="NarrativeConditionEvaluator"/> 求值传统事件选项的前置条件。
+        /// </summary>
+        public static NarrativeConditionResult EvaluateChoiceConditions(
+            EventChoiceDefinition choice,
+            NarrativeEvaluationContext narrativeContext)
+        {
+            if (choice == null)
+            {
+                throw new ArgumentNullException(nameof(choice));
+            }
+
+            return NarrativeConditionEvaluator.Evaluate(
+                narrativeContext,
+                choice.ConditionTags,
+                choice.RequirementTag);
+        }
+
+        /// <summary>
+        /// 先按 <see cref="NarrativeConditionEvaluator"/> 校验对话树选项条件，满足时再结算 <see cref="DialogueChoiceNode.Outcomes"/>；
+        /// 条件不满足时返回 <c>false</c> 且不产生任何状态变更。
+        /// </summary>
+        public static bool TryExecuteChoice(
+            DialogueChoiceNode choice,
+            NarrativeEvaluationContext narrativeContext,
+            IReadOnlyList<ICharacterBase> partyUnits,
+            BuffSystem buffSystem,
+            RelicInventory relicInventory,
+            ref int currency,
+            out EventOutcomeExecutionReport report,
+            out NarrativeConditionResult conditionResult,
+            RelicCatalog relicCatalog = null)
+        {
+            if (choice == null)
+            {
+                throw new ArgumentNullException(nameof(choice));
+            }
+
+            conditionResult = EvaluateChoiceConditions(choice, narrativeContext);
+            if (!conditionResult.IsSatisfied)
+            {
+                report = new EventOutcomeExecutionReport(
+                    totalHealed: 0,
+                    totalDamage: 0,
+                    currencyDelta: 0,
+                    finalCurrency: currency,
+                    grantedBuffIds: Array.Empty<string>(),
+                    grantedRelicIds: Array.Empty<string>(),
+                    redirectTargetRoomId: null,
+                    warnings: conditionResult.Warnings);
+                return false;
+            }
+
+            report = Execute(
+                choice.Outcomes,
+                partyUnits,
+                buffSystem,
+                relicInventory,
+                ref currency,
+                relicCatalog);
+            return true;
+        }
+
+        /// <summary>
+        /// 先按 <see cref="NarrativeConditionEvaluator"/> 校验传统事件选项条件，满足时再结算 <see cref="EventChoiceDefinition.Outcomes"/>；
+        /// 条件不满足时返回 <c>false</c> 且不产生任何状态变更。
+        /// </summary>
+        public static bool TryExecuteChoice(
+            EventChoiceDefinition choice,
+            NarrativeEvaluationContext narrativeContext,
+            IReadOnlyList<ICharacterBase> partyUnits,
+            BuffSystem buffSystem,
+            RelicInventory relicInventory,
+            ref int currency,
+            out EventOutcomeExecutionReport report,
+            out NarrativeConditionResult conditionResult,
+            RelicCatalog relicCatalog = null)
+        {
+            if (choice == null)
+            {
+                throw new ArgumentNullException(nameof(choice));
+            }
+
+            conditionResult = EvaluateChoiceConditions(choice, narrativeContext);
+            if (!conditionResult.IsSatisfied)
+            {
+                report = new EventOutcomeExecutionReport(
+                    totalHealed: 0,
+                    totalDamage: 0,
+                    currencyDelta: 0,
+                    finalCurrency: currency,
+                    grantedBuffIds: Array.Empty<string>(),
+                    grantedRelicIds: Array.Empty<string>(),
+                    redirectTargetRoomId: null,
+                    warnings: conditionResult.Warnings);
+                return false;
+            }
+
+            report = Execute(
+                choice.Outcomes,
+                partyUnits,
+                buffSystem,
+                relicInventory,
+                ref currency,
+                relicCatalog);
+            return true;
+        }
+
         public static EventOutcomeExecutionReport Execute(
             IReadOnlyList<EventOutcomeDefinition> outcomes,
             IReadOnlyList<ICharacterBase> partyUnits,
@@ -156,23 +283,28 @@ namespace StarGrid.Core.Rooms
                         break;
 
                     case EventOutcomeKind.GrantRelic:
-                        if (relicInventory != null && !string.IsNullOrWhiteSpace(item.TargetId))
+                        if (string.IsNullOrWhiteSpace(item.TargetId))
                         {
-                            if (effectiveRelicCatalog.TryGetById(item.TargetId, out RelicDefinition relic))
+                            warnings.Add("GrantRelic outcome has empty targetId; skipped.");
+                        }
+                        else if (relicInventory == null)
+                        {
+                            warnings.Add($"Cannot grant relic '{item.TargetId}' because RelicInventory is null.");
+                        }
+                        else if (effectiveRelicCatalog.TryGetById(item.TargetId, out RelicDefinition relic))
+                        {
+                            if (relicInventory.TryAdd(relic))
                             {
-                                if (relicInventory.TryAdd(relic))
-                                {
-                                    grantedRelics.Add(relic.RelicId);
-                                }
-                                else
-                                {
-                                    warnings.Add($"Relic '{item.TargetId}' is already owned.");
-                                }
+                                grantedRelics.Add(relic.RelicId);
                             }
                             else
                             {
-                                warnings.Add($"Relic '{item.TargetId}' was not found in RelicCatalog.");
+                                warnings.Add($"Relic '{item.TargetId}' is already owned.");
                             }
+                        }
+                        else
+                        {
+                            warnings.Add($"Relic '{item.TargetId}' was not found in RelicCatalog.");
                         }
 
                         break;

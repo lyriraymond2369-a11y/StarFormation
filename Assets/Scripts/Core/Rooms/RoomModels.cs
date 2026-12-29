@@ -11,12 +11,14 @@ namespace StarGrid.Core.Rooms
     /// </summary>
     public sealed class RoomDataValidationException : Exception
     {
+        public string RawMessage { get; }
         public string FieldPath { get; }
         public string SourceName { get; }
 
         public RoomDataValidationException(string message, string fieldPath = "$", string sourceName = null)
             : base(FormatMessage(message, fieldPath, sourceName))
         {
+            RawMessage = message ?? string.Empty;
             FieldPath = string.IsNullOrWhiteSpace(fieldPath) ? "$" : fieldPath;
             SourceName = sourceName;
         }
@@ -220,16 +222,33 @@ namespace StarGrid.Core.Rooms
                     : new ReadOnlyDictionary<string, string>(dict);
             }
 
-            RuleId = ruleId.Trim();
-            DisplayName = displayName.Trim();
-            Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
+            RuleId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(ruleId.Trim(), "ruleId");
+            DisplayName = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(displayName.Trim(), "displayName");
+            Description = string.IsNullOrWhiteSpace(description)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(description.Trim(), "description");
             Trigger = trigger;
-            RawTrigger = string.IsNullOrWhiteSpace(rawTrigger) ? trigger.ToString() : rawTrigger.Trim();
-            TargetScope = string.IsNullOrWhiteSpace(targetScope) ? string.Empty : targetScope.Trim();
+            RawTrigger = string.IsNullOrWhiteSpace(rawTrigger)
+                ? trigger.ToString()
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(rawTrigger.Trim(), "trigger");
+            TargetScope = string.IsNullOrWhiteSpace(targetScope)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(targetScope.Trim(), "targetScope");
             EffectKind = effectKind;
-            RawEffectKind = string.IsNullOrWhiteSpace(rawEffectKind) ? effectKind.ToString() : rawEffectKind.Trim();
+            RawEffectKind = string.IsNullOrWhiteSpace(rawEffectKind)
+                ? effectKind.ToString()
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(rawEffectKind.Trim(), "effectKind");
             Value = value;
             Element = element;
+            for (int i = 0; i < keywordCopy.Length; i++)
+            {
+                RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(keywordCopy[i], $"keywords[{i}]");
+            }
+            foreach (KeyValuePair<string, string> kv in extraCopy)
+            {
+                RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(kv.Key, $"extraParams.{kv.Key}");
+                RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(kv.Value, $"extraParams.{kv.Key}");
+            }
             Keywords = keywordCopy.Length == 0 ? Array.Empty<string>() : Array.AsReadOnly(keywordCopy);
             IsEnabled = isEnabled;
             ExtraParams = extraCopy;
@@ -264,7 +283,7 @@ namespace StarGrid.Core.Rooms
             }
 
             SlotIndex = slotIndex;
-            EnemyUnitId = enemyUnitId.Trim();
+            EnemyUnitId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(enemyUnitId.Trim(), "enemyUnitId");
         }
     }
 
@@ -352,7 +371,9 @@ namespace StarGrid.Core.Rooms
 
             EnemySlots = Array.AsReadOnly(copy);
             RewardTier = rewardTier;
-            BossPhaseProfileId = string.IsNullOrWhiteSpace(bossPhaseProfileId) ? null : bossPhaseProfileId.Trim();
+            BossPhaseProfileId = string.IsNullOrWhiteSpace(bossPhaseProfileId)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(bossPhaseProfileId.Trim(), "combat.bossPhaseProfileId");
             Rules = ruleCopy.Length == 0 ? Array.Empty<CombatRoomRuleDefinition>() : Array.AsReadOnly(ruleCopy);
         }
     }
@@ -378,7 +399,9 @@ namespace StarGrid.Core.Rooms
                 throw new RoomDataValidationException("Event outcome value must be a finite number.", "value");
             }
 
-            string normalizedTarget = string.IsNullOrWhiteSpace(targetId) ? null : targetId.Trim();
+            string normalizedTarget = string.IsNullOrWhiteSpace(targetId)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(targetId.Trim(), "targetId");
             if (kind == EventOutcomeKind.RedirectToRoom && normalizedTarget == null)
             {
                 throw new RoomDataValidationException(
@@ -440,7 +463,7 @@ namespace StarGrid.Core.Rooms
                         $"resultTexts[{i}]");
                 }
 
-                textCopy[i] = text.Trim();
+                textCopy[i] = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(text.Trim(), $"resultTexts[{i}]");
             }
 
             EventOutcomeDefinition[] outcomeCopy;
@@ -465,9 +488,11 @@ namespace StarGrid.Core.Rooms
                 }
             }
 
-            ChoiceId = choiceId.Trim();
-            Label = label.Trim();
-            RequirementTag = string.IsNullOrWhiteSpace(requirementTag) ? null : requirementTag.Trim();
+            ChoiceId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(choiceId.Trim(), "choiceId");
+            Label = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(label.Trim(), "label");
+            RequirementTag = string.IsNullOrWhiteSpace(requirementTag)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(requirementTag.Trim(), "requirementTag");
             ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "conditionTags");
             ResultTexts = Array.AsReadOnly(textCopy);
             Outcomes = outcomeCopy.Length == 0 ? Array.Empty<EventOutcomeDefinition>() : Array.AsReadOnly(outcomeCopy);
@@ -533,7 +558,9 @@ namespace StarGrid.Core.Rooms
                 }
             }
 
-            BodyText = string.IsNullOrWhiteSpace(bodyText) ? string.Empty : bodyText.Trim();
+            BodyText = string.IsNullOrWhiteSpace(bodyText)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(bodyText.Trim(), "event.bodyText");
             Choices = copy.Length == 0 ? Array.Empty<EventChoiceDefinition>() : Array.AsReadOnly(copy);
             DialogueTree = dialogueTree;
         }
@@ -551,6 +578,18 @@ namespace StarGrid.Core.Rooms
                         return true;
                     }
                 }
+            }
+
+            choice = null;
+            return false;
+        }
+
+        /// <summary>在绑定的对话树中按 choiceId 检索分支选项。</summary>
+        public bool TryGetDialogueChoice(string choiceId, out DialogueChoiceNode choice)
+        {
+            if (DialogueTree != null)
+            {
+                return DialogueTree.TryGetChoice(choiceId, out choice);
             }
 
             choice = null;
@@ -677,15 +716,21 @@ namespace StarGrid.Core.Rooms
                     "shop.offers.stock");
             }
 
-            OfferId = offerId.Trim();
-            DisplayName = displayName.Trim();
-            ItemKind = itemKind.Trim();
-            TargetId = string.IsNullOrWhiteSpace(targetId) ? null : targetId.Trim();
+            OfferId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(offerId.Trim(), "shop.offers.offerId");
+            DisplayName = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(displayName.Trim(), "shop.offers.displayName");
+            ItemKind = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(itemKind.Trim(), "shop.offers.itemKind");
+            TargetId = string.IsNullOrWhiteSpace(targetId)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(targetId.Trim(), "shop.offers.targetId");
             Price = price;
             Stock = stock;
-            Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
+            Description = string.IsNullOrWhiteSpace(description)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(description.Trim(), "shop.offers.description");
             ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "shop.offers.conditionTags");
-            LoreText = string.IsNullOrWhiteSpace(loreText) ? string.Empty : loreText.Trim();
+            LoreText = string.IsNullOrWhiteSpace(loreText)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(loreText.Trim(), "shop.offers.loreText");
         }
     }
 
@@ -808,10 +853,12 @@ namespace StarGrid.Core.Rooms
                     "rest.options.value");
             }
 
-            OptionId = optionId.Trim();
-            DisplayName = displayName.Trim();
-            Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
-            ActionKind = actionKind.Trim();
+            OptionId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(optionId.Trim(), "rest.options.optionId");
+            DisplayName = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(displayName.Trim(), "rest.options.displayName");
+            Description = string.IsNullOrWhiteSpace(description)
+                ? string.Empty
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(description.Trim(), "rest.options.description");
+            ActionKind = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(actionKind.Trim(), "rest.options.actionKind");
             Value = value;
             IsEnabled = isEnabled;
             ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "rest.options.conditionTags");
@@ -1006,7 +1053,7 @@ namespace StarGrid.Core.Rooms
                 {
                     if (!string.IsNullOrWhiteSpace(tags[i]))
                     {
-                        list.Add(tags[i].Trim());
+                        list.Add(RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(tags[i].Trim(), $"tags[{i}]"));
                     }
                 }
 
@@ -1014,14 +1061,18 @@ namespace StarGrid.Core.Rooms
             }
 
             SchemaVersion = schemaVersion;
-            RoomId = roomId.Trim();
-            DisplayName = displayName.Trim();
+            RoomId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(roomId.Trim(), "roomId");
+            DisplayName = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(displayName.Trim(), "displayName");
             NodeType = nodeType;
             LayerMin = layerMin;
             LayerMax = layerMax;
             Weight = weight;
-            BgmKey = string.IsNullOrWhiteSpace(bgmKey) ? null : bgmKey.Trim();
-            IntroDialogue = string.IsNullOrWhiteSpace(introDialogue) ? null : introDialogue.Trim();
+            BgmKey = string.IsNullOrWhiteSpace(bgmKey)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(bgmKey.Trim(), "bgmKey");
+            IntroDialogue = string.IsNullOrWhiteSpace(introDialogue)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(introDialogue.Trim(), "introDialogue");
             Tags = tagCopy.Length == 0 ? Array.Empty<string>() : Array.AsReadOnly(tagCopy);
             LoreTag = RoomNarrativeValidationHelper.NormalizeOptionalTag(loreTag, "loreTag");
             EventThreadId = RoomNarrativeValidationHelper.NormalizeOptionalTag(eventThreadId, "eventThreadId");
@@ -1284,7 +1335,19 @@ namespace StarGrid.Core.Rooms
 
     internal static class RoomNarrativeValidationHelper
     {
-        private const char ForbiddenTriangleSymbol = '\u25B6';
+        public const char ForbiddenTriangleSymbol = '\u25B6';
+
+        public static string ValidateNoForbiddenTriangle(string value, string fieldPath)
+        {
+            if (!string.IsNullOrEmpty(value) && value.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Property '{fieldPath}' cannot contain forbidden symbol U+25B6.",
+                    fieldPath);
+            }
+
+            return value;
+        }
 
         public static string NormalizeOptionalTag(string raw, string fieldPath)
         {
@@ -1293,13 +1356,7 @@ namespace StarGrid.Core.Rooms
                 return null;
             }
 
-            if (raw.IndexOf(ForbiddenTriangleSymbol) >= 0)
-            {
-                throw new RoomDataValidationException(
-                    $"Property '{fieldPath}' cannot contain forbidden symbol U+25B6.",
-                    fieldPath);
-            }
-
+            ValidateNoForbiddenTriangle(raw, fieldPath);
             return raw.Trim();
         }
 

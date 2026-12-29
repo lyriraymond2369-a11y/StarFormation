@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using StarGrid.Core.Map;
 
 namespace StarGrid.Core.Rooms
 {
     /// <summary>
     /// 事件房间处理器（Event），负责选项校验、结果文本/效果输出以及 RedirectToRoom 重定向判定。
+    /// 同时兼容传统 event.choices 与新版纯 event.dialogueTree 事件房间。
     /// </summary>
     public sealed class EventRoomHandler : IRoomHandler
     {
@@ -67,7 +69,23 @@ namespace StarGrid.Core.Rooms
                     $"Event room session '{session.SessionId}' has no EventRoomPayload.");
             }
 
-            if (!payload.TryGetChoice(action.ChoiceId, out EventChoiceDefinition choice))
+            string resolvedChoiceId;
+            IReadOnlyList<string> resolvedTexts;
+            IReadOnlyList<EventOutcomeDefinition> resolvedOutcomes;
+
+            if (payload.TryGetChoice(action.ChoiceId, out EventChoiceDefinition choice))
+            {
+                resolvedChoiceId = choice.ChoiceId;
+                resolvedTexts = choice.ResultTexts;
+                resolvedOutcomes = choice.Outcomes;
+            }
+            else if (payload.TryGetDialogueChoice(action.ChoiceId, out DialogueChoiceNode treeChoice))
+            {
+                resolvedChoiceId = treeChoice.ChoiceId;
+                resolvedTexts = CollectDialogueResultTexts(payload.DialogueTree, treeChoice.NextNodeId);
+                resolvedOutcomes = treeChoice.Outcomes;
+            }
+            else
             {
                 throw new ArgumentException(
                     $"Choice '{action.ChoiceId}' does not exist in event room '{session.Room.RoomId}'.",
@@ -77,9 +95,9 @@ namespace StarGrid.Core.Rooms
             session.MarkCompleted();
 
             string redirectRoomId = null;
-            for (int i = 0; i < choice.Outcomes.Count; i++)
+            for (int i = 0; i < resolvedOutcomes.Count; i++)
             {
-                EventOutcomeDefinition outcome = choice.Outcomes[i];
+                EventOutcomeDefinition outcome = resolvedOutcomes[i];
                 if (outcome.Kind == EventOutcomeKind.RedirectToRoom)
                 {
                     redirectRoomId = outcome.TargetId;
@@ -92,18 +110,54 @@ namespace StarGrid.Core.Rooms
                 : RoomOutcomeStatus.Redirected;
 
             string summary = status == RoomOutcomeStatus.Redirected
-                ? $"Event '{session.Room.DisplayName}' choice '{choice.ChoiceId}' redirected to '{redirectRoomId}'."
-                : $"Event '{session.Room.DisplayName}' resolved choice '{choice.ChoiceId}'.";
+                ? $"Event '{session.Room.DisplayName}' choice '{resolvedChoiceId}' redirected to '{redirectRoomId}'."
+                : $"Event '{session.Room.DisplayName}' resolved choice '{resolvedChoiceId}'.";
 
             return new RoomOutcome(
                 status: status,
                 roomId: session.Room.RoomId,
                 nodeType: MapNodeType.Event,
                 redirectTargetRoomId: redirectRoomId,
-                selectedChoiceId: choice.ChoiceId,
-                resultTexts: choice.ResultTexts,
-                eventOutcomes: choice.Outcomes,
+                selectedChoiceId: resolvedChoiceId,
+                resultTexts: resolvedTexts,
+                eventOutcomes: resolvedOutcomes,
                 summary: summary);
+        }
+
+        private static IReadOnlyList<string> CollectDialogueResultTexts(
+            DialogueTreeDefinition tree,
+            string startNodeId)
+        {
+            if (tree == null || string.IsNullOrWhiteSpace(startNodeId))
+            {
+                return Array.Empty<string>();
+            }
+
+            var lines = new List<string>(2);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            string cursor = startNodeId.Trim();
+
+            while (!string.IsNullOrEmpty(cursor) && visited.Add(cursor))
+            {
+                if (!tree.TryGetNode(cursor, out DialogueNodeDefinition node) || node == null)
+                {
+                    break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                {
+                    lines.Add(node.Text);
+                }
+
+                if (node.Choices.Count > 0)
+                {
+                    break;
+                }
+
+                cursor = node.NextNodeId;
+            }
+
+            return lines.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(lines.ToArray());
         }
     }
 }

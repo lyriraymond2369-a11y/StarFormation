@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_无声测距桩",
+  "displayName": "无声测距桩",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "荒寂航道边缘矗立着一根不再广播信号的青铜测距桩，基座周圈散落着旧时代光学准星与防震构件。",
+  "tags": [
+    "narrative",
+    "survey_pylon",
+    "dialogue_tree_sample"
+  ],
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "pylon_intro",
+      "nodes": [
+        {
+          "nodeId": "pylon_intro",
+          "speakerName": "无声测距桩",
+          "portraitKey": null,
+          "text": "一根失声的旧纪元测距桩半斜在陨石碎带中，顶端的光学准星仍反射着微弱星光，基座防震仓与外侧蒙皮也尚未彻底锈死。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "choice_calibrate_focus",
+              "label": "【寂灭·时空】校准基准刻度并无损拆下准星（获得碎光准星与 +15 星尘）",
+              "conditionTags": [
+                "unit_in_party:寂灭_时空"
+              ],
+              "nextNodeId": "pylon_res_calibrate",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_focus_shard",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 15
+                }
+              ]
+            },
+            {
+              "choiceId": "choice_pry_focus",
+              "label": "强行撬取顶端光学准星（获得碎光准星，承受 10% 生命反噬）",
+              "conditionTags": [],
+              "nextNodeId": "pylon_res_pry",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_focus_shard",
+                  "value": 1
+                },
+                {
+                  "kind": "DamagePercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            },
+            {
+              "choiceId": "choice_exchange_baffle",
+              "label": "【持有 25 星尘】注入星尘开启防震仓（-25 星尘，获得阻尼衬板并恢复 15% 生命）",
+              "conditionTags": [
+                "currency_at_least:25"
+              ],
+              "nextNodeId": "pylon_res_baffle",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -25
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_baffle_sheet",
+                  "value": 1
+                },
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.15
+                }
+              ]
+            },
+            {
+              "choiceId": "choice_salvage_plate",
+              "label": "拆取基座外侧复合装甲（获得星舰蒙皮片与 +10 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "pylon_res_plate",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_alloy_plate",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "pylon_res_calibrate",
+          "speakerName": "寂灭·时空",
+          "portraitKey": "寂灭_时空",
+          "text": "这根测距桩仍按旧星盘周期计数。绕开它的放电锁之后，顶端的碎光准星与内置星尘胶囊完整脱扣。",
+          "nextNodeId": "pylon_epilogue",
+          "choices": []
+        },
+        {
+          "nodeId": "pylon_res_pry",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "基座在强行撬动瞬间迸出一道过载电弧，灼伤了编队护甲，但你们仍成功取下了保存完好的碎光准星。",
+          "nextNodeId": "pylon_epilogue",
+          "choices": []
+        },
+        {
+          "nodeId": "pylon_res_baffle",
+          "speakerName": "无声测距桩",
+          "portraitKey": null,
+          "text": "星尘校验通过，防震仓缓缓开启。你们取出阻尼衬板，并借助桩内余温以太抚平了编队损耗。",
+          "nextNodeId": "pylon_epilogue",
+          "choices": []
+        },
+        {
+          "nodeId": "pylon_res_plate",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "外侧铆钉早已风化，你们平稳拆下一块星舰蒙皮片，并顺手收起缝隙里凝结的零散星尘。",
+          "nextNodeId": "pylon_epilogue",
+          "choices": []
+        },
+        {
+          "nodeId": "pylon_epilogue",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "测距桩的最后一点残辉彻底熄灭。编队记录下这段航标误差，重新驶入主星轨。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

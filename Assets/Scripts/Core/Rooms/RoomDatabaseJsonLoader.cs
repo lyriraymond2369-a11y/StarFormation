@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using StarGrid.Core.Combat;
 using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
+using StarGrid.Core.Relic;
 using StarGrid.Core.Serialization;
 
 namespace StarGrid.Core.Rooms
@@ -26,8 +28,98 @@ namespace StarGrid.Core.Rooms
     }
 
     /// <summary>
+    /// T56 单份 Event 房间 JSON 导入与严格校验结果（不可变快照，零引擎依赖）。
+    /// </summary>
+    public sealed class EventRoomImportResult
+    {
+        public bool Success { get; }
+        public string SourceName { get; }
+        public RoomDefinition Room { get; }
+        public string Error { get; }
+        public string ErrorFieldPath { get; }
+        public IReadOnlyList<string> Warnings { get; }
+        public bool HasWarnings => Warnings.Count > 0;
+
+        public EventRoomImportResult(
+            bool success,
+            string sourceName,
+            RoomDefinition room,
+            string error,
+            string errorFieldPath,
+            IReadOnlyList<string> warnings)
+        {
+            Success = success;
+            SourceName = string.IsNullOrWhiteSpace(sourceName) ? string.Empty : sourceName.Trim();
+            Room = room;
+            Error = error ?? string.Empty;
+            ErrorFieldPath = string.IsNullOrWhiteSpace(errorFieldPath) ? string.Empty : errorFieldPath.Trim();
+            Warnings = warnings ?? Array.Empty<string>();
+        }
+    }
+
+    /// <summary>
+    /// T56 批量 Event 房间目录导入与校验报告（逐文件独立校验并汇总重复 roomId 与非阻断告警）。
+    /// </summary>
+    public sealed class EventRoomBatchImportResult
+    {
+        public RoomDatabase Database { get; }
+        public IReadOnlyList<EventRoomImportResult> Entries { get; }
+        public IReadOnlyList<string> Errors { get; }
+        public IReadOnlyList<string> Warnings { get; }
+        public int TotalFiles => Entries.Count;
+        public int PassedCount { get; }
+        public int FailedCount { get; }
+        public bool AllPassed => FailedCount == 0 && Errors.Count == 0;
+        public bool HasWarnings => Warnings.Count > 0;
+
+        public EventRoomBatchImportResult(
+            RoomDatabase database,
+            IReadOnlyList<EventRoomImportResult> entries,
+            IReadOnlyList<string> errors,
+            IReadOnlyList<string> warnings,
+            int passedCount,
+            int failedCount)
+        {
+            Database = database ?? RoomDatabase.Empty;
+            Entries = entries ?? Array.Empty<EventRoomImportResult>();
+            Errors = errors ?? Array.Empty<string>();
+            Warnings = warnings ?? Array.Empty<string>();
+            PassedCount = passedCount;
+            FailedCount = failedCount;
+        }
+
+        /// <summary>生成无禁用字符（零 U+25B6）的可读中文校验摘要报告。</summary>
+        public string FormatSummary()
+        {
+            var sb = new StringBuilder();
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "[EventDialogueTreeImporter] 共校验 {0} 份事件 JSON：通过 {1}，失败 {2}，非阻断告警 {3}。",
+                TotalFiles,
+                PassedCount,
+                FailedCount,
+                Warnings.Count);
+
+            for (int i = 0; i < Errors.Count; i++)
+            {
+                sb.AppendLine();
+                sb.Append("  [ERROR] ").Append(Errors[i]);
+            }
+
+            for (int i = 0; i < Warnings.Count; i++)
+            {
+                sb.AppendLine();
+                sb.Append("  [WARN] ").Append(Warnings[i]);
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>
     /// 纯 C#、零外部依赖的房间 JSON 解析器与数据库加载器（严格遵守 StarGrid.Core noEngineReferences: true）。
-    /// 支持 Battle / Elite / Boss / Event / Reward 五类房间的严格 schema 校验、对话树校验、战斗房间规则防御性解析与目录/批量文本加载。
+    /// 支持 Battle / Elite / Boss / Event / Reward / Shop / Rest 七类房间的严格 schema 校验、
+    /// 对话树导入与校验、战斗房间规则防御性解析、JSON 往返序列化与目录/批量文本加载。
     /// </summary>
     public static class RoomDatabaseJsonLoader
     {
@@ -51,7 +143,7 @@ namespace StarGrid.Core.Rooms
         /// <summary>从单份房间 JSON 文本严格解析并校验 <see cref="RoomDefinition"/>。</summary>
         public static RoomDefinition ParseRoomDefinition(string json, string sourceName = null)
         {
-            return ParseRoomDefinitionWithDiagnostics(json, out _, sourceName);
+            return ParseRoomDefinitionWithDiagnostics(json, out _, sourceName, relicCatalog: null);
         }
 
         /// <summary>
@@ -60,7 +152,8 @@ namespace StarGrid.Core.Rooms
         public static RoomDefinition ParseRoomDefinitionWithDiagnostics(
             string json,
             out IReadOnlyList<string> warnings,
-            string sourceName = null)
+            string sourceName = null,
+            RelicCatalog relicCatalog = null)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
@@ -70,8 +163,9 @@ namespace StarGrid.Core.Rooms
             try
             {
                 var warningList = new List<string>();
+                RelicCatalog effectiveRelicCatalog = relicCatalog ?? RelicCatalog.Default;
                 Dictionary<string, object> root = SimpleJsonReader.ParseObject(json, sourceName);
-                RoomDefinition definition = ParseRoomObject(root, "$", sourceName, warningList);
+                RoomDefinition definition = ParseRoomObject(root, "$", sourceName, warningList, effectiveRelicCatalog);
                 warnings = warningList.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warningList.ToArray());
                 return definition;
             }
@@ -79,6 +173,156 @@ namespace StarGrid.Core.Rooms
             {
                 throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, ex.SourceName);
             }
+        }
+
+        /// <summary>
+        /// T56 单份 Event 房间 JSON 导入与严格校验入口：
+        /// 校验 nodeType 必须为 Event、对话树结构无断链/重名/死循环、全文本无 U+25B6，并输出 GrantRelic / 孤立节点非阻断告警。
+        /// </summary>
+        public static EventRoomImportResult ImportEventRoom(
+            string json,
+            string sourceName = null,
+            RelicCatalog relicCatalog = null)
+        {
+            try
+            {
+                RoomDefinition room = ParseRoomDefinitionWithDiagnostics(
+                    json,
+                    out IReadOnlyList<string> warnings,
+                    sourceName,
+                    relicCatalog);
+
+                if (room.NodeType != MapNodeType.Event)
+                {
+                    var typeEx = new RoomDataValidationException(
+                        $"Expected Event room (nodeType: 'Event'), got '{room.NodeType}'.",
+                        "nodeType",
+                        sourceName);
+                    return new EventRoomImportResult(
+                        success: false,
+                        sourceName: sourceName,
+                        room: null,
+                        error: typeEx.Message,
+                        errorFieldPath: typeEx.FieldPath,
+                        warnings: warnings);
+                }
+
+                return new EventRoomImportResult(
+                    success: true,
+                    sourceName: sourceName,
+                    room: room,
+                    error: string.Empty,
+                    errorFieldPath: string.Empty,
+                    warnings: warnings);
+            }
+            catch (RoomDataValidationException ex)
+            {
+                return new EventRoomImportResult(
+                    success: false,
+                    sourceName: sourceName,
+                    room: null,
+                    error: ex.Message,
+                    errorFieldPath: ex.FieldPath,
+                    warnings: Array.Empty<string>());
+            }
+            catch (ArgumentException ex)
+            {
+                return new EventRoomImportResult(
+                    success: false,
+                    sourceName: sourceName,
+                    room: null,
+                    error: ex.Message,
+                    errorFieldPath: "$",
+                    warnings: Array.Empty<string>());
+            }
+        }
+
+        /// <summary>
+        /// T56 批量导入并校验目录下全部 Event 房间 JSON（逐文件收集全部报错与告警，不因单文件失败提前中断）。
+        /// </summary>
+        public static EventRoomBatchImportResult ImportEventRoomsFromDirectory(
+            string directoryPath,
+            string searchPattern = "*.json",
+            bool recursive = false,
+            RelicCatalog relicCatalog = null)
+        {
+            if (string.IsNullOrWhiteSpace(directoryPath))
+            {
+                throw new RoomDataValidationException("Directory path cannot be null or whitespace.", "directoryPath");
+            }
+
+            if (!Directory.Exists(directoryPath))
+            {
+                throw new RoomDataValidationException($"Event room directory not found: '{directoryPath}'.", "directoryPath");
+            }
+
+            string pattern = string.IsNullOrWhiteSpace(searchPattern) ? "*.json" : searchPattern.Trim();
+            SearchOption option = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+            string[] files = Directory.GetFiles(directoryPath, pattern, option);
+            Array.Sort(files, StringComparer.Ordinal);
+
+            RelicCatalog effectiveRelicCatalog = relicCatalog ?? RelicCatalog.Default;
+            var entries = new List<EventRoomImportResult>(files.Length);
+            var validRooms = new List<RoomDefinition>(files.Length);
+            var seenRoomIds = new Dictionary<string, string>(StringComparer.Ordinal);
+            var allErrors = new List<string>();
+            var allWarnings = new List<string>();
+            int passedCount = 0;
+            int failedCount = 0;
+
+            for (int i = 0; i < files.Length; i++)
+            {
+                string filePath = files[i];
+                string fileName = Path.GetFileName(filePath);
+                string json = File.ReadAllText(filePath, Utf8NoBom);
+                EventRoomImportResult entry = ImportEventRoom(json, fileName, effectiveRelicCatalog);
+
+                for (int w = 0; w < entry.Warnings.Count; w++)
+                {
+                    allWarnings.Add(entry.Warnings[w]);
+                }
+
+                if (!entry.Success)
+                {
+                    entries.Add(entry);
+                    allErrors.Add(entry.Error);
+                    failedCount++;
+                    continue;
+                }
+
+                if (seenRoomIds.TryGetValue(entry.Room.RoomId, out string firstFile))
+                {
+                    var dupEx = new RoomDataValidationException(
+                        $"Duplicate roomId '{entry.Room.RoomId}' (already defined in '{firstFile}').",
+                        "roomId",
+                        fileName);
+                    var dupEntry = new EventRoomImportResult(
+                        success: false,
+                        sourceName: fileName,
+                        room: null,
+                        error: dupEx.Message,
+                        errorFieldPath: dupEx.FieldPath,
+                        warnings: entry.Warnings);
+                    entries.Add(dupEntry);
+                    allErrors.Add(dupEx.Message);
+                    failedCount++;
+                    continue;
+                }
+
+                seenRoomIds.Add(entry.Room.RoomId, fileName);
+                validRooms.Add(entry.Room);
+                entries.Add(entry);
+                passedCount++;
+            }
+
+            RoomDatabase db = validRooms.Count == 0 ? RoomDatabase.Empty : new RoomDatabase(validRooms);
+            return new EventRoomBatchImportResult(
+                database: db,
+                entries: entries.Count == 0 ? Array.Empty<EventRoomImportResult>() : Array.AsReadOnly(entries.ToArray()),
+                errors: allErrors.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(allErrors.ToArray()),
+                warnings: allWarnings.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(allWarnings.ToArray()),
+                passedCount: passedCount,
+                failedCount: failedCount);
         }
 
         /// <summary>非抛异常版本的单份房间 JSON 解析器。</summary>
@@ -140,7 +384,8 @@ namespace StarGrid.Core.Rooms
         /// </summary>
         public static RoomDatabase LoadFromNamedJsonTextsWithDiagnostics(
             IEnumerable<KeyValuePair<string, string>> namedJsonTexts,
-            out IReadOnlyList<string> warnings)
+            out IReadOnlyList<string> warnings,
+            RelicCatalog relicCatalog = null)
         {
             if (namedJsonTexts == null)
             {
@@ -151,7 +396,11 @@ namespace StarGrid.Core.Rooms
             var allWarnings = new List<string>();
             foreach (KeyValuePair<string, string> entry in namedJsonTexts)
             {
-                RoomDefinition room = ParseRoomDefinitionWithDiagnostics(entry.Value, out IReadOnlyList<string> roomWarnings, entry.Key);
+                RoomDefinition room = ParseRoomDefinitionWithDiagnostics(
+                    entry.Value,
+                    out IReadOnlyList<string> roomWarnings,
+                    entry.Key,
+                    relicCatalog);
                 rooms.Add(room);
                 for (int i = 0; i < roomWarnings.Count; i++)
                 {
@@ -171,7 +420,7 @@ namespace StarGrid.Core.Rooms
             string searchPattern = "*.json",
             bool recursive = true)
         {
-            return LoadFromDirectoryWithDiagnostics(directoryPath, out _, searchPattern, recursive).Database;
+            return LoadFromDirectoryWithDiagnostics(directoryPath, out _, searchPattern, recursive, relicCatalog: null).Database;
         }
 
         /// <summary>
@@ -181,7 +430,8 @@ namespace StarGrid.Core.Rooms
             string directoryPath,
             out IReadOnlyList<string> warnings,
             string searchPattern = "*.json",
-            bool recursive = true)
+            bool recursive = true,
+            RelicCatalog relicCatalog = null)
         {
             if (string.IsNullOrWhiteSpace(directoryPath))
             {
@@ -207,7 +457,7 @@ namespace StarGrid.Core.Rooms
                 namedTexts.Add(new KeyValuePair<string, string>(fileName, json));
             }
 
-            RoomDatabase db = LoadFromNamedJsonTextsWithDiagnostics(namedTexts, out warnings);
+            RoomDatabase db = LoadFromNamedJsonTextsWithDiagnostics(namedTexts, out warnings, relicCatalog);
             return new RoomLoadResult(db, warnings);
         }
 
@@ -219,7 +469,8 @@ namespace StarGrid.Core.Rooms
             Dictionary<string, object> root,
             string prefix,
             string sourceName,
-            List<string> warnings)
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             int schemaVersion = OptionalInt(
                 root,
@@ -291,7 +542,7 @@ namespace StarGrid.Core.Rooms
                         "event",
                         JoinPath(prefix, "event"),
                         sourceName);
-                    eventPayload = ParseEventPayload(eventObj, JoinPath(prefix, "event"), sourceName);
+                    eventPayload = ParseEventPayload(eventObj, JoinPath(prefix, "event"), sourceName, warnings, relicCatalog);
                     break;
 
                 case MapNodeType.Reward:
@@ -300,7 +551,7 @@ namespace StarGrid.Core.Rooms
                         "reward",
                         JoinPath(prefix, "reward"),
                         sourceName);
-                    rewardPayload = ParseRewardPayload(rewardObj, JoinPath(prefix, "reward"), sourceName);
+                    rewardPayload = ParseRewardPayload(rewardObj, JoinPath(prefix, "reward"), sourceName, warnings, relicCatalog);
                     break;
 
                 case MapNodeType.Shop:
@@ -309,7 +560,7 @@ namespace StarGrid.Core.Rooms
                         "shop",
                         JoinPath(prefix, "shop"),
                         sourceName);
-                    shopPayload = ParseShopPayload(shopObj, JoinPath(prefix, "shop"), sourceName);
+                    shopPayload = ParseShopPayload(shopObj, JoinPath(prefix, "shop"), sourceName, warnings, relicCatalog);
                     break;
 
                 case MapNodeType.Rest:
@@ -318,7 +569,7 @@ namespace StarGrid.Core.Rooms
                         "rest",
                         JoinPath(prefix, "rest"),
                         sourceName);
-                    restPayload = ParseRestPayload(restObj, JoinPath(prefix, "rest"), sourceName);
+                    restPayload = ParseRestPayload(restObj, JoinPath(prefix, "rest"), sourceName, warnings, relicCatalog);
                     break;
 
                 default:
@@ -352,7 +603,7 @@ namespace StarGrid.Core.Rooms
             }
             catch (RoomDataValidationException ex)
             {
-                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
             }
         }
 
@@ -683,13 +934,17 @@ namespace StarGrid.Core.Rooms
         private static EventRoomPayload ParseEventPayload(
             Dictionary<string, object> obj,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             DialogueTreeDefinition dialogueTree = ParseOptionalDialogueTree(
                 obj,
                 "dialogueTree",
                 JoinPath(prefix, "dialogueTree"),
-                sourceName);
+                sourceName,
+                warnings,
+                relicCatalog);
 
             string bodyText = dialogueTree != null
                 ? OptionalNullableString(obj, "bodyText", JoinPath(prefix, "bodyText"), sourceName)
@@ -785,26 +1040,44 @@ namespace StarGrid.Core.Rooms
                         choiceObj,
                         "outcomes",
                         JoinPath(itemPath, "outcomes"),
-                        sourceName);
+                        sourceName,
+                        warnings,
+                        relicCatalog);
 
-                    choices[i] = new EventChoiceDefinition(
-                        choiceId: trimmedId,
-                        label: label,
-                        resultTexts: resultTexts,
-                        outcomes: outcomes,
-                        requirementTag: requirementTag,
-                        conditionTags: choiceConditionTags);
+                    try
+                    {
+                        choices[i] = new EventChoiceDefinition(
+                            choiceId: trimmedId,
+                            label: label,
+                            resultTexts: resultTexts,
+                            outcomes: outcomes,
+                            requirementTag: requirementTag,
+                            conditionTags: choiceConditionTags);
+                    }
+                    catch (RoomDataValidationException ex)
+                    {
+                        throw new RoomDataValidationException(ex.RawMessage, JoinPath(itemPath, ex.FieldPath), sourceName);
+                    }
                 }
             }
 
-            return new EventRoomPayload(bodyText, choices, dialogueTree);
+            try
+            {
+                return new EventRoomPayload(bodyText, choices, dialogueTree);
+            }
+            catch (RoomDataValidationException ex)
+            {
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
+            }
         }
 
         private static DialogueTreeDefinition ParseOptionalDialogueTree(
             Dictionary<string, object> parent,
             string propertyName,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
             {
@@ -837,7 +1110,9 @@ namespace StarGrid.Core.Rooms
                     nodeObj,
                     "choices",
                     JoinPath(nodePath, "choices"),
-                    sourceName);
+                    sourceName,
+                    warnings,
+                    relicCatalog);
 
                 try
                 {
@@ -851,25 +1126,48 @@ namespace StarGrid.Core.Rooms
                 }
                 catch (RoomDataValidationException ex)
                 {
-                    throw new RoomDataValidationException(ex.Message, JoinPath(nodePath, ex.FieldPath), sourceName);
+                    throw new RoomDataValidationException(ex.RawMessage, JoinPath(nodePath, ex.FieldPath), sourceName);
                 }
             }
 
+            DialogueTreeDefinition tree;
             try
             {
-                return new DialogueTreeDefinition(startNodeId, nodes);
+                tree = new DialogueTreeDefinition(startNodeId, nodes);
             }
             catch (RoomDataValidationException ex)
             {
-                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                string scopedPath = ex.FieldPath.StartsWith("dialogueTree.", StringComparison.Ordinal)
+                    ? JoinPath(prefix, ex.FieldPath.Substring("dialogueTree.".Length))
+                    : (ex.FieldPath == "dialogueTree" ? prefix : JoinPath(prefix, ex.FieldPath));
+                throw new RoomDataValidationException(ex.RawMessage, scopedPath, sourceName);
             }
+
+            // 非阻断检查：提示从 startNodeId 无法抵达的孤立节点
+            HashSet<string> reachable = tree.CollectReachableNodeIds();
+            for (int i = 0; i < tree.Nodes.Count; i++)
+            {
+                DialogueNodeDefinition node = tree.Nodes[i];
+                if (!reachable.Contains(node.NodeId))
+                {
+                    AddWarning(
+                        warnings,
+                        sourceName,
+                        $"{nodesPath}[{i}].nodeId",
+                        $"Dialogue node '{node.NodeId}' is unreachable from startNodeId '{tree.StartNodeId}'.");
+                }
+            }
+
+            return tree;
         }
 
         private static IReadOnlyList<DialogueChoiceNode> ParseOptionalDialogueChoices(
             Dictionary<string, object> parent,
             string propertyName,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
             {
@@ -904,15 +1202,24 @@ namespace StarGrid.Core.Rooms
                     choiceObj,
                     "outcomes",
                     JoinPath(choicePath, "outcomes"),
-                    sourceName);
+                    sourceName,
+                    warnings,
+                    relicCatalog);
 
-                choices[i] = new DialogueChoiceNode(
-                    choiceId: choiceId,
-                    label: label,
-                    requirementTag: requirementTag,
-                    nextNodeId: nextNodeId,
-                    outcomes: outcomes,
-                    conditionTags: choiceConditionTags);
+                try
+                {
+                    choices[i] = new DialogueChoiceNode(
+                        choiceId: choiceId,
+                        label: label,
+                        requirementTag: requirementTag,
+                        nextNodeId: nextNodeId,
+                        outcomes: outcomes,
+                        conditionTags: choiceConditionTags);
+                }
+                catch (RoomDataValidationException ex)
+                {
+                    throw new RoomDataValidationException(ex.RawMessage, JoinPath(choicePath, ex.FieldPath), sourceName);
+                }
             }
 
             return Array.AsReadOnly(choices);
@@ -922,7 +1229,9 @@ namespace StarGrid.Core.Rooms
             Dictionary<string, object> parent,
             string propertyName,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
             {
@@ -939,6 +1248,7 @@ namespace StarGrid.Core.Rooms
                 return Array.Empty<EventOutcomeDefinition>();
             }
 
+            RelicCatalog effectiveRelicCatalog = relicCatalog ?? RelicCatalog.Default;
             var outcomes = new EventOutcomeDefinition[array.Count];
             for (int i = 0; i < array.Count; i++)
             {
@@ -956,7 +1266,37 @@ namespace StarGrid.Core.Rooms
                         sourceName);
                 }
 
-                outcomes[i] = new EventOutcomeDefinition(kind, targetId, value);
+                EventOutcomeDefinition outcome;
+                try
+                {
+                    outcome = new EventOutcomeDefinition(kind, targetId, value);
+                }
+                catch (RoomDataValidationException ex)
+                {
+                    throw new RoomDataValidationException(ex.RawMessage, JoinPath(itemPath, ex.FieldPath), sourceName);
+                }
+
+                if (outcome.Kind == EventOutcomeKind.GrantRelic)
+                {
+                    if (string.IsNullOrEmpty(outcome.TargetId))
+                    {
+                        AddWarning(
+                            warnings,
+                            sourceName,
+                            JoinPath(itemPath, "targetId"),
+                            "Event outcome 'GrantRelic' has null or empty targetId; no relic can be granted at runtime.");
+                    }
+                    else if (effectiveRelicCatalog == null || !effectiveRelicCatalog.TryGetById(outcome.TargetId, out _))
+                    {
+                        AddWarning(
+                            warnings,
+                            sourceName,
+                            JoinPath(itemPath, "targetId"),
+                            $"Event outcome 'GrantRelic' references relic targetId '{outcome.TargetId}' which was not found in RelicCatalog; register the relic JSON in RelicCatalog before runtime use.");
+                    }
+                }
+
+                outcomes[i] = outcome;
             }
 
             return Array.AsReadOnly(outcomes);
@@ -965,7 +1305,9 @@ namespace StarGrid.Core.Rooms
         private static RewardRoomPayload ParseRewardPayload(
             Dictionary<string, object> obj,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             int buffChoiceCount = RequireInt(obj, "buffChoiceCount", JoinPath(prefix, "buffChoiceCount"), sourceName);
             double relicChance = OptionalDouble(obj, "relicChance", 0.0, JoinPath(prefix, "relicChance"), sourceName);
@@ -976,7 +1318,9 @@ namespace StarGrid.Core.Rooms
                 obj,
                 "dialogueTree",
                 JoinPath(prefix, "dialogueTree"),
-                sourceName);
+                sourceName,
+                warnings,
+                relicCatalog);
 
             try
             {
@@ -984,14 +1328,16 @@ namespace StarGrid.Core.Rooms
             }
             catch (RoomDataValidationException ex)
             {
-                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
             }
         }
 
         private static ShopRoomPayload ParseShopPayload(
             Dictionary<string, object> obj,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             List<object> offersList = RequireArrayProperty(obj, "offers", JoinPath(prefix, "offers"), sourceName);
             var offers = new ShopItemOfferDefinition[offersList.Count];
@@ -1018,14 +1364,15 @@ namespace StarGrid.Core.Rooms
                     "conditionTags",
                     JoinPath(itemPath, "conditionTags"),
                     sourceName);
+                string loreText = OptionalNullableString(offerObj, "loreText", JoinPath(itemPath, "loreText"), sourceName);
 
                 try
                 {
-                    offers[i] = new ShopItemOfferDefinition(offerId, displayName, itemKind, price, stock, targetId, description, offerConditionTags);
+                    offers[i] = new ShopItemOfferDefinition(offerId, displayName, itemKind, price, stock, targetId, description, offerConditionTags, loreText);
                 }
                 catch (RoomDataValidationException ex)
                 {
-                    throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                    throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
                 }
             }
 
@@ -1036,7 +1383,9 @@ namespace StarGrid.Core.Rooms
                 obj,
                 "dialogueTree",
                 JoinPath(prefix, "dialogueTree"),
-                sourceName);
+                sourceName,
+                warnings,
+                relicCatalog);
 
             try
             {
@@ -1044,14 +1393,16 @@ namespace StarGrid.Core.Rooms
             }
             catch (RoomDataValidationException ex)
             {
-                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
             }
         }
 
         private static RestRoomPayload ParseRestPayload(
             Dictionary<string, object> obj,
             string prefix,
-            string sourceName)
+            string sourceName,
+            List<string> warnings,
+            RelicCatalog relicCatalog)
         {
             List<object> optionsList = RequireArrayProperty(obj, "options", JoinPath(prefix, "options"), sourceName);
             var options = new RestOptionDefinition[optionsList.Count];
@@ -1084,7 +1435,7 @@ namespace StarGrid.Core.Rooms
                 }
                 catch (RoomDataValidationException ex)
                 {
-                    throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                    throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
                 }
             }
 
@@ -1093,7 +1444,9 @@ namespace StarGrid.Core.Rooms
                 obj,
                 "dialogueTree",
                 JoinPath(prefix, "dialogueTree"),
-                sourceName);
+                sourceName,
+                warnings,
+                relicCatalog);
 
             try
             {
@@ -1101,7 +1454,7 @@ namespace StarGrid.Core.Rooms
             }
             catch (RoomDataValidationException ex)
             {
-                throw new RoomDataValidationException(ex.Message, ex.FieldPath, sourceName);
+                throw new RoomDataValidationException(ex.RawMessage, ex.FieldPath, sourceName);
             }
         }
 
@@ -1251,6 +1604,546 @@ namespace StarGrid.Core.Rooms
             where TEnum : struct
         {
             return SimpleJsonReader.OptionalEnum(obj, key, defaultValue, path, sourceName);
+        }
+
+        // ==================================================================
+        // T56 JSON 往返序列化（纯 C# 零外部依赖）
+        // ==================================================================
+
+        /// <summary>将 <see cref="RoomDefinition"/> 序列化为确定性 UTF-8 JSON 字符串（支持 Event dialogueTree 与七类房间往返）。</summary>
+        public static string ToJson(RoomDefinition room, bool indented = true)
+        {
+            if (room == null)
+            {
+                throw new ArgumentNullException(nameof(room));
+            }
+
+            var writer = new RoomJsonWriter(indented);
+            writer.BeginObject();
+            writer.WriteProperty("schemaVersion", room.SchemaVersion);
+            writer.WriteProperty("roomId", room.RoomId);
+            writer.WriteProperty("displayName", room.DisplayName);
+            writer.WriteProperty("nodeType", room.NodeType.ToString());
+            writer.WriteProperty("layerMin", room.LayerMin);
+            writer.WriteProperty("layerMax", room.LayerMax);
+            writer.WriteProperty("weight", room.Weight);
+
+            if (!string.IsNullOrEmpty(room.BgmKey))
+            {
+                writer.WriteProperty("bgmKey", room.BgmKey);
+            }
+
+            if (!string.IsNullOrEmpty(room.IntroDialogue))
+            {
+                writer.WriteProperty("introDialogue", room.IntroDialogue);
+            }
+
+            if (room.Tags.Count > 0)
+            {
+                WriteStringArrayProperty(writer, "tags", room.Tags);
+            }
+
+            if (!string.IsNullOrEmpty(room.LoreTag))
+            {
+                writer.WriteProperty("loreTag", room.LoreTag);
+            }
+
+            if (!string.IsNullOrEmpty(room.EventThreadId))
+            {
+                writer.WriteProperty("eventThreadId", room.EventThreadId);
+            }
+
+            WriteStringArrayProperty(writer, "conditionTags", room.ConditionTags);
+
+            switch (room.NodeType)
+            {
+                case MapNodeType.Battle:
+                case MapNodeType.Elite:
+                case MapNodeType.Boss:
+                    WriteCombatPayloadProperty(writer, room.CombatPayload);
+                    break;
+                case MapNodeType.Event:
+                    WriteEventPayloadProperty(writer, room.EventPayload);
+                    break;
+                case MapNodeType.Reward:
+                    WriteRewardPayloadProperty(writer, room.RewardPayload);
+                    break;
+                case MapNodeType.Shop:
+                    WriteShopPayloadProperty(writer, room.ShopPayload);
+                    break;
+                case MapNodeType.Rest:
+                    WriteRestPayloadProperty(writer, room.RestPayload);
+                    break;
+            }
+
+            writer.EndObject();
+            return writer.ToString();
+        }
+
+        private static void WriteCombatPayloadProperty(RoomJsonWriter writer, CombatRoomPayload payload)
+        {
+            writer.WritePropertyName("combat");
+            writer.BeginObject();
+            writer.WritePropertyName("enemySlots");
+            writer.BeginArray();
+            for (int i = 0; i < payload.EnemySlots.Count; i++)
+            {
+                CombatEnemySlot slot = payload.EnemySlots[i];
+                writer.BeginObject();
+                writer.WriteProperty("slotIndex", slot.SlotIndex);
+                writer.WriteProperty("enemyUnitId", slot.EnemyUnitId);
+                writer.EndObject();
+            }
+            writer.EndArray();
+            writer.WriteProperty("rewardTier", payload.RewardTier.ToString());
+            if (!string.IsNullOrEmpty(payload.BossPhaseProfileId))
+            {
+                writer.WriteProperty("bossPhaseProfileId", payload.BossPhaseProfileId);
+            }
+            if (payload.Rules.Count > 0)
+            {
+                writer.WritePropertyName("rules");
+                writer.BeginArray();
+                for (int i = 0; i < payload.Rules.Count; i++)
+                {
+                    CombatRoomRuleDefinition rule = payload.Rules[i];
+                    writer.BeginObject();
+                    writer.WriteProperty("ruleId", rule.RuleId);
+                    writer.WriteProperty("displayName", rule.DisplayName);
+                    if (!string.IsNullOrEmpty(rule.Description))
+                    {
+                        writer.WriteProperty("description", rule.Description);
+                    }
+                    writer.WriteProperty("trigger", rule.RawTrigger);
+                    if (!string.IsNullOrEmpty(rule.TargetScope))
+                    {
+                        writer.WriteProperty("targetScope", rule.TargetScope);
+                    }
+                    writer.WriteProperty("effectKind", rule.RawEffectKind);
+                    if (rule.Value.HasValue)
+                    {
+                        writer.WriteProperty("value", rule.Value.Value);
+                    }
+                    if (rule.Element != ElementType.None)
+                    {
+                        writer.WriteProperty("element", rule.Element.ToString());
+                    }
+                    if (rule.Keywords.Count > 0)
+                    {
+                        WriteStringArrayProperty(writer, "keywords", rule.Keywords);
+                    }
+                    writer.WriteProperty("isEnabled", rule.IsEnabled);
+                    if (rule.ExtraParams.Count > 0)
+                    {
+                        writer.WritePropertyName("extraParams");
+                        writer.BeginObject();
+                        foreach (KeyValuePair<string, string> kv in rule.ExtraParams)
+                        {
+                            writer.WriteProperty(kv.Key, kv.Value);
+                        }
+                        writer.EndObject();
+                    }
+                    writer.EndObject();
+                }
+                writer.EndArray();
+            }
+            writer.EndObject();
+        }
+
+        private static void WriteEventPayloadProperty(RoomJsonWriter writer, EventRoomPayload payload)
+        {
+            writer.WritePropertyName("event");
+            writer.BeginObject();
+
+            if (!string.IsNullOrEmpty(payload.BodyText) || !payload.HasDialogueTree)
+            {
+                writer.WriteProperty("bodyText", payload.BodyText);
+            }
+
+            if (payload.Choices.Count > 0 || !payload.HasDialogueTree)
+            {
+                writer.WritePropertyName("choices");
+                writer.BeginArray();
+                for (int i = 0; i < payload.Choices.Count; i++)
+                {
+                    EventChoiceDefinition choice = payload.Choices[i];
+                    writer.BeginObject();
+                    writer.WriteProperty("choiceId", choice.ChoiceId);
+                    writer.WriteProperty("label", choice.Label);
+                    writer.WriteNullableProperty("requirementTag", choice.RequirementTag);
+                    WriteStringArrayProperty(writer, "conditionTags", choice.ConditionTags);
+                    WriteStringArrayProperty(writer, "resultTexts", choice.ResultTexts);
+                    WriteEventOutcomesProperty(writer, choice.Outcomes);
+                    writer.EndObject();
+                }
+                writer.EndArray();
+            }
+
+            if (payload.HasDialogueTree)
+            {
+                WriteDialogueTreeProperty(writer, payload.DialogueTree);
+            }
+
+            writer.EndObject();
+        }
+
+        private static void WriteDialogueTreeProperty(RoomJsonWriter writer, DialogueTreeDefinition tree)
+        {
+            writer.WritePropertyName("dialogueTree");
+            writer.BeginObject();
+            writer.WriteProperty("startNodeId", tree.StartNodeId);
+            writer.WritePropertyName("nodes");
+            writer.BeginArray();
+            for (int i = 0; i < tree.Nodes.Count; i++)
+            {
+                DialogueNodeDefinition node = tree.Nodes[i];
+                writer.BeginObject();
+                writer.WriteProperty("nodeId", node.NodeId);
+                writer.WriteNullableProperty("speakerName", node.SpeakerName);
+                writer.WriteNullableProperty("portraitKey", node.PortraitKey);
+                writer.WriteProperty("text", node.Text);
+                writer.WriteNullableProperty("nextNodeId", node.NextNodeId);
+                writer.WritePropertyName("choices");
+                writer.BeginArray();
+                for (int c = 0; c < node.Choices.Count; c++)
+                {
+                    DialogueChoiceNode choice = node.Choices[c];
+                    writer.BeginObject();
+                    writer.WriteProperty("choiceId", choice.ChoiceId);
+                    writer.WriteProperty("label", choice.Label);
+                    if (!string.IsNullOrEmpty(choice.RequirementTag))
+                    {
+                        writer.WriteProperty("requirementTag", choice.RequirementTag);
+                    }
+                    WriteStringArrayProperty(writer, "conditionTags", choice.ConditionTags);
+                    writer.WriteNullableProperty("nextNodeId", choice.NextNodeId);
+                    WriteEventOutcomesProperty(writer, choice.Outcomes);
+                    writer.EndObject();
+                }
+                writer.EndArray();
+                writer.EndObject();
+            }
+            writer.EndArray();
+            writer.EndObject();
+        }
+
+        private static void WriteEventOutcomesProperty(RoomJsonWriter writer, IReadOnlyList<EventOutcomeDefinition> outcomes)
+        {
+            writer.WritePropertyName("outcomes");
+            writer.BeginArray();
+            for (int i = 0; i < outcomes.Count; i++)
+            {
+                EventOutcomeDefinition outcome = outcomes[i];
+                writer.BeginObject();
+                writer.WriteProperty("kind", outcome.Kind.ToString());
+                writer.WriteNullableProperty("targetId", outcome.TargetId);
+                writer.WriteProperty("value", outcome.Value);
+                writer.EndObject();
+            }
+            writer.EndArray();
+        }
+
+        private static void WriteRewardPayloadProperty(RoomJsonWriter writer, RewardRoomPayload payload)
+        {
+            writer.WritePropertyName("reward");
+            writer.BeginObject();
+            writer.WriteProperty("buffChoiceCount", payload.BuffChoiceCount);
+            writer.WriteProperty("relicChance", payload.RelicChance);
+            writer.WriteProperty("currencyMin", payload.CurrencyMin);
+            writer.WriteProperty("currencyMax", payload.CurrencyMax);
+            writer.WriteProperty("allowSkip", payload.AllowSkip);
+            if (payload.HasDialogueTree)
+            {
+                WriteDialogueTreeProperty(writer, payload.DialogueTree);
+            }
+            writer.EndObject();
+        }
+
+        private static void WriteShopPayloadProperty(RoomJsonWriter writer, ShopRoomPayload payload)
+        {
+            writer.WritePropertyName("shop");
+            writer.BeginObject();
+            writer.WritePropertyName("offers");
+            writer.BeginArray();
+            for (int i = 0; i < payload.Offers.Count; i++)
+            {
+                ShopItemOfferDefinition offer = payload.Offers[i];
+                writer.BeginObject();
+                writer.WriteProperty("offerId", offer.OfferId);
+                writer.WriteProperty("displayName", offer.DisplayName);
+                writer.WriteProperty("itemKind", offer.ItemKind);
+                writer.WriteNullableProperty("targetId", offer.TargetId);
+                writer.WriteProperty("price", offer.Price);
+                writer.WriteProperty("stock", offer.Stock);
+                if (!string.IsNullOrEmpty(offer.Description))
+                {
+                    writer.WriteProperty("description", offer.Description);
+                }
+                if (offer.ConditionTags.Count > 0)
+                {
+                    WriteStringArrayProperty(writer, "conditionTags", offer.ConditionTags);
+                }
+                if (!string.IsNullOrEmpty(offer.LoreText))
+                {
+                    writer.WriteProperty("loreText", offer.LoreText);
+                }
+                writer.EndObject();
+            }
+            writer.EndArray();
+            writer.WriteProperty("relicSlotCount", payload.RelicSlotCount);
+            writer.WriteProperty("refreshCost", payload.RefreshCost);
+            writer.WriteProperty("allowSkip", payload.AllowSkip);
+            if (payload.DialogueTree != null)
+            {
+                WriteDialogueTreeProperty(writer, payload.DialogueTree);
+            }
+            writer.EndObject();
+        }
+
+        private static void WriteRestPayloadProperty(RoomJsonWriter writer, RestRoomPayload payload)
+        {
+            writer.WritePropertyName("rest");
+            writer.BeginObject();
+            writer.WritePropertyName("options");
+            writer.BeginArray();
+            for (int i = 0; i < payload.Options.Count; i++)
+            {
+                RestOptionDefinition opt = payload.Options[i];
+                writer.BeginObject();
+                writer.WriteProperty("optionId", opt.OptionId);
+                writer.WriteProperty("displayName", opt.DisplayName);
+                writer.WriteProperty("actionKind", opt.ActionKind);
+                if (!string.IsNullOrEmpty(opt.Description))
+                {
+                    writer.WriteProperty("description", opt.Description);
+                }
+                if (opt.Value.HasValue)
+                {
+                    writer.WriteProperty("value", opt.Value.Value);
+                }
+                writer.WriteProperty("isEnabled", opt.IsEnabled);
+                if (opt.ConditionTags.Count > 0)
+                {
+                    WriteStringArrayProperty(writer, "conditionTags", opt.ConditionTags);
+                }
+                writer.EndObject();
+            }
+            writer.EndArray();
+            writer.WriteProperty("allowSkip", payload.AllowSkip);
+            if (payload.DialogueTree != null)
+            {
+                WriteDialogueTreeProperty(writer, payload.DialogueTree);
+            }
+            writer.EndObject();
+        }
+
+        private static void WriteStringArrayProperty(
+            RoomJsonWriter writer,
+            string propertyName,
+            IReadOnlyList<string> values)
+        {
+            writer.WritePropertyName(propertyName);
+            writer.BeginArray();
+            if (values != null)
+            {
+                for (int i = 0; i < values.Count; i++)
+                {
+                    writer.WriteStringValue(values[i]);
+                }
+            }
+            writer.EndArray();
+        }
+
+        private sealed class RoomJsonWriter
+        {
+            private readonly StringBuilder _sb = new StringBuilder(512);
+            private readonly bool _indented;
+            private readonly Stack<ContainerState> _stack = new Stack<ContainerState>();
+            private bool _pendingPropertyValue;
+
+            private sealed class ContainerState
+            {
+                public readonly bool IsArray;
+                public int ItemCount;
+
+                public ContainerState(bool isArray)
+                {
+                    IsArray = isArray;
+                }
+            }
+
+            public RoomJsonWriter(bool indented)
+            {
+                _indented = indented;
+            }
+
+            public void BeginObject()
+            {
+                PrepareValueSlot();
+                _sb.Append('{');
+                _stack.Push(new ContainerState(isArray: false));
+            }
+
+            public void EndObject()
+            {
+                ContainerState state = _stack.Pop();
+                if (_indented && state.ItemCount > 0)
+                {
+                    _sb.Append('\n');
+                    AppendIndent(_stack.Count);
+                }
+                _sb.Append('}');
+            }
+
+            public void BeginArray()
+            {
+                PrepareValueSlot();
+                _sb.Append('[');
+                _stack.Push(new ContainerState(isArray: true));
+            }
+
+            public void EndArray()
+            {
+                ContainerState state = _stack.Pop();
+                if (_indented && state.ItemCount > 0)
+                {
+                    _sb.Append('\n');
+                    AppendIndent(_stack.Count);
+                }
+                _sb.Append(']');
+            }
+
+            public void WritePropertyName(string name)
+            {
+                ContainerState state = _stack.Peek();
+                if (state.ItemCount > 0)
+                {
+                    _sb.Append(',');
+                }
+                if (_indented)
+                {
+                    _sb.Append('\n');
+                    AppendIndent(_stack.Count);
+                }
+                AppendEscapedString(name);
+                _sb.Append(_indented ? ": " : ":");
+                state.ItemCount++;
+                _pendingPropertyValue = true;
+            }
+
+            public void WriteProperty(string name, string value)
+            {
+                WritePropertyName(name);
+                WriteStringValue(value);
+            }
+
+            public void WriteNullableProperty(string name, string value)
+            {
+                WritePropertyName(name);
+                if (value == null)
+                {
+                    PrepareValueSlot();
+                    _sb.Append("null");
+                }
+                else
+                {
+                    WriteStringValue(value);
+                }
+            }
+
+            public void WriteProperty(string name, int value)
+            {
+                WritePropertyName(name);
+                PrepareValueSlot();
+                _sb.Append(value.ToString(CultureInfo.InvariantCulture));
+            }
+
+            public void WriteProperty(string name, double value)
+            {
+                WritePropertyName(name);
+                PrepareValueSlot();
+                _sb.Append(value.ToString("G17", CultureInfo.InvariantCulture));
+            }
+
+            public void WriteProperty(string name, bool value)
+            {
+                WritePropertyName(name);
+                PrepareValueSlot();
+                _sb.Append(value ? "true" : "false");
+            }
+
+            public void WriteStringValue(string value)
+            {
+                PrepareValueSlot();
+                AppendEscapedString(value ?? string.Empty);
+            }
+
+            public override string ToString()
+            {
+                return _sb.ToString();
+            }
+
+            private void PrepareValueSlot()
+            {
+                if (_pendingPropertyValue)
+                {
+                    _pendingPropertyValue = false;
+                    return;
+                }
+
+                if (_stack.Count > 0 && _stack.Peek().IsArray)
+                {
+                    ContainerState state = _stack.Peek();
+                    if (state.ItemCount > 0)
+                    {
+                        _sb.Append(',');
+                    }
+                    if (_indented)
+                    {
+                        _sb.Append('\n');
+                        AppendIndent(_stack.Count);
+                    }
+                    state.ItemCount++;
+                }
+            }
+
+            private void AppendIndent(int level)
+            {
+                for (int i = 0; i < level; i++)
+                {
+                    _sb.Append("  ");
+                }
+            }
+
+            private void AppendEscapedString(string value)
+            {
+                _sb.Append('"');
+                for (int i = 0; i < value.Length; i++)
+                {
+                    char c = value[i];
+                    switch (c)
+                    {
+                        case '"': _sb.Append("\\\""); break;
+                        case '\\': _sb.Append("\\\\"); break;
+                        case '\b': _sb.Append("\\b"); break;
+                        case '\f': _sb.Append("\\f"); break;
+                        case '\n': _sb.Append("\\n"); break;
+                        case '\r': _sb.Append("\\r"); break;
+                        case '\t': _sb.Append("\\t"); break;
+                        default:
+                            if (c < 0x20)
+                            {
+                                _sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                            }
+                            else
+                            {
+                                _sb.Append(c);
+                            }
+                            break;
+                    }
+                }
+                _sb.Append('"');
+            }
         }
     }
 }

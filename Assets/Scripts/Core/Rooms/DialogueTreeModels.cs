@@ -58,11 +58,15 @@ namespace StarGrid.Core.Rooms
                 }
             }
 
-            ChoiceId = choiceId.Trim();
-            Label = label.Trim();
-            RequirementTag = string.IsNullOrWhiteSpace(requirementTag) ? null : requirementTag.Trim();
+            ChoiceId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(choiceId.Trim(), "choiceId");
+            Label = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(label.Trim(), "label");
+            RequirementTag = string.IsNullOrWhiteSpace(requirementTag)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(requirementTag.Trim(), "requirementTag");
             ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "conditionTags");
-            NextNodeId = string.IsNullOrWhiteSpace(nextNodeId) ? null : nextNodeId.Trim();
+            NextNodeId = string.IsNullOrWhiteSpace(nextNodeId)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(nextNodeId.Trim(), "nextNodeId");
             Outcomes = outcomeCopy.Length == 0 ? Array.Empty<EventOutcomeDefinition>() : Array.AsReadOnly(outcomeCopy);
         }
     }
@@ -134,22 +138,30 @@ namespace StarGrid.Core.Rooms
                 }
             }
 
-            NodeId = nodeId.Trim();
-            SpeakerName = string.IsNullOrWhiteSpace(speakerName) ? null : speakerName.Trim();
-            PortraitKey = string.IsNullOrWhiteSpace(portraitKey) ? null : portraitKey.Trim();
-            Text = text.Trim();
-            NextNodeId = string.IsNullOrWhiteSpace(nextNodeId) ? null : nextNodeId.Trim();
+            NodeId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(nodeId.Trim(), "nodeId");
+            SpeakerName = string.IsNullOrWhiteSpace(speakerName)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(speakerName.Trim(), "speakerName");
+            PortraitKey = string.IsNullOrWhiteSpace(portraitKey)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(portraitKey.Trim(), "portraitKey");
+            Text = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(text.Trim(), "text");
+            NextNodeId = string.IsNullOrWhiteSpace(nextNodeId)
+                ? null
+                : RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(nextNodeId.Trim(), "nextNodeId");
             Choices = choiceCopy.Length == 0 ? Array.Empty<DialogueChoiceNode>() : Array.AsReadOnly(choiceCopy);
         }
     }
 
     /// <summary>
     /// 事件/奖励房间共用的对话树定义（不可变 DTO）。
-    /// 构造期强制校验：startNodeId 存在、nodeId 唯一、所有非空 nextNodeId 无断链、无无出口纯环路（允许分支汇聚）。
+    /// 构造期强制校验：startNodeId 存在、nodeId 与树内 choiceId 全局唯一、所有非空 nextNodeId 无断链、无无出口纯环路（允许分支汇聚）。
     /// </summary>
     public sealed class DialogueTreeDefinition
     {
         private readonly Dictionary<string, DialogueNodeDefinition> _nodesById;
+        private readonly Dictionary<string, DialogueChoiceNode> _choicesById;
+        private readonly Dictionary<string, DialogueNodeDefinition> _choiceOwnerById;
 
         public string StartNodeId { get; }
         public IReadOnlyList<DialogueNodeDefinition> Nodes { get; }
@@ -163,6 +175,10 @@ namespace StarGrid.Core.Rooms
                     "dialogueTree.startNodeId");
             }
 
+            string normalizedStart = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(
+                startNodeId.Trim(),
+                "dialogueTree.startNodeId");
+
             if (nodes == null || nodes.Count == 0)
             {
                 throw new RoomDataValidationException(
@@ -172,6 +188,9 @@ namespace StarGrid.Core.Rooms
 
             var nodeCopy = new DialogueNodeDefinition[nodes.Count];
             var byId = new Dictionary<string, DialogueNodeDefinition>(nodes.Count, StringComparer.Ordinal);
+            var choicesById = new Dictionary<string, DialogueChoiceNode>(StringComparer.Ordinal);
+            var choiceOwnerById = new Dictionary<string, DialogueNodeDefinition>(StringComparer.Ordinal);
+
             for (int i = 0; i < nodes.Count; i++)
             {
                 DialogueNodeDefinition node = nodes[i];
@@ -191,9 +210,22 @@ namespace StarGrid.Core.Rooms
 
                 byId.Add(node.NodeId, node);
                 nodeCopy[i] = node;
+
+                for (int c = 0; c < node.Choices.Count; c++)
+                {
+                    DialogueChoiceNode choice = node.Choices[c];
+                    if (choiceOwnerById.TryGetValue(choice.ChoiceId, out DialogueNodeDefinition existingOwner))
+                    {
+                        throw new RoomDataValidationException(
+                            $"Duplicate dialogue choiceId '{choice.ChoiceId}' in dialogue tree (already defined on node '{existingOwner.NodeId}').",
+                            $"dialogueTree.nodes[{i}].choices[{c}].choiceId");
+                    }
+
+                    choicesById.Add(choice.ChoiceId, choice);
+                    choiceOwnerById.Add(choice.ChoiceId, node);
+                }
             }
 
-            string normalizedStart = startNodeId.Trim();
             if (!byId.ContainsKey(normalizedStart))
             {
                 throw new RoomDataValidationException(
@@ -230,6 +262,8 @@ namespace StarGrid.Core.Rooms
             StartNodeId = normalizedStart;
             Nodes = Array.AsReadOnly(nodeCopy);
             _nodesById = byId;
+            _choicesById = choicesById;
+            _choiceOwnerById = choiceOwnerById;
         }
 
         /// <summary>按 nodeId 检索对话节点。</summary>
@@ -242,6 +276,75 @@ namespace StarGrid.Core.Rooms
 
             node = null;
             return false;
+        }
+
+        /// <summary>按树内唯一 choiceId 检索对话选项。</summary>
+        public bool TryGetChoice(string choiceId, out DialogueChoiceNode choice)
+        {
+            if (!string.IsNullOrWhiteSpace(choiceId))
+            {
+                return _choicesById.TryGetValue(choiceId.Trim(), out choice);
+            }
+
+            choice = null;
+            return false;
+        }
+
+        /// <summary>按树内唯一 choiceId 检索所属节点与对话选项。</summary>
+        public bool TryGetChoice(
+            string choiceId,
+            out DialogueNodeDefinition ownerNode,
+            out DialogueChoiceNode choice)
+        {
+            if (!string.IsNullOrWhiteSpace(choiceId))
+            {
+                string trimmed = choiceId.Trim();
+                if (_choicesById.TryGetValue(trimmed, out choice)
+                    && _choiceOwnerById.TryGetValue(trimmed, out ownerNode))
+                {
+                    return true;
+                }
+            }
+
+            ownerNode = null;
+            choice = null;
+            return false;
+        }
+
+        /// <summary>从 <see cref="StartNodeId"/> 广度优先收集所有可达节点 ID 集合。</summary>
+        public HashSet<string> CollectReachableNodeIds()
+        {
+            var reachable = new HashSet<string>(StringComparer.Ordinal);
+            var queue = new Queue<string>();
+            if (reachable.Add(StartNodeId))
+            {
+                queue.Enqueue(StartNodeId);
+            }
+
+            while (queue.Count > 0)
+            {
+                string currentId = queue.Dequeue();
+                if (!_nodesById.TryGetValue(currentId, out DialogueNodeDefinition node))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(node.NextNodeId) && reachable.Add(node.NextNodeId))
+                {
+                    queue.Enqueue(node.NextNodeId);
+                }
+
+                for (int c = 0; c < node.Choices.Count; c++)
+                {
+                    string target = node.Choices[c].NextNodeId;
+                    if (!string.IsNullOrEmpty(target) && reachable.Add(target))
+                    {
+                        queue.Enqueue(target);
+                    }
+                }
+            }
+
+            return reachable;
         }
 
         private static void ValidateNoDeadLoops(DialogueNodeDefinition[] nodes)
