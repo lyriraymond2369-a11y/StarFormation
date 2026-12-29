@@ -1,7 +1,7 @@
 # 模块化数据 JSON 字段与枚举字典（v1.0）
 
 > 适用范围：StarFormation 纯 C# 核心数据层（`StarGrid.Core`，`noEngineReferences: true`）。  
-> 本文档严格依据当前代码真实定义整理，涵盖角色 Schema v2、五类房间配置、对话树、战斗房间规则、全量枚举值与防御性扩展约束。
+> 本文档严格依据当前代码真实定义与 T48 叙事扩展契约整理，涵盖角色 Schema v2、七类房间配置（`Battle` / `Elite` / `Boss` / `Event` / `Reward` / `Shop` / `Rest`）、对话树、战斗房间规则、轻量叙事可选字段、全量枚举值与防御性扩展约束。
 
 ---
 
@@ -13,11 +13,13 @@
   - [[#3.1 combat 载荷字段表|3.1 combat 载荷字段表]]
   - [[#3.2 combat.enemySlots[] 字段表|3.2 combat.enemySlots[] 字段表]]
   - [[#3.3 combat.rules[] 字段表|3.3 combat.rules[] 字段表]]
-- [[#4. 事件房间（event）与奖励房间（reward）字段表|4. 事件房间（event）与奖励房间（reward）字段表]]
+- [[#4. 事件房间（event）、奖励房间（reward）、商店房间（shop）与休整房间（rest）字段表|4. 事件、奖励、商店与休整房间字段表]]
   - [[#4.1 event 载荷字段表（EventRoomPayload）|4.1 event 载荷字段表（EventRoomPayload）]]
   - [[#4.2 event.choices[] 字段表（EventChoiceDefinition）|4.2 event.choices[] 字段表（EventChoiceDefinition）]]
   - [[#4.3 outcomes[] 通用结算效果表（EventOutcomeDefinition，事件选项与对话树选项共用）|4.3 outcomes[] 通用结算效果表（EventOutcomeDefinition）]]
   - [[#4.4 reward 载荷字段表（RewardRoomPayload）|4.4 reward 载荷字段表（RewardRoomPayload）]]
+  - [[#4.5 shop 载荷字段表（ShopRoomPayload）|4.5 shop 载荷字段表（ShopRoomPayload）]]
+  - [[#4.6 rest 载荷字段表（RestRoomPayload）|4.6 rest 载荷字段表（RestRoomPayload）]]
 - [[#5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板|5. 对话树（dialogueTree、nodes、choices）字段表与最小 JSON 模板]]
   - [[#5.1 dialogueTree 顶层字段|5.1 dialogueTree 顶层字段]]
   - [[#5.2 dialogueTree.nodes[] 字段|5.2 dialogueTree.nodes[] 字段]]
@@ -28,6 +30,7 @@
   - [[#6.2 basicAttack / ultimate 节点字段|6.2 basicAttack / ultimate 节点字段]]
   - [[#6.3 passive 节点字段|6.3 passive 节点字段]]
   - [[#6.4 effects[] 结构化效果条目（CharacterEffectEntryDto）|6.4 effects[] 结构化效果条目（CharacterEffectEntryDto）]]
+  - [[#6.5 dialogueHooks 轻量叙事短句对象（T48 可选契约）|6.5 dialogueHooks 轻量叙事短句对象（T48 可选契约）]]
 - [[#7. 全量枚举值字典表]]
   - [[#7.1 CombatTriggerTiming（StarGrid.Core.Combat）|7.1 CombatTriggerTiming（StarGrid.Core.Combat）]]
   - [[#7.2 MapNodeType（StarGrid.Core.Map）|7.2 MapNodeType（StarGrid.Core.Map）]]
@@ -67,20 +70,22 @@
 
 | 数据模块            | 默认目录                                | 加载方式                                                             | 核心加载器                         |
 | --------------- | ----------------------------------- | ---------------------------------------------------------------- | ----------------------------- |
-| 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载（当前磁盘共 22 份） | `CharacterDatabaseJsonLoader` |
-| 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按房间类型分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序 | `RoomDatabaseJsonLoader`      |
-| 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
-| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
+| 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载（当前磁盘共 22 份：9 正式角色 + 1 Boss + 12 敌人） | `CharacterDatabaseJsonLoader` |
+| 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按七类房间分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序（当前磁盘共 7 份） | `RoomDatabaseJsonLoader`      |
+| 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 18 份），失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
+| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 8 份），失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
 | 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 68 份），失败回退内置词条目录 | `KeywordDatabaseJsonLoader`   |
-| Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
-| 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
+| Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
+| 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
 
-房间推荐子目录结构：
+房间推荐子目录结构（共 7 类）：
 - `Assets/Resources/Data/Rooms/Battle/`：普通战斗房（`MapNodeType.Battle`）
 - `Assets/Resources/Data/Rooms/Elite/`：精英战斗房（`MapNodeType.Elite`）
 - `Assets/Resources/Data/Rooms/Boss/`：Boss 战斗房（`MapNodeType.Boss`）
 - `Assets/Resources/Data/Rooms/Event/`：事件房（`MapNodeType.Event`）
 - `Assets/Resources/Data/Rooms/Reward/`：奖励房（`MapNodeType.Reward`）
+- `Assets/Resources/Data/Rooms/Shop/`：商店房（`MapNodeType.Shop`）
+- `Assets/Resources/Data/Rooms/Rest/`：休整房（`MapNodeType.Rest`）
 
 > 说明：`RoomDatabaseJsonLoader.LoadFromDirectory` 与 `LoadFromDirectoryWithDiagnostics` 默认递归扫描 `Rooms/` 下全部子目录；同一 `RoomDatabase` 内所有 `roomId` 必须全局唯一。
 
@@ -97,16 +102,21 @@
 | `schemaVersion` | `int`                    | 否     | `1`        | `>= 1`                                                                         | 房间 JSON Schema 版本号           |
 | `roomId`        | `string`                 | **是** | 无          | 非空、非纯空白，全局唯一                                                                   | 房间唯一标识（推荐 `ROOM_<类型缩写>_<名>`） |
 | `displayName`   | `string`                 | **是** | 无          | 非空、非纯空白                                                                        | 房间展示名称                       |
-| `nodeType`      | `string` (`MapNodeType`) | **是** | 无          | 合法 `MapNodeType`；当前 Schema 支持 `Battle` / `Elite` / `Boss` / `Event` / `Reward` | 房间节点类型，决定必须挂载的载荷字段           |
+| `nodeType`      | `string` (`MapNodeType`) | **是** | 无          | 合法 `MapNodeType`；支持全部七类 `Battle` / `Elite` / `Boss` / `Event` / `Reward` / `Shop` / `Rest` | 房间节点类型，决定必须挂载的载荷字段           |
 | `layerMin`      | `int`                    | 否     | `1`        | `>= 1` 且 `<= layerMax`                                                         | 允许出现的最小层数                    |
 | `layerMax`      | `int`                    | 否     | `layerMin` | `>= layerMin`                                                                  | 允许出现的最大层数                    |
 | `weight`        | `int`                    | 否     | `100`      | `>= 0`                                                                         | 房间池抽取权重                      |
 | `bgmKey`        | `string?`                | 否     | `null`     | 字符串或 `null`                                                                    | 进入房间时切换的背景音乐键                |
 | `introDialogue` | `string?`                | 否     | `null`     | 字符串或 `null`                                                                    | 房间开场简短台词（向后兼容保留）             |
 | `tags`          | `string[]`               | 否     | `[]`       | 若存在须为非空字符串数组                                                                   | 检索与池过滤标签                     |
+| `loreTag`       | `string?`                | 否     | `null`     | 字符串或 `null`，严禁 `U+25B6`（T48 新增可选叙事字段，旧加载器静默忽略、向后兼容）                    | 房间世界观主题锚点（如 `LORE_BEACON_ECHO`、`LORE_STAR_MERCHANT`），详见 `世界观阵营与角色怪物房间联系表_v1.0.md` |
+| `eventThreadId` | `string?`                | 否     | `null`     | 字符串或 `null`，严禁 `U+25B6`（T48 新增可选叙事字段，旧加载器静默忽略、向后兼容）                    | 跨房间连续叙事线程 ID（如 `THREAD_BROKEN_SPINDLE`），串联事件/商店/精英/Boss 伏笔 |
+| `conditionTags` | `string[]`               | 否     | `[]`       | 可选非空字符串数组，采用 `key:value` 语法（如 `unit_in_party:寂灭_时空`、`has_relic:relic_star_compass`、`party_avg_hp_below:0.5`）（T48 新增可选叙事字段） | 房间级进入/变体/叙事触发条件标签列表（多标签默认 AND） |
 | `combat`        | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Battle` / `Elite` / `Boss` 时必填                                   | 战斗房间载荷（见第 3 节）               |
-| `event`         | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Event` 时必填                                                       | 事件房间载荷（见第 4 节）               |
-| `reward`        | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Reward` 时必填                                                      | 奖励房间载荷（见第 4 节）               |
+| `event`         | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Event` 时必填                                                       | 事件房间载荷（见第 4.1 节）             |
+| `reward`        | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Reward` 时必填                                                      | 奖励房间载荷（见第 4.4 节）             |
+| `shop`          | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Shop` 时必填                                                        | 商店房间载荷（见第 4.5 节）             |
+| `rest`          | `object`                 | 条件必填  | `null`     | `nodeType` 为 `Rest` 时必填                                                        | 休整房间载荷（见第 4.6 节）             |
 
 [[#目录|↑ 返回目录]]
 
@@ -156,7 +166,7 @@
 
 ---
 
-## 4. 事件房间（event）与奖励房间（reward）字段表
+## 4. 事件房间（event）、奖励房间（reward）、商店房间（shop）与休整房间（rest）字段表
 
 ### 4.1 event 载荷字段表（EventRoomPayload）
 
@@ -174,7 +184,8 @@
 | ---------------- | -------------------------- | ----- | ------ | ------------- | ---------- |
 | `choiceId`       | `string`                   | **是** | 无      | 非空，同一事件内唯一    | 选项唯一 ID    |
 | `label`          | `string`                   | **是** | 无      | 非空            | 按钮显示文案     |
-| `requirementTag` | `string?`                  | 否     | `null` | 字符串或 `null`   | 选项前置解锁标签   |
+| `requirementTag` | `string?`                  | 否     | `null` | 字符串或 `null`   | 选项前置解锁标签（旧单标签字段，向后兼容） |
+| `conditionTags`  | `string[]`                 | 否     | `[]`   | 可选非空字符串数组（T48 新增可选契约，如 `unit_in_party:寂灭_时空`、`has_relic:...`） | 选项多条件解锁标签列表；与 `requirementTag` 并存时取 AND 并集 |
 | `resultTexts`    | `string[]`                 | **是** | 无      | 非空数组，每项为非空字符串 | 选中后的多段结果文本 |
 | `outcomes`       | `EventOutcomeDefinition[]` | 否     | `[]`   | 见 4.3         | 选项结算效果列表   |
 
@@ -224,6 +235,7 @@
 | `price` | `int` | **是** | 无 | `>= 0` | 售价 |
 | `stock` | `int` | 否 | `1` | `>= 0` | 初始库存数量 |
 | `description` | `string?` | 否 | `""` | 可空 | 货品说明文案 |
+| `conditionTags` | `string[]` | 否 | `[]` | 可选非空字符串数组（T48 新增可选契约，如 `unit_in_party:星灵_霜星天鹅`、`currency_at_least:120`） | 货品隐藏解锁或特供条件标签（旧加载器静默忽略，T49 接入求值） |
 
 [[#目录|↑ 返回目录]]
 
@@ -245,6 +257,7 @@
 | `value` | `double?` | 否 | `null` | 可空；非 NaN / Infinity | 数值参数（如回复比例 `0.35`） |
 | `description` | `string?` | 否 | `""` | 可空 | 选项说明文案 |
 | `isEnabled` | `bool` | 否 | `true` | 布尔值 | 是否启用该选项 |
+| `conditionTags` | `string[]` | 否 | `[]` | 可选非空字符串数组（T48 新增可选契约，如 `party_avg_hp_below:0.5`） | 休整隐藏/强化选项前置条件标签（旧加载器静默忽略，T49 接入求值） |
 
 [[#目录|↑ 返回目录]]
 
@@ -283,7 +296,8 @@
 | --- | --- | --- | --- | --- | --- |
 | `choiceId` | `string` | **是** | 无 | 非空，同节点内唯一 | 选项唯一 ID |
 | `label` | `string` | **是** | 无 | 非空 | 选项文案 |
-| `requirementTag` | `string?` | 否 | `null` | 字符串或 `null` | 前置标签条件 |
+| `requirementTag` | `string?` | 否 | `null` | 字符串或 `null` | 前置标签条件（旧单标签字段，向后兼容） |
+| `conditionTags` | `string[]` | 否 | `[]` | 可选非空字符串数组（T48 新增可选契约，与 `requirementTag` 并存时取 AND 并集） | 对话分支多条件解锁标签（如 `unit_in_party:寂灭_时空`、`has_relic:relic_star_compass`） |
 | `nextNodeId` | `string?` | 否 | `null` | 非空时必须指向已存在的 `nodeId`；为 `null` 表示选中后结束对话 | 选项跳转目标节点 ID |
 | `outcomes` | `EventOutcomeDefinition[]` | 否 | `[]` | 复用 4.3 `EventOutcomeDefinition` 校验 | 选中该分支时触发的结算效果 |
 
@@ -361,6 +375,9 @@
 | `maxUltimatePoints` | `int?` | 否 | `null` | `>= 1` 或 `null` | 可选大招能量上限覆写 |
 | `customKeywords` | `CustomKeywordDto[]` | 否 | `[]` | `{ name, description }`；禁与全局词条或角色内重名 | 角色专有词条列表 |
 | `effects` | `CharacterEffectEntryDto[]` | 否 | `[]` | 见 6.4 | 角色级结构化效果列表 |
+| `faction` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6`（T48 新增可选叙事字段，旧加载器静默忽略、向后兼容） | 角色/怪物世界观阵营标识（如 `star_compass_accord`、`oblivion_arbiter`、`clockwork_overmind`、`rift_remnants`） |
+| `originTag` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6`（T48 新增可选叙事字段，旧加载器静默忽略、向后兼容） | 角色出身/构体谱系标签（如 `ORIGIN_CLOCKWORK_EXILE`、`ORIGIN_AEGIS_FOUNDRY`），供房间 `conditionTags` 的 `origin_in_party:*` 匹配 |
+| `dialogueHooks` | `object?` | 否 | `null` | 可选轻量叙事短句对象，严禁 `U+25B6`（T48 新增可选叙事字段，见 6.5） | 遭遇/开战/战后/共振及特定怪物/房间触发短句集合 |
 
 [[#目录|↑ 返回目录]]
 
@@ -398,6 +415,20 @@
 | `value` | `double?` | 否 | `null` | 可选有限数值参数 |
 | `element` | `string` (`ElementType`) | 否 | `None` | 可选元素类型参数 |
 | `keywords` | `string[]` | 否 | `[]` | 可选词条名称数组（不含方括号） |
+
+[[#目录|↑ 返回目录]]
+
+### 6.5 dialogueHooks 轻量叙事短句对象（T48 可选契约）
+
+> 定位：向后兼容的轻量叙事扩展字段（全部子字段可选，旧版 `CharacterDatabaseJsonLoader` 静默忽略、零报错；完整阵营与触发映射见 `docs/design/世界观阵营与角色怪物房间联系表_v1.0.md`）。
+
+| 字段名 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `onEncounter` | `string[]` | 否 | `[]` | 遭遇敌人或入阵时的短句池（6～20 字，严禁 `U+25B6`） |
+| `onBattleStart` | `string[]` | 否 | `[]` | 开战首回合闪现短句池 |
+| `onPostBattle` | `string[]` | 否 | `[]` | 战斗胜利后低语短句池 |
+| `onResonance` | `string[]` | 否 | `[]` | 释放大招或触发【共振】时的 6～12 字高光短句池 |
+| `specificTriggers` | `object[]` | 否 | `[]` | 针对特定怪物或房间的精准短句条目数组：`{ "targetId": "<unitId 或 roomId>", "timing": "OnBattleStart / OnPostBattle / OnRoomEnter", "line": "..." }` |
 
 [[#目录|↑ 返回目录]]
 
@@ -712,7 +743,7 @@
 - 缺少必填字段：`roomId`、`displayName`、`nodeType`，或战斗规则缺少 `ruleId` / `displayName`。
 - 唯一性冲突：重复 `roomId`、战斗房内重复 `slotIndex` 或重复 `ruleId`、事件内重复 `choiceId`、对话树内重复 `nodeId` 或同节点重复 `choiceId`。
 - 数值范围越界：`slotIndex` 不在 `[0..8]`、`layerMin < 1`、`layerMin > layerMax`、`weight < 0`、`relicChance` 不在 `[0.0, 1.0]`、`currencyMax < currencyMin`。
-- 载荷缺失：`Battle/Elite/Boss` 缺少 `combat` 或 `enemySlots` 为空；`Event` 既无 `dialogueTree` 又缺少 `bodyText`/`choices`；`Reward` 缺少 `reward`；`RedirectToRoom` 缺少 `targetId`。
+- 载荷缺失：`Battle/Elite/Boss` 缺少 `combat` 或 `enemySlots` 为空；`Event` 既无 `dialogueTree` 又缺少 `bodyText`/`choices`；`Reward` 缺少 `reward`；`Shop` 缺少 `shop` 或 `offers` 为空；`Rest` 缺少 `rest` 或 `options` 为空；`RedirectToRoom` 缺少 `targetId`。
 - 对话树图结构非法：`startNodeId` 不存在、任意非空 `nextNodeId` 断链（指向不存在节点）、存在无出口纯环路（任意节点无法抵达终点）。
 
 [[#目录|↑ 返回目录]]
