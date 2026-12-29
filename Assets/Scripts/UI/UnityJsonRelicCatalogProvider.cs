@@ -8,7 +8,7 @@ namespace StarGrid.UI
     /// <summary>
     /// Unity 运行时侧遗物目录桥接提供器（位于 StarGrid.UI 程序集，不污染 StarGrid.Core）：
     /// 从 Resources/Data/Relics 加载全部遗物 JSON 文本并经 <see cref="RelicDatabaseJsonLoader"/> 构造成纯 C# <see cref="RelicCatalog"/>，
-    /// 注入 <see cref="RelicCatalog.SetDefault"/>；加载失败时仅打 Warning 并回退内置 8 件默认遗物。
+    /// 注入 <see cref="RelicCatalog.SetDefault"/>；加载失败时仅打 Warning 并回退内置默认遗物目录。
     /// </summary>
     public static class UnityJsonRelicCatalogProvider
     {
@@ -100,7 +100,7 @@ namespace StarGrid.UI
             if (!TryInstallFromResources(out RelicCatalog catalog, out string error))
             {
                 Debug.LogWarning(
-                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载遗物 JSON，回退内置 8 件默认遗物：{error}");
+                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载遗物 JSON，回退内置默认遗物目录：{error}");
                 return;
             }
 

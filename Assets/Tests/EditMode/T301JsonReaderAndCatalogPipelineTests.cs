@@ -136,11 +136,11 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 3. Relics/ 目录 11 份 JSON 全量一致性校验（T50 扩展星级与叙事字段）
+        // 3. Relics/ 目录 25 份 JSON 全量一致性校验（T50/T51 星级与叙事字段）
         // ==================================================================
 
         [Test]
-        public void RelicDatabaseJsonLoader_LoadsAll11JsonFiles_MatchingBuiltInDefaultCatalog100Percent()
+        public void RelicDatabaseJsonLoader_LoadsAll25JsonFiles_MatchingBuiltInDefaultCatalog100Percent()
         {
             RelicCatalog loaded = RelicDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 RelicsDirectory,
@@ -149,7 +149,7 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog builtIn = RelicCatalog.CreateDefault();
 
             Assert.AreEqual(0, warnings.Count, "Expected zero warnings for built-in Relic JSON files.");
-            Assert.AreEqual(11, builtIn.Count);
+            Assert.AreEqual(25, builtIn.Count);
             Assert.AreEqual(builtIn.Count, loaded.Count);
 
             for (int i = 0; i < builtIn.All.Count; i++)
@@ -170,6 +170,23 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(expected.EventThreadId, actual.EventThreadId, $"EventThreadId mismatch on {expected.RelicId}");
                 Assert.AreEqual(expected.SpecialMechanismTag, actual.SpecialMechanismTag, $"SpecialMechanismTag mismatch on {expected.RelicId}");
                 Assert.AreEqual(expected.TriggerEffects.Count, actual.TriggerEffects.Count, $"TriggerEffects count mismatch on {expected.RelicId}");
+                for (int j = 0; j < expected.TriggerEffects.Count; j++)
+                {
+                    RelicEffectEntry expFx = expected.TriggerEffects[j];
+                    RelicEffectEntry actFx = actual.TriggerEffects[j];
+                    Assert.AreEqual(expFx.EffectId, actFx.EffectId, $"EffectId mismatch on {expected.RelicId}[{j}]");
+                    Assert.AreEqual(expFx.Trigger, actFx.Trigger, $"Trigger mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.TargetScope, actFx.TargetScope, $"TargetScope mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.EffectType, actFx.EffectType, $"EffectType mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.KeywordToken, actFx.KeywordToken, $"KeywordToken mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.Value, actFx.Value, $"Value mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.RoundMin, actFx.RoundMin, $"RoundMin mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.RoundMax, actFx.RoundMax, $"RoundMax mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.RoundEquals, actFx.RoundEquals, $"RoundEquals mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.MaxTriggersPerRound, actFx.MaxTriggersPerRound, $"MaxTriggersPerRound mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.MaxTriggersPerBattle, actFx.MaxTriggersPerBattle, $"MaxTriggersPerBattle mismatch on {expected.RelicId}.{expFx.EffectId}");
+                    Assert.AreEqual(expFx.TriggerSideFilter, actFx.TriggerSideFilter, $"TriggerSideFilter mismatch on {expected.RelicId}.{expFx.EffectId}");
+                }
 
                 StatBonus expBonus = expected.PassiveStatBonus;
                 StatBonus actBonus = actual.PassiveStatBonus;
@@ -323,7 +340,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(18, BuffCatalog.CreateDefaultPool().Count);
 
             Assert.IsFalse(RelicCatalog.HasInjectedDefault);
-            Assert.AreEqual(11, RelicCatalog.Default.Count);
+            Assert.AreEqual(25, RelicCatalog.Default.Count);
 
             var customRelicCatalog = new RelicCatalog(new[]
             {
@@ -342,7 +359,7 @@ namespace StarGrid.Tests.EditMode
 
             RelicCatalog.ResetDefault();
             Assert.IsFalse(RelicCatalog.HasInjectedDefault);
-            Assert.AreEqual(11, RelicCatalog.Default.Count);
+            Assert.AreEqual(25, RelicCatalog.Default.Count);
             Assert.IsFalse(RelicCatalog.Default.TryGetById("relic_custom_test", out _));
         }
     }

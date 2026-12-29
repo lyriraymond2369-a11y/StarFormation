@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_astrolabe_core",
+  "displayName": "星盘",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "specialMechanismTag": "【基准同频】",
+  "description": "【基准同频】开战时全队获得【点数获取-1】与 12% 最大生命的护盾；每个大回合开始时全队获得【伤害提升-10】，第 4 个大回合起每回合承受 6% 最大生命的无视护盾误差反噬。",
+  "effectTag": "【基准同频】",
+  "loreText": "曾用以调度整片星海的完整核心终端。金属表面冰冷如镜，却在每一次对齐星轨时悄然吸收了无法清除的误差。",
+  "loreTag": "LORE_SPINDLE_ECHO",
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_CLOCKWORK_EXILE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "passiveStatBonus": {
+    "attackFlat": 6,
+    "defenseFlat": 4,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 30,
+    "speedFlat": 2,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  },
+  "triggerEffects": [
+    {
+      "effectId": "astrolabe_core_points",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ModifyPoints",
+      "keywordToken": "【点数获取-1】",
+      "value": 1
+    },
+    {
+      "effectId": "astrolabe_core_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "AddShieldPercent",
+      "value": 0.12
+    },
+    {
+      "effectId": "astrolabe_core_round_dmg",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10
+    },
+    {
+      "effectId": "astrolabe_core_error_backlash",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "DealDamagePercent",
+      "value": 0.06,
+      "extraParams": {
+        "roundMin": "4",
+        "bypassShield": "true"
+      }
+    }
+  ]
+}

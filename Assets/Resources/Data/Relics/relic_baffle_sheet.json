@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_baffle_sheet",
+  "displayName": "阻尼衬板",
+  "star": 1,
+  "rarity": "OneStar",
+  "description": "全队固定减伤 +2。",
+  "effectTag": "减伤 +2",
+  "loreText": "夹在星御发生器背面的吸震薄板，用来吞掉多余的共振抖动。",
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "faction": "star_track_neutrals",
+  "originTag": "ORIGIN_AEGIS_FOUNDRY",
+  "eventThreadId": null,
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 0,
+    "damageReductionFlat": 2,
+    "armorPierceFlat": 0
+  }
+}

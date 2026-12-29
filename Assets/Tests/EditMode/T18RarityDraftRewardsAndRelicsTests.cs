@@ -974,7 +974,7 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog catalog = RelicCatalog.Default;
             KeywordTextParser parser = CreateParser();
 
-            Assert.AreEqual(11, catalog.Count, "Default relic catalog should contain 11 relics (4 one-star, 4 two-star, 3 three-star).");
+            Assert.AreEqual(25, catalog.Count, "Default relic catalog should contain 25 relics (12 one-star, 9 two-star, 4 three-star).");
             Assert.AreEqual(catalog.Count, catalog.All.Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
@@ -1020,13 +1020,13 @@ namespace StarGrid.Tests.EditMode
                     mechanismNames = new HashSet<string>(StringComparer.Ordinal) { innerTag };
                 }
 
-                AssertAllBracketTokensParse(parser, relic.EffectTag, "relic.EffectTag:" + relic.RelicId, mechanismNames);
-                AssertAllBracketTokensParse(parser, relic.Description, "relic.Description:" + relic.RelicId, mechanismNames);
+                AssertAllBracketTokensParse(parser, relic.EffectTag, "relic.EffectTag:" + relic.RelicId, mechanismNames, requireAtLeastOneToken: false);
+                AssertAllBracketTokensParse(parser, relic.Description, "relic.Description:" + relic.RelicId, mechanismNames, requireAtLeastOneToken: false);
             }
 
-            Assert.AreEqual(4, oneStar, "Catalog should contain 4 one-star relics.");
-            Assert.AreEqual(4, twoStar, "Catalog should contain 4 two-star relics.");
-            Assert.AreEqual(3, threeStar, "Catalog should contain 3 three-star special mechanism relics.");
+            Assert.AreEqual(12, oneStar, "Catalog should contain 12 one-star relics.");
+            Assert.AreEqual(9, twoStar, "Catalog should contain 9 two-star relics.");
+            Assert.AreEqual(4, threeStar, "Catalog should contain 4 three-star special mechanism relics.");
             Assert.AreEqual(oneStar, catalog.GetByRarity(RarityTier.OneStar).Count);
             Assert.AreEqual(twoStar, catalog.GetByRarity(RarityTier.TwoStar).Count);
             Assert.AreEqual(threeStar, catalog.GetByRarity(RarityTier.ThreeStar).Count);

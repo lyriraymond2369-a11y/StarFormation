@@ -153,51 +153,78 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 2. 8+3 件生产遗物 JSON 加载、分级与商店文案校验
+        // 2. 25 件生产遗物 JSON 加载、分级与商店文案校验
         // ==================================================================
 
         [Test]
-        public void T50_03_Production11Relics_StarDistributionNarrativeAndShopTextSynced()
+        public void T50_03_Production25Relics_StarDistributionNarrativeAndShopTextSynced()
         {
             RelicCatalog catalog = RelicDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 RelicsDirectory,
                 out IReadOnlyList<string> warnings);
 
-            Assert.AreEqual(0, warnings.Count, "All 11 production relic JSON files must load with zero warnings.");
-            Assert.AreEqual(11, catalog.Count);
+            Assert.AreEqual(0, warnings.Count, "All 25 production relic JSON files must load with zero warnings.");
+            Assert.AreEqual(25, catalog.Count);
 
-            string[] expectedOneStar =
+            string[] expectedStoryOneStar =
             {
                 "relic_star_compass",
                 "relic_aegis_prism",
                 "relic_vanguard_emblem",
                 "relic_pulse_capacitor"
             };
+            string[] expectedPureStatOneStar =
+            {
+                "relic_alloy_plate",
+                "relic_baffle_sheet",
+                "relic_bearing_ring",
+                "relic_brass_pinion",
+                "relic_bulkhead_brace",
+                "relic_capacitor_fuse",
+                "relic_coolant_cell",
+                "relic_focus_shard"
+            };
             string[] expectedTwoStar =
             {
                 "relic_solar_core",
                 "relic_bastion_heart",
                 "relic_shatter_lens",
-                "relic_astral_siphon"
+                "relic_astral_siphon",
+                "relic_astrolabe_shard",
+                "relic_drift_chronometer",
+                "relic_ether_vial",
+                "relic_merchant_seal",
+                "relic_spark_ember"
             };
             string[] expectedThreeStar =
             {
                 "relic_void_pendulum",
                 "relic_cancerous_corona",
-                "relic_echo_blackbox"
+                "relic_echo_blackbox",
+                "relic_astrolabe_core"
             };
 
-            Assert.AreEqual(4, catalog.GetByRarity(RarityTier.OneStar).Count);
-            Assert.AreEqual(4, catalog.GetByRarity(RarityTier.TwoStar).Count);
-            Assert.AreEqual(3, catalog.GetByRarity(RarityTier.ThreeStar).Count);
+            Assert.AreEqual(12, catalog.GetByRarity(RarityTier.OneStar).Count);
+            Assert.AreEqual(9, catalog.GetByRarity(RarityTier.TwoStar).Count);
+            Assert.AreEqual(4, catalog.GetByRarity(RarityTier.ThreeStar).Count);
 
-            for (int i = 0; i < expectedOneStar.Length; i++)
+            for (int i = 0; i < expectedStoryOneStar.Length; i++)
             {
-                Assert.IsTrue(catalog.TryGetById(expectedOneStar[i], out RelicDefinition relic));
+                Assert.IsTrue(catalog.TryGetById(expectedStoryOneStar[i], out RelicDefinition relic));
                 Assert.AreEqual(1, relic.Star);
                 Assert.AreEqual(RarityTier.OneStar, relic.Rarity);
-                AssertNarrativeMetadataPopulated(relic);
+                AssertNarrativeMetadataPopulated(relic, requireEventThread: true);
                 Assert.IsNull(relic.SpecialMechanismTag);
+            }
+
+            for (int i = 0; i < expectedPureStatOneStar.Length; i++)
+            {
+                Assert.IsTrue(catalog.TryGetById(expectedPureStatOneStar[i], out RelicDefinition relic));
+                Assert.AreEqual(1, relic.Star);
+                Assert.AreEqual(RarityTier.OneStar, relic.Rarity);
+                AssertNarrativeMetadataPopulated(relic, requireEventThread: false);
+                Assert.IsNull(relic.SpecialMechanismTag);
+                Assert.AreEqual(0, relic.TriggerEffects.Count, $"Pure-stat 1-star relic '{relic.RelicId}' should not define triggerEffects.");
             }
 
             for (int i = 0; i < expectedTwoStar.Length; i++)
@@ -205,7 +232,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(catalog.TryGetById(expectedTwoStar[i], out RelicDefinition relic));
                 Assert.AreEqual(2, relic.Star);
                 Assert.AreEqual(RarityTier.TwoStar, relic.Rarity);
-                AssertNarrativeMetadataPopulated(relic);
+                AssertNarrativeMetadataPopulated(relic, requireEventThread: true);
                 Assert.IsNull(relic.SpecialMechanismTag);
             }
 
@@ -214,7 +241,7 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(catalog.TryGetById(expectedThreeStar[i], out RelicDefinition relic));
                 Assert.AreEqual(3, relic.Star);
                 Assert.AreEqual(RarityTier.ThreeStar, relic.Rarity);
-                AssertNarrativeMetadataPopulated(relic);
+                AssertNarrativeMetadataPopulated(relic, requireEventThread: true);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(relic.SpecialMechanismTag), $"3-star relic '{relic.RelicId}' must define specialMechanismTag.");
                 Assert.GreaterOrEqual(relic.TriggerEffects.Count, 3);
             }
@@ -542,12 +569,12 @@ namespace StarGrid.Tests.EditMode
             Assert.Greater(eliteTwo, 0);
             Assert.Greater(bossThree, bossTwo, $"Boss (0/35/65) should favor 3-star over 2-star (got {bossThree} vs {bossTwo}).");
 
-            // 3) 极限 3 星隔离：当全部 8 件 1~2 星均已持有（仅剩 3 件 3 星）时，Elite / Reward / Battle 保底必须返回空而不是泄漏 3 星
+            // 3) 极限 3 星隔离：当全部 21 件 1~2 星均已持有（仅剩 4 件 3 星）时，Elite / Reward / Battle 保底必须返回空而不是泄漏 3 星
             string[] allOneAndTwoIds = catalog.All
                 .Where(r => r.Rarity != RarityTier.ThreeStar)
                 .Select(r => r.RelicId)
                 .ToArray();
-            Assert.AreEqual(8, allOneAndTwoIds.Length);
+            Assert.AreEqual(21, allOneAndTwoIds.Length);
 
             NodeRewardBundle eliteExhausted = resolver.ResolveRewards(
                 MapNodeType.Elite, buffSystem, new SeededRandomSource(99), ownedRelicIds: allOneAndTwoIds);
@@ -697,7 +724,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.DoesNotContain("Unity.InputSystem", File.ReadAllText(uiAsmdefPath));
 
             string[] relicJsonFiles = Directory.GetFiles(RelicsDirectory, "*.json", SearchOption.TopDirectoryOnly);
-            Assert.AreEqual(11, relicJsonFiles.Length);
+            Assert.AreEqual(25, relicJsonFiles.Length);
             for (int i = 0; i < relicJsonFiles.Length; i++)
             {
                 StringAssert.DoesNotContain("\u25B6", File.ReadAllText(relicJsonFiles[i]), "Forbidden U+25B6 in " + relicJsonFiles[i]);
@@ -727,13 +754,17 @@ namespace StarGrid.Tests.EditMode
         // 辅助方法
         // ==================================================================
 
-        private static void AssertNarrativeMetadataPopulated(RelicDefinition relic)
+        private static void AssertNarrativeMetadataPopulated(RelicDefinition relic, bool requireEventThread = true)
         {
             Assert.IsFalse(string.IsNullOrWhiteSpace(relic.LoreText), $"Missing loreText on {relic.RelicId}");
             Assert.IsFalse(string.IsNullOrWhiteSpace(relic.LoreTag), $"Missing loreTag on {relic.RelicId}");
             Assert.IsFalse(string.IsNullOrWhiteSpace(relic.Faction), $"Missing faction on {relic.RelicId}");
             Assert.IsFalse(string.IsNullOrWhiteSpace(relic.OriginTag), $"Missing originTag on {relic.RelicId}");
-            Assert.IsFalse(string.IsNullOrWhiteSpace(relic.EventThreadId), $"Missing eventThreadId on {relic.RelicId}");
+            if (requireEventThread)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(relic.EventThreadId), $"Missing eventThreadId on {relic.RelicId}");
+            }
+
             StringAssert.DoesNotContain("\u25B6", relic.LoreText);
         }
 

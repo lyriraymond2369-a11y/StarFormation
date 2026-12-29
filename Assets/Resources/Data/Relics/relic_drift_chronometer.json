@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_drift_chronometer",
+  "displayName": "慢行时计",
+  "star": 2,
+  "rarity": "TwoStar",
+  "description": "全队速度 +4；第 1 个大回合开始时全队获得【受伤降低-10】。",
+  "effectTag": "【受伤降低-10】",
+  "loreText": "一块比星盘慢了四十七年的机械怀表，指针停在断裂前的那一秒，却在虚无逼近时反而比电子钟更可靠。",
+  "loreTag": "LORE_BEACON_ECHO",
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_STAR_TRACK_SCOUT",
+  "eventThreadId": "THREAD_DRIFTING_WIND",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 0,
+    "speedFlat": 4,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  },
+  "triggerEffects": [
+    {
+      "effectId": "drift_chrono_r1_guard",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-10】",
+      "value": 10,
+      "extraParams": {
+        "roundEquals": "1"
+      }
+    }
+  ]
+}

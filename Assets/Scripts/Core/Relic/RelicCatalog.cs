@@ -7,7 +7,7 @@ using StarGrid.Core.Combat;
 namespace StarGrid.Core.Relic
 {
     /// <summary>
-    /// 只读遗物目录（11 件默认遗物：4 件 1星 + 4 件 2星 + 3 件 3星特殊机制，零 UnityEngine 依赖）。
+    /// 只读遗物目录（25 件默认遗物：12 件 1星 + 9 件 2星 + 4 件 3星特殊机制，零 UnityEngine 依赖）。
     /// </summary>
     public sealed class RelicCatalog
     {
@@ -18,7 +18,7 @@ namespace StarGrid.Core.Relic
         private readonly IReadOnlyList<RelicDefinition> _relics;
         private readonly IReadOnlyDictionary<string, RelicDefinition> _byId;
 
-        /// <summary>默认只读遗物目录单例（优先返回已注入的外部 JSON 目录，否则回退内置 11 件默认遗物）。</summary>
+        /// <summary>默认只读遗物目录单例（优先返回已注入的外部 JSON 目录，否则回退内置 25 件默认遗物）。</summary>
         public static RelicCatalog Default
         {
             get
@@ -56,7 +56,7 @@ namespace StarGrid.Core.Relic
             }
         }
 
-        /// <summary>清除外部注入默认目录，回退内置 11 件默认遗物（主要用于测试隔离）。</summary>
+        /// <summary>清除外部注入默认目录，回退内置 25 件默认遗物（主要用于测试隔离）。</summary>
         public static void ResetDefault()
         {
             lock (DefaultLock)
@@ -165,12 +165,12 @@ namespace StarGrid.Core.Relic
             return unowned.Count == 0 ? Array.Empty<RelicDefinition>() : Array.AsReadOnly(unowned.ToArray());
         }
 
-        /// <summary>创建内置 11 件默认只读遗物目录（4 件 1星 + 4 件 2星 + 3 件 3星特殊机制，与磁盘 JSON 100% 对齐）。</summary>
+        /// <summary>创建内置 25 件默认只读遗物目录（12 件 1星 + 9 件 2星 + 4 件 3星特殊机制，与磁盘 JSON 100% 对齐）。</summary>
         public static RelicCatalog CreateDefault()
         {
             var relics = new[]
             {
-                // ---- 1星遗物（4 件） ----
+                // ---- 1星遗物（12 件：4 件既有 + 8 件纯常驻属性） ----
                 new RelicDefinition(
                     relicId: "relic_star_compass",
                     displayName: "星轨罗盘",
@@ -279,7 +279,183 @@ namespace StarGrid.Core.Relic
                     originTag: "ORIGIN_STAR_TRACK_SCOUT",
                     eventThreadId: "THREAD_DRIFTING_WIND"),
 
-                // ---- 2星遗物（4 件） ----
+                new RelicDefinition(
+                    relicId: "relic_alloy_plate",
+                    displayName: "星舰蒙皮片",
+                    description: "全队防御 +3。",
+                    effectTag: "防御 +3",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 3,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "失事护航舰外壳上裁下的复合合金薄片，虽有划痕，仍能挡下零碎粒子冲击。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_RIFT_WRECKAGE",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_baffle_sheet",
+                    displayName: "阻尼衬板",
+                    description: "全队固定减伤 +2。",
+                    effectTag: "减伤 +2",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 2,
+                        armorPierceFlat: 0),
+                    loreText: "夹在星御发生器背面的吸震薄板，用来吞掉多余的共振抖动。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_bearing_ring",
+                    displayName: "低阻轴承环",
+                    description: "全队速度 +2。",
+                    effectTag: "速度 +2",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 2,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "几乎不存在摩擦损耗的磁浮轴承，让每次相位切换都快出极细微的一拍。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_STAR_TRACK_SCOUT",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_brass_pinion",
+                    displayName: "校准小齿轮",
+                    description: "全队攻击 +3。",
+                    effectTag: "攻击 +3",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 3,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "从旧星轨哨站脱落的精密传动齿，刃口仍保留着出厂时的冷光。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_OUTPOST_GARRISON",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_bulkhead_brace",
+                    displayName: "舱壁支撑栓",
+                    description: "全队最大生命 +5%。",
+                    effectTag: "生命 +5%",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.05,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "曾固定在微型驿站承重梁上的六角钢栓，简单、笨重、从不出错。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_capacitor_fuse",
+                    displayName: "备燃保险丝",
+                    description: "全队攻击 +5%。",
+                    effectTag: "攻击 +5%",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.05,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "串联在能量回路末端的旧式限流件，短接后能勉强榨出多一丝输出。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_SOLAR_FORGE",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_coolant_cell",
+                    displayName: "微型冷却管",
+                    description: "全队最大生命 +25。",
+                    effectTag: "生命 +25",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 25,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    loreText: "封存着淡蓝以太冷却液的短管，接入阵列后能让构体结构多支撑片刻。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_ETHER_CONDUIT",
+                    eventThreadId: null),
+
+                new RelicDefinition(
+                    relicId: "relic_focus_shard",
+                    displayName: "碎光准星",
+                    description: "全队破防 +4。",
+                    effectTag: "破防 +4",
+                    rarity: RarityTier.OneStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 4),
+                    loreText: "退役炮台遗落的机械光学准星，镜片边缘缺了一角，但校准线依旧笔直。",
+                    loreTag: "LORE_SUPPLY_DRIFT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_RIFT_WRECKAGE",
+                    eventThreadId: null),
+
+                // ---- 2星遗物（9 件） ----
                 new RelicDefinition(
                     relicId: "relic_solar_core",
                     displayName: "耀星核心",
@@ -415,7 +591,173 @@ namespace StarGrid.Core.Relic
                     originTag: "ORIGIN_CLOCKWORK_EXILE",
                     eventThreadId: "THREAD_BROKEN_SPINDLE"),
 
-                // ---- 3星特殊机制遗物（3 件） ----
+                new RelicDefinition(
+                    relicId: "relic_astrolabe_shard",
+                    displayName: "星盘·碎片",
+                    description: "残存主星盘频段，全队攻击 +4、最大生命 +20；开战时全队获得【伤害提升-8】。",
+                    effectTag: "【伤害提升-8】",
+                    rarity: RarityTier.TwoStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 4,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 20,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_shard_dmg_up",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-8】",
+                            value: 8)
+                    },
+                    loreText: "主星盘在主轴断裂瞬间崩解出的高维残片，外壳仍残留着微弱的基准频段与断裂瞬间的报错校验码。",
+                    loreTag: "LORE_SPINDLE_ECHO",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_CLOCKWORK_EXILE",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE"),
+
+                new RelicDefinition(
+                    relicId: "relic_drift_chronometer",
+                    displayName: "慢行时计",
+                    description: "全队速度 +4；第 1 个大回合开始时全队获得【受伤降低-10】。",
+                    effectTag: "【受伤降低-10】",
+                    rarity: RarityTier.TwoStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 4,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "drift_chrono_r1_guard",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【受伤降低-10】",
+                            value: 10,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundEquals"] = "1"
+                            })
+                    },
+                    loreText: "一块比星盘慢了四十七年的机械怀表，指针停在断裂前的那一秒，却在虚无逼近时反而比电子钟更可靠。",
+                    loreTag: "LORE_BEACON_ECHO",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_STAR_TRACK_SCOUT",
+                    eventThreadId: "THREAD_DRIFTING_WIND"),
+
+                new RelicDefinition(
+                    relicId: "relic_ether_vial",
+                    displayName: "冷凝以太瓶",
+                    description: "全队最大生命 +15；触发元素反应时为全队触发【生命恢复-4】（每回合限 1 次）。",
+                    effectTag: "反应【生命恢复-4】",
+                    rarity: RarityTier.TwoStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 15,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "ether_vial_reaction_heal",
+                            trigger: CombatTriggerTiming.OnElementReaction,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.HealPercent,
+                            value: 0.04,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["maxTriggersPerRound"] = "1"
+                            })
+                    },
+                    loreText: "密封在厚重玻璃管里的纯净液态以太，是恒星钟盘尚未崩解时的最后一批标准样本。",
+                    loreTag: "LORE_SUPPLY_CACHE",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_ETHER_CONDUIT",
+                    eventThreadId: "THREAD_FROST_MIRROR"),
+
+                new RelicDefinition(
+                    relicId: "relic_merchant_seal",
+                    displayName: "渡星暗印",
+                    description: "全队攻击 +3、速度 +2；开战时全队获得【暴击提升-10】。",
+                    effectTag: "【暴击提升-10】",
+                    rarity: RarityTier.TwoStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 3,
+                        defenseFlat: 0,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 0,
+                        speedFlat: 2,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "merchant_seal_crit",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴击提升-10】",
+                            value: 10)
+                    },
+                    loreText: "游走于星轨夹缝间的回收商船签发的匿名通行印记，表面没有文字，只在靠近旧纪元残骸时发出微弱震动。",
+                    loreTag: "LORE_STAR_MERCHANT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_CRYO_OBSERVATORY",
+                    eventThreadId: "THREAD_FROST_MIRROR"),
+
+                new RelicDefinition(
+                    relicId: "relic_spark_ember",
+                    displayName: "余温燃料棒",
+                    description: "全队防御 +2、最大生命 +20；开战时我方前排获得【灵盾-12】（12% 最大生命星御）。",
+                    effectTag: "前排【灵盾-12】",
+                    rarity: RarityTier.TwoStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 0,
+                        defenseFlat: 2,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 20,
+                        speedFlat: 0,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "spark_ember_front_shield",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.FrontRowAllies,
+                            effectType: RelicEffectType.AddShieldPercent,
+                            value: 0.12)
+                    },
+                    loreText: "从濒临断电的微型驿站反应堆中抽出的备用棒芯，仅剩微弱余热，却足以在深空寒夜里多校准一次星御。",
+                    loreTag: "LORE_STARFIRE_STATION",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: "THREAD_GOLDEN_BASTION"),
+
+                // ---- 3星特殊机制遗物（4 件） ----
                 new RelicDefinition(
                     relicId: "relic_void_pendulum",
                     displayName: "虚无摆锤",
@@ -567,7 +909,64 @@ namespace StarGrid.Core.Relic
                     faction: "star_compass_accord",
                     originTag: "ORIGIN_AEGIS_FOUNDRY",
                     eventThreadId: "THREAD_GOLDEN_BASTION",
-                    specialMechanismTag: "【逆时校盾】")
+                    specialMechanismTag: "【逆时校盾】"),
+
+                new RelicDefinition(
+                    relicId: "relic_astrolabe_core",
+                    displayName: "星盘",
+                    description: "【基准同频】开战时全队获得【点数获取-1】与 12% 最大生命的护盾；每个大回合开始时全队获得【伤害提升-10】，第 4 个大回合起每回合承受 6% 最大生命的无视护盾误差反噬。",
+                    effectTag: "【基准同频】",
+                    rarity: RarityTier.ThreeStar,
+                    passiveStatBonus: new StatBonus(
+                        attackFlat: 6,
+                        defenseFlat: 4,
+                        speedPercent: 0.0,
+                        maxHpPercent: 0.0,
+                        attackPercent: 0.0,
+                        maxHpFlat: 30,
+                        speedFlat: 2,
+                        damageReductionFlat: 0,
+                        armorPierceFlat: 0),
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_core_points",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ModifyPoints,
+                            keywordToken: "【点数获取-1】",
+                            value: 1),
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_core_shield",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.AddShieldPercent,
+                            value: 0.12),
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_core_round_dmg",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-10】",
+                            value: 10),
+                        new RelicEffectEntry(
+                            effectId: "astrolabe_core_error_backlash",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.DealDamagePercent,
+                            value: 0.06,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundMin"] = "4",
+                                ["bypassShield"] = "true"
+                            })
+                    },
+                    loreText: "曾用以调度整片星海的完整核心终端。金属表面冰冷如镜，却在每一次对齐星轨时悄然吸收了无法清除的误差。",
+                    loreTag: "LORE_SPINDLE_ECHO",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_CLOCKWORK_EXILE",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE",
+                    specialMechanismTag: "【基准同频】")
             };
 
             return new RelicCatalog(relics);

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_ether_vial",
+  "displayName": "冷凝以太瓶",
+  "star": 2,
+  "rarity": "TwoStar",
+  "description": "全队最大生命 +15；触发元素反应时为全队触发【生命恢复-4】（每回合限 1 次）。",
+  "effectTag": "反应【生命恢复-4】",
+  "loreText": "密封在厚重玻璃管里的纯净液态以太，是恒星钟盘尚未崩解时的最后一批标准样本。",
+  "loreTag": "LORE_SUPPLY_CACHE",
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_ETHER_CONDUIT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 0,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 15,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  },
+  "triggerEffects": [
+    {
+      "effectId": "ether_vial_reaction_heal",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "HealPercent",
+      "value": 0.04,
+      "extraParams": {
+        "maxTriggersPerRound": "1"
+      }
+    }
+  ]
+}

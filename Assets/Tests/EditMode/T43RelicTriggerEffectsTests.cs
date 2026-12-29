@@ -184,24 +184,30 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void RelicDatabaseJsonLoader_LoadsAll11ProductionRelics_ZeroWarningsAnd9HaveTriggerEffects()
+        public void RelicDatabaseJsonLoader_LoadsAll25ProductionRelics_ZeroWarningsAnd15HaveTriggerEffects()
         {
             RelicCatalog catalog = RelicDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 RelicsDirectory,
                 out IReadOnlyList<string> warnings);
 
             Assert.AreEqual(0, warnings.Count, "Production relic JSONs should load with zero warnings.");
-            Assert.AreEqual(11, catalog.Count);
+            Assert.AreEqual(25, catalog.Count);
 
             string[] expectedTriggeredIds =
             {
                 "relic_astral_siphon",
+                "relic_astrolabe_core",
+                "relic_astrolabe_shard",
                 "relic_bastion_heart",
                 "relic_cancerous_corona",
+                "relic_drift_chronometer",
                 "relic_echo_blackbox",
+                "relic_ether_vial",
+                "relic_merchant_seal",
                 "relic_pulse_capacitor",
                 "relic_shatter_lens",
                 "relic_solar_core",
+                "relic_spark_ember",
                 "relic_vanguard_emblem",
                 "relic_void_pendulum"
             };
@@ -214,6 +220,8 @@ namespace StarGrid.Tests.EditMode
 
             Assert.IsTrue(catalog.TryGetById("relic_shatter_lens", out RelicDefinition shatterLens));
             Assert.AreEqual(2, shatterLens.TriggerEffects.Count);
+            Assert.IsTrue(catalog.TryGetById("relic_astrolabe_core", out RelicDefinition astrolabeCore));
+            Assert.AreEqual(4, astrolabeCore.TriggerEffects.Count);
         }
 
         // ==================================================================

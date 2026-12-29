@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_spark_ember",
+  "displayName": "余温燃料棒",
+  "star": 2,
+  "rarity": "TwoStar",
+  "description": "全队防御 +2、最大生命 +20；开战时我方前排获得【灵盾-12】（12% 最大生命星御）。",
+  "effectTag": "前排【灵盾-12】",
+  "loreText": "从濒临断电的微型驿站反应堆中抽出的备用棒芯，仅剩微弱余热，却足以在深空寒夜里多校准一次星御。",
+  "loreTag": "LORE_STARFIRE_STATION",
+  "faction": "star_track_neutrals",
+  "originTag": "ORIGIN_AEGIS_FOUNDRY",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "passiveStatBonus": {
+    "attackFlat": 0,
+    "defenseFlat": 2,
+    "speedPercent": 0.0,
+    "maxHpPercent": 0.0,
+    "attackPercent": 0.0,
+    "maxHpFlat": 20,
+    "speedFlat": 0,
+    "damageReductionFlat": 0,
+    "armorPierceFlat": 0
+  },
+  "triggerEffects": [
+    {
+      "effectId": "spark_ember_front_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "AddShieldPercent",
+      "value": 0.12
+    }
+  ]
+}

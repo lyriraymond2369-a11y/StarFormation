@@ -73,7 +73,7 @@
 | 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载（当前磁盘共 22 份：9 正式角色 + 1 Boss + 12 敌人） | `CharacterDatabaseJsonLoader` |
 | 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按七类房间分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序（当前磁盘共 7 份） | `RoomDatabaseJsonLoader`      |
 | 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 18 份），失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
-| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 11 份：4 件 1 星 + 4 件 2 星 + 3 件 3 星特殊机制），失败回退内置 11 件      | `RelicDatabaseJsonLoader`     |
+| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 25 份：12 件 1 星 + 9 件 2 星 + 4 件 3 星特殊机制），失败回退内置 25 件      | `RelicDatabaseJsonLoader`     |
 | 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 68 份），失败回退内置词条目录 | `KeywordDatabaseJsonLoader`   |
 | Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
 | 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
@@ -780,7 +780,7 @@
 
 ### 9.2 遗物顶层字段表（RelicDefinition）
 
-对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），加载器：`RelicDatabaseJsonLoader`（`CurrentSchemaVersion = 2`，向下兼容 `schemaVersion: 1`），目录：`Assets/Resources/Data/Relics/<relicId>.json`（当前磁盘共 **11 份**：4 件 1 星 + 4 件 2 星 + 3 件 3 星特殊机制）。
+对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），加载器：`RelicDatabaseJsonLoader`（`CurrentSchemaVersion = 2`，向下兼容 `schemaVersion: 1`），目录：`Assets/Resources/Data/Relics/<relicId>.json`（当前磁盘共 **25 份**：12 件 1 星 + 9 件 2 星 + 4 件 3 星特殊机制）。
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -800,10 +800,16 @@
 | `passiveStatBonus` | `object` (`StatBonus`) | 否 | 全零 `StatBonus` | 见 9.3 | 遗物附带的常驻基础属性加成 |
 | `triggerEffects` | `RelicEffectEntry[]` | 否 | `[]` | 可选数组（v1 可省略）；`effectId` 遗物内唯一；见 9.4 | 遗物附带的战斗触发效果列表（Schema v2 新增） |
 
-**当前磁盘 11 份遗物星级分层与掉落/商店规则（T50 正式基准）：**
-- **1 星（4 件，常规构筑过渡件）**：`relic_star_compass`（星轨罗盘）、`relic_aegis_prism`（棱光护符）、`relic_vanguard_emblem`（先锋徽记）、`relic_pulse_capacitor`（脉冲电容）。
-- **2 星（4 件，进阶乘区/节奏件）**：`relic_solar_core`（耀星核心）、`relic_bastion_heart`（铁穹之心）、`relic_shatter_lens`（裂星目镜）、`relic_astral_siphon`（星穹虹吸器）。
-- **3 星（3 件，规则改写特殊机制件）**：`relic_void_pendulum`（虚无摆锤 · `【时间赊欠】`）、`relic_cancerous_corona`（畸变日冕 · `【异常增殖】`）、`relic_echo_blackbox`（分意识黑匣 · `【逆时校盾】`）。
+**当前磁盘 25 份遗物星级分层与掉落/商店规则（T50/T51 正式基准）：**
+- **1 星（12 件，常规构筑底盘/过渡件）**：
+  - 既有 4 件：`relic_star_compass`（星轨罗盘）、`relic_aegis_prism`（棱光护符）、`relic_vanguard_emblem`（先锋徽记）、`relic_pulse_capacitor`（脉冲电容）；
+  - T51 新增 8 件（纯常驻属性）：`relic_alloy_plate`（星舰蒙皮片）、`relic_baffle_sheet`（阻尼衬板）、`relic_bearing_ring`（低阻轴承环）、`relic_brass_pinion`（校准小齿轮）、`relic_bulkhead_brace`（舱壁支撑栓）、`relic_capacitor_fuse`（备燃保险丝）、`relic_coolant_cell`（微型冷却管）、`relic_focus_shard`（碎光准星）。
+- **2 星（9 件，进阶乘区/节奏件）**：
+  - 既有 4 件：`relic_solar_core`（耀星核心）、`relic_bastion_heart`（铁穹之心）、`relic_shatter_lens`（裂星目镜）、`relic_astral_siphon`（星穹虹吸器）；
+  - T51 新增 5 件：`relic_astrolabe_shard`（星盘·碎片）、`relic_drift_chronometer`（慢行时计）、`relic_ether_vial`（冷凝以太瓶）、`relic_merchant_seal`（渡星暗印）、`relic_spark_ember`（余温燃料棒）。
+- **3 星（4 件，规则改写特殊机制件）**：
+  - 既有 3 件：`relic_void_pendulum`（虚无摆锤 · `【时间赊欠】`）、`relic_cancerous_corona`（畸变日冕 · `【异常增殖】`）、`relic_echo_blackbox`（分意识黑匣 · `【逆时校盾】`）；
+  - T51 新增 1 件：`relic_astrolabe_core`（星盘 · `【基准同频】`）。
 - **掉落权重（`RewardPoolResolver`）**：`Battle` 保底 `80/20/0`、`Elite` / `Reward` `45/55/0`（常规与保底池严格隔离 3 星）、`Boss` `0/35/65`（必得遗物，3★ 抽空平滑降级 `2★ -> 1★`）。
 - **商店定价与常规刷新池（`ShopRoomController`）**：基础参考价 `1★=75 / 2★=115 / 3★=190`；常规刷新池按层数分档（1~4 层 `70/30`，5 层起 `40/60`）并彻底隔离 3 星。
 
