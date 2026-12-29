@@ -39,9 +39,9 @@ namespace StarGrid.Tests.EditMode
                 out IReadOnlyList<string> keywordWarnings);
 
             Assert.AreEqual(0, relicWarnings.Count, "All 25 relic JSON files must load with zero warnings.");
-            Assert.AreEqual(0, keywordWarnings.Count, "All 69 keyword JSON files must load with zero warnings.");
+            Assert.AreEqual(0, keywordWarnings.Count, "All 70 keyword JSON files must load with zero warnings.");
             Assert.AreEqual(25, relicCatalog.Count);
-            Assert.AreEqual(69, keywordCatalog.Count);
+            Assert.AreEqual(70, keywordCatalog.Count);
 
             var parser = new KeywordTextParser(keywordCatalog);
             string[] files = Directory.GetFiles(RelicsDirectory, "*.json", SearchOption.TopDirectoryOnly);

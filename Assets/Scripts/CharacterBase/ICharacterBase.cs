@@ -247,8 +247,11 @@ namespace StarGrid.Core
         /// <summary>施加常驻【防御降低-X】（仅存活单位生效，直接降低 Defense 固定点数，最低降至 0，返回实际降幅）。</summary>
         int ApplyDefenseDownFlat(int amount) => 0;
 
-        /// <summary>施加常驻【速度提升-X】（仅存活单位生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
+        /// <summary>施加开战【速度提升-X】（仅存活单位且仅限战斗开始阶段生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
         int ApplySpeedUpFlat(int amount) => 0;
+
+        /// <summary>施加开战【速度降低-X】（仅存活单位且仅限战斗开始阶段生效，直接降低 Speed 固定点数，最低降至 0，返回实际降幅）。</summary>
+        int ApplySpeedDownFlat(int amount) => 0;
 
         /// <summary>施加常驻【固伤提升-X】（仅存活单位生效，叠加至 FlatDamageUpAmount，返回实际增量）。</summary>
         int ApplyFlatDamageUp(int amount) => 0;

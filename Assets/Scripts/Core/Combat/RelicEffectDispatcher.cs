@@ -98,6 +98,17 @@ namespace StarGrid.Core.Combat
                         continue;
                     }
 
+                    if (entry.EffectType == RelicEffectType.ApplyKeywordStatus
+                        && entry.Trigger != CombatTriggerTiming.OnBattleStart
+                        && CombatEffectExecutor.TryParseKeywordToken(entry.KeywordToken, entry.Value, out string parsedKw, out _)
+                        && CombatEffectExecutor.IsBattleStartOnlySpeedKeyword(parsedKw))
+                    {
+                        RecordDiagnostic(
+                            $"[RelicEffectDispatcher] Relic '{relic.RelicId}' effect '{entry.EffectId}' attempts to apply battle-start-only speed keyword '{entry.KeywordToken}' at forbidden trigger '{entry.Trigger}'; ignored.",
+                            null);
+                        continue;
+                    }
+
                     string hookId = HookIdPrefix + relic.RelicId + ":" + entry.EffectId;
                     var hook = new RelicEffectHook(
                         hookId,
@@ -450,6 +461,15 @@ namespace StarGrid.Core.Combat
                 {
                     _reportDiagnostic(
                         $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' failed to parse keywordToken '{_entry.KeywordToken}'; skipped.",
+                        context);
+                    return;
+                }
+
+                if (CombatEffectExecutor.IsBattleStartOnlySpeedKeyword(keywordName)
+                    && !CombatEffectExecutor.CanApplySpeedKeywordInContext(context))
+                {
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' speed keyword '{_entry.KeywordToken}' is forbidden during active combat (timing={context.Timing}, round={context.RoundIndex}); ignored.",
                         context);
                     return;
                 }

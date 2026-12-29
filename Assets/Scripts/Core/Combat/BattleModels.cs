@@ -70,6 +70,11 @@ namespace StarGrid.Core.Combat
         public bool TargetIsShackled { get; }
         public bool TargetIsBurning { get; }
 
+        /// <summary>
+        /// T59 同步表现批次 ID（0 表示独立单发事件；&gt;0 表示同一群攻/扩散/群体状态波次，回放层可同帧并行播完）。
+        /// </summary>
+        public int ActionBatchId { get; }
+
         public BattleCombatEvent(
             int roundIndex,
             int turnIndex,
@@ -104,7 +109,8 @@ namespace StarGrid.Core.Combat
             bool targetIsStealthed = false,
             bool targetIsFocused = false,
             bool targetIsShackled = false,
-            bool targetIsBurning = false)
+            bool targetIsBurning = false,
+            int actionBatchId = 0)
         {
             ElementTypeUtility.Validate(attachedElement, nameof(attachedElement));
             ElementReactionTypeUtility.Validate(reactionType, nameof(reactionType));
@@ -143,6 +149,7 @@ namespace StarGrid.Core.Combat
             TargetIsFocused = targetIsFocused;
             TargetIsShackled = targetIsShackled;
             TargetIsBurning = targetIsBurning;
+            ActionBatchId = Math.Max(0, actionBatchId);
         }
 
         /// <summary>
@@ -185,7 +192,49 @@ namespace StarGrid.Core.Combat
                 targetIsStealthed: TargetIsStealthed,
                 targetIsFocused: TargetIsFocused,
                 targetIsShackled: TargetIsShackled,
-                targetIsBurning: TargetIsBurning);
+                targetIsBurning: TargetIsBurning,
+                actionBatchId: ActionBatchId);
+        }
+
+        /// <summary>返回附带指定同步表现批次 ID 的新只读事件实例。</summary>
+        public BattleCombatEvent WithActionBatchId(int actionBatchId)
+        {
+            return new BattleCombatEvent(
+                roundIndex: RoundIndex,
+                turnIndex: TurnIndex,
+                firstMover: FirstMover,
+                eventKind: EventKind,
+                attackerSide: AttackerSide,
+                attackerId: AttackerId,
+                attackerSlot: AttackerSlot,
+                targetSide: TargetSide,
+                targetId: TargetId,
+                targetSlot: TargetSlot,
+                rawAmount: RawAmount,
+                finalAmount: FinalAmount,
+                remainingHp: RemainingHp,
+                maxHp: MaxHp,
+                triggerTags: TriggerTags,
+                overloadStacks: OverloadStacks,
+                detailText: DetailText,
+                isCrit: IsCrit,
+                isBlocked: IsBlocked,
+                isPierced: IsPierced,
+                isUltimate: IsUltimate,
+                shieldAmount: ShieldAmount,
+                shieldAbsorbed: ShieldAbsorbed,
+                shieldMax: ShieldMax,
+                attachedElement: AttachedElement,
+                reactionType: ReactionType,
+                isReactionSecondary: IsReactionSecondary,
+                hasElementStateSnapshot: HasElementStateSnapshot,
+                targetAttachedElement: TargetAttachedElement,
+                targetIsFrozen: TargetIsFrozen,
+                targetIsStealthed: TargetIsStealthed,
+                targetIsFocused: TargetIsFocused,
+                targetIsShackled: TargetIsShackled,
+                targetIsBurning: TargetIsBurning,
+                actionBatchId: actionBatchId);
         }
 
         private static IReadOnlyList<string> CopyTags(IReadOnlyList<string> source)

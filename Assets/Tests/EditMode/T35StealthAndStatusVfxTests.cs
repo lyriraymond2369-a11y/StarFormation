@@ -44,7 +44,7 @@ namespace StarGrid.Tests.EditMode
         public void KeywordCatalog_ContainsStealthKeyword_Total64AndImplementedInAuditor()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(69, catalog.Count);
+            Assert.AreEqual(70, catalog.Count);
             Assert.AreEqual("kw_stealth", KeywordEffectIds.Stealth);
 
             Assert.IsTrue(catalog.TryGetById("kw_stealth", out KeywordDefinition def));

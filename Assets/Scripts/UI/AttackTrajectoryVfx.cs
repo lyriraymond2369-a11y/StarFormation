@@ -302,6 +302,144 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// T59 群攻多箭头同步发射协程：
+        /// 从施法者槽位同时拉出指向全部目标的多条光束/箭头并同步飞行、同帧抵达命中，
+        /// 抵达瞬间全部切为非阻塞淡出态并立刻返回，由调用方同帧触发全部目标的扣血、飘字、闪白与微震。
+        /// </summary>
+        public IEnumerator PlayBatchTrajectoriesRoutine(
+            UnitSlotView attackerSlot,
+            IReadOnlyList<UnitSlotView> targetSlots,
+            AttackTrajectoryStyle style,
+            Transform overlayHost = null,
+            Func<float> speedMultiplierProvider = null,
+            Func<bool> shouldCancel = null)
+        {
+            if (attackerSlot == null || targetSlots == null || targetSlots.Count == 0)
+            {
+                yield break;
+            }
+
+            if (shouldCancel != null && shouldCancel())
+            {
+                yield break;
+            }
+
+            RectTransform overlay = EnsureOverlay(overlayHost != null ? overlayHost : attackerSlot.transform);
+            if (overlay == null)
+            {
+                yield break;
+            }
+
+            if (!TryGetSlotLocalCenter(attackerSlot, overlay, out Vector2 startLocal))
+            {
+                yield break;
+            }
+
+            AttackTrajectoryStyleSpec spec = GetStyleSpec(style);
+            var batchNodes = new List<ActiveTrajectoryNode>(targetSlots.Count);
+            var seenTargets = new HashSet<UnitSlotView>();
+
+            for (int i = 0; i < targetSlots.Count; i++)
+            {
+                UnitSlotView targetSlot = targetSlots[i];
+                if (targetSlot == null
+                    || ReferenceEquals(attackerSlot, targetSlot)
+                    || !seenTargets.Add(targetSlot))
+                {
+                    continue;
+                }
+
+                if (!TryGetSlotLocalCenter(targetSlot, overlay, out Vector2 endLocal))
+                {
+                    continue;
+                }
+
+                Vector2 delta = endLocal - startLocal;
+                if (delta.magnitude < 1f)
+                {
+                    continue;
+                }
+
+                float angleDeg = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
+                ActiveTrajectoryNode node = SpawnNode(overlay, spec, startLocal, endLocal, angleDeg);
+                _activeNodes.Add(node);
+                batchNodes.Add(node);
+                ApplyFlightFrame(node, 0f);
+            }
+
+            if (batchNodes.Count == 0)
+            {
+                yield break;
+            }
+
+            float elapsed = 0f;
+            float duration = Mathf.Max(0.05f, spec.FlightDuration);
+
+            while (elapsed < duration)
+            {
+                if (shouldCancel != null && shouldCancel())
+                {
+                    for (int i = 0; i < batchNodes.Count; i++)
+                    {
+                        DestroyNode(batchNodes[i]);
+                    }
+
+                    yield break;
+                }
+
+                bool anyAlive = false;
+                for (int i = 0; i < batchNodes.Count; i++)
+                {
+                    if (!batchNodes[i].Destroyed)
+                    {
+                        anyAlive = true;
+                        break;
+                    }
+                }
+
+                if (!anyAlive)
+                {
+                    yield break;
+                }
+
+                float speed = speedMultiplierProvider != null
+                    ? Mathf.Max(1f, speedMultiplierProvider())
+                    : 1f;
+                _lastSpeedMultiplier = speed;
+
+                elapsed += Time.unscaledDeltaTime * speed;
+                float u = Mathf.Clamp01(elapsed / duration);
+                for (int i = 0; i < batchNodes.Count; i++)
+                {
+                    ApplyFlightFrame(batchNodes[i], u);
+                }
+
+                if (u >= 1f)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            if (shouldCancel != null && shouldCancel())
+            {
+                for (int i = 0; i < batchNodes.Count; i++)
+                {
+                    DestroyNode(batchNodes[i]);
+                }
+
+                yield break;
+            }
+
+            // 全部箭头同帧命中并统一切换为非阻塞淡出态
+            for (int i = 0; i < batchNodes.Count; i++)
+            {
+                BeginImpactFadeOut(batchNodes[i]);
+            }
+        }
+
+        /// <summary>
         /// 立即清空场上所有残留轨迹节点（用于跳过战斗、切页与禁用清理）。
         /// </summary>
         public void ClearAll()

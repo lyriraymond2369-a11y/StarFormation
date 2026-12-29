@@ -452,6 +452,51 @@ namespace StarGrid.UI
                 shouldCancel: shouldCancel);
         }
 
+        /// <summary>
+        /// T59 扩散/超载/感电等反应批量同步触发：同帧在全部波及槽位上一次性播完副目标反应波纹。
+        /// </summary>
+        public int PlayBatchSecondaryRipples(
+            IReadOnlyList<UnitSlotView> targetSlots,
+            ElementReactionType reactionType,
+            Transform overlayHost = null,
+            Func<float> speedMultiplierProvider = null,
+            Func<bool> shouldCancel = null)
+        {
+            if (targetSlots == null
+                || targetSlots.Count == 0
+                || reactionType == ElementReactionType.None
+                || !ElementReactionTypeUtility.IsDefined(reactionType))
+            {
+                return 0;
+            }
+
+            if (shouldCancel != null && shouldCancel())
+            {
+                return 0;
+            }
+
+            int beforeCount = _activeNodes.Count;
+            var seen = new HashSet<UnitSlotView>();
+            for (int i = 0; i < targetSlots.Count; i++)
+            {
+                UnitSlotView slot = targetSlots[i];
+                if (slot == null || !seen.Add(slot))
+                {
+                    continue;
+                }
+
+                PlayReactionInternal(
+                    slot,
+                    reactionType,
+                    isSecondaryRipple: true,
+                    overlayHost: overlayHost,
+                    speedMultiplierProvider: speedMultiplierProvider,
+                    shouldCancel: shouldCancel);
+            }
+
+            return Math.Max(0, _activeNodes.Count - beforeCount);
+        }
+
         private void PlayReactionInternal(
             UnitSlotView targetSlot,
             ElementReactionType reactionType,

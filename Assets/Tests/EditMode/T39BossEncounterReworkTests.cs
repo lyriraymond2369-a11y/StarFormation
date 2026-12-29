@@ -74,8 +74,8 @@ namespace StarGrid.Tests.EditMode
         public void T39_01_KeywordCatalog_RegistersExtraTurnAndBossTrait_Total66_AndAuditorPasses()
         {
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
-            Assert.AreEqual(69, catalog.Count);
-            Assert.AreEqual(69, KeywordCatalog.Default.Count);
+            Assert.AreEqual(70, catalog.Count);
+            Assert.AreEqual(70, KeywordCatalog.Default.Count);
 
             Assert.IsTrue(catalog.TryGetById(KeywordEffectIds.ExtraTurn, out KeywordDefinition extraTurn));
             Assert.AreEqual("回合获取", extraTurn.DisplayName);
@@ -92,7 +92,7 @@ namespace StarGrid.Tests.EditMode
                 KeywordsDirectory,
                 out IReadOnlyList<string> warnings);
             Assert.AreEqual(0, warnings.Count);
-            Assert.AreEqual(69, diskKeywords.Count);
+            Assert.AreEqual(70, diskKeywords.Count);
             Assert.IsTrue(diskKeywords.TryGetById("kw_extra_turn", out _));
             Assert.IsTrue(diskKeywords.TryGetById("kw_boss_trait", out _));
         }

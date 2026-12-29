@@ -177,7 +177,7 @@ namespace StarGrid.Core.Keywords
             }
         }
 
-        /// <summary>创建默认只读词条目录（共 69 项，含 T44 新增【燃烧】与 T58 新增【速度提升】）。</summary>
+        /// <summary>创建默认只读词条目录（共 70 项，含 T44 新增【燃烧】、T58 新增【速度提升】与 T59 新增【速度降低】）。</summary>
         public static KeywordCatalog CreateDefault()
         {
             var definitions = new[]
@@ -358,9 +358,17 @@ namespace StarGrid.Core.Keywords
                     id: "kw_spd_up",
                     displayName: "速度提升",
                     category: KeywordCategory.Support,
-                    shortDescription: "提高速度对应数值（如 【速度提升-4】 代表速度提升 4 点）。",
+                    shortDescription: "仅在战斗开始时生效，提高速度对应数值并参与先手计算，战斗进行中不可动态获得（如 【速度提升-4】 代表速度提升 4 点）。",
                     isStackable: true,
                     valueDescriptionTemplate: "速度提升 {0} 点"),
+
+                new KeywordDefinition(
+                    id: "kw_spd_down",
+                    displayName: "速度降低",
+                    category: KeywordCategory.Control,
+                    shortDescription: "仅在战斗开始时生效，降低速度对应数值并参与先手计算，战斗进行中不可动态获得（如 【速度降低-4】 代表速度降低 4 点，最低降至 0）。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "速度降低 {0} 点"),
 
                 new KeywordDefinition(
                     id: "kw_shield",

@@ -52,10 +52,10 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog builtInCatalog = RelicCatalog.CreateDefault();
 
             Assert.AreEqual(0, relicWarnings.Count, "All 25 relic JSONs must load with zero warnings.");
-            Assert.AreEqual(0, keywordWarnings.Count, "All 69 keyword JSONs must load with zero warnings.");
+            Assert.AreEqual(0, keywordWarnings.Count, "All 70 keyword JSONs must load with zero warnings.");
             Assert.AreEqual(25, diskCatalog.Count);
             Assert.AreEqual(25, builtInCatalog.Count);
-            Assert.AreEqual(69, keywordCatalog.Count);
+            Assert.AreEqual(70, keywordCatalog.Count);
 
             string[] files = Directory.GetFiles(RelicsDirectory, "*.json", SearchOption.TopDirectoryOnly);
             Assert.AreEqual(25, files.Length);
@@ -258,8 +258,8 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog builtIn = KeywordCatalog.CreateDefault();
             KeywordCatalog disk = KeywordDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(KeywordsDirectory, out IReadOnlyList<string> warnings);
             Assert.AreEqual(0, warnings.Count);
-            Assert.AreEqual(69, builtIn.Count);
-            Assert.AreEqual(69, disk.Count);
+            Assert.AreEqual(70, builtIn.Count);
+            Assert.AreEqual(70, disk.Count);
 
             Assert.AreEqual("kw_spd_up", KeywordEffectIds.SpeedUp);
             Assert.IsTrue(builtIn.TryGetById("kw_spd_up", out KeywordDefinition def));

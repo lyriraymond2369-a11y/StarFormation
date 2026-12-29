@@ -560,7 +560,7 @@ namespace StarGrid.Core.Rooms
             return true;
         }
 
-        /// <summary>执行指定货品购买并结算效果。</summary>
+        /// <summary>执行指定货品购买并结算效果（支持指定 targetId 与 targetId 为空的随机 Buff/遗物商品）。</summary>
         public ShopPurchaseResult TryPurchase(
             string offerId,
             ref int currency,
@@ -568,7 +568,8 @@ namespace StarGrid.Core.Rooms
             NarrativeEvaluationContext narrativeContext = null,
             BuffSystem buffSystem = null,
             RelicInventory relicInventory = null,
-            RelicCatalog relicCatalog = null)
+            RelicCatalog relicCatalog = null,
+            IRandomSource random = null)
         {
             ShopItemOfferDefinition offer = FindOffer(offerId);
             if (offer == null)
@@ -604,40 +605,145 @@ namespace StarGrid.Core.Rooms
 
             int totalHealed = 0;
             string grantedTargetId = offer.TargetId;
+            string effectSuffix = string.Empty;
             ShopSectionKind section = ClassifySection(offer.ItemKind);
 
-            if (section == ShopSectionKind.Heal && partyUnits != null)
+            if (section == ShopSectionKind.Heal)
             {
-                for (int i = 0; i < partyUnits.Count; i++)
+                if (partyUnits != null)
                 {
-                    ICharacterBase unit = partyUnits[i];
-                    if (unit != null && unit.IsAlive)
+                    for (int i = 0; i < partyUnits.Count; i++)
                     {
-                        totalHealed += CombatEffectExecutor.HealUnitByMaxHpPercent(unit, DefaultHealPackRatio);
+                        ICharacterBase unit = partyUnits[i];
+                        if (unit != null && unit.IsAlive)
+                        {
+                            totalHealed += CombatEffectExecutor.HealUnitByMaxHpPercent(unit, DefaultHealPackRatio);
+                        }
                     }
                 }
+
+                effectSuffix = totalHealed > 0
+                    ? $"，全队恢复 {totalHealed} 点生命"
+                    : "，全队状态已整备完毕";
             }
-            else if (section == ShopSectionKind.Buff && buffSystem != null && !string.IsNullOrWhiteSpace(offer.TargetId))
+            else if (section == ShopSectionKind.Buff && buffSystem != null)
             {
-                buffSystem.TryGrantBuffDirect(offer.TargetId, out _);
+                BuffDefinition grantedBuff = null;
+                if (!string.IsNullOrWhiteSpace(offer.TargetId))
+                {
+                    buffSystem.TryGrantBuffDirect(offer.TargetId, out grantedBuff);
+                }
+                else
+                {
+                    BuffDefinition picked = PickEligibleRandomBuff(buffSystem, random);
+                    if (picked != null)
+                    {
+                        buffSystem.TryGrantBuffDirect(picked.BuffId, out grantedBuff);
+                    }
+                }
+
+                if (grantedBuff != null)
+                {
+                    grantedTargetId = grantedBuff.BuffId;
+                    effectSuffix = $"，获得模组【{grantedBuff.DisplayName}】";
+                }
             }
-            else if (section == ShopSectionKind.Relic && relicInventory != null && !string.IsNullOrWhiteSpace(offer.TargetId))
+            else if (section == ShopSectionKind.Relic && relicInventory != null)
             {
                 RelicCatalog catalog = relicCatalog ?? RelicCatalog.Default;
-                if (catalog.TryGetById(offer.TargetId, out RelicDefinition relic))
+                RelicDefinition grantedRelic = null;
+                if (!string.IsNullOrWhiteSpace(offer.TargetId))
                 {
-                    relicInventory.TryAdd(relic);
+                    if (catalog.TryGetById(offer.TargetId, out RelicDefinition specificRelic)
+                        && relicInventory.TryAdd(specificRelic))
+                    {
+                        grantedRelic = specificRelic;
+                    }
+                }
+                else
+                {
+                    RelicDefinition rolled = PickEligibleRandomRegularRelic(catalog, relicInventory, random, currency);
+                    if (rolled != null && relicInventory.TryAdd(rolled))
+                    {
+                        grantedRelic = rolled;
+                    }
+                }
+
+                if (grantedRelic != null)
+                {
+                    grantedTargetId = grantedRelic.RelicId;
+                    effectSuffix = $"，获得遗物【{grantedRelic.DisplayName}】";
                 }
             }
 
             return new ShopPurchaseResult(
                 success: true,
                 failureKind: ShopPurchaseFailureKind.None,
-                message: $"已购买【{offer.DisplayName}】（消耗 {effectivePrice} 星尘，剩余 {currency} 星尘）。",
+                message: $"已购买【{offer.DisplayName}】（消耗 {effectivePrice} 星尘，剩余 {currency} 星尘）{effectSuffix}。",
                 currencySpent: effectivePrice,
                 remainingCurrency: currency,
                 totalHealed: totalHealed,
                 grantedTargetId: grantedTargetId);
+        }
+
+        /// <summary>直接购买中排遗物货架中的单件常规遗物（1★=75 / 2★=115；严禁常规商店购买 3★ 遗物）。</summary>
+        public ShopPurchaseResult TryPurchaseDirectRelic(
+            RelicDefinition relic,
+            ref int currency,
+            RelicInventory relicInventory)
+        {
+            if (relic == null)
+            {
+                return new ShopPurchaseResult(
+                    success: false,
+                    failureKind: ShopPurchaseFailureKind.OfferNotFound,
+                    message: "未找到对应遗物。",
+                    currencySpent: 0,
+                    remainingCurrency: currency);
+            }
+
+            if (relic.Rarity == RarityTier.ThreeStar)
+            {
+                return new ShopPurchaseResult(
+                    success: false,
+                    failureKind: ShopPurchaseFailureKind.ConditionNotMet,
+                    message: "3★ 特殊机制遗物仅限 Boss 战奖励获取，常规商店不直接出售。",
+                    currencySpent: 0,
+                    remainingCurrency: currency);
+            }
+
+            if (relicInventory != null && relicInventory.Contains(relic.RelicId))
+            {
+                return new ShopPurchaseResult(
+                    success: false,
+                    failureKind: ShopPurchaseFailureKind.AlreadyOwned,
+                    message: $"已达上限（已持有遗物【{relic.DisplayName}】）",
+                    currencySpent: 0,
+                    remainingCurrency: currency);
+            }
+
+            int price = GetBaseRelicPrice(relic.Rarity);
+            if (currency < price)
+            {
+                return new ShopPurchaseResult(
+                    success: false,
+                    failureKind: ShopPurchaseFailureKind.InsufficientCurrency,
+                    message: $"金币不足（需要 {price}，当前 {currency}）",
+                    currencySpent: 0,
+                    remainingCurrency: currency);
+            }
+
+            currency -= price;
+            relicInventory?.TryAdd(relic);
+
+            return new ShopPurchaseResult(
+                success: true,
+                failureKind: ShopPurchaseFailureKind.None,
+                message: $"已购买遗物【{relic.DisplayName}】（消耗 {price} 星尘，剩余 {currency} 星尘）。",
+                currencySpent: price,
+                remainingCurrency: currency,
+                totalHealed: 0,
+                grantedTargetId: relic.RelicId);
         }
 
         private ShopOfferRuntimeState EvaluateOfferInternal(
@@ -685,38 +791,68 @@ namespace StarGrid.Core.Rooms
                     loreText: loreText);
             }
 
-            if (section == ShopSectionKind.Relic
-                && relicInventory != null
-                && !string.IsNullOrWhiteSpace(offer.TargetId)
-                && relicInventory.Contains(offer.TargetId))
+            if (section == ShopSectionKind.Relic && relicInventory != null)
             {
-                return new ShopOfferRuntimeState(
-                    offer,
-                    section,
-                    stock,
-                    canPurchase: false,
-                    failureKind: ShopPurchaseFailureKind.AlreadyOwned,
-                    unpurchasableReason: "已达上限（已持有该遗物）",
-                    effectivePrice: effectivePrice,
-                    loreText: loreText);
+                if (!string.IsNullOrWhiteSpace(offer.TargetId))
+                {
+                    if (relicInventory.Contains(offer.TargetId))
+                    {
+                        return new ShopOfferRuntimeState(
+                            offer,
+                            section,
+                            stock,
+                            canPurchase: false,
+                            failureKind: ShopPurchaseFailureKind.AlreadyOwned,
+                            unpurchasableReason: "已达上限（已持有该遗物）",
+                            effectivePrice: effectivePrice,
+                            loreText: loreText);
+                    }
+                }
+                else if (!HasAnyEligibleRegularRelic(relicCatalog ?? RelicCatalog.Default, relicInventory))
+                {
+                    return new ShopOfferRuntimeState(
+                        offer,
+                        section,
+                        stock,
+                        canPurchase: false,
+                        failureKind: ShopPurchaseFailureKind.AlreadyOwned,
+                        unpurchasableReason: "已达上限（常规遗物已全部持有）",
+                        effectivePrice: effectivePrice,
+                        loreText: loreText);
+                }
             }
 
-            if (section == ShopSectionKind.Buff
-                && buffSystem != null
-                && !string.IsNullOrWhiteSpace(offer.TargetId)
-                && buffSystem.TryGetPoolBuff(offer.TargetId, out BuffDefinition buffDef)
-                && buffDef.MaxStacks > 0
-                && buffSystem.GetStackCount(buffDef.BuffId) >= buffDef.MaxStacks)
+            if (section == ShopSectionKind.Buff && buffSystem != null)
             {
-                return new ShopOfferRuntimeState(
-                    offer,
-                    section,
-                    stock,
-                    canPurchase: false,
-                    failureKind: ShopPurchaseFailureKind.StackCapReached,
-                    unpurchasableReason: $"已达上限（{buffDef.DisplayName} 已满 {buffDef.MaxStacks} 层）",
-                    effectivePrice: effectivePrice,
-                    loreText: loreText);
+                if (!string.IsNullOrWhiteSpace(offer.TargetId))
+                {
+                    if (buffSystem.TryGetPoolBuff(offer.TargetId, out BuffDefinition buffDef)
+                        && buffDef.MaxStacks > 0
+                        && buffSystem.GetStackCount(buffDef.BuffId) >= buffDef.MaxStacks)
+                    {
+                        return new ShopOfferRuntimeState(
+                            offer,
+                            section,
+                            stock,
+                            canPurchase: false,
+                            failureKind: ShopPurchaseFailureKind.StackCapReached,
+                            unpurchasableReason: $"已达上限（{buffDef.DisplayName} 已满 {buffDef.MaxStacks} 层）",
+                            effectivePrice: effectivePrice,
+                            loreText: loreText);
+                    }
+                }
+                else if (!HasAnyEligibleBuff(buffSystem))
+                {
+                    return new ShopOfferRuntimeState(
+                        offer,
+                        section,
+                        stock,
+                        canPurchase: false,
+                        failureKind: ShopPurchaseFailureKind.StackCapReached,
+                        unpurchasableReason: "已达上限（全部战术模组已满层）",
+                        effectivePrice: effectivePrice,
+                        loreText: loreText);
+                }
             }
 
             if (currency < effectivePrice)
@@ -763,6 +899,109 @@ namespace StarGrid.Core.Rooms
             }
 
             return string.Empty;
+        }
+
+        private static bool HasAnyEligibleBuff(BuffSystem buffSystem)
+        {
+            if (buffSystem == null || buffSystem.Pool == null || buffSystem.Pool.Count == 0)
+            {
+                return false;
+            }
+
+            IReadOnlyList<BuffDefinition> pool = buffSystem.Pool;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                BuffDefinition def = pool[i];
+                if (def != null && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static BuffDefinition PickEligibleRandomBuff(BuffSystem buffSystem, IRandomSource random)
+        {
+            if (buffSystem == null || buffSystem.Pool == null || buffSystem.Pool.Count == 0)
+            {
+                return null;
+            }
+
+            var eligible = new List<BuffDefinition>();
+            IReadOnlyList<BuffDefinition> pool = buffSystem.Pool;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                BuffDefinition def = pool[i];
+                if (def != null && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
+                {
+                    eligible.Add(def);
+                }
+            }
+
+            if (eligible.Count == 0)
+            {
+                return null;
+            }
+
+            int pickIdx = random != null && eligible.Count > 1
+                ? random.NextInclusive(0, eligible.Count - 1)
+                : 0;
+            return eligible[pickIdx];
+        }
+
+        private static bool HasAnyEligibleRegularRelic(RelicCatalog catalog, RelicInventory relicInventory)
+        {
+            if (catalog == null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<RelicDefinition> unowned = catalog.GetUnowned(relicInventory?.OwnedRelicIds);
+            for (int i = 0; i < unowned.Count; i++)
+            {
+                RelicDefinition relic = unowned[i];
+                if (relic != null && (relic.Rarity == RarityTier.OneStar || relic.Rarity == RarityTier.TwoStar))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private RelicDefinition PickEligibleRandomRegularRelic(
+            RelicCatalog catalog,
+            RelicInventory relicInventory,
+            IRandomSource random,
+            int seedHint)
+        {
+            if (catalog == null)
+            {
+                return null;
+            }
+
+            IReadOnlyList<RelicDefinition> unowned = catalog.GetUnowned(relicInventory?.OwnedRelicIds);
+            var eligible = new List<RelicDefinition>();
+            for (int i = 0; i < unowned.Count; i++)
+            {
+                RelicDefinition relic = unowned[i];
+                if (relic != null && (relic.Rarity == RarityTier.OneStar || relic.Rarity == RarityTier.TwoStar))
+                {
+                    eligible.Add(relic);
+                }
+            }
+
+            if (eligible.Count == 0)
+            {
+                return null;
+            }
+
+            IRandomSource effectiveRandom = random ?? new SeededRandomSource(Math.Max(1, seedHint + (_refreshCount * 31) + 17));
+            int pickIdx = eligible.Count > 1
+                ? effectiveRandom.NextInclusive(0, eligible.Count - 1)
+                : 0;
+            return eligible[pickIdx];
         }
 
         private ShopItemOfferDefinition FindOffer(string offerId)

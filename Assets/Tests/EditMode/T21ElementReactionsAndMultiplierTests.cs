@@ -1724,7 +1724,7 @@ namespace StarGrid.Tests.EditMode
             KeywordCatalog catalog = KeywordCatalog.CreateDefault();
             KeywordTextParser parser = new KeywordTextParser(catalog);
 
-            Assert.AreEqual(69, catalog.Count);
+            Assert.AreEqual(70, catalog.Count);
             Assert.AreEqual("kw_element_clear", KeywordEffectIds.ElementClear);
             Assert.AreEqual("kw_freeze", KeywordEffectIds.Freeze);
             Assert.AreEqual("kw_electro_charged", KeywordEffectIds.ElectroCharged);

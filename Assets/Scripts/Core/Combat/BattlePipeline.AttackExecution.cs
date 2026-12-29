@@ -295,58 +295,71 @@ namespace StarGrid.Core.Combat
                 multiplierMode,
                 aoeExtraCount);
 
-            for (int i = 0; i < shares.Count; i++)
+            int previousBatchId = _activeActionBatchId;
+            if (shares.Count > 1)
             {
-                if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor))
-                {
-                    break;
-                }
+                _activeActionBatchId = ++_nextActionBatchId;
+            }
 
-                MultiplierShare share = shares[i];
-                if (!IsUnitAlive(share.Target))
+            try
+            {
+                for (int i = 0; i < shares.Count; i++)
                 {
-                    continue;
-                }
-
-                List<string> shareTags = null;
-                if (isUltimate)
-                {
-                    shareTags = new List<string>(3) { "大招" };
-                }
-
-                if (share.IsAoeExtra || share.HasAoeOverflow)
-                {
-                    if (shareTags == null)
+                    if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor))
                     {
-                        shareTags = new List<string>(2);
+                        break;
                     }
 
-                    AddUniqueTag(shareTags, "群攻");
+                    MultiplierShare share = shares[i];
+                    if (!IsUnitAlive(share.Target))
+                    {
+                        continue;
+                    }
+
+                    List<string> shareTags = null;
+                    if (isUltimate)
+                    {
+                        shareTags = new List<string>(3) { "大招" };
+                    }
+
+                    if (share.IsAoeExtra || share.HasAoeOverflow)
+                    {
+                        if (shareTags == null)
+                        {
+                            shareTags = new List<string>(2);
+                        }
+
+                        AddUniqueTag(shareTags, "群攻");
+                    }
+
+                    bool isSplashShare = share.IsAoeExtra || share.HasAoeOverflow;
+                    AttackSkillKind skillKind = isUltimate
+                        ? AttackSkillKind.Ultimate
+                        : (isSplashShare ? AttackSkillKind.Splash : AttackSkillKind.BasicAttack);
+
+                    var attackRequest = new AttackRequest(
+                        attacker: actor,
+                        target: share.Target,
+                        primaryTarget: share.Target,
+                        skillKind: skillKind,
+                        element: ElementType.None,
+                        skillMultiplier: share.Multiplier,
+                        isBasicAttack: !isUltimate && !isSplashShare,
+                        isUltimate: isUltimate,
+                        isAssist: false,
+                        isSplash: isSplashShare,
+                        sourceLabel: isUltimate ? "PrimaryUltimate" : "PrimaryBasicAttack",
+                        sourceTags: shareTags,
+                        isFocusRedirected: share.IsFocusRedirected,
+                        grantActorAttackPoints: !isUltimate && i == 0,
+                        turnSequenceInRound: turnSequenceInRound);
+
+                    ExecuteResolvedStrike(attackRequest);
                 }
-
-                bool isSplashShare = share.IsAoeExtra || share.HasAoeOverflow;
-                AttackSkillKind skillKind = isUltimate
-                    ? AttackSkillKind.Ultimate
-                    : (isSplashShare ? AttackSkillKind.Splash : AttackSkillKind.BasicAttack);
-
-                var attackRequest = new AttackRequest(
-                    attacker: actor,
-                    target: share.Target,
-                    primaryTarget: share.Target,
-                    skillKind: skillKind,
-                    element: ElementType.None,
-                    skillMultiplier: share.Multiplier,
-                    isBasicAttack: !isUltimate && !isSplashShare,
-                    isUltimate: isUltimate,
-                    isAssist: false,
-                    isSplash: isSplashShare,
-                    sourceLabel: isUltimate ? "PrimaryUltimate" : "PrimaryBasicAttack",
-                    sourceTags: shareTags,
-                    isFocusRedirected: share.IsFocusRedirected,
-                    grantActorAttackPoints: !isUltimate && i == 0,
-                    turnSequenceInRound: turnSequenceInRound);
-
-                ExecuteResolvedStrike(attackRequest);
+            }
+            finally
+            {
+                _activeActionBatchId = previousBatchId;
             }
         }
 

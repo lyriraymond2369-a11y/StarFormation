@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "kw_spd_down",
+  "displayName": "速度降低",
+  "category": "Control",
+  "shortDescription": "仅在战斗开始时生效，降低速度对应数值并参与先手计算，战斗进行中不可动态获得（如 【速度降低-4】 代表速度降低 4 点，最低降至 0）。",
+  "isStackable": true,
+  "relatedKeywordIds": [],
+  "valueDescriptionTemplate": "速度降低 {0} 点",
+  "isCharacterExclusive": false
+}

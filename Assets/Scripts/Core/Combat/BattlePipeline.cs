@@ -65,6 +65,8 @@ namespace StarGrid.Core.Combat
         private int _enemyTurnCount;
         private int _currentTurnAssistCount;
         private int _activeTurnSequenceInRound;
+        private int _nextActionBatchId;
+        private int _activeActionBatchId;
 
         /// <summary>当前战斗结果状态。</summary>
         public BattleOutcome Outcome => _outcome;
@@ -386,6 +388,8 @@ namespace StarGrid.Core.Combat
             _enemyTurnCount = 0;
             _currentTurnAssistCount = 0;
             _activeTurnSequenceInRound = 0;
+            _nextActionBatchId = 0;
+            _activeActionBatchId = 0;
             _battleEndedRaised = false;
             _isInitialized = true;
 
@@ -402,7 +406,7 @@ namespace StarGrid.Core.Combat
 
             DispatchEffectHook(CombatTriggerTiming.OnBattleStart);
 
-            // 若开战词条/遗物修改了双方单位速度（如【速度提升-X】），立即以最新速度总和刷新先手阵营
+            // 若开战词条/遗物修改了双方单位速度（如【速度提升-X】/【速度降低-X】），立即以最新速度总和刷新先手阵营
             long updatedPlayerSpeedSum = SumAliveSpeed(_playerUnits);
             long updatedEnemySpeedSum = SumAliveSpeed(_enemyUnits);
             _firstMover = updatedPlayerSpeedSum >= updatedEnemySpeedSum ? TeamSide.Player : TeamSide.Enemy;
@@ -1036,6 +1040,11 @@ namespace StarGrid.Core.Combat
 
         private void EmitCombatEvent(BattleCombatEvent combatEvent)
         {
+            if (combatEvent != null && combatEvent.ActionBatchId == 0 && _activeActionBatchId > 0)
+            {
+                combatEvent = combatEvent.WithActionBatchId(_activeActionBatchId);
+            }
+
             _combatEvents.Add(combatEvent);
             CombatEventRecorded?.Invoke(combatEvent);
         }

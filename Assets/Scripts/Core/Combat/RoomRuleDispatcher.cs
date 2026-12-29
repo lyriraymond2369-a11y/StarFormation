@@ -408,6 +408,15 @@ namespace StarGrid.Core.Combat
                         continue;
                     }
 
+                    if (CombatEffectExecutor.IsBattleStartOnlySpeedKeyword(keywordName)
+                        && !CombatEffectExecutor.CanApplySpeedKeywordInContext(context))
+                    {
+                        _reportDiagnostic(
+                            $"[RoomRuleDispatcher] Rule '{_rule.RuleId}' speed keyword '{rawKeyword}' is forbidden during active combat (timing={context.Timing}, round={context.RoundIndex}); ignored.",
+                            context);
+                        continue;
+                    }
+
                     bool handled = CombatEffectExecutor.ApplyParsedKeywordStatus(
                         targets,
                         keywordName,

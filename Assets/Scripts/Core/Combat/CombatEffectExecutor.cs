@@ -90,6 +90,36 @@ namespace StarGrid.Core.Combat
             return ApplyParsedKeywordStatus(targets, keywordName, effectiveValue, context, onApplied);
         }
 
+        /// <summary>判定指定词条名或 ID 是否属于“仅限战斗开始阶段（OnBattleStart）”的速度词条。</summary>
+        public static bool IsBattleStartOnlySpeedKeyword(string keywordNameOrId)
+        {
+            if (string.IsNullOrWhiteSpace(keywordNameOrId))
+            {
+                return false;
+            }
+
+            string trimmed = keywordNameOrId.Trim();
+            return StringComparer.Ordinal.Equals(trimmed, "速度提升")
+                || StringComparer.Ordinal.Equals(trimmed, "速度降低")
+                || StringComparer.Ordinal.Equals(trimmed, "kw_spd_up")
+                || StringComparer.Ordinal.Equals(trimmed, "kw_spd_down");
+        }
+
+        /// <summary>
+        /// 校验当前执行上下文是否允许施加【速度提升-X】/【速度降低-X】：
+        /// 仅允许在战斗开始前/战斗开始时（<see cref="CombatTriggerTiming.OnBattleStart"/> 且 RoundIndex &lt;= 0）生效；
+        /// 战斗进行中（回合内/受击/行动后）严禁动态获得。
+        /// </summary>
+        public static bool CanApplySpeedKeywordInContext(CombatEffectContext context)
+        {
+            if (context == null)
+            {
+                return true;
+            }
+
+            return context.Timing == CombatTriggerTiming.OnBattleStart && context.RoundIndex <= 0;
+        }
+
         /// <summary>
         /// 对已解析的词条名与数值执行目标施加；返回 true 表示词条已支持，false 表示未实现。
         /// </summary>
@@ -184,12 +214,44 @@ namespace StarGrid.Core.Combat
 
             if (StringComparer.Ordinal.Equals(keywordName, "速度提升"))
             {
+                if (!CanApplySpeedKeywordInContext(context))
+                {
+                    context.ReportDiagnostic(
+                        $"[CombatEffectExecutor] Keyword '{keywordName}' is battle-start-only (OnBattleStart, round 0) and forbidden during active combat (timing={context.Timing}, round={context.RoundIndex}); ignored.");
+                    return true;
+                }
+
                 for (int i = 0; i < targets.Count; i++)
                 {
                     ICharacterBase target = targets[i];
                     if (target != null && target.IsAlive && effectiveValue > 0)
                     {
                         int delta = target.ApplySpeedUpFlat(effectiveValue);
+                        if (delta > 0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, delta);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "速度降低"))
+            {
+                if (!CanApplySpeedKeywordInContext(context))
+                {
+                    context.ReportDiagnostic(
+                        $"[CombatEffectExecutor] Keyword '{keywordName}' is battle-start-only (OnBattleStart, round 0) and forbidden during active combat (timing={context.Timing}, round={context.RoundIndex}); ignored.");
+                    return true;
+                }
+
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        int delta = target.ApplySpeedDownFlat(effectiveValue);
                         if (delta > 0)
                         {
                             onApplied?.Invoke(target, keywordName, effectiveValue, delta);
@@ -988,6 +1050,7 @@ namespace StarGrid.Core.Combat
                 case "防御提升":
                 case "防御降低":
                 case "速度提升":
+                case "速度降低":
                 case "固伤提升":
                 case "固伤降低":
                 case "暴击提升":

@@ -274,8 +274,21 @@ namespace StarGrid.Core.Combat
 
             List<ICharacterBase> firstTeam = _firstMover == TeamSide.Player ? _playerUnits : _enemyUnits;
             List<ICharacterBase> secondTeam = _firstMover == TeamSide.Player ? _enemyUnits : _playerUnits;
-            ProcessTeamBurningTick(firstTeam, turnSequenceInRound);
-            ProcessTeamBurningTick(secondTeam, turnSequenceInRound);
+            int previousBatchId = _activeActionBatchId;
+            if (_activeActionBatchId == 0)
+            {
+                _activeActionBatchId = ++_nextActionBatchId;
+            }
+
+            try
+            {
+                ProcessTeamBurningTick(firstTeam, turnSequenceInRound);
+                ProcessTeamBurningTick(secondTeam, turnSequenceInRound);
+            }
+            finally
+            {
+                _activeActionBatchId = previousBatchId;
+            }
         }
 
         private void ProcessTeamBurningTick(List<ICharacterBase> teamUnits, int turnSequenceInRound)
@@ -592,18 +605,31 @@ namespace StarGrid.Core.Combat
                     TryAddAliveVictim(FindAliveUnitAt(targetTeamUnits, targetRow + 1, targetCol), victims, seenIds);
 
                     var overloadTags = new[] { "超载", "元素附着-火" };
-                    for (int i = 0; i < victims.Count; i++)
+                    int previousOverloadBatch = _activeActionBatchId;
+                    if (_activeActionBatchId == 0 && victims.Count > 0)
                     {
-                        ApplySecondaryReactionHit(
-                            actor: actor,
-                            victim: victims[i],
-                            damage: splashDamage,
-                            reaction: ElementReactionType.Overload,
-                            secondaryAttachment: ElementType.Pyro,
-                            tags: overloadTags,
-                            detailText: "超载溅射",
-                            turnSequenceInRound: turnSequenceInRound,
-                            recursionDepth: recursionDepth);
+                        _activeActionBatchId = ++_nextActionBatchId;
+                    }
+
+                    try
+                    {
+                        for (int i = 0; i < victims.Count; i++)
+                        {
+                            ApplySecondaryReactionHit(
+                                actor: actor,
+                                victim: victims[i],
+                                damage: splashDamage,
+                                reaction: ElementReactionType.Overload,
+                                secondaryAttachment: ElementType.Pyro,
+                                tags: overloadTags,
+                                detailText: "超载溅射",
+                                turnSequenceInRound: turnSequenceInRound,
+                                recursionDepth: recursionDepth);
+                        }
+                    }
+                    finally
+                    {
+                        _activeActionBatchId = previousOverloadBatch;
                     }
 
                     break;
@@ -622,31 +648,43 @@ namespace StarGrid.Core.Combat
                     List<ICharacterBase> targetTeamUnits = GetTeamUnits(target.TeamSide);
                     List<ICharacterBase> aliveTargets = BuildSortedAliveQueue(targetTeamUnits);
                     var chainTags = new[] { "感电", "电流感应" };
-
-                    for (int i = 0; i < aliveTargets.Count; i++)
+                    int previousElectroBatch = _activeActionBatchId;
+                    if (_activeActionBatchId == 0)
                     {
-                        ICharacterBase candidate = aliveTargets[i];
-                        // 本次受击目标本身已由主攻击结算 100% 伤害，按实际结算去重避免重复扣血
-                        if (StringComparer.Ordinal.Equals(candidate.InstanceId, target.InstanceId))
-                        {
-                            continue;
-                        }
+                        _activeActionBatchId = ++_nextActionBatchId;
+                    }
 
-                        if (!candidate.HasElectroChargedMark)
+                    try
+                    {
+                        for (int i = 0; i < aliveTargets.Count; i++)
                         {
-                            continue;
-                        }
+                            ICharacterBase candidate = aliveTargets[i];
+                            // 本次受击目标本身已由主攻击结算 100% 伤害，按实际结算去重避免重复扣血
+                            if (StringComparer.Ordinal.Equals(candidate.InstanceId, target.InstanceId))
+                            {
+                                continue;
+                            }
 
-                        ApplySecondaryReactionHit(
-                            actor: actor,
-                            victim: candidate,
-                            damage: chainDamage,
-                            reaction: ElementReactionType.ElectroCharged,
-                            secondaryAttachment: ElementType.None,
-                            tags: chainTags,
-                            detailText: "感电传导",
-                            turnSequenceInRound: turnSequenceInRound,
-                            recursionDepth: recursionDepth);
+                            if (!candidate.HasElectroChargedMark)
+                            {
+                                continue;
+                            }
+
+                            ApplySecondaryReactionHit(
+                                actor: actor,
+                                victim: candidate,
+                                damage: chainDamage,
+                                reaction: ElementReactionType.ElectroCharged,
+                                secondaryAttachment: ElementType.None,
+                                tags: chainTags,
+                                detailText: "感电传导",
+                                turnSequenceInRound: turnSequenceInRound,
+                                recursionDepth: recursionDepth);
+                        }
+                    }
+                    finally
+                    {
+                        _activeActionBatchId = previousElectroBatch;
                     }
 
                     break;
@@ -706,18 +744,31 @@ namespace StarGrid.Core.Combat
                         $"元素附着-{ElementTypeUtility.FormatDisplayName(targetEffectiveBeforeHit)}"
                     };
 
-                    for (int i = 0; i < neighbors.Count; i++)
+                    int previousSwirlBatch = _activeActionBatchId;
+                    if (_activeActionBatchId == 0 && neighbors.Count > 0)
                     {
-                        ApplySecondaryReactionHit(
-                            actor: actor,
-                            victim: neighbors[i],
-                            damage: swirlDamage,
-                            reaction: ElementReactionType.Swirl,
-                            secondaryAttachment: targetEffectiveBeforeHit,
-                            tags: swirlTags,
-                            detailText: "扩散溅射",
-                            turnSequenceInRound: turnSequenceInRound,
-                            recursionDepth: recursionDepth);
+                        _activeActionBatchId = ++_nextActionBatchId;
+                    }
+
+                    try
+                    {
+                        for (int i = 0; i < neighbors.Count; i++)
+                        {
+                            ApplySecondaryReactionHit(
+                                actor: actor,
+                                victim: neighbors[i],
+                                damage: swirlDamage,
+                                reaction: ElementReactionType.Swirl,
+                                secondaryAttachment: targetEffectiveBeforeHit,
+                                tags: swirlTags,
+                                detailText: "扩散溅射",
+                                turnSequenceInRound: turnSequenceInRound,
+                                recursionDepth: recursionDepth);
+                        }
+                    }
+                    finally
+                    {
+                        _activeActionBatchId = previousSwirlBatch;
                     }
 
                     break;

@@ -177,8 +177,11 @@ namespace StarGrid.Core.Effects
         /// <summary>燃烧：火+草（可逆向）触发，每个完整小回合扣除最大生命值 5%，受到水或冰元素附着或新的完整大回合开始时解除。</summary>
         public const string Burning = "kw_burning";
 
-        /// <summary>速度提升：提高速度对应数值，支持叠层累加。</summary>
+        /// <summary>速度提升：仅在战斗开始时生效，提高速度对应数值并参与先手计算，战斗进行中不可动态获得。</summary>
         public const string SpeedUp = "kw_spd_up";
+
+        /// <summary>速度降低：仅在战斗开始时生效，降低速度对应数值并参与先手计算，战斗进行中不可动态获得。</summary>
+        public const string SpeedDown = "kw_spd_down";
     }
 
     /// <summary>

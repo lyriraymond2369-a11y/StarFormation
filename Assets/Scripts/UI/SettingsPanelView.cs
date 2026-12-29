@@ -69,10 +69,17 @@ namespace StarGrid.UI
         [SerializeField] private Color selectedOptionColor = new Color(0.22f, 0.74f, 0.97f, 1f);
         [SerializeField] private Color unselectedOptionColor = new Color(0.12f, 0.16f, 0.23f, 1f);
 
+        /// <summary>T59 全屏覆盖式设置页不透明深海蓝黑背景色（彻底遮盖背后主界面文字）。</summary>
+        public static readonly Color FullscreenBackdropColor = new Color(0.024f, 0.047f, 0.094f, 1.0f);
+
+        /// <summary>T59 全屏设置页主体画布底色（深海蓝黑不透明）。</summary>
+        public static readonly Color FullscreenSurfaceColor = new Color(0.031f, 0.059f, 0.118f, 1.0f);
+
         private GameSettings _workingSettings = GameSettings.Default;
         private SettingsTab _activeTab = SettingsTab.Audio;
         private bool _initialized;
         private bool _isRefreshingUi;
+        private bool _fullscreenLayoutApplied;
 
         public event Action<GameSettings> SaveRequested;
         public event Action CloseRequested;
@@ -81,6 +88,7 @@ namespace StarGrid.UI
         public GameSettings CurrentDraft => _workingSettings;
         public SettingsTab ActiveTab => _activeTab;
         public bool IsVisible => ResolveRoot().activeSelf;
+        public bool IsFullscreenLayoutApplied => _fullscreenLayoutApplied;
 
         private void Awake()
         {
@@ -103,6 +111,7 @@ namespace StarGrid.UI
             }
 
             _initialized = true;
+            EnsureFullscreenLayout();
             ConfigureStaticControls();
             BindControlListeners();
             RefreshAllControls();
@@ -116,13 +125,16 @@ namespace StarGrid.UI
         public void Open(IGameSettings currentSettings, SettingsTab initialTab = SettingsTab.Audio)
         {
             InitializeIfNeeded();
+            EnsureFullscreenLayout();
             _workingSettings = GameSettingsValidator.Sanitize(currentSettings);
             _activeTab = initialTab;
 
             RefreshAllControls();
             ApplyTabVisuals();
             ShowStatusMessage(string.Empty);
-            ResolveRoot().SetActive(true);
+            GameObject root = ResolveRoot();
+            root.SetActive(true);
+            root.transform.SetAsLastSibling();
         }
 
         /// <summary>
@@ -172,6 +184,295 @@ namespace StarGrid.UI
         private GameObject ResolveRoot()
         {
             return panelRoot != null ? panelRoot : gameObject;
+        }
+
+        /// <summary>
+        /// T59 运行时全屏覆盖布局适配（适配 PC 16:10 / 1920x1200）：
+        /// 将原居中弹窗式面板展开为全屏不透明深海蓝黑覆盖层，保持左侧标签、内容区及底栏按钮逻辑不变，
+        /// 无需修改场景文件即可消除背后主界面文字透出问题。
+        /// </summary>
+        public void EnsureFullscreenLayout()
+        {
+            GameObject root = ResolveRoot();
+            if (root == null)
+            {
+                return;
+            }
+
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            if (rootRect == null)
+            {
+                rootRect = root.AddComponent<RectTransform>();
+            }
+
+            if (rootRect.parent != null)
+            {
+                StretchFull(rootRect);
+            }
+            else
+            {
+                rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+                rootRect.anchorMax = new Vector2(0.5f, 0.5f);
+                rootRect.pivot = new Vector2(0.5f, 0.5f);
+                rootRect.anchoredPosition = Vector2.zero;
+                rootRect.sizeDelta = new Vector2(TacticalUiTheme.ReferenceWidth, TacticalUiTheme.ReferenceHeight);
+                rootRect.localScale = Vector3.one;
+            }
+
+            Image rootBg = root.GetComponent<Image>();
+            if (rootBg == null)
+            {
+                rootBg = root.AddComponent<Image>();
+            }
+
+            rootBg.color = FullscreenBackdropColor;
+            rootBg.raycastTarget = true;
+
+            TacticalUiTheme.EnsureGridBackdropLayer(root.transform, alpha: 0.35f);
+
+            // 查找旧居中弹窗外壳并拉伸至全屏，保持所有子控件引用与事件绑定原样保留
+            Transform layoutContainer = ResolveAndStretchModalContainer(root.transform);
+            if (layoutContainer != null && layoutContainer != root.transform)
+            {
+                AdaptFullscreenRegions(layoutContainer);
+            }
+
+            _fullscreenLayoutApplied = true;
+        }
+
+        private Transform ResolveAndStretchModalContainer(Transform rootTransform)
+        {
+            Transform probe = ResolveAnyControlTransform();
+            Transform outerFrame = FindDirectChildAncestor(rootTransform, probe);
+            if (outerFrame == null)
+            {
+                for (int i = 0; i < rootTransform.childCount; i++)
+                {
+                    Transform child = rootTransform.GetChild(i);
+                    if (child != null && !string.Equals(child.name, "TacticalGridBackdrop", StringComparison.Ordinal))
+                    {
+                        outerFrame = child;
+                        break;
+                    }
+                }
+            }
+
+            if (outerFrame == null)
+            {
+                return rootTransform;
+            }
+
+            if (outerFrame is RectTransform outerRect)
+            {
+                StretchFull(outerRect);
+            }
+
+            Image outerImage = outerFrame.GetComponent<Image>();
+            if (outerImage != null)
+            {
+                outerImage.color = FullscreenBackdropColor;
+            }
+
+            // MainBattle.unity 中 SettingsPanel -> OuterBorderFrame -> InnerCardPanel -> 4 Regions
+            Transform innerCard = FindDirectChildAncestor(outerFrame, probe);
+            if (innerCard != null && outerFrame.childCount == 1)
+            {
+                if (innerCard is RectTransform innerRect)
+                {
+                    StretchFull(innerRect);
+                }
+
+                Image innerImage = innerCard.GetComponent<Image>();
+                if (innerImage != null)
+                {
+                    innerImage.color = FullscreenSurfaceColor;
+                }
+
+                return innerCard;
+            }
+
+            return outerFrame;
+        }
+
+        private void AdaptFullscreenRegions(Transform layoutContainer)
+        {
+            const float topBarHeight = 112f;
+            const float bottomBarHeight = 116f;
+            const float sidePadding = 48f;
+            const float leftTabsWidth = 320f;
+            const float columnGap = 32f;
+            const float verticalGap = 28f;
+
+            Transform topBar = FindDirectChildAncestor(
+                layoutContainer,
+                titleText != null ? titleText.transform : (closeButton != null ? closeButton.transform : null));
+            if (topBar is RectTransform topRect)
+            {
+                topRect.anchorMin = new Vector2(0f, 1f);
+                topRect.anchorMax = new Vector2(1f, 1f);
+                topRect.pivot = new Vector2(0.5f, 1f);
+                topRect.offsetMin = new Vector2(0f, -topBarHeight);
+                topRect.offsetMax = Vector2.zero;
+
+                Image topImg = topRect.GetComponent<Image>();
+                if (topImg != null)
+                {
+                    topImg.color = TacticalUiTheme.TopBarBg;
+                }
+
+                if (closeButton != null && closeButton.transform.parent == topBar && closeButton.transform is RectTransform closeRect)
+                {
+                    Vector2 size = closeRect.sizeDelta;
+                    if (size.x < 40f || size.y < 40f)
+                    {
+                        size = new Vector2(64f, 64f);
+                    }
+
+                    closeRect.anchorMin = new Vector2(1f, 0.5f);
+                    closeRect.anchorMax = new Vector2(1f, 0.5f);
+                    closeRect.pivot = new Vector2(1f, 0.5f);
+                    closeRect.anchoredPosition = new Vector2(-sidePadding, 0f);
+                    closeRect.sizeDelta = size;
+                }
+            }
+
+            Transform bottomBar = FindDirectChildAncestor(
+                layoutContainer,
+                saveAndApplyButton != null
+                    ? saveAndApplyButton.transform
+                    : (resetDefaultButton != null ? resetDefaultButton.transform : (statusMessageText != null ? statusMessageText.transform : null)));
+            if (bottomBar is RectTransform bottomRect && bottomBar != topBar)
+            {
+                bottomRect.anchorMin = new Vector2(0f, 0f);
+                bottomRect.anchorMax = new Vector2(1f, 0f);
+                bottomRect.pivot = new Vector2(0.5f, 0f);
+                bottomRect.offsetMin = Vector2.zero;
+                bottomRect.offsetMax = new Vector2(0f, bottomBarHeight);
+
+                Image bottomImg = bottomRect.GetComponent<Image>();
+                if (bottomImg != null)
+                {
+                    bottomImg.color = TacticalUiTheme.BottomBarBg;
+                }
+
+                float saveWidth = 310f;
+                if (saveAndApplyButton != null && saveAndApplyButton.transform.parent == bottomBar && saveAndApplyButton.transform is RectTransform saveRect)
+                {
+                    Vector2 size = saveRect.sizeDelta;
+                    if (size.x < 120f || size.y < 44f)
+                    {
+                        size = new Vector2(310f, 72f);
+                    }
+
+                    saveWidth = size.x;
+                    saveRect.anchorMin = new Vector2(1f, 0.5f);
+                    saveRect.anchorMax = new Vector2(1f, 0.5f);
+                    saveRect.pivot = new Vector2(1f, 0.5f);
+                    saveRect.anchoredPosition = new Vector2(-sidePadding, 0f);
+                    saveRect.sizeDelta = size;
+                }
+
+                float resetWidth = 236f;
+                if (resetDefaultButton != null && resetDefaultButton.transform.parent == bottomBar && resetDefaultButton.transform is RectTransform resetRect)
+                {
+                    Vector2 size = resetRect.sizeDelta;
+                    if (size.x < 120f || size.y < 44f)
+                    {
+                        size = new Vector2(236f, 72f);
+                    }
+
+                    resetWidth = size.x;
+                    resetRect.anchorMin = new Vector2(1f, 0.5f);
+                    resetRect.anchorMax = new Vector2(1f, 0.5f);
+                    resetRect.pivot = new Vector2(1f, 0.5f);
+                    resetRect.anchoredPosition = new Vector2(-(sidePadding + saveWidth + 24f), 0f);
+                    resetRect.sizeDelta = size;
+                }
+
+                if (statusMessageText != null && statusMessageText.transform.parent == bottomBar && statusMessageText.transform is RectTransform statusRect)
+                {
+                    float rightReserve = sidePadding + saveWidth + resetWidth + 56f;
+                    statusRect.anchorMin = new Vector2(0f, 0.5f);
+                    statusRect.anchorMax = new Vector2(1f, 0.5f);
+                    statusRect.pivot = new Vector2(0f, 0.5f);
+                    statusRect.offsetMin = new Vector2(sidePadding, -36f);
+                    statusRect.offsetMax = new Vector2(-rightReserve, 36f);
+                }
+            }
+
+            Transform leftTabs = FindDirectChildAncestor(
+                layoutContainer,
+                audioTabButton != null
+                    ? audioTabButton.transform
+                    : (displayTabButton != null ? displayTabButton.transform : (battleTabButton != null ? battleTabButton.transform : null)));
+            if (leftTabs is RectTransform leftRect && leftTabs != topBar && leftTabs != bottomBar)
+            {
+                leftRect.anchorMin = new Vector2(0f, 0f);
+                leftRect.anchorMax = new Vector2(0f, 1f);
+                leftRect.pivot = new Vector2(0f, 0.5f);
+                leftRect.offsetMin = new Vector2(sidePadding, bottomBarHeight + verticalGap);
+                leftRect.offsetMax = new Vector2(sidePadding + leftTabsWidth, -(topBarHeight + verticalGap));
+            }
+
+            Transform contentArea = FindDirectChildAncestor(
+                layoutContainer,
+                audioSectionRoot != null
+                    ? audioSectionRoot.transform
+                    : (displaySectionRoot != null ? displaySectionRoot.transform : (battleSectionRoot != null ? battleSectionRoot.transform : null)));
+            if (contentArea is RectTransform contentRect && contentArea != topBar && contentArea != bottomBar && contentArea != leftTabs)
+            {
+                contentRect.anchorMin = new Vector2(0f, 0f);
+                contentRect.anchorMax = new Vector2(1f, 1f);
+                contentRect.pivot = new Vector2(0.5f, 0.5f);
+                contentRect.offsetMin = new Vector2(sidePadding + leftTabsWidth + columnGap, bottomBarHeight + verticalGap);
+                contentRect.offsetMax = new Vector2(-sidePadding, -(topBarHeight + verticalGap));
+            }
+        }
+
+        private Transform ResolveAnyControlTransform()
+        {
+            if (audioTabButton != null) return audioTabButton.transform;
+            if (audioSectionRoot != null) return audioSectionRoot.transform;
+            if (titleText != null) return titleText.transform;
+            if (saveAndApplyButton != null) return saveAndApplyButton.transform;
+            if (closeButton != null) return closeButton.transform;
+            return null;
+        }
+
+        private static Transform FindDirectChildAncestor(Transform parent, Transform descendant)
+        {
+            if (parent == null || descendant == null)
+            {
+                return null;
+            }
+
+            Transform current = descendant;
+            while (current != null && current.parent != null)
+            {
+                if (current.parent == parent)
+                {
+                    return current;
+                }
+
+                current = current.parent;
+            }
+
+            return null;
+        }
+
+        private static void StretchFull(RectTransform rect)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
         }
 
         private void ConfigureStaticControls()

@@ -145,6 +145,9 @@ namespace StarGrid.UI
         private int _activeEventTotalLayers;
         private MapNodeData _activeEventNode;
         private ShopRoomController _activeShopRoomController;
+        private int _activeShopLayerNumber;
+        private int _activeShopTotalLayers;
+        private MapNodeData _activeShopNode;
         private readonly HashSet<string> _seenNarrativeThreads = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _recentOfferedBuffIds = new HashSet<string>(StringComparer.Ordinal);
         private int _noRelicStreakCount;
@@ -173,6 +176,12 @@ namespace StarGrid.UI
 
         /// <summary>T29.3 当前奖励房间适配器（非奖励或未匹配房间时为 null）。</summary>
         public RewardRoomUiAdapter ActiveRewardRoomAdapter => _activeRewardRoomAdapter;
+
+        /// <summary>T49/T59 当前局星尘货币余额（供商店购买与事件结算共用）。</summary>
+        public int ShopCurrency => _shopPlaceholderCurrency;
+
+        /// <summary>T49/T59 当前激活的商店房间控制器（非商店页时为 null）。</summary>
+        public ShopRoomController ActiveShopRoomController => _activeShopRoomController;
 
         /// <summary>T29.3 当前房间透传的 BGM 键名。</summary>
         public string ActiveRoomBgmKey => _activeRoomBgmKey;
@@ -841,6 +850,7 @@ namespace StarGrid.UI
             _displayedBossPhase = null;
             _lastSessionSeed = sessionSeed;
             _pendingRewardBundle = null;
+            _shopPlaceholderCurrency = 120;
 
             _config = new GameConfig(
                 rows: GameConfig.DefaultRows,

@@ -982,9 +982,10 @@ namespace StarGrid.UI
         {
             if (_activeShopRoomController != null)
             {
-                IReadOnlyList<ShopItemOfferDefinition> offers = _activeShopRoomController.Payload.Offers;
+                IReadOnlyList<ShopItemOfferDefinition> offers = _activeShopRoomController.ActiveOffers;
                 if (slotIndex >= 0 && slotIndex < offers.Count)
                 {
+                    RelicCatalog relicCatalog = _relicCatalog ?? RelicCatalog.Default;
                     ShopPurchaseResult result = _activeShopRoomController.TryPurchase(
                         offers[slotIndex].OfferId,
                         ref _shopPlaceholderCurrency,
@@ -992,7 +993,8 @@ namespace StarGrid.UI
                         BuildNarrativeEvaluationContext(),
                         _buffSystem,
                         _relicInventory,
-                        _relicCatalog ?? RelicCatalog.Default);
+                        relicCatalog,
+                        _random);
 
                     if (!result.Success)
                     {
@@ -1008,7 +1010,7 @@ namespace StarGrid.UI
                     }
 
                     shopPageView?.MarkItemPurchased(slotIndex, $"> {result.Message}");
-                    shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                    SyncActiveShopViewStates();
                     return;
                 }
             }
@@ -1037,6 +1039,117 @@ namespace StarGrid.UI
                 slotIndex,
                 $"> 已选购商店槽位 {slotIndex + 1}（消耗 {price} 星尘），剩余 {_shopPlaceholderCurrency} 星尘。");
             shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+        }
+
+        private void HandleShopFeaturedRelicPurchaseRequested(RelicDefinition relic)
+        {
+            if (relic == null)
+            {
+                return;
+            }
+
+            ShopPurchaseResult result;
+            if (_activeShopRoomController != null)
+            {
+                result = _activeShopRoomController.TryPurchaseDirectRelic(
+                    relic,
+                    ref _shopPlaceholderCurrency,
+                    _relicInventory);
+            }
+            else
+            {
+                int price = ShopRoomController.GetBaseRelicPrice(relic.Rarity);
+                if (relic.Rarity == RarityTier.ThreeStar)
+                {
+                    result = new ShopPurchaseResult(
+                        false,
+                        ShopPurchaseFailureKind.ConditionNotMet,
+                        "3★ 特殊机制遗物仅限 Boss 战奖励获取，常规商店不直接出售。",
+                        0,
+                        _shopPlaceholderCurrency);
+                }
+                else if (_relicInventory != null && _relicInventory.Contains(relic.RelicId))
+                {
+                    result = new ShopPurchaseResult(
+                        false,
+                        ShopPurchaseFailureKind.AlreadyOwned,
+                        $"已达上限（已持有遗物【{relic.DisplayName}】）",
+                        0,
+                        _shopPlaceholderCurrency);
+                }
+                else if (_shopPlaceholderCurrency < price)
+                {
+                    result = new ShopPurchaseResult(
+                        false,
+                        ShopPurchaseFailureKind.InsufficientCurrency,
+                        $"金币不足（需要 {price}，当前 {_shopPlaceholderCurrency}）",
+                        0,
+                        _shopPlaceholderCurrency);
+                }
+                else
+                {
+                    _shopPlaceholderCurrency -= price;
+                    _relicInventory?.TryAdd(relic);
+                    result = new ShopPurchaseResult(
+                        true,
+                        ShopPurchaseFailureKind.None,
+                        $"已购买遗物【{relic.DisplayName}】（消耗 {price} 星尘，剩余 {_shopPlaceholderCurrency} 星尘）。",
+                        price,
+                        _shopPlaceholderCurrency,
+                        0,
+                        relic.RelicId);
+                }
+            }
+
+            if (!result.Success)
+            {
+                shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                shopPageView?.SetStatusMessage($"> 无法购买：{result.Message}");
+                return;
+            }
+
+            if (_buffSystem != null)
+            {
+                mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            }
+
+            shopPageView?.SetStatusMessage($"> {result.Message}");
+            SyncActiveShopViewStates();
+        }
+
+        private void HandleShopRefreshRequested()
+        {
+            if (_activeShopRoomController == null)
+            {
+                shopPageView?.SetStatusMessage("> 当前商店暂不支持动态刷新。");
+                return;
+            }
+
+            RelicCatalog relicCatalog = _relicCatalog ?? RelicCatalog.Default;
+            IRandomSource rng = _random ?? new SeededRandomSource(Environment.TickCount ^ GetInstanceID());
+            int layer = _activeShopLayerNumber > 0 ? _activeShopLayerNumber : 1;
+
+            bool refreshed = _activeShopRoomController.TryRefreshWithDynamicRelics(
+                ref _shopPlaceholderCurrency,
+                relicCatalog,
+                _relicInventory?.OwnedRelicIds,
+                layer,
+                rng,
+                out _,
+                out string message);
+
+            if (!refreshed)
+            {
+                shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                shopPageView?.SetStatusMessage($"> 无法刷新：{message}");
+                return;
+            }
+
+            RenderActiveShopView(
+                layer,
+                _activeShopTotalLayers > 0 ? _activeShopTotalLayers : 6,
+                _activeShopNode);
+            shopPageView?.SetStatusMessage($"> {message}");
         }
 
         private void HandleRestHealRequested()
@@ -1161,6 +1274,9 @@ namespace StarGrid.UI
             _activeEventNode = null;
             _activeRewardRoomAdapter = null;
             _activeShopRoomController = null;
+            _activeShopLayerNumber = 0;
+            _activeShopTotalLayers = 0;
+            _activeShopNode = null;
             _activeRoomBgmKey = null;
             _pendingRedirectRoomId = null;
         }
@@ -1201,6 +1317,10 @@ namespace StarGrid.UI
         private void OpenShopRoomPage(int layerNumber, int totalLayers, MapNodeData node)
         {
             _activeShopRoomController = null;
+            _activeShopLayerNumber = layerNumber;
+            _activeShopTotalLayers = totalLayers;
+            _activeShopNode = node;
+
             IRoomDatabase db = GetOrCreateRoomUiRouter().Database;
             if (db != null && db.TrySelectRoom(MapNodeType.Shop, layerNumber, node != null ? node.BattleSeed : 1, out RoomDefinition shopRoom))
             {
@@ -1210,32 +1330,157 @@ namespace StarGrid.UI
                 }
 
                 _activeShopRoomController = new ShopRoomController(shopRoom);
-                IReadOnlyList<ShopOfferRuntimeState> states = _activeShopRoomController.GetAllOfferStates(
-                    _shopPlaceholderCurrency,
-                    BuildNarrativeEvaluationContext(),
-                    _buffSystem,
-                    _relicInventory);
-
-                var slotItems = new ShopPageView.ShopItemSlotData[states.Count];
-                for (int i = 0; i < states.Count; i++)
-                {
-                    ShopOfferRuntimeState st = states[i];
-                    string sectionTag = $"[{ShopRoomController.GetSectionDisplayName(st.Section)}]";
-                    string desc = st.CanPurchase
-                        ? $"{sectionTag} {st.Definition.Description}"
-                        : $"{sectionTag} {st.Definition.Description}\n[不可购：{st.UnpurchasableReason}]";
-                    slotItems[i] = new ShopPageView.ShopItemSlotData(
-                        st.Definition.DisplayName,
-                        st.Definition.Price,
-                        desc,
-                        st.RemainingStock);
-                }
-
-                shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency, slotItems);
+                RenderActiveShopView(layerNumber, totalLayers, node);
                 return;
             }
 
             shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+            shopPageView?.UpdateFeaturedRelicStates(
+                id => _relicInventory != null && _relicInventory.Contains(id),
+                relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+        }
+
+        private void RenderActiveShopView(int layerNumber, int totalLayers, MapNodeData node)
+        {
+            if (_activeShopRoomController == null)
+            {
+                return;
+            }
+
+            RelicCatalog relicCatalog = _relicCatalog ?? RelicCatalog.Default;
+            IReadOnlyList<ShopOfferRuntimeState> states = _activeShopRoomController.GetAllOfferStates(
+                _shopPlaceholderCurrency,
+                BuildNarrativeEvaluationContext(),
+                _buffSystem,
+                _relicInventory,
+                relicCatalog);
+
+            var slotItems = new ShopPageView.ShopItemSlotData[states.Count];
+            var featuredRelics = new List<RelicDefinition>(3);
+            var featuredIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < states.Count; i++)
+            {
+                ShopOfferRuntimeState st = states[i];
+                RelicDefinition resolvedRelic = null;
+                if (st.Section == ShopSectionKind.Relic
+                    && !string.IsNullOrWhiteSpace(st.Definition.TargetId)
+                    && relicCatalog.TryGetById(st.Definition.TargetId, out RelicDefinition foundRelic))
+                {
+                    resolvedRelic = foundRelic;
+                    if (featuredRelics.Count < 3
+                        && foundRelic.Rarity != RarityTier.ThreeStar
+                        && featuredIds.Add(foundRelic.RelicId))
+                    {
+                        featuredRelics.Add(foundRelic);
+                    }
+                }
+
+                string desc = FormatShopOfferDescription(st);
+                bool nonCurrencyEligible = IsOfferEligibleIgnoringCurrency(st);
+                slotItems[i] = new ShopPageView.ShopItemSlotData(
+                    st.Definition.DisplayName,
+                    st.EffectivePrice,
+                    desc,
+                    st.RemainingStock,
+                    resolvedRelic,
+                    st.LoreText,
+                    nonCurrencyEligible,
+                    nonCurrencyEligible ? string.Empty : st.UnpurchasableReason);
+            }
+
+            // 中排陈列 3 件未持有 1★/2★ 常规可购遗物（严格隔离 3★ 特殊机制遗物）
+            if (featuredRelics.Count < 3)
+            {
+                IReadOnlyList<RelicDefinition> unowned = relicCatalog.GetUnowned(_relicInventory?.OwnedRelicIds);
+                RarityTier[] regularTiers = { RarityTier.OneStar, RarityTier.TwoStar };
+                for (int t = 0; t < regularTiers.Length && featuredRelics.Count < 3; t++)
+                {
+                    for (int u = 0; u < unowned.Count && featuredRelics.Count < 3; u++)
+                    {
+                        RelicDefinition candidate = unowned[u];
+                        if (candidate != null
+                            && candidate.Rarity == regularTiers[t]
+                            && featuredIds.Add(candidate.RelicId))
+                        {
+                            featuredRelics.Add(candidate);
+                            break;
+                        }
+                    }
+                }
+
+                for (int u = 0; u < unowned.Count && featuredRelics.Count < 3; u++)
+                {
+                    RelicDefinition candidate = unowned[u];
+                    if (candidate != null
+                        && candidate.Rarity != RarityTier.ThreeStar
+                        && featuredIds.Add(candidate.RelicId))
+                    {
+                        featuredRelics.Add(candidate);
+                    }
+                }
+            }
+
+            shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency, slotItems, featuredRelics);
+            shopPageView?.UpdateRefreshCost(_activeShopRoomController.CurrentRefreshCost);
+            shopPageView?.UpdateFeaturedRelicStates(
+                id => _relicInventory != null && _relicInventory.Contains(id),
+                relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+            shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+        }
+
+        private void SyncActiveShopViewStates()
+        {
+            if (shopPageView == null)
+            {
+                return;
+            }
+
+            if (_activeShopRoomController != null)
+            {
+                RelicCatalog relicCatalog = _relicCatalog ?? RelicCatalog.Default;
+                IReadOnlyList<ShopOfferRuntimeState> states = _activeShopRoomController.GetAllOfferStates(
+                    _shopPlaceholderCurrency,
+                    BuildNarrativeEvaluationContext(),
+                    _buffSystem,
+                    _relicInventory,
+                    relicCatalog);
+
+                for (int i = 0; i < states.Count; i++)
+                {
+                    ShopOfferRuntimeState st = states[i];
+                    bool nonCurrencyEligible = IsOfferEligibleIgnoringCurrency(st);
+                    shopPageView.UpdateSlotPurchaseState(
+                        i,
+                        nonCurrencyEligible,
+                        nonCurrencyEligible ? string.Empty : st.UnpurchasableReason,
+                        FormatShopOfferDescription(st));
+                }
+
+                shopPageView.UpdateRefreshCost(_activeShopRoomController.CurrentRefreshCost);
+            }
+
+            shopPageView.UpdateFeaturedRelicStates(
+                id => _relicInventory != null && _relicInventory.Contains(id),
+                relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+            shopPageView.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+        }
+
+        private static bool IsOfferEligibleIgnoringCurrency(ShopOfferRuntimeState state)
+        {
+            if (state == null)
+            {
+                return false;
+            }
+
+            return state.CanPurchase || state.FailureKind == ShopPurchaseFailureKind.InsufficientCurrency;
+        }
+
+        private static string FormatShopOfferDescription(ShopOfferRuntimeState st)
+        {
+            string sectionTag = $"[{ShopRoomController.GetSectionDisplayName(st.Section)}]";
+            return st.CanPurchase
+                ? $"{sectionTag} {st.Definition.Description}"
+                : $"{sectionTag} {st.Definition.Description}\n[不可购：{st.UnpurchasableReason}]";
         }
 
         private NarrativeEvaluationContext BuildNarrativeEvaluationContext()

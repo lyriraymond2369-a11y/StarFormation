@@ -429,265 +429,261 @@ namespace StarGrid.UI
                     case CombatEventKind.Attack:
                     case CombatEventKind.ZeroDamage:
                     {
-                        UnitSlotView actorSlot = mainBattleView.GetMainSlotView(e.AttackerSide, e.AttackerSlot);
-                        UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
-                        bool isReactionSecondaryHit = e.IsReactionSecondary && e.ReactionType != ElementReactionType.None;
-
-                        mainBattleView.ClearAllActingHighlights();
-                        mainBattleView.UpdateCombatTurnQueue(
-                            e.RoundIndex,
-                            e.FirstMover,
-                            alivePlayerQueue,
-                            aliveEnemyQueue,
-                            e.AttackerSide,
-                            e.AttackerSlot);
-
-                        if (actorSlot != null && !isReactionSecondaryHit)
+                        BattleReplayBatch batch = CollectReplayBatch(events, i);
+                        for (int logIdx = batch.StartIndex + 1; logIdx <= batch.EndIndex; logIdx++)
                         {
-                            actorSlot.SetActingHighlight(true);
+                            mainBattleView.AppendBattleLogEvent(events[logIdx]);
                         }
 
-                        if (targetSlot != null)
+                        if (batch.PrimaryAttackIndices.Count > 0)
                         {
-                            targetSlot.SetTargetHighlight(true);
-                        }
+                            BattleCombatEvent lead = events[batch.PrimaryAttackIndices[0]];
+                            UnitSlotView actorSlot = mainBattleView.GetMainSlotView(lead.AttackerSide, lead.AttackerSlot);
+                            var primaryTargetSlots = new List<UnitSlotView>(batch.PrimaryAttackIndices.Count);
+                            var highlightedTargets = new List<UnitSlotView>(batch.PrimaryAttackIndices.Count);
+                            var seenTargetSlots = new HashSet<UnitSlotView>();
 
-                        if (!_skipRequested && !isReactionSecondaryHit)
-                        {
-                            SfxId? castSfx = ResolveAttackCastSfx(e);
-                            if (castSfx.HasValue)
+                            for (int p = 0; p < batch.PrimaryAttackIndices.Count; p++)
                             {
-                                EnsureSfxController()?.Play(castSfx.Value);
+                                BattleCombatEvent hit = events[batch.PrimaryAttackIndices[p]];
+                                UnitSlotView slot = mainBattleView.GetMainSlotView(hit.TargetSide, hit.TargetSlot);
+                                if (slot != null && seenTargetSlots.Add(slot))
+                                {
+                                    primaryTargetSlots.Add(slot);
+                                    highlightedTargets.Add(slot);
+                                }
                             }
-                        }
 
-                        if (isReactionSecondaryHit)
-                        {
-                            // 扩散/超载/感电等反应副目标溅射不再重飞普通攻击箭头，仅留紧凑波纹传导拍点
-                            yield return WaitForPlaybackOrSkip(0.10f);
-                        }
-                        else if (!_skipRequested
-                            && actorSlot != null
-                            && targetSlot != null
-                            && !ReferenceEquals(actorSlot, targetSlot))
-                        {
-                            AttackTrajectoryVfx trajectoryVfx = EnsureAttackTrajectoryVfx();
-                            if (trajectoryVfx != null)
+                            mainBattleView.ClearAllActingHighlights();
+                            mainBattleView.UpdateCombatTurnQueue(
+                                lead.RoundIndex,
+                                lead.FirstMover,
+                                alivePlayerQueue,
+                                aliveEnemyQueue,
+                                lead.AttackerSide,
+                                lead.AttackerSlot);
+
+                            if (actorSlot != null)
                             {
-                                AttackTrajectoryStyle trajectoryStyle = ResolveAttackTrajectoryStyle(e);
-                                Transform overlayHost = mainBattleView != null ? mainBattleView.transform : transform;
-                                yield return trajectoryVfx.PlayTrajectoryRoutine(
-                                    actorSlot,
-                                    targetSlot,
-                                    trajectoryStyle,
-                                    overlayHost,
-                                    () => BattleSpeedMultiplier,
-                                    () => _skipRequested);
+                                actorSlot.SetActingHighlight(true);
+                            }
+
+                            for (int h = 0; h < highlightedTargets.Count; h++)
+                            {
+                                highlightedTargets[h].SetTargetHighlight(true);
+                            }
+
+                            if (!_skipRequested)
+                            {
+                                SfxId? castSfx = ResolveAttackCastSfx(lead);
+                                if (castSfx.HasValue)
+                                {
+                                    EnsureSfxController()?.Play(castSfx.Value);
+                                }
+                            }
+
+                            if (!_skipRequested && actorSlot != null && primaryTargetSlots.Count > 0)
+                            {
+                                AttackTrajectoryVfx trajectoryVfx = EnsureAttackTrajectoryVfx();
+                                if (trajectoryVfx != null)
+                                {
+                                    AttackTrajectoryStyle trajectoryStyle = ResolveAttackTrajectoryStyle(lead);
+                                    Transform overlayHost = mainBattleView != null ? mainBattleView.transform : transform;
+                                    if (primaryTargetSlots.Count > 1)
+                                    {
+                                        yield return trajectoryVfx.PlayBatchTrajectoriesRoutine(
+                                            actorSlot,
+                                            primaryTargetSlots,
+                                            trajectoryStyle,
+                                            overlayHost,
+                                            () => BattleSpeedMultiplier,
+                                            () => _skipRequested);
+                                    }
+                                    else if (!ReferenceEquals(actorSlot, primaryTargetSlots[0]))
+                                    {
+                                        yield return trajectoryVfx.PlayTrajectoryRoutine(
+                                            actorSlot,
+                                            primaryTargetSlots[0],
+                                            trajectoryStyle,
+                                            overlayHost,
+                                            () => BattleSpeedMultiplier,
+                                            () => _skipRequested);
+                                    }
+                                    else
+                                    {
+                                        yield return WaitForPlaybackOrSkip(actionHighlightDuration);
+                                    }
+                                }
+                                else
+                                {
+                                    yield return WaitForPlaybackOrSkip(actionHighlightDuration);
+                                }
                             }
                             else
                             {
                                 yield return WaitForPlaybackOrSkip(actionHighlightDuration);
                             }
-                        }
-                        else
-                        {
-                            yield return WaitForPlaybackOrSkip(actionHighlightDuration);
-                        }
 
-                        if (!_skipRequested && targetSlot != null)
-                        {
-                            if (e.MaxHp > 0 && targetSlot.DisplayMaxHp != e.MaxHp)
+                            bool anyPrimaryReaction = false;
+                            if (!_skipRequested)
                             {
-                                targetSlot.ApplyReplaySnapshot(
-                                    targetSlot.DisplayHp,
-                                    e.MaxHp,
-                                    targetSlot.DisplayAlive,
-                                    targetSlot.DisplayShield,
-                                    targetSlot.DisplayMaxShield);
-                            }
-
-                            bool isBossPhaseDodge = e.EventKind == CombatEventKind.ZeroDamage
-                                && (_bossPhaseController == null || _bossPhaseController.TransitionMode == BossPhaseTransitionMode.HpRatio)
-                                && _displayedBossPhase == BossPhase.Phase2
-                                && e.TargetSide == TeamSide.Enemy
-                                && _currentBoss != null
-                                && e.TargetSlot == _currentBoss.SlotIndex
-                                && e.RoundIndex % 2 == 0;
-
-                            ResolveAttackFloatingFeedback(
-                                e,
-                                isBossPhaseDodge,
-                                out string primaryLabel,
-                                out FloatingFeedbackKind primaryKind,
-                                out string secondaryShieldLabel);
-
-                            bool isHeavyImpact = !isBossPhaseDodge
-                                && !isReactionSecondaryHit
-                                && (e.FinalAmount > 0 || e.ShieldAbsorbed > 0)
-                                && (e.IsCrit || e.IsPierced || e.IsUltimate);
-
-                            targetSlot.PlayHitFeedback(
-                                e.FinalAmount,
-                                e.RemainingHp,
-                                e.RemainingHp <= 0,
-                                primaryLabel,
-                                primaryKind,
-                                e.ShieldAmount,
-                                e.ShieldMax,
-                                e.ShieldAbsorbed,
-                                isHeavyImpact);
-
-                            if (e.HasElementStateSnapshot)
-                            {
-                                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
-                            }
-
-                            if (HasEventTag(e, "集中转移") && actorSlot != null && targetSlot != null)
-                            {
-                                Transform statusHost = mainBattleView != null ? mainBattleView.transform : transform;
-                                EnsureStatusEffectVfx()?.PlayFocusRedirectBeam(
-                                    actorSlot,
-                                    targetSlot,
-                                    statusHost,
-                                    () => BattleSpeedMultiplier,
-                                    () => _skipRequested);
-                            }
-
-                            if (!string.IsNullOrEmpty(secondaryShieldLabel))
-                            {
-                                targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
-                            }
-
-                            if (e.ReactionType != ElementReactionType.None)
-                            {
-                                ElementReactionVfx reactionVfx = EnsureElementReactionVfx();
-                                Transform reactionHost = mainBattleView != null ? mainBattleView.transform : transform;
-
-                                if (isReactionSecondaryHit)
+                                var impactAgg = new BatchImpactAggregate();
+                                for (int p = 0; p < batch.PrimaryAttackIndices.Count; p++)
                                 {
-                                    // 受扩散/超载/感电等波及的副目标槽位直接播放精简反应波纹
-                                    reactionVfx?.PlaySecondaryRipple(
-                                        targetSlot,
-                                        e.ReactionType,
-                                        reactionHost,
-                                        () => BattleSpeedMultiplier,
-                                        () => _skipRequested);
-                                }
-                                else
-                                {
-                                    targetSlot.PlayCategorizedFloatingText(
-                                        ElementReactionTypeUtility.FormatDisplayName(e.ReactionType),
-                                        FloatingFeedbackKind.BuffTag);
-
-                                    reactionVfx?.PlayReaction(
-                                        targetSlot,
-                                        e.ReactionType,
-                                        reactionHost,
-                                        () => BattleSpeedMultiplier,
-                                        () => _skipRequested);
-
-                                    ReactionVfxSpec reactionSpec = ElementReactionVfx.GetStyleSpec(e.ReactionType);
-                                    if (reactionSpec.HasBoardShake && !isHeavyImpact && mainBattleView != null)
+                                    BattleCombatEvent hit = events[batch.PrimaryAttackIndices[p]];
+                                    if (hit.ReactionType != ElementReactionType.None)
                                     {
-                                        mainBattleView.PlayBoardShake(
-                                            reactionSpec.BoardShakeAmplitude,
-                                            reactionSpec.BoardShakeDuration);
+                                        anyPrimaryReaction = true;
                                     }
+
+                                    ApplySingleAttackImpactFeedback(hit, actorSlot, isReactionSecondaryHit: false, ref impactAgg);
                                 }
+
+                                FlushBatchImpactAudioAndShake(impactAgg, isSecondaryBatch: false);
                             }
 
-                            SfxController sfx = EnsureSfxController();
-                            if (sfx != null)
+                            int firstSecondaryIndex = batch.SecondaryAttackIndices.Count > 0
+                                ? batch.SecondaryAttackIndices[0]
+                                : int.MaxValue;
+
+                            for (int s = 0; s < batch.SideEffectIndices.Count; s++)
                             {
-                                if (!isBossPhaseDodge)
+                                int evIdx = batch.SideEffectIndices[s];
+                                if (evIdx >= firstSecondaryIndex)
                                 {
-                                    sfx.PlayHitSfx(e.IsCrit, e.IsPierced, e.IsBlocked);
+                                    continue;
                                 }
 
-                                if (e.ShieldAbsorbed > 0 && e.ShieldAmount <= 0)
-                                {
-                                    sfx.Play(SfxId.ShieldBreak);
-                                }
-
-                                if (!e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
-                                {
-                                    sfx.Play(SfxId.ElementReaction);
-                                }
-
-                                if (HasFreqGainTag(e))
-                                {
-                                    sfx.Play(SfxId.FreqGain, 0.85f);
-                                }
+                                ApplyBatchedSideEffectEvent(
+                                    events[evIdx],
+                                    stageIndex,
+                                    alivePlayerQueue,
+                                    aliveEnemyQueue,
+                                    unitSpeedByKey,
+                                    ref playerSpeedSum,
+                                    ref enemySpeedSum);
                             }
 
-                            if (isHeavyImpact)
+                            if (batch.SecondaryAttackIndices.Count > 0)
                             {
-                                float shakeAmp = e.IsUltimate ? 9f : (e.IsCrit ? 8f : 7f);
-                                float shakeDur = e.IsUltimate ? 0.20f : 0.17f;
-                                mainBattleView.PlayBoardShake(shakeAmp, shakeDur);
+                                if (!_skipRequested)
+                                {
+                                    yield return WaitForPlaybackOrSkip(0.08f);
+                                }
+
+                                if (!_skipRequested)
+                                {
+                                    var secAgg = new BatchImpactAggregate();
+                                    for (int p = 0; p < batch.SecondaryAttackIndices.Count; p++)
+                                    {
+                                        BattleCombatEvent secHit = events[batch.SecondaryAttackIndices[p]];
+                                        UnitSlotView secActorSlot = mainBattleView.GetMainSlotView(secHit.AttackerSide, secHit.AttackerSlot);
+                                        ApplySingleAttackImpactFeedback(secHit, secActorSlot, isReactionSecondaryHit: true, ref secAgg);
+                                    }
+
+                                    FlushBatchImpactAudioAndShake(secAgg, isSecondaryBatch: true);
+                                }
+
+                                for (int s = 0; s < batch.SideEffectIndices.Count; s++)
+                                {
+                                    int evIdx = batch.SideEffectIndices[s];
+                                    if (evIdx < firstSecondaryIndex)
+                                    {
+                                        continue;
+                                    }
+
+                                    ApplyBatchedSideEffectEvent(
+                                        events[evIdx],
+                                        stageIndex,
+                                        alivePlayerQueue,
+                                        aliveEnemyQueue,
+                                        unitSpeedByKey,
+                                        ref playerSpeedSum,
+                                        ref enemySpeedSum);
+                                }
+                            }
+
+                            float effectiveInterval = Mathf.Abs(actionIntervalDuration - 0.25f) < 0.001f
+                                ? 0.46f
+                                : actionIntervalDuration;
+                            if (anyPrimaryReaction || batch.SecondaryAttackIndices.Count > 0)
+                            {
+                                effectiveInterval = Mathf.Min(effectiveInterval, 0.26f);
+                            }
+
+                            yield return WaitForPlaybackOrSkip(effectiveInterval);
+
+                            if (actorSlot != null)
+                            {
+                                actorSlot.SetActingHighlight(false);
+                            }
+
+                            for (int h = 0; h < highlightedTargets.Count; h++)
+                            {
+                                highlightedTargets[h].SetTargetHighlight(false);
+                            }
+                        }
+                        else if (batch.SecondaryAttackIndices.Count > 0)
+                        {
+                            // T59 扩散/超载/感电/燃烧跳伤等同批次副目标特效与伤害一次性并发播完
+                            var secHighlighted = new List<UnitSlotView>(batch.SecondaryAttackIndices.Count);
+                            var seenSec = new HashSet<UnitSlotView>();
+                            for (int p = 0; p < batch.SecondaryAttackIndices.Count; p++)
+                            {
+                                BattleCombatEvent secHit = events[batch.SecondaryAttackIndices[p]];
+                                UnitSlotView slot = mainBattleView.GetMainSlotView(secHit.TargetSide, secHit.TargetSlot);
+                                if (slot != null && seenSec.Add(slot))
+                                {
+                                    slot.SetTargetHighlight(true);
+                                    secHighlighted.Add(slot);
+                                }
+                            }
+
+                            yield return WaitForPlaybackOrSkip(0.08f);
+
+                            if (!_skipRequested)
+                            {
+                                var secAgg = new BatchImpactAggregate();
+                                for (int p = 0; p < batch.SecondaryAttackIndices.Count; p++)
+                                {
+                                    BattleCombatEvent secHit = events[batch.SecondaryAttackIndices[p]];
+                                    UnitSlotView secActorSlot = mainBattleView.GetMainSlotView(secHit.AttackerSide, secHit.AttackerSlot);
+                                    ApplySingleAttackImpactFeedback(secHit, secActorSlot, isReactionSecondaryHit: true, ref secAgg);
+                                }
+
+                                FlushBatchImpactAudioAndShake(secAgg, isSecondaryBatch: true);
+                            }
+
+                            for (int s = 0; s < batch.SideEffectIndices.Count; s++)
+                            {
+                                ApplyBatchedSideEffectEvent(
+                                    events[batch.SideEffectIndices[s]],
+                                    stageIndex,
+                                    alivePlayerQueue,
+                                    aliveEnemyQueue,
+                                    unitSpeedByKey,
+                                    ref playerSpeedSum,
+                                    ref enemySpeedSum);
+                            }
+
+                            float effectiveInterval = Mathf.Abs(actionIntervalDuration - 0.25f) < 0.001f
+                                ? 0.46f
+                                : actionIntervalDuration;
+                            yield return WaitForPlaybackOrSkip(Mathf.Min(effectiveInterval, 0.22f));
+
+                            for (int h = 0; h < secHighlighted.Count; h++)
+                            {
+                                secHighlighted[h].SetTargetHighlight(false);
                             }
                         }
 
-                        float effectiveInterval = Mathf.Abs(actionIntervalDuration - 0.25f) < 0.001f
-                            ? 0.46f
-                            : actionIntervalDuration;
-                        if (isReactionSecondaryHit)
-                        {
-                            effectiveInterval = Mathf.Min(effectiveInterval, 0.22f);
-                        }
-                        else if (e.ReactionType != ElementReactionType.None)
-                        {
-                            effectiveInterval = Mathf.Min(effectiveInterval, 0.26f);
-                        }
-
-                        yield return WaitForPlaybackOrSkip(effectiveInterval);
-
-                        if (actorSlot != null)
-                        {
-                            actorSlot.SetActingHighlight(false);
-                        }
-
-                        if (targetSlot != null)
-                        {
-                            targetSlot.SetTargetHighlight(false);
-                        }
+                        i = batch.EndIndex;
                         break;
                     }
 
                     case CombatEventKind.BuffTriggered:
                     {
-                        UnitSlotView slot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
-                        if (slot != null)
-                        {
-                            if (e.MaxHp > 0 || e.ShieldAmount > 0 || e.ShieldAbsorbed > 0)
-                            {
-                                int maxHp = e.MaxHp > 0 ? e.MaxHp : slot.DisplayMaxHp;
-                                int hp = e.MaxHp > 0 ? e.RemainingHp : slot.DisplayHp;
-                                bool alive = e.MaxHp > 0 ? e.RemainingHp > 0 : slot.DisplayAlive;
-                                slot.ApplyReplaySnapshot(hp, maxHp, alive, e.ShieldAmount, e.ShieldMax);
-                            }
-
-                            if (e.HasElementStateSnapshot)
-                            {
-                                slot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                slot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
-                            }
-
-                            PlayStatusBuffTriggeredVfx(e, slot);
-
-                            if (!string.IsNullOrEmpty(e.DetailText))
-                            {
-                                slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
-                            }
-                        }
-
-                        SfxId? buffSfx = ResolveBuffTriggeredSfx(e);
-                        if (buffSfx.HasValue)
-                        {
-                            EnsureSfxController()?.Play(buffSfx.Value);
-                        }
-
+                        ApplyBuffTriggeredReplayEvent(e);
                         break;
                     }
 
@@ -731,6 +727,12 @@ namespace StarGrid.UI
 
                     case CombatEventKind.OverloadTick:
                     {
+                        BattleReplayBatch overloadBatch = CollectReplayBatch(events, i);
+                        for (int logIdx = overloadBatch.StartIndex + 1; logIdx <= overloadBatch.EndIndex; logIdx++)
+                        {
+                            mainBattleView.AppendBattleLogEvent(events[logIdx]);
+                        }
+
                         if (_displayedOverloadStacks != e.OverloadStacks)
                         {
                             _displayedOverloadStacks = e.OverloadStacks;
@@ -743,103 +745,96 @@ namespace StarGrid.UI
                             mainBattleView.SetBattleToast($"Boss【过载】第 {_displayedOverloadStacks} 层触发，对我方全体造成跳伤！");
                         }
 
-                        UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
-                        if (targetSlot != null)
+                        bool anyShieldBreak = false;
+                        bool anyOverloadHit = false;
+                        for (int k = 0; k < overloadBatch.OverloadTickIndices.Count; k++)
                         {
-                            bool fullyAbsorbed = e.ShieldAbsorbed > 0 && e.FinalAmount <= 0;
+                            BattleCombatEvent tickEvent = events[overloadBatch.OverloadTickIndices[k]];
+                            UnitSlotView targetSlot = mainBattleView.GetMainSlotView(tickEvent.TargetSide, tickEvent.TargetSlot);
+                            if (targetSlot == null)
+                            {
+                                continue;
+                            }
+
+                            bool fullyAbsorbed = tickEvent.ShieldAbsorbed > 0 && tickEvent.FinalAmount <= 0;
                             string overloadLabel = fullyAbsorbed
-                                ? $"护盾吸收 -{e.ShieldAbsorbed}"
-                                : $"过载 x{e.OverloadStacks} -{e.FinalAmount}";
+                                ? $"护盾吸收 -{tickEvent.ShieldAbsorbed}"
+                                : $"过载 x{tickEvent.OverloadStacks} -{tickEvent.FinalAmount}";
                             FloatingFeedbackKind overloadKind = fullyAbsorbed
                                 ? FloatingFeedbackKind.ShieldAbsorb
                                 : FloatingFeedbackKind.BossPhaseOrOverload;
 
                             targetSlot.PlayHitFeedback(
-                                e.FinalAmount,
-                                e.RemainingHp,
-                                e.RemainingHp <= 0,
+                                tickEvent.FinalAmount,
+                                tickEvent.RemainingHp,
+                                tickEvent.RemainingHp <= 0,
                                 overloadLabel,
                                 overloadKind,
-                                e.ShieldAmount,
-                                e.ShieldMax,
-                                e.ShieldAbsorbed);
+                                tickEvent.ShieldAmount,
+                                tickEvent.ShieldMax,
+                                tickEvent.ShieldAbsorbed);
 
-                            if (e.HasElementStateSnapshot)
+                            if (tickEvent.HasElementStateSnapshot)
                             {
-                                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
+                                targetSlot.ApplyReplayElementState(tickEvent.TargetAttachedElement, tickEvent.TargetIsFrozen);
+                                targetSlot.ApplyReplayStatusState(tickEvent.TargetIsFocused, tickEvent.TargetIsShackled, tickEvent.TargetIsStealthed, tickEvent.TargetIsBurning);
                             }
 
-                            if (!fullyAbsorbed && e.ShieldAbsorbed > 0)
+                            if (!fullyAbsorbed && tickEvent.ShieldAbsorbed > 0)
                             {
-                                targetSlot.PlayCategorizedFloatingText($"护盾 -{e.ShieldAbsorbed}", FloatingFeedbackKind.ShieldAbsorb);
+                                targetSlot.PlayCategorizedFloatingText($"护盾 -{tickEvent.ShieldAbsorbed}", FloatingFeedbackKind.ShieldAbsorb);
                             }
 
-                            SfxController overloadSfx = EnsureSfxController();
-                            if (overloadSfx != null)
+                            if (tickEvent.ShieldAbsorbed > 0 && tickEvent.ShieldAmount <= 0)
                             {
-                                if (e.ShieldAbsorbed > 0 && e.ShieldAmount <= 0)
-                                {
-                                    overloadSfx.Play(SfxId.ShieldBreak);
-                                }
-                                else
-                                {
-                                    overloadSfx.Play(SfxId.HitNormal, 0.75f);
-                                }
+                                anyShieldBreak = true;
+                            }
+                            else
+                            {
+                                anyOverloadHit = true;
                             }
                         }
 
+                        SfxController overloadSfx = EnsureSfxController();
+                        if (overloadSfx != null)
+                        {
+                            if (anyShieldBreak)
+                            {
+                                overloadSfx.Play(SfxId.ShieldBreak);
+                            }
+                            else if (anyOverloadHit)
+                            {
+                                overloadSfx.Play(SfxId.HitNormal, 0.75f);
+                            }
+                        }
+
+                        for (int s = 0; s < overloadBatch.SideEffectIndices.Count; s++)
+                        {
+                            ApplyBatchedSideEffectEvent(
+                                events[overloadBatch.SideEffectIndices[s]],
+                                stageIndex,
+                                alivePlayerQueue,
+                                aliveEnemyQueue,
+                                unitSpeedByKey,
+                                ref playerSpeedSum,
+                                ref enemySpeedSum);
+                        }
+
                         yield return WaitForPlaybackOrSkip(actionHighlightDuration * 0.6f);
+                        i = overloadBatch.EndIndex;
                         break;
                     }
 
                     case CombatEventKind.UnitDefeated:
                     {
-                        EnsureSfxController()?.Play(SfxId.UnitDefeat);
-
-                        UnitSlotView defeatedSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
-                        if (defeatedSlot != null)
-                        {
-                            int maxHp = e.MaxHp > 0 ? e.MaxHp : defeatedSlot.DisplayMaxHp;
-                            defeatedSlot.ApplyReplaySnapshot(0, maxHp, false, 0, 0);
-                            if (e.HasElementStateSnapshot)
-                            {
-                                defeatedSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
-                                defeatedSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
-                            }
-                        }
-
-                        RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);
-                        if (e.TargetSide == TeamSide.Enemy)
-                        {
-                            _displayedAliveEnemyCount = aliveEnemyQueue.Count;
-                            mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
-                                stageIndex,
-                                _displayedBossPhase,
-                                _displayedBossDeathReviveStacks,
-                                _displayedAliveEnemyCount,
-                                _lastEffectiveCombatRoomRules));
-                        }
-                        if (unitSpeedByKey.TryGetValue((e.TargetSide, e.TargetSlot), out int lostSpeed))
-                        {
-                            unitSpeedByKey.Remove((e.TargetSide, e.TargetSlot));
-                            if (e.TargetSide == TeamSide.Player)
-                            {
-                                playerSpeedSum = Mathf.Max(0, playerSpeedSum - lostSpeed);
-                            }
-                            else
-                            {
-                                enemySpeedSum = Mathf.Max(0, enemySpeedSum - lostSpeed);
-                            }
-
-                            mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
-                        }
-
-                        mainBattleView.UpdateCombatTurnQueue(
-                            e.RoundIndex,
-                            e.FirstMover,
+                        ApplyUnitDefeatedReplayEvent(
+                            e,
+                            stageIndex,
                             alivePlayerQueue,
-                            aliveEnemyQueue);
+                            aliveEnemyQueue,
+                            unitSpeedByKey,
+                            ref playerSpeedSum,
+                            ref enemySpeedSum);
                         break;
                     }
                 }
@@ -865,6 +860,547 @@ namespace StarGrid.UI
             _skipRequested = false;
 
             HandleBattlePlaybackFinished(result);
+        }
+
+        /// <summary>T59 战斗回放同步批处理切片（供群攻多箭头同步命中与扩散/连锁特效同帧播完使用）。</summary>
+        public readonly struct BattleReplayBatch
+        {
+            public readonly int StartIndex;
+            public readonly int EndIndex;
+            public readonly IReadOnlyList<int> PrimaryAttackIndices;
+            public readonly IReadOnlyList<int> SecondaryAttackIndices;
+            public readonly IReadOnlyList<int> SideEffectIndices;
+            public readonly IReadOnlyList<int> OverloadTickIndices;
+
+            public bool IsPrimaryAoeBatch => PrimaryAttackIndices != null && PrimaryAttackIndices.Count > 1;
+            public bool IsSecondarySpreadBatch => (PrimaryAttackIndices == null || PrimaryAttackIndices.Count == 0)
+                && SecondaryAttackIndices != null && SecondaryAttackIndices.Count > 0;
+            public bool IsOverloadTickBatch => OverloadTickIndices != null && OverloadTickIndices.Count > 1;
+
+            public BattleReplayBatch(
+                int startIndex,
+                int endIndex,
+                IReadOnlyList<int> primaryAttackIndices,
+                IReadOnlyList<int> secondaryAttackIndices,
+                IReadOnlyList<int> sideEffectIndices,
+                IReadOnlyList<int> overloadTickIndices)
+            {
+                StartIndex = startIndex;
+                EndIndex = endIndex;
+                PrimaryAttackIndices = primaryAttackIndices ?? Array.Empty<int>();
+                SecondaryAttackIndices = secondaryAttackIndices ?? Array.Empty<int>();
+                SideEffectIndices = sideEffectIndices ?? Array.Empty<int>();
+                OverloadTickIndices = overloadTickIndices ?? Array.Empty<int>();
+            }
+        }
+
+        private struct BatchImpactAggregate
+        {
+            public bool AnyNonDodgeHit;
+            public bool AnyCrit;
+            public bool AnyPierce;
+            public bool AnyBlock;
+            public bool AnyShieldBreak;
+            public bool AnyPrimaryReaction;
+            public bool AnyFreqGain;
+            public float MaxShakeAmplitude;
+            public float MaxShakeDuration;
+        }
+
+        /// <summary>
+        /// 从战报事件流中提取以 <paramref name="startIndex"/> 开头的同批次同步事件组：
+        /// 1) 同一 ActionBatchId 的群攻主目标打击及连带扩散/阵亡/Buff；
+        /// 2) 无 ActionBatchId 时兼容聚合同一出手的多目标群攻或连续副目标反应扩散；
+        /// 3) 同回合连续 Boss 过载跳伤。
+        /// </summary>
+        public static BattleReplayBatch CollectReplayBatch(IReadOnlyList<BattleCombatEvent> events, int startIndex)
+        {
+            if (events == null || startIndex < 0 || startIndex >= events.Count)
+            {
+                return new BattleReplayBatch(startIndex, startIndex, null, null, null, null);
+            }
+
+            BattleCombatEvent first = events[startIndex];
+            if (first == null)
+            {
+                return new BattleReplayBatch(startIndex, startIndex, null, null, null, null);
+            }
+
+            if (first.EventKind == CombatEventKind.Attack || first.EventKind == CombatEventKind.ZeroDamage)
+            {
+                var primary = new List<int>(4);
+                var secondary = new List<int>(4);
+                var sideEffects = new List<int>(4);
+                int endIndex = startIndex;
+
+                if (first.ActionBatchId > 0)
+                {
+                    int batchId = first.ActionBatchId;
+                    for (int j = startIndex; j < events.Count; j++)
+                    {
+                        BattleCombatEvent ev = events[j];
+                        if (ev == null || ev.ActionBatchId != batchId)
+                        {
+                            break;
+                        }
+
+                        endIndex = j;
+                        if (ev.EventKind == CombatEventKind.Attack || ev.EventKind == CombatEventKind.ZeroDamage)
+                        {
+                            if (ev.IsReactionSecondary)
+                            {
+                                secondary.Add(j);
+                            }
+                            else
+                            {
+                                primary.Add(j);
+                            }
+                        }
+                        else
+                        {
+                            sideEffects.Add(j);
+                        }
+                    }
+
+                    return new BattleReplayBatch(startIndex, endIndex, primary, secondary, sideEffects, null);
+                }
+
+                if (!first.IsReactionSecondary)
+                {
+                    primary.Add(startIndex);
+                    if (!HasEventTag(first, "连击") && !IsAssistOrFollowUpEvent(first))
+                    {
+                        var seenTargets = new HashSet<(TeamSide, int)> { (first.TargetSide, first.TargetSlot) };
+                        for (int j = startIndex + 1; j < events.Count; j++)
+                        {
+                            BattleCombatEvent ev = events[j];
+                            if (ev == null
+                                || (ev.EventKind != CombatEventKind.Attack && ev.EventKind != CombatEventKind.ZeroDamage)
+                                || ev.IsReactionSecondary
+                                || ev.RoundIndex != first.RoundIndex
+                                || ev.TurnIndex != first.TurnIndex
+                                || ev.AttackerSide != first.AttackerSide
+                                || ev.AttackerSlot != first.AttackerSlot
+                                || ev.IsUltimate != first.IsUltimate
+                                || HasEventTag(ev, "连击")
+                                || IsAssistOrFollowUpEvent(ev)
+                                || !seenTargets.Add((ev.TargetSide, ev.TargetSlot)))
+                            {
+                                break;
+                            }
+
+                            primary.Add(j);
+                            endIndex = j;
+                        }
+                    }
+
+                    return new BattleReplayBatch(startIndex, endIndex, primary, secondary, sideEffects, null);
+                }
+
+                secondary.Add(startIndex);
+                for (int j = startIndex + 1; j < events.Count; j++)
+                {
+                    BattleCombatEvent ev = events[j];
+                    if (ev == null || ev.RoundIndex != first.RoundIndex || ev.TurnIndex != first.TurnIndex)
+                    {
+                        break;
+                    }
+
+                    if ((ev.EventKind == CombatEventKind.Attack || ev.EventKind == CombatEventKind.ZeroDamage)
+                        && ev.IsReactionSecondary)
+                    {
+                        secondary.Add(j);
+                        endIndex = j;
+                        continue;
+                    }
+
+                    if (ev.IsReactionSecondary
+                        && (ev.EventKind == CombatEventKind.UnitDefeated
+                            || ev.EventKind == CombatEventKind.BuffTriggered
+                            || ev.EventKind == CombatEventKind.Heal))
+                    {
+                        sideEffects.Add(j);
+                        endIndex = j;
+                        continue;
+                    }
+
+                    break;
+                }
+
+                return new BattleReplayBatch(startIndex, endIndex, primary, secondary, sideEffects, null);
+            }
+
+            if (first.EventKind == CombatEventKind.OverloadTick)
+            {
+                var ticks = new List<int>(4) { startIndex };
+                var sideEffects = new List<int>(2);
+                int endIndex = startIndex;
+
+                for (int j = startIndex + 1; j < events.Count; j++)
+                {
+                    BattleCombatEvent ev = events[j];
+                    if (ev == null
+                        || ev.RoundIndex != first.RoundIndex
+                        || ev.TurnIndex != first.TurnIndex)
+                    {
+                        break;
+                    }
+
+                    if (ev.EventKind == CombatEventKind.OverloadTick && ev.OverloadStacks == first.OverloadStacks)
+                    {
+                        ticks.Add(j);
+                        endIndex = j;
+                        continue;
+                    }
+
+                    if (ev.EventKind == CombatEventKind.UnitDefeated)
+                    {
+                        sideEffects.Add(j);
+                        endIndex = j;
+                        continue;
+                    }
+
+                    break;
+                }
+
+                return new BattleReplayBatch(startIndex, endIndex, null, null, sideEffects, ticks);
+            }
+
+            return new BattleReplayBatch(startIndex, startIndex, null, null, null, null);
+        }
+
+        private void ApplySingleAttackImpactFeedback(
+            BattleCombatEvent e,
+            UnitSlotView actorSlot,
+            bool isReactionSecondaryHit,
+            ref BatchImpactAggregate agg)
+        {
+            if (e == null || mainBattleView == null)
+            {
+                return;
+            }
+
+            UnitSlotView targetSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+            if (targetSlot == null)
+            {
+                return;
+            }
+
+            if (e.MaxHp > 0 && targetSlot.DisplayMaxHp != e.MaxHp)
+            {
+                targetSlot.ApplyReplaySnapshot(
+                    targetSlot.DisplayHp,
+                    e.MaxHp,
+                    targetSlot.DisplayAlive,
+                    targetSlot.DisplayShield,
+                    targetSlot.DisplayMaxShield);
+            }
+
+            bool isBossPhaseDodge = e.EventKind == CombatEventKind.ZeroDamage
+                && (_bossPhaseController == null || _bossPhaseController.TransitionMode == BossPhaseTransitionMode.HpRatio)
+                && _displayedBossPhase == BossPhase.Phase2
+                && e.TargetSide == TeamSide.Enemy
+                && _currentBoss != null
+                && e.TargetSlot == _currentBoss.SlotIndex
+                && e.RoundIndex % 2 == 0;
+
+            ResolveAttackFloatingFeedback(
+                e,
+                isBossPhaseDodge,
+                out string primaryLabel,
+                out FloatingFeedbackKind primaryKind,
+                out string secondaryShieldLabel);
+
+            bool isHeavyImpact = !isBossPhaseDodge
+                && !isReactionSecondaryHit
+                && (e.FinalAmount > 0 || e.ShieldAbsorbed > 0)
+                && (e.IsCrit || e.IsPierced || e.IsUltimate);
+
+            targetSlot.PlayHitFeedback(
+                e.FinalAmount,
+                e.RemainingHp,
+                e.RemainingHp <= 0,
+                primaryLabel,
+                primaryKind,
+                e.ShieldAmount,
+                e.ShieldMax,
+                e.ShieldAbsorbed,
+                isHeavyImpact);
+
+            if (e.HasElementStateSnapshot)
+            {
+                targetSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                targetSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
+            }
+
+            if (HasEventTag(e, "集中转移") && actorSlot != null)
+            {
+                Transform statusHost = mainBattleView != null ? mainBattleView.transform : transform;
+                EnsureStatusEffectVfx()?.PlayFocusRedirectBeam(
+                    actorSlot,
+                    targetSlot,
+                    statusHost,
+                    () => BattleSpeedMultiplier,
+                    () => _skipRequested);
+            }
+
+            if (!string.IsNullOrEmpty(secondaryShieldLabel))
+            {
+                targetSlot.PlayCategorizedFloatingText(secondaryShieldLabel, FloatingFeedbackKind.ShieldAbsorb);
+            }
+
+            if (e.ReactionType != ElementReactionType.None)
+            {
+                ElementReactionVfx reactionVfx = EnsureElementReactionVfx();
+                Transform reactionHost = mainBattleView != null ? mainBattleView.transform : transform;
+
+                if (isReactionSecondaryHit)
+                {
+                    reactionVfx?.PlaySecondaryRipple(
+                        targetSlot,
+                        e.ReactionType,
+                        reactionHost,
+                        () => BattleSpeedMultiplier,
+                        () => _skipRequested);
+                }
+                else
+                {
+                    targetSlot.PlayCategorizedFloatingText(
+                        ElementReactionTypeUtility.FormatDisplayName(e.ReactionType),
+                        FloatingFeedbackKind.BuffTag);
+
+                    reactionVfx?.PlayReaction(
+                        targetSlot,
+                        e.ReactionType,
+                        reactionHost,
+                        () => BattleSpeedMultiplier,
+                        () => _skipRequested);
+
+                    ReactionVfxSpec reactionSpec = ElementReactionVfx.GetStyleSpec(e.ReactionType);
+                    if (reactionSpec.HasBoardShake && !isHeavyImpact && reactionSpec.BoardShakeAmplitude > agg.MaxShakeAmplitude)
+                    {
+                        agg.MaxShakeAmplitude = reactionSpec.BoardShakeAmplitude;
+                        agg.MaxShakeDuration = reactionSpec.BoardShakeDuration;
+                    }
+                }
+            }
+
+            if (!isBossPhaseDodge)
+            {
+                agg.AnyNonDodgeHit = true;
+                agg.AnyCrit |= e.IsCrit;
+                agg.AnyPierce |= e.IsPierced;
+                agg.AnyBlock |= e.IsBlocked;
+            }
+
+            if (e.ShieldAbsorbed > 0 && e.ShieldAmount <= 0)
+            {
+                agg.AnyShieldBreak = true;
+            }
+
+            if (!e.IsReactionSecondary && e.ReactionType != ElementReactionType.None)
+            {
+                agg.AnyPrimaryReaction = true;
+            }
+
+            if (HasFreqGainTag(e))
+            {
+                agg.AnyFreqGain = true;
+            }
+
+            if (isHeavyImpact)
+            {
+                float shakeAmp = e.IsUltimate ? 9f : (e.IsCrit ? 8f : 7f);
+                float shakeDur = e.IsUltimate ? 0.20f : 0.17f;
+                if (shakeAmp > agg.MaxShakeAmplitude)
+                {
+                    agg.MaxShakeAmplitude = shakeAmp;
+                    agg.MaxShakeDuration = shakeDur;
+                }
+            }
+        }
+
+        private void FlushBatchImpactAudioAndShake(BatchImpactAggregate agg, bool isSecondaryBatch)
+        {
+            SfxController sfx = EnsureSfxController();
+            if (sfx != null)
+            {
+                if (agg.AnyNonDodgeHit)
+                {
+                    sfx.PlayHitSfx(agg.AnyCrit, agg.AnyPierce, agg.AnyBlock);
+                }
+
+                if (agg.AnyShieldBreak)
+                {
+                    sfx.Play(SfxId.ShieldBreak);
+                }
+
+                if (!isSecondaryBatch && agg.AnyPrimaryReaction)
+                {
+                    sfx.Play(SfxId.ElementReaction);
+                }
+
+                if (agg.AnyFreqGain)
+                {
+                    sfx.Play(SfxId.FreqGain, 0.85f);
+                }
+            }
+
+            if (agg.MaxShakeAmplitude > 0f && mainBattleView != null)
+            {
+                mainBattleView.PlayBoardShake(agg.MaxShakeAmplitude, agg.MaxShakeDuration);
+            }
+        }
+
+        private void ApplyBatchedSideEffectEvent(
+            BattleCombatEvent ev,
+            int stageIndex,
+            List<CombatTurnQueueView.QueueUnitEntry> alivePlayerQueue,
+            List<CombatTurnQueueView.QueueUnitEntry> aliveEnemyQueue,
+            Dictionary<(TeamSide, int), int> unitSpeedByKey,
+            ref int playerSpeedSum,
+            ref int enemySpeedSum)
+        {
+            if (ev == null)
+            {
+                return;
+            }
+
+            switch (ev.EventKind)
+            {
+                case CombatEventKind.BuffTriggered:
+                    ApplyBuffTriggeredReplayEvent(ev);
+                    break;
+
+                case CombatEventKind.Heal:
+                {
+                    UnitSlotView healSlot = mainBattleView.GetMainSlotView(ev.TargetSide, ev.TargetSlot);
+                    if (healSlot != null)
+                    {
+                        string tag = ev.TriggerTags.Count > 0 ? ev.TriggerTags[0] : "续航";
+                        healSlot.PlayHealFeedback(ev.FinalAmount, ev.RemainingHp, tag, ev.ShieldAmount, ev.ShieldMax);
+                        if (ev.HasElementStateSnapshot)
+                        {
+                            healSlot.ApplyReplayElementState(ev.TargetAttachedElement, ev.TargetIsFrozen);
+                            healSlot.ApplyReplayStatusState(ev.TargetIsFocused, ev.TargetIsShackled, ev.TargetIsStealthed, ev.TargetIsBurning);
+                        }
+                    }
+
+                    break;
+                }
+
+                case CombatEventKind.UnitDefeated:
+                    ApplyUnitDefeatedReplayEvent(
+                        ev,
+                        stageIndex,
+                        alivePlayerQueue,
+                        aliveEnemyQueue,
+                        unitSpeedByKey,
+                        ref playerSpeedSum,
+                        ref enemySpeedSum);
+                    break;
+            }
+        }
+
+        private void ApplyBuffTriggeredReplayEvent(BattleCombatEvent e)
+        {
+            if (e == null || mainBattleView == null)
+            {
+                return;
+            }
+
+            UnitSlotView slot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+            if (slot != null)
+            {
+                if (e.MaxHp > 0 || e.ShieldAmount > 0 || e.ShieldAbsorbed > 0)
+                {
+                    int maxHp = e.MaxHp > 0 ? e.MaxHp : slot.DisplayMaxHp;
+                    int hp = e.MaxHp > 0 ? e.RemainingHp : slot.DisplayHp;
+                    bool alive = e.MaxHp > 0 ? e.RemainingHp > 0 : slot.DisplayAlive;
+                    slot.ApplyReplaySnapshot(hp, maxHp, alive, e.ShieldAmount, e.ShieldMax);
+                }
+
+                if (e.HasElementStateSnapshot)
+                {
+                    slot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                    slot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
+                }
+
+                PlayStatusBuffTriggeredVfx(e, slot);
+
+                if (!string.IsNullOrEmpty(e.DetailText))
+                {
+                    slot.PlayCategorizedFloatingText(e.DetailText, FloatingFeedbackKind.BuffTag);
+                }
+            }
+
+            SfxId? buffSfx = ResolveBuffTriggeredSfx(e);
+            if (buffSfx.HasValue)
+            {
+                EnsureSfxController()?.Play(buffSfx.Value);
+            }
+        }
+
+        private void ApplyUnitDefeatedReplayEvent(
+            BattleCombatEvent e,
+            int stageIndex,
+            List<CombatTurnQueueView.QueueUnitEntry> alivePlayerQueue,
+            List<CombatTurnQueueView.QueueUnitEntry> aliveEnemyQueue,
+            Dictionary<(TeamSide, int), int> unitSpeedByKey,
+            ref int playerSpeedSum,
+            ref int enemySpeedSum)
+        {
+            if (e == null || mainBattleView == null)
+            {
+                return;
+            }
+
+            EnsureSfxController()?.Play(SfxId.UnitDefeat);
+
+            UnitSlotView defeatedSlot = mainBattleView.GetMainSlotView(e.TargetSide, e.TargetSlot);
+            if (defeatedSlot != null)
+            {
+                int maxHp = e.MaxHp > 0 ? e.MaxHp : defeatedSlot.DisplayMaxHp;
+                defeatedSlot.ApplyReplaySnapshot(0, maxHp, false, 0, 0);
+                if (e.HasElementStateSnapshot)
+                {
+                    defeatedSlot.ApplyReplayElementState(e.TargetAttachedElement, e.TargetIsFrozen);
+                    defeatedSlot.ApplyReplayStatusState(e.TargetIsFocused, e.TargetIsShackled, e.TargetIsStealthed, e.TargetIsBurning);
+                }
+            }
+
+            RemoveFromQueue(e.TargetSide == TeamSide.Player ? alivePlayerQueue : aliveEnemyQueue, e.TargetSlot);
+            if (e.TargetSide == TeamSide.Enemy)
+            {
+                _displayedAliveEnemyCount = aliveEnemyQueue.Count;
+                mainBattleView.UpdateEnemyBuffBar(BuildEnemyStatusList(
+                    stageIndex,
+                    _displayedBossPhase,
+                    _displayedBossDeathReviveStacks,
+                    _displayedAliveEnemyCount,
+                    _lastEffectiveCombatRoomRules));
+            }
+
+            if (unitSpeedByKey.TryGetValue((e.TargetSide, e.TargetSlot), out int lostSpeed))
+            {
+                unitSpeedByKey.Remove((e.TargetSide, e.TargetSlot));
+                if (e.TargetSide == TeamSide.Player)
+                {
+                    playerSpeedSum = Mathf.Max(0, playerSpeedSum - lostSpeed);
+                }
+                else
+                {
+                    enemySpeedSum = Mathf.Max(0, enemySpeedSum - lostSpeed);
+                }
+
+                mainBattleView.UpdateSpeedAndFirstMover(playerSpeedSum, enemySpeedSum);
+            }
+
+            mainBattleView.UpdateCombatTurnQueue(
+                e.RoundIndex,
+                e.FirstMover,
+                alivePlayerQueue,
+                aliveEnemyQueue);
         }
 
         private void SyncAllSlotsToFinalState()

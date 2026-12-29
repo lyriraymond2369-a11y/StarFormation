@@ -719,7 +719,7 @@ namespace StarGrid.Core
             return previous - _defense;
         }
 
-        /// <summary>施加常驻【速度提升-X】（仅存活单位生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
+        /// <summary>施加开战【速度提升-X】（仅存活单位且仅限战斗开始阶段生效，直接提升 Speed 固定点数，返回实际增量）。</summary>
         public int ApplySpeedUpFlat(int amount)
         {
             if (!IsAlive || amount <= 0)
@@ -731,6 +731,20 @@ namespace StarGrid.Core
             long next = (long)_speed + amount;
             _speed = next >= int.MaxValue ? int.MaxValue : (int)next;
             return _speed - previous;
+        }
+
+        /// <summary>施加开战【速度降低-X】（仅存活单位且仅限战斗开始阶段生效，直接降低 Speed 固定点数，最低降至 0，返回实际降幅）。</summary>
+        public int ApplySpeedDownFlat(int amount)
+        {
+            if (!IsAlive || amount <= 0 || _speed <= 0)
+            {
+                return 0;
+            }
+
+            int previous = _speed;
+            long next = (long)_speed - amount;
+            _speed = next <= 0 ? 0 : (int)next;
+            return previous - _speed;
         }
 
         /// <summary>施加常驻【固伤提升-X】（仅存活单位生效，叠加至 FlatDamageUpAmount，返回实际增量）。</summary>

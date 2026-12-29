@@ -906,6 +906,8 @@ namespace StarGrid.UI
             }
 
             shopPageView.ItemPurchaseRequested += HandleShopItemPurchaseRequested;
+            shopPageView.FeaturedRelicPurchaseRequested += HandleShopFeaturedRelicPurchaseRequested;
+            shopPageView.RefreshRequested += HandleShopRefreshRequested;
             shopPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
             shopPageView.SettingsRequested += HandleSettingsRequested;
             shopPageView.ReturnToStartRequested += HandleReturnToStartRequested;
@@ -920,6 +922,8 @@ namespace StarGrid.UI
             }
 
             shopPageView.ItemPurchaseRequested -= HandleShopItemPurchaseRequested;
+            shopPageView.FeaturedRelicPurchaseRequested -= HandleShopFeaturedRelicPurchaseRequested;
+            shopPageView.RefreshRequested -= HandleShopRefreshRequested;
             shopPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
             shopPageView.SettingsRequested -= HandleSettingsRequested;
             shopPageView.ReturnToStartRequested -= HandleReturnToStartRequested;

@@ -22,6 +22,42 @@ namespace StarGrid.Core.Combat
             Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack,
             Func<ICharacterBase, ICharacterBase, bool> applySpiritShackle = null)
         {
+            if (CombatEffectExecutor.IsBattleStartOnlySpeedKeyword(keyword))
+            {
+                // 速度提升/降低仅允许战斗开始时（roundIndex <= 0）生效，战斗进行中严禁动态获得
+                if (roundIndex > 0)
+                {
+                    return;
+                }
+
+                int speedAmount = value.HasValue
+                    ? Math.Max(0, (int)Math.Round(value.Value, MidpointRounding.AwayFromZero))
+                    : 0;
+                if (speedAmount > 0)
+                {
+                    string normalizedName = StringComparer.Ordinal.Equals(keyword, "kw_spd_down")
+                        ? "速度降低"
+                        : (StringComparer.Ordinal.Equals(keyword, "kw_spd_up") ? "速度提升" : keyword);
+                    CombatEffectExecutor.ApplyParsedKeywordStatus(
+                        new[] { effectTarget },
+                        normalizedName,
+                        speedAmount,
+                        onApplied: (target, appliedKw, raw, final) => EmitStructuredBuffEvent(
+                            roundIndex,
+                            turnIndex,
+                            firstMover,
+                            actor,
+                            target,
+                            raw,
+                            final,
+                            BuildStructuredTags(sourceSkillTag, $"{appliedKw}-{raw}"),
+                            BuildStructuredDetail(sourceSkillTag, $"{appliedKw}-{raw}"),
+                            emitEvent));
+                }
+
+                return;
+            }
+
             if (StringComparer.Ordinal.Equals(keyword, "点数储备"))
             {
                 CombatEffectExecutor.ApplyParsedKeywordStatus(

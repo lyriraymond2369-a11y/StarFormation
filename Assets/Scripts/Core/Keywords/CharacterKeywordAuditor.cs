@@ -373,7 +373,8 @@ namespace StarGrid.Core.Keywords
             KeywordEffectIds.BossTrait,
             KeywordEffectIds.HealReduction,
             KeywordEffectIds.Burning,
-            KeywordEffectIds.SpeedUp
+            KeywordEffectIds.SpeedUp,
+            KeywordEffectIds.SpeedDown
         };
 
         /// <summary>常见策划/手写别名到正式词条显示名的推荐映射。</summary>
@@ -416,7 +417,9 @@ namespace StarGrid.Core.Keywords
                 { "固伤", new[] { "固伤提升", "固伤降低" } },
                 { "真伤", new[] { "固伤提升" } },
                 { "加速", new[] { "速度提升" } },
-                { "提速", new[] { "速度提升" } }
+                { "提速", new[] { "速度提升" } },
+                { "减速", new[] { "速度降低" } },
+                { "降速", new[] { "速度降低" } }
             };
 
         private static readonly string[] ValidElementAttachExamples =
