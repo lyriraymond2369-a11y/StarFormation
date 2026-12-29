@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using StarGrid.Core.Combat;
 
 namespace StarGrid.Core.Relic
@@ -23,7 +24,16 @@ namespace StarGrid.Core.Relic
         ModifyPoints = 3,
 
         /// <summary>未知或未来扩展效果类型（保留 rawEffectType 供前向兼容与诊断）。</summary>
-        Custom = 4
+        Custom = 4,
+
+        /// <summary>按目标最大生命值比例施加护盾（支持 0.25 或 25 两种写法）。</summary>
+        AddShieldPercent = 5,
+
+        /// <summary>按目标最大生命值比例回复生命（支持 0.15 或 15 两种写法）。</summary>
+        HealPercent = 6,
+
+        /// <summary>按目标最大生命值比例造成直接伤害（支持 0.12 或 12；extraParams["bypassShield"]="true" 可无视护盾）。</summary>
+        DealDamagePercent = 7
     }
 
     /// <summary>
@@ -105,6 +115,12 @@ namespace StarGrid.Core.Relic
         private readonly double? _value;
         private readonly int? _duration;
         private readonly IReadOnlyDictionary<string, string> _extraParams;
+        private readonly int? _roundMin;
+        private readonly int? _roundMax;
+        private readonly int? _roundEquals;
+        private readonly int? _maxTriggersPerRound;
+        private readonly int? _maxTriggersPerBattle;
+        private readonly string _triggerSideFilter;
 
         /// <summary>效果条目在所属遗物内的唯一标识。</summary>
         public string EffectId => _effectId;
@@ -142,6 +158,24 @@ namespace StarGrid.Core.Relic
         /// <summary>扩展键值参数只读字典（默认空字典）。</summary>
         public IReadOnlyDictionary<string, string> ExtraParams => _extraParams;
 
+        /// <summary>可选最小触发大回合序号（含，支持顶层或 extraParams["roundMin"]）。</summary>
+        public int? RoundMin => _roundMin;
+
+        /// <summary>可选最大触发大回合序号（含，支持顶层或 extraParams["roundMax"]）。</summary>
+        public int? RoundMax => _roundMax;
+
+        /// <summary>可选精确触发大回合序号（支持顶层或 extraParams["roundEquals"]）。</summary>
+        public int? RoundEquals => _roundEquals;
+
+        /// <summary>可选单大回合最大触发次数上限（支持顶层或 extraParams["maxTriggersPerRound"]）。</summary>
+        public int? MaxTriggersPerRound => _maxTriggersPerRound;
+
+        /// <summary>可选单场战斗最大触发次数上限（支持顶层或 extraParams["maxTriggersPerBattle"]）。</summary>
+        public int? MaxTriggersPerBattle => _maxTriggersPerBattle;
+
+        /// <summary>可选触发阵营过滤标识（如 PlayerOnly / EnemyOnly / PlayerAttacker / EnemyAttacker / Any）。</summary>
+        public string TriggerSideFilter => _triggerSideFilter;
+
         public RelicEffectEntry(
             string effectId,
             CombatTriggerTiming trigger,
@@ -154,7 +188,13 @@ namespace StarGrid.Core.Relic
             string keywordToken = null,
             double? value = null,
             int? duration = null,
-            IReadOnlyDictionary<string, string> extraParams = null)
+            IReadOnlyDictionary<string, string> extraParams = null,
+            int? roundMin = null,
+            int? roundMax = null,
+            int? roundEquals = null,
+            int? maxTriggersPerRound = null,
+            int? maxTriggersPerBattle = null,
+            string triggerSideFilter = null)
         {
             if (effectId == null)
             {
@@ -191,6 +231,42 @@ namespace StarGrid.Core.Relic
                 throw new ArgumentOutOfRangeException(nameof(duration), duration, "RelicEffectEntry duration must be >= 0.");
             }
 
+            if (roundMin.HasValue && roundMin.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(roundMin), roundMin, "RelicEffectEntry roundMin must be >= 1.");
+            }
+
+            if (roundMax.HasValue && roundMax.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(roundMax), roundMax, "RelicEffectEntry roundMax must be >= 1.");
+            }
+
+            if (roundMin.HasValue && roundMax.HasValue && roundMin.Value > roundMax.Value)
+            {
+                throw new ArgumentException("RelicEffectEntry roundMin cannot be greater than roundMax.", nameof(roundMin));
+            }
+
+            if (roundEquals.HasValue && roundEquals.Value < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(roundEquals), roundEquals, "RelicEffectEntry roundEquals must be >= 1.");
+            }
+
+            if (maxTriggersPerRound.HasValue && maxTriggersPerRound.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(maxTriggersPerRound),
+                    maxTriggersPerRound,
+                    "RelicEffectEntry maxTriggersPerRound must be >= 0.");
+            }
+
+            if (maxTriggersPerBattle.HasValue && maxTriggersPerBattle.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(maxTriggersPerBattle),
+                    maxTriggersPerBattle,
+                    "RelicEffectEntry maxTriggersPerBattle must be >= 0.");
+            }
+
             _effectId = effectId.Trim();
             _isEnabled = isEnabled;
             _trigger = trigger;
@@ -222,6 +298,44 @@ namespace StarGrid.Core.Relic
                     ? EmptyExtraParams
                     : new ReadOnlyDictionary<string, string>(copy);
             }
+
+            _roundMin = roundMin ?? TryParseExtraParamInt(_extraParams, "roundMin", minAllowed: 1);
+            _roundMax = roundMax ?? TryParseExtraParamInt(_extraParams, "roundMax", minAllowed: 1);
+            _roundEquals = roundEquals ?? TryParseExtraParamInt(_extraParams, "roundEquals", minAllowed: 1);
+            _maxTriggersPerRound = maxTriggersPerRound ?? TryParseExtraParamInt(_extraParams, "maxTriggersPerRound", minAllowed: 0);
+            _maxTriggersPerBattle = maxTriggersPerBattle ?? TryParseExtraParamInt(_extraParams, "maxTriggersPerBattle", minAllowed: 0);
+
+            if (!string.IsNullOrWhiteSpace(triggerSideFilter))
+            {
+                _triggerSideFilter = triggerSideFilter.Trim();
+            }
+            else if (_extraParams.TryGetValue("triggerSideFilter", out string rawSide) && !string.IsNullOrWhiteSpace(rawSide))
+            {
+                _triggerSideFilter = rawSide.Trim();
+            }
+            else
+            {
+                _triggerSideFilter = string.Empty;
+            }
+        }
+
+        private static int? TryParseExtraParamInt(
+            IReadOnlyDictionary<string, string> extraParams,
+            string key,
+            int minAllowed)
+        {
+            if (extraParams == null || !extraParams.TryGetValue(key, out string raw) || string.IsNullOrWhiteSpace(raw))
+            {
+                return null;
+            }
+
+            if (int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                && parsed >= minAllowed)
+            {
+                return parsed;
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -237,7 +351,13 @@ namespace StarGrid.Core.Relic
             string keywordToken = null,
             double? value = null,
             int? duration = null,
-            IReadOnlyDictionary<string, string> extraParams = null)
+            IReadOnlyDictionary<string, string> extraParams = null,
+            int? roundMin = null,
+            int? roundMax = null,
+            int? roundEquals = null,
+            int? maxTriggersPerRound = null,
+            int? maxTriggersPerBattle = null,
+            string triggerSideFilter = null)
         {
             var warningList = new List<string>();
 
@@ -273,7 +393,13 @@ namespace StarGrid.Core.Relic
                 keywordToken: keywordToken,
                 value: value,
                 duration: duration,
-                extraParams: extraParams);
+                extraParams: extraParams,
+                roundMin: roundMin,
+                roundMax: roundMax,
+                roundEquals: roundEquals,
+                maxTriggersPerRound: maxTriggersPerRound,
+                maxTriggersPerBattle: maxTriggersPerBattle,
+                triggerSideFilter: triggerSideFilter);
         }
     }
 }

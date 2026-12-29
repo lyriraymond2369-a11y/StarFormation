@@ -50,9 +50,16 @@ namespace StarGrid.Core.Relic
             "schemaVersion",
             "relicId",
             "displayName",
+            "star",
             "rarity",
             "description",
             "effectTag",
+            "loreText",
+            "loreTag",
+            "faction",
+            "originTag",
+            "eventThreadId",
+            "specialMechanismTag",
             "passiveStatBonus",
             "triggerEffects"
         };
@@ -67,7 +74,13 @@ namespace StarGrid.Core.Relic
             "keywordToken",
             "value",
             "duration",
-            "extraParams"
+            "extraParams",
+            "roundMin",
+            "roundMax",
+            "roundEquals",
+            "maxTriggersPerRound",
+            "maxTriggersPerBattle",
+            "triggerSideFilter"
         };
 
         private static readonly HashSet<string> KnownStatBonusKeys = new HashSet<string>(StringComparer.Ordinal)
@@ -273,11 +286,10 @@ namespace StarGrid.Core.Relic
             string displayName = SimpleJsonReader.RequireString(root, "displayName", displayNamePath, sourceName).Trim();
             RejectForbiddenChar(displayName, displayNamePath, sourceName);
 
-            RarityTier rarity = OptionalRarity(
+            RarityTier rarity = ResolveStarAndRarity(
                 root,
-                "rarity",
                 RarityTier.TwoStar,
-                SimpleJsonReader.JoinPath(prefix, "rarity"),
+                prefix,
                 sourceName);
 
             string descriptionPath = SimpleJsonReader.JoinPath(prefix, "description");
@@ -287,6 +299,30 @@ namespace StarGrid.Core.Relic
             string effectTagPath = SimpleJsonReader.JoinPath(prefix, "effectTag");
             string effectTag = SimpleJsonReader.RequireString(root, "effectTag", effectTagPath, sourceName).Trim();
             RejectForbiddenChar(effectTag, effectTagPath, sourceName);
+
+            string loreTextPath = SimpleJsonReader.JoinPath(prefix, "loreText");
+            string loreText = SimpleJsonReader.OptionalString(root, "loreText", string.Empty, loreTextPath, sourceName);
+            RejectForbiddenChar(loreText, loreTextPath, sourceName);
+
+            string loreTagPath = SimpleJsonReader.JoinPath(prefix, "loreTag");
+            string loreTag = SimpleJsonReader.OptionalString(root, "loreTag", null, loreTagPath, sourceName);
+            RejectForbiddenChar(loreTag, loreTagPath, sourceName);
+
+            string factionPath = SimpleJsonReader.JoinPath(prefix, "faction");
+            string faction = SimpleJsonReader.OptionalString(root, "faction", null, factionPath, sourceName);
+            RejectForbiddenChar(faction, factionPath, sourceName);
+
+            string originTagPath = SimpleJsonReader.JoinPath(prefix, "originTag");
+            string originTag = SimpleJsonReader.OptionalString(root, "originTag", null, originTagPath, sourceName);
+            RejectForbiddenChar(originTag, originTagPath, sourceName);
+
+            string eventThreadIdPath = SimpleJsonReader.JoinPath(prefix, "eventThreadId");
+            string eventThreadId = SimpleJsonReader.OptionalString(root, "eventThreadId", null, eventThreadIdPath, sourceName);
+            RejectForbiddenChar(eventThreadId, eventThreadIdPath, sourceName);
+
+            string specialMechanismTagPath = SimpleJsonReader.JoinPath(prefix, "specialMechanismTag");
+            string specialMechanismTag = SimpleJsonReader.OptionalString(root, "specialMechanismTag", null, specialMechanismTagPath, sourceName);
+            RejectForbiddenChar(specialMechanismTag, specialMechanismTagPath, sourceName);
 
             string bonusPath = SimpleJsonReader.JoinPath(prefix, "passiveStatBonus");
             Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
@@ -322,7 +358,13 @@ namespace StarGrid.Core.Relic
                     effectTag: effectTag,
                     rarity: rarity,
                     passiveStatBonus: passiveStatBonus,
-                    triggerEffects: triggerEffects);
+                    triggerEffects: triggerEffects,
+                    loreText: loreText,
+                    loreTag: loreTag,
+                    faction: faction,
+                    originTag: originTag,
+                    eventThreadId: eventThreadId,
+                    specialMechanismTag: specialMechanismTag);
             }
             catch (ArgumentException ex)
             {
@@ -432,6 +474,68 @@ namespace StarGrid.Core.Relic
                     }
                 }
 
+                string roundMinPath = SimpleJsonReader.JoinPath(itemPath, "roundMin");
+                int? roundMin = SimpleJsonReader.OptionalNullableInt(obj, "roundMin", roundMinPath, sourceName);
+                if (roundMin.HasValue && roundMin.Value < 1)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'roundMin' on triggerEffect '{effectId}' must be >= 1, got {roundMin.Value}.",
+                        roundMinPath,
+                        sourceName);
+                }
+
+                string roundMaxPath = SimpleJsonReader.JoinPath(itemPath, "roundMax");
+                int? roundMax = SimpleJsonReader.OptionalNullableInt(obj, "roundMax", roundMaxPath, sourceName);
+                if (roundMax.HasValue && roundMax.Value < 1)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'roundMax' on triggerEffect '{effectId}' must be >= 1, got {roundMax.Value}.",
+                        roundMaxPath,
+                        sourceName);
+                }
+
+                if (roundMin.HasValue && roundMax.HasValue && roundMin.Value > roundMax.Value)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'roundMin' ({roundMin.Value}) cannot exceed 'roundMax' ({roundMax.Value}) on triggerEffect '{effectId}'.",
+                        roundMinPath,
+                        sourceName);
+                }
+
+                string roundEqualsPath = SimpleJsonReader.JoinPath(itemPath, "roundEquals");
+                int? roundEquals = SimpleJsonReader.OptionalNullableInt(obj, "roundEquals", roundEqualsPath, sourceName);
+                if (roundEquals.HasValue && roundEquals.Value < 1)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'roundEquals' on triggerEffect '{effectId}' must be >= 1, got {roundEquals.Value}.",
+                        roundEqualsPath,
+                        sourceName);
+                }
+
+                string maxTriggersPerRoundPath = SimpleJsonReader.JoinPath(itemPath, "maxTriggersPerRound");
+                int? maxTriggersPerRound = SimpleJsonReader.OptionalNullableInt(obj, "maxTriggersPerRound", maxTriggersPerRoundPath, sourceName);
+                if (maxTriggersPerRound.HasValue && maxTriggersPerRound.Value < 0)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'maxTriggersPerRound' on triggerEffect '{effectId}' must be >= 0, got {maxTriggersPerRound.Value}.",
+                        maxTriggersPerRoundPath,
+                        sourceName);
+                }
+
+                string maxTriggersPerBattlePath = SimpleJsonReader.JoinPath(itemPath, "maxTriggersPerBattle");
+                int? maxTriggersPerBattle = SimpleJsonReader.OptionalNullableInt(obj, "maxTriggersPerBattle", maxTriggersPerBattlePath, sourceName);
+                if (maxTriggersPerBattle.HasValue && maxTriggersPerBattle.Value < 0)
+                {
+                    throw new RelicDataValidationException(
+                        $"Property 'maxTriggersPerBattle' on triggerEffect '{effectId}' must be >= 0, got {maxTriggersPerBattle.Value}.",
+                        maxTriggersPerBattlePath,
+                        sourceName);
+                }
+
+                string triggerSideFilterPath = SimpleJsonReader.JoinPath(itemPath, "triggerSideFilter");
+                string triggerSideFilter = SimpleJsonReader.OptionalString(obj, "triggerSideFilter", null, triggerSideFilterPath, sourceName);
+                RejectForbiddenChar(triggerSideFilter, triggerSideFilterPath, sourceName);
+
                 foreach (KeyValuePair<string, object> kv in obj)
                 {
                     if (!KnownTriggerEffectKeys.Contains(kv.Key))
@@ -458,7 +562,13 @@ namespace StarGrid.Core.Relic
                         keywordToken: keywordToken,
                         value: value,
                         duration: duration,
-                        extraParams: extraParams));
+                        extraParams: extraParams,
+                        roundMin: roundMin,
+                        roundMax: roundMax,
+                        roundEquals: roundEquals,
+                        maxTriggersPerRound: maxTriggersPerRound,
+                        maxTriggersPerBattle: maxTriggersPerBattle,
+                        triggerSideFilter: triggerSideFilter));
                 }
                 catch (ArgumentException ex)
                 {
@@ -515,23 +625,77 @@ namespace StarGrid.Core.Relic
                 armorPierceFlat: armorPierceFlat);
         }
 
-        private static RarityTier OptionalRarity(
+        private static RarityTier ResolveStarAndRarity(
+            Dictionary<string, object> obj,
+            RarityTier defaultValue,
+            string prefix,
+            string sourceName)
+        {
+            string starPath = SimpleJsonReader.JoinPath(prefix, "star");
+            string rarityPath = SimpleJsonReader.JoinPath(prefix, "rarity");
+
+            int? parsedStar = OptionalStar(obj, "star", starPath, sourceName);
+            RarityTier? parsedRarity = OptionalNullableRarity(obj, "rarity", rarityPath, sourceName);
+
+            if (parsedStar.HasValue && parsedRarity.HasValue && (int)parsedRarity.Value != parsedStar.Value)
+            {
+                throw new RelicDataValidationException(
+                    $"Conflicting relic tier fields: 'star' ({parsedStar.Value}) does not match 'rarity' ({parsedRarity.Value} = {(int)parsedRarity.Value}).",
+                    starPath,
+                    sourceName);
+            }
+
+            if (parsedStar.HasValue)
+            {
+                return (RarityTier)parsedStar.Value;
+            }
+
+            return parsedRarity ?? defaultValue;
+        }
+
+        private static int? OptionalStar(
             Dictionary<string, object> obj,
             string key,
-            RarityTier defaultValue,
             string path,
             string sourceName)
         {
             if (!obj.TryGetValue(key, out object raw) || raw == null)
             {
-                return defaultValue;
+                return null;
+            }
+
+            if (raw is JsonNumber num && num.IsInteger
+                && int.TryParse(num.Raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intVal))
+            {
+                var cast = (RarityTier)intVal;
+                if (Enum.IsDefined(typeof(RarityTier), cast))
+                {
+                    return intVal;
+                }
+            }
+
+            throw new RelicDataValidationException(
+                $"Property '{key}' must be an integer 1, 2, or 3.",
+                path,
+                sourceName);
+        }
+
+        private static RarityTier? OptionalNullableRarity(
+            Dictionary<string, object> obj,
+            string key,
+            string path,
+            string sourceName)
+        {
+            if (!obj.TryGetValue(key, out object raw) || raw == null)
+            {
+                return null;
             }
 
             if (raw is string text)
             {
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    return defaultValue;
+                    return null;
                 }
 
                 if (Enum.TryParse(text.Trim(), ignoreCase: true, out RarityTier parsed)

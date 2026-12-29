@@ -73,7 +73,7 @@
 | 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载（当前磁盘共 22 份：9 正式角色 + 1 Boss + 12 敌人） | `CharacterDatabaseJsonLoader` |
 | 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按七类房间分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序（当前磁盘共 7 份） | `RoomDatabaseJsonLoader`      |
 | 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 18 份），失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
-| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 8 份），失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
+| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 11 份：4 件 1 星 + 4 件 2 星 + 3 件 3 星特殊机制），失败回退内置 11 件      | `RelicDatabaseJsonLoader`     |
 | 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 68 份），失败回退内置词条目录 | `KeywordDatabaseJsonLoader`   |
 | Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
 | 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 1 份），失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
@@ -709,10 +709,13 @@
 | 枚举名 | 数值 | 中文解释 | 说明 |
 | --- | --- | --- | --- |
 | `None` | `0` | 未指定 | 未指定或空值 |
-| `ApplyKeywordStatus` | `1` | 施加词条状态 | 施加词条/状态效果（如 `【暴击提升-15】`、`【受伤降低-12】` 等） |
+| `ApplyKeywordStatus` | `1` | 施加词条状态 | 施加词条/状态效果（如 `【暴击提升-15】`、`【受伤降低-12】`、`【战役激增-6】`、`【死亡复生-30】` 等） |
 | `AddShield` | `2` | 施加固定护盾 | 直接为目标施加固定护盾值 |
 | `ModifyPoints` | `3` | 增减大招点数 | 直接增减目标大招点数（正数增加，负数降低） |
 | `Custom` | `4` | 自定义效果 | 未知或未来扩展效果类型（保留 `rawEffectType` 供前向兼容与诊断） |
+| `AddShieldPercent` | `5` | 施加百分比护盾 | 按目标最大生命值比例施加护盾（复用 `CombatEffectExecutor.AddShieldByMaxHpPercent`，支持 `0.25` 或 `25`） |
+| `HealPercent` | `6` | 百分比生命回复 | 按目标最大生命值比例回复生命（复用 `CombatEffectExecutor.HealUnitByMaxHpPercent`，支持 `0.15` 或 `15`） |
+| `DealDamagePercent` | `7` | 百分比直接伤害 | 按目标最大生命值比例造成直接伤害（复用 `CombatEffectExecutor.DealDirectDamageByMaxHpPercent`，`extraParams["bypassShield"]="true"` 可无视护盾） |
 
 > 解析策略（`RelicEffectTypeHelper.ParseOrCustom`）：大小写不敏感匹配标准枚举名（拒绝纯数字字符串误匹配）；空值映射为 `None` 并输出可读 warning；未知值映射为 `Custom`、保留原始字符串并输出可读 warning，不抛异常。
 
@@ -777,18 +780,32 @@
 
 ### 9.2 遗物顶层字段表（RelicDefinition）
 
-对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），加载器：`RelicDatabaseJsonLoader`（`CurrentSchemaVersion = 2`，向下兼容 `schemaVersion: 1`），目录：`Assets/Resources/Data/Relics/<relicId>.json`。
+对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），加载器：`RelicDatabaseJsonLoader`（`CurrentSchemaVersion = 2`，向下兼容 `schemaVersion: 1`），目录：`Assets/Resources/Data/Relics/<relicId>.json`（当前磁盘共 **11 份**：4 件 1 星 + 4 件 2 星 + 3 件 3 星特殊机制）。
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `schemaVersion` | `int` | 否 | `2` | `>= 1`（向下兼容 `1`；高于 `2` 时产出 warning） | 遗物 JSON Schema 版本号（v2 新增 `triggerEffects[]`，向下兼容 v1 无此字段的旧文件） |
+| `schemaVersion` | `int` | 否 | `2` | `>= 1`（向下兼容 `1`；高于 `2` 时产出 warning） | 遗物 JSON Schema 版本号（v2 新增 `triggerEffects[]` 与 T50 星级/叙事可选字段，向下兼容旧文件） |
 | `relicId` | `string` | **是** | 无 | 非空、非纯空白，目录内唯一，严禁 `U+25B6` | 遗物唯一标识（与文件名一致） |
 | `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物中文显示名 |
-| `rarity` | `string` / `int` (`RarityTier`) | 否 | `TwoStar` | 合法 `RarityTier`（`OneStar`(1) / `TwoStar`(2) / `ThreeStar`(3)） | 遗物星级分级 |
+| `star` | `int?` | 否 | 由 `rarity` 推导（缺省 `2`） | 整数 `1` / `2` / `3`；与 `rarity` 同时存在且不一致时抛 `RelicDataValidationException` | 遗物星级整型镜像（`1`=1星、`2`=2星、`3`=3星特殊机制），与 `Rarity` 互为语义镜像 |
+| `rarity` | `string` / `int` (`RarityTier`) | 否 | 由 `star` 推导（缺省 `TwoStar`） | 合法 `RarityTier`（`OneStar`(1) / `TwoStar`(2) / `ThreeStar`(3)）；与 `star` 冲突时报错 | 遗物星级分级 |
 | `description` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物效果精确描述（支持 `【词条-数值】`） |
 | `effectTag` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物核心效果标签 |
+| `loreText` | `string?` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 碎片化叙事背景文本（冷峻深空科幻口径，用于详情卡/商店悬停展示） |
+| `loreTag` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6` | 世界观主题锚点标签（如 `LORE_BEACON_ECHO`、`LORE_OBSERVATORY_FINALE`） |
+| `faction` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6` | 遗物所属或遗留阵营（对齐五大阵营标识） |
+| `originTag` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6` | 遗物来源谱系标签（如 `ORIGIN_AEGIS_FOUNDRY`、`ORIGIN_OBSERVATORY_CORE`） |
+| `eventThreadId` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6` | 关联的跨房间主叙事线程 ID（`THREAD_BROKEN_SPINDLE` / `THREAD_DRIFTING_WIND` / `THREAD_GOLDEN_BASTION` / `THREAD_FROST_MIRROR`） |
+| `specialMechanismTag` | `string?` | 否 | `null` | 字符串或 `null`，严禁 `U+25B6`；3 星遗物推荐填写 | 3 星遗物专属特殊机制短标（如 `【时间赊欠】`、`【异常增殖】`、`【逆时校盾】`） |
 | `passiveStatBonus` | `object` (`StatBonus`) | 否 | 全零 `StatBonus` | 见 9.3 | 遗物附带的常驻基础属性加成 |
 | `triggerEffects` | `RelicEffectEntry[]` | 否 | `[]` | 可选数组（v1 可省略）；`effectId` 遗物内唯一；见 9.4 | 遗物附带的战斗触发效果列表（Schema v2 新增） |
+
+**当前磁盘 11 份遗物星级分层与掉落/商店规则（T50 正式基准）：**
+- **1 星（4 件，常规构筑过渡件）**：`relic_star_compass`（星轨罗盘）、`relic_aegis_prism`（棱光护符）、`relic_vanguard_emblem`（先锋徽记）、`relic_pulse_capacitor`（脉冲电容）。
+- **2 星（4 件，进阶乘区/节奏件）**：`relic_solar_core`（耀星核心）、`relic_bastion_heart`（铁穹之心）、`relic_shatter_lens`（裂星目镜）、`relic_astral_siphon`（星穹虹吸器）。
+- **3 星（3 件，规则改写特殊机制件）**：`relic_void_pendulum`（虚无摆锤 · `【时间赊欠】`）、`relic_cancerous_corona`（畸变日冕 · `【异常增殖】`）、`relic_echo_blackbox`（分意识黑匣 · `【逆时校盾】`）。
+- **掉落权重（`RewardPoolResolver`）**：`Battle` 保底 `80/20/0`、`Elite` / `Reward` `45/55/0`（常规与保底池严格隔离 3 星）、`Boss` `0/35/65`（必得遗物，3★ 抽空平滑降级 `2★ -> 1★`）。
+- **商店定价与常规刷新池（`ShopRoomController`）**：基础参考价 `1★=75 / 2★=115 / 3★=190`；常规刷新池按层数分档（1~4 层 `70/30`，5 层起 `40/60`）并彻底隔离 3 星。
 
 [[#目录|↑ 返回目录]]
 
@@ -824,7 +841,13 @@
 | `keywordToken` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 词条令牌（如 `【暴击提升-15】` 或 `暴击提升-15`，可选） |
 | `value` | `double?` | 否 | `null` | 若存在须为有限数值（不可为 `NaN` / `Infinity`） | 数值参数（可选，缺省时可由 `keywordToken` 中解析） |
 | `duration` | `int?` | 否 | `null` | 若存在须为非负整数（`>= 0`） | 持续回合/次数参数（可选） |
-| `extraParams` | `object` (`Dictionary<string, string>`) | 否 | `{}` | 值统一字符串化并严禁 `U+25B6`；条目上的未知顶层扩展字段将产出 warning 并忽略以保持前向兼容 | 扩展键值参数只读字典 |
+| `roundMin` | `int?` | 否 | `null` | `>= 1` 且 `<= roundMax`；可写于条目顶层或 `extraParams["roundMin"]` | 限定最小生效大回合序号（含） |
+| `roundMax` | `int?` | 否 | `null` | `>= 1` 且 `>= roundMin`；可写于条目顶层或 `extraParams["roundMax"]` | 限定最大生效大回合序号（含） |
+| `roundEquals` | `int?` | 否 | `null` | `>= 1`；可写于条目顶层或 `extraParams["roundEquals"]` | 限定仅在精确大回合序号生效 |
+| `maxTriggersPerRound` | `int?` | 否 | `null` | `>= 0`；可写于条目顶层或 `extraParams["maxTriggersPerRound"]` | 单大回合最大触发次数上限（跨回合自动重置） |
+| `maxTriggersPerBattle` | `int?` | 否 | `null` | `>= 0`；可写于条目顶层或 `extraParams["maxTriggersPerBattle"]` | 单场战斗最大触发次数上限 |
+| `triggerSideFilter` | `string?` | 否 | `""` | 可写于条目顶层或 `extraParams["triggerSideFilter"]`，严禁 `U+25B6` | 触发主体阵营过滤（支持 `Any` / `PlayerOnly` / `EnemyOnly` / `PlayerAttacker` / `EnemyAttacker` / `PlayerTarget` / `EnemyTarget`） |
+| `extraParams` | `object` (`Dictionary<string, string>`) | 否 | `{}` | 值统一字符串化并严禁 `U+25B6`；条目上的未知顶层扩展字段将产出 warning 并忽略以保持前向兼容 | 扩展键值参数只读字典（除上述过滤键外，支持 `bypassShield: "true"` 供 `DealDamagePercent` 无视护盾） |
 
 [[#目录|↑ 返回目录]]
 

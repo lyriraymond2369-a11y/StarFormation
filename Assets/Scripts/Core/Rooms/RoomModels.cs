@@ -629,6 +629,7 @@ namespace StarGrid.Core.Rooms
         public int Stock { get; }
         public string Description { get; }
         public IReadOnlyList<string> ConditionTags { get; }
+        public string LoreText { get; }
 
         public ShopItemOfferDefinition(
             string offerId,
@@ -638,7 +639,8 @@ namespace StarGrid.Core.Rooms
             int stock = 1,
             string targetId = null,
             string description = null,
-            IReadOnlyList<string> conditionTags = null)
+            IReadOnlyList<string> conditionTags = null,
+            string loreText = null)
         {
             if (string.IsNullOrWhiteSpace(offerId))
             {
@@ -683,6 +685,7 @@ namespace StarGrid.Core.Rooms
             Stock = stock;
             Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
             ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "shop.offers.conditionTags");
+            LoreText = string.IsNullOrWhiteSpace(loreText) ? string.Empty : loreText.Trim();
         }
     }
 

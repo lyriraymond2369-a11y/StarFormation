@@ -32,16 +32,18 @@ namespace StarGrid.Core.Rooms
     }
 
     /// <summary>
-    /// 单个商店货品的运行态视图快照（含分区、剩余库存、可购判定与中文不可购提示）。
+    /// 单个商店货品的运行态视图快照（含分区、有效定价、剩余库存、碎片化叙事、可购判定与中文不可购提示）。
     /// </summary>
     public sealed class ShopOfferRuntimeState
     {
         public ShopItemOfferDefinition Definition { get; }
         public ShopSectionKind Section { get; }
+        public int EffectivePrice { get; }
         public int RemainingStock { get; }
         public bool CanPurchase { get; }
         public ShopPurchaseFailureKind FailureKind { get; }
         public string UnpurchasableReason { get; }
+        public string LoreText { get; }
 
         public ShopOfferRuntimeState(
             ShopItemOfferDefinition definition,
@@ -49,14 +51,18 @@ namespace StarGrid.Core.Rooms
             int remainingStock,
             bool canPurchase,
             ShopPurchaseFailureKind failureKind,
-            string unpurchasableReason)
+            string unpurchasableReason,
+            int? effectivePrice = null,
+            string loreText = null)
         {
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
             Section = section;
+            EffectivePrice = effectivePrice ?? definition.Price;
             RemainingStock = Math.Max(0, remainingStock);
             CanPurchase = canPurchase;
             FailureKind = failureKind;
             UnpurchasableReason = unpurchasableReason ?? string.Empty;
+            LoreText = string.IsNullOrWhiteSpace(loreText) ? definition.LoreText : loreText.Trim();
         }
     }
 
@@ -93,9 +99,10 @@ namespace StarGrid.Core.Rooms
     }
 
     /// <summary>
-    /// T49 商店房间纯 C# 核心控制器（零 UnityEngine 依赖）：
+    /// T49/T50 商店房间纯 C# 核心控制器（零 UnityEngine 依赖）：
     /// - 支持刷新递增成本（BaseRefreshCost + RefreshCount * RefreshCostIncrement）；
     /// - 支持分区展示（遗物 / 词条与祝福 / 回血维修）；
+    /// - 支持按遗物星级基础定价（1★=75 / 2★=115 / 3★=190）与常规刷新池按层数分档（1~4 层 70/30，5 层起 40/60）并彻底隔离 3 星；
     /// - 提供清晰的不可购原因判定（“金币不足”、“已售罄”、“已达上限”、条件未满足）；
     /// - 结算复用 <see cref="CombatEffectExecutor"/>、<see cref="BuffSystem"/> 与 <see cref="RelicInventory"/>。
     /// </summary>
@@ -104,14 +111,33 @@ namespace StarGrid.Core.Rooms
         public const int DefaultRefreshCostIncrement = 15;
         public const double DefaultHealPackRatio = 0.30;
 
+        /// <summary>1 星遗物商店基础参考价（星尘）。</summary>
+        public const int BasePriceOneStarRelic = 75;
+
+        /// <summary>2 星遗物商店基础参考价（星尘）。</summary>
+        public const int BasePriceTwoStarRelic = 115;
+
+        /// <summary>3 星遗物参考价（仅作特殊事件/暗舱参考，严禁进入常规刷新池）。</summary>
+        public const int BasePriceThreeStarRelic = 190;
+
+        /// <summary>常规刷新池前段分层上限（1~4 层采用 70/30，第 5 层起采用 40/60）。</summary>
+        public const int EarlyLayerMaxInclusive = 4;
+
+        public const int EarlyLayerOneStarWeight = 70;
+        public const int EarlyLayerTwoStarWeight = 30;
+        public const int LateLayerOneStarWeight = 40;
+        public const int LateLayerTwoStarWeight = 60;
+
         private readonly RoomDefinition _room;
         private readonly ShopRoomPayload _payload;
         private readonly int _refreshCostIncrement;
+        private readonly List<ShopItemOfferDefinition> _activeOffers = new List<ShopItemOfferDefinition>();
         private readonly Dictionary<string, int> _remainingStock = new Dictionary<string, int>(StringComparer.Ordinal);
         private int _refreshCount;
 
         public RoomDefinition Room => _room;
         public ShopRoomPayload Payload => _payload;
+        public IReadOnlyList<ShopItemOfferDefinition> ActiveOffers => Array.AsReadOnly(_activeOffers.ToArray());
         public int BaseRefreshCost => _payload.RefreshCost;
         public int RefreshCostIncrement => _refreshCostIncrement;
         public int RefreshCount => _refreshCount;
@@ -137,7 +163,181 @@ namespace StarGrid.Core.Rooms
             _room = room;
             _payload = room.ShopPayload;
             _refreshCostIncrement = refreshCostIncrement;
+            _activeOffers.AddRange(_payload.Offers);
             ResetStocks();
+        }
+
+        /// <summary>按遗物星级返回商店基础参考价（1★=75 / 2★=115 / 3★=190）。</summary>
+        public static int GetBaseRelicPrice(RarityTier rarity)
+        {
+            RarityTierUtility.Validate(rarity, nameof(rarity));
+            switch (rarity)
+            {
+                case RarityTier.OneStar:
+                    return BasePriceOneStarRelic;
+                case RarityTier.TwoStar:
+                    return BasePriceTwoStarRelic;
+                case RarityTier.ThreeStar:
+                    return BasePriceThreeStarRelic;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(rarity), rarity, "Unsupported RarityTier.");
+            }
+        }
+
+        /// <summary>按遗物整型星级（1/2/3）返回商店基础参考价。</summary>
+        public static int GetBaseRelicPrice(int star)
+        {
+            var tier = (RarityTier)star;
+            RarityTierUtility.Validate(tier, nameof(star));
+            return GetBaseRelicPrice(tier);
+        }
+
+        /// <summary>按遗物定义返回商店基础参考价。</summary>
+        public static int GetBaseRelicPrice(RelicDefinition relic)
+        {
+            if (relic == null)
+            {
+                throw new ArgumentNullException(nameof(relic));
+            }
+
+            return GetBaseRelicPrice(relic.Rarity);
+        }
+
+        /// <summary>
+        /// 解析单件商店货品的有效售价：
+        /// 若 JSON 显式配置了正数 price 则以 JSON 覆写为准；
+        /// 若遗物类货品 price == 0，则自动按遗物星级回落至基础参考价（1★=75 / 2★=115 / 3★=190）。
+        /// </summary>
+        public static int ResolveEffectiveOfferPrice(ShopItemOfferDefinition offer, RelicCatalog relicCatalog = null)
+        {
+            if (offer == null)
+            {
+                throw new ArgumentNullException(nameof(offer));
+            }
+
+            if (offer.Price > 0)
+            {
+                return offer.Price;
+            }
+
+            if (ClassifySection(offer.ItemKind) == ShopSectionKind.Relic && !string.IsNullOrWhiteSpace(offer.TargetId))
+            {
+                RelicCatalog catalog = relicCatalog ?? RelicCatalog.Default;
+                if (catalog.TryGetById(offer.TargetId, out RelicDefinition relic))
+                {
+                    return GetBaseRelicPrice(relic.Rarity);
+                }
+            }
+
+            return offer.Price;
+        }
+
+        /// <summary>
+        /// 返回商店常规刷新池在指定层数下的 1★ / 2★ 抽取权重（1~4 层：70/30；5 层起：40/60；3★ 恒为 0）。
+        /// </summary>
+        public static void GetRegularRelicPoolWeights(
+            int currentLayer,
+            out int oneStarWeight,
+            out int twoStarWeight)
+        {
+            if (currentLayer <= EarlyLayerMaxInclusive)
+            {
+                oneStarWeight = EarlyLayerOneStarWeight;
+                twoStarWeight = EarlyLayerTwoStarWeight;
+            }
+            else
+            {
+                oneStarWeight = LateLayerOneStarWeight;
+                twoStarWeight = LateLayerTwoStarWeight;
+            }
+        }
+
+        /// <summary>
+        /// 从常规商店刷新池按层数分档抽取未持有遗物货品：
+        /// - 严格隔离 3 星遗物（仅从 1~2 星未持有池中抽取，1~2 星抽空时返回空而不泄漏 3 星）；
+        /// - 1~4 层采用 1★ 70% / 2★ 30%，第 5 层起采用 1★ 40% / 2★ 60%；
+        /// - 自动按星级填入基础售价（1★=75 / 2★=115）并透传 <see cref="RelicDefinition.LoreText"/>。
+        /// </summary>
+        public static IReadOnlyList<ShopItemOfferDefinition> RollDynamicRelicOffers(
+            RelicCatalog catalog,
+            IEnumerable<string> ownedRelicIds,
+            int slotCount,
+            int currentLayer,
+            IRandomSource random)
+        {
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            if (slotCount <= 0)
+            {
+                return Array.Empty<ShopItemOfferDefinition>();
+            }
+
+            RelicCatalog effectiveCatalog = catalog ?? RelicCatalog.Default;
+            IReadOnlyList<RelicDefinition> unowned = effectiveCatalog.GetUnowned(ownedRelicIds);
+            if (unowned.Count == 0)
+            {
+                return Array.Empty<ShopItemOfferDefinition>();
+            }
+
+            var oneStarPool = new List<RelicDefinition>();
+            var twoStarPool = new List<RelicDefinition>();
+            for (int i = 0; i < unowned.Count; i++)
+            {
+                RelicDefinition relic = unowned[i];
+                if (relic.Rarity == RarityTier.OneStar)
+                {
+                    oneStarPool.Add(relic);
+                }
+                else if (relic.Rarity == RarityTier.TwoStar)
+                {
+                    twoStarPool.Add(relic);
+                }
+                // RarityTier.ThreeStar 严格隔离，绝不进入常规商店刷新池
+            }
+
+            int totalEligible = oneStarPool.Count + twoStarPool.Count;
+            if (totalEligible == 0)
+            {
+                return Array.Empty<ShopItemOfferDefinition>();
+            }
+
+            GetRegularRelicPoolWeights(currentLayer, out int w1, out int w2);
+            int targetCount = Math.Min(slotCount, totalEligible);
+            var offers = new ShopItemOfferDefinition[targetCount];
+
+            for (int i = 0; i < targetCount; i++)
+            {
+                List<RelicDefinition> chosenTierPool;
+                if (oneStarPool.Count > 0 && twoStarPool.Count > 0)
+                {
+                    int roll = random.NextInclusive(1, w1 + w2);
+                    chosenTierPool = roll <= w1 ? oneStarPool : twoStarPool;
+                }
+                else
+                {
+                    chosenTierPool = oneStarPool.Count > 0 ? oneStarPool : twoStarPool;
+                }
+
+                int pickIndex = random.NextInclusive(0, chosenTierPool.Count - 1);
+                RelicDefinition chosen = chosenTierPool[pickIndex];
+                chosenTierPool.RemoveAt(pickIndex);
+
+                offers[i] = new ShopItemOfferDefinition(
+                    offerId: $"OFFER_DYNAMIC_RELIC_{chosen.RelicId}",
+                    displayName: chosen.DisplayName,
+                    itemKind: "Relic",
+                    price: GetBaseRelicPrice(chosen.Rarity),
+                    stock: 1,
+                    targetId: chosen.RelicId,
+                    description: chosen.Description,
+                    conditionTags: Array.Empty<string>(),
+                    loreText: chosen.LoreText);
+            }
+
+            return Array.AsReadOnly(offers);
         }
 
         public static ShopSectionKind ClassifySection(string itemKind)
@@ -199,7 +399,8 @@ namespace StarGrid.Core.Rooms
             int currency,
             NarrativeEvaluationContext narrativeContext = null,
             BuffSystem buffSystem = null,
-            RelicInventory relicInventory = null)
+            RelicInventory relicInventory = null,
+            RelicCatalog relicCatalog = null)
         {
             ShopItemOfferDefinition offer = FindOffer(offerId);
             if (offer == null)
@@ -207,21 +408,21 @@ namespace StarGrid.Core.Rooms
                 return null;
             }
 
-            return EvaluateOfferInternal(offer, currency, narrativeContext, buffSystem, relicInventory);
+            return EvaluateOfferInternal(offer, currency, narrativeContext, buffSystem, relicInventory, relicCatalog);
         }
 
-        /// <summary>获取全部货品运行态列表（保持定义顺序）。</summary>
+        /// <summary>获取全部货品运行态列表（保持当前货架顺序）。</summary>
         public IReadOnlyList<ShopOfferRuntimeState> GetAllOfferStates(
             int currency,
             NarrativeEvaluationContext narrativeContext = null,
             BuffSystem buffSystem = null,
-            RelicInventory relicInventory = null)
+            RelicInventory relicInventory = null,
+            RelicCatalog relicCatalog = null)
         {
-            IReadOnlyList<ShopItemOfferDefinition> offers = _payload.Offers;
-            var result = new ShopOfferRuntimeState[offers.Count];
-            for (int i = 0; i < offers.Count; i++)
+            var result = new ShopOfferRuntimeState[_activeOffers.Count];
+            for (int i = 0; i < _activeOffers.Count; i++)
             {
-                result[i] = EvaluateOfferInternal(offers[i], currency, narrativeContext, buffSystem, relicInventory);
+                result[i] = EvaluateOfferInternal(_activeOffers[i], currency, narrativeContext, buffSystem, relicInventory, relicCatalog);
             }
 
             return Array.AsReadOnly(result);
@@ -233,15 +434,15 @@ namespace StarGrid.Core.Rooms
             int currency,
             NarrativeEvaluationContext narrativeContext = null,
             BuffSystem buffSystem = null,
-            RelicInventory relicInventory = null)
+            RelicInventory relicInventory = null,
+            RelicCatalog relicCatalog = null)
         {
-            IReadOnlyList<ShopItemOfferDefinition> offers = _payload.Offers;
             var list = new List<ShopOfferRuntimeState>();
-            for (int i = 0; i < offers.Count; i++)
+            for (int i = 0; i < _activeOffers.Count; i++)
             {
-                if (ClassifySection(offers[i].ItemKind) == section)
+                if (ClassifySection(_activeOffers[i].ItemKind) == section)
                 {
-                    list.Add(EvaluateOfferInternal(offers[i], currency, narrativeContext, buffSystem, relicInventory));
+                    list.Add(EvaluateOfferInternal(_activeOffers[i], currency, narrativeContext, buffSystem, relicInventory, relicCatalog));
                 }
             }
 
@@ -262,7 +463,7 @@ namespace StarGrid.Core.Rooms
             return true;
         }
 
-        /// <summary>执行商店刷新：扣除当前递增刷新费用、递增刷新次数并补满货架库存。</summary>
+        /// <summary>执行商店刷新：扣除当前递增刷新费用、递增刷新次数并补满当前静态货架库存。</summary>
         public bool TryRefresh(ref int currency, out int costPaid, out string message)
         {
             int cost = CurrentRefreshCost;
@@ -277,6 +478,84 @@ namespace StarGrid.Core.Rooms
             costPaid = cost;
             _refreshCount++;
             ResetStocks();
+            message = $"已刷新货架（消耗 {cost} 星尘），下次刷新成本 {CurrentRefreshCost} 星尘。";
+            return true;
+        }
+
+        /// <summary>
+        /// 执行带分层遗物池的商店刷新：扣除递增刷新费用，保留非遗物货品与条件特供货品，
+        /// 并按当前层数重新从 1~2 星未持有池抽取常规遗物槽位（严格隔离 3 星）。
+        /// </summary>
+        public bool TryRefreshWithDynamicRelics(
+            ref int currency,
+            RelicCatalog relicCatalog,
+            IEnumerable<string> ownedRelicIds,
+            int currentLayer,
+            IRandomSource random,
+            out int costPaid,
+            out string message)
+        {
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            int cost = CurrentRefreshCost;
+            if (currency < cost)
+            {
+                costPaid = 0;
+                message = $"金币不足（刷新需要 {cost}，当前 {currency}）";
+                return false;
+            }
+
+            currency -= cost;
+            costPaid = cost;
+            _refreshCount++;
+
+            var excludedRelicIds = new HashSet<string>(StringComparer.Ordinal);
+            if (ownedRelicIds != null)
+            {
+                foreach (string id in ownedRelicIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        excludedRelicIds.Add(id.Trim());
+                    }
+                }
+            }
+
+            var rebuilt = new List<ShopItemOfferDefinition>();
+            IReadOnlyList<ShopItemOfferDefinition> staticOffers = _payload.Offers;
+            for (int i = 0; i < staticOffers.Count; i++)
+            {
+                ShopItemOfferDefinition offer = staticOffers[i];
+                bool isRegularRelicOffer = ClassifySection(offer.ItemKind) == ShopSectionKind.Relic
+                    && offer.ConditionTags.Count == 0;
+                if (isRegularRelicOffer)
+                {
+                    continue;
+                }
+
+                rebuilt.Add(offer);
+                if (ClassifySection(offer.ItemKind) == ShopSectionKind.Relic && !string.IsNullOrWhiteSpace(offer.TargetId))
+                {
+                    excludedRelicIds.Add(offer.TargetId);
+                }
+            }
+
+            int dynamicSlots = _payload.RelicSlotCount > 0 ? _payload.RelicSlotCount : 2;
+            IReadOnlyList<ShopItemOfferDefinition> rolledRelics = RollDynamicRelicOffers(
+                relicCatalog ?? RelicCatalog.Default,
+                excludedRelicIds,
+                dynamicSlots,
+                currentLayer,
+                random);
+
+            rebuilt.InsertRange(0, rolledRelics);
+            _activeOffers.Clear();
+            _activeOffers.AddRange(rebuilt);
+            ResetStocks();
+
             message = $"已刷新货架（消耗 {cost} 星尘），下次刷新成本 {CurrentRefreshCost} 星尘。";
             return true;
         }
@@ -302,7 +581,13 @@ namespace StarGrid.Core.Rooms
                     remainingCurrency: currency);
             }
 
-            ShopOfferRuntimeState state = EvaluateOfferInternal(offer, currency, narrativeContext, buffSystem, relicInventory);
+            ShopOfferRuntimeState state = EvaluateOfferInternal(
+                offer,
+                currency,
+                narrativeContext,
+                buffSystem,
+                relicInventory,
+                relicCatalog);
             if (!state.CanPurchase)
             {
                 return new ShopPurchaseResult(
@@ -313,7 +598,8 @@ namespace StarGrid.Core.Rooms
                     remainingCurrency: currency);
             }
 
-            currency -= offer.Price;
+            int effectivePrice = state.EffectivePrice;
+            currency -= effectivePrice;
             _remainingStock[offer.OfferId] = Math.Max(0, _remainingStock[offer.OfferId] - 1);
 
             int totalHealed = 0;
@@ -347,8 +633,8 @@ namespace StarGrid.Core.Rooms
             return new ShopPurchaseResult(
                 success: true,
                 failureKind: ShopPurchaseFailureKind.None,
-                message: $"已购买【{offer.DisplayName}】（消耗 {offer.Price} 星尘，剩余 {currency} 星尘）。",
-                currencySpent: offer.Price,
+                message: $"已购买【{offer.DisplayName}】（消耗 {effectivePrice} 星尘，剩余 {currency} 星尘）。",
+                currencySpent: effectivePrice,
                 remainingCurrency: currency,
                 totalHealed: totalHealed,
                 grantedTargetId: grantedTargetId);
@@ -359,10 +645,13 @@ namespace StarGrid.Core.Rooms
             int currency,
             NarrativeEvaluationContext narrativeContext,
             BuffSystem buffSystem,
-            RelicInventory relicInventory)
+            RelicInventory relicInventory,
+            RelicCatalog relicCatalog)
         {
             ShopSectionKind section = ClassifySection(offer.ItemKind);
             int stock = GetRemainingStock(offer.OfferId);
+            int effectivePrice = ResolveEffectiveOfferPrice(offer, relicCatalog);
+            string loreText = ResolveOfferLoreText(offer, section, relicCatalog);
 
             if (offer.ConditionTags.Count > 0)
             {
@@ -377,7 +666,9 @@ namespace StarGrid.Core.Rooms
                         stock,
                         canPurchase: false,
                         failureKind: ShopPurchaseFailureKind.ConditionNotMet,
-                        unpurchasableReason: $"未解锁：{cond.PrimaryReason}");
+                        unpurchasableReason: $"未解锁：{cond.PrimaryReason}",
+                        effectivePrice: effectivePrice,
+                        loreText: loreText);
                 }
             }
 
@@ -389,7 +680,9 @@ namespace StarGrid.Core.Rooms
                     stock,
                     canPurchase: false,
                     failureKind: ShopPurchaseFailureKind.OutOfStock,
-                    unpurchasableReason: "已售罄");
+                    unpurchasableReason: "已售罄",
+                    effectivePrice: effectivePrice,
+                    loreText: loreText);
             }
 
             if (section == ShopSectionKind.Relic
@@ -403,7 +696,9 @@ namespace StarGrid.Core.Rooms
                     stock,
                     canPurchase: false,
                     failureKind: ShopPurchaseFailureKind.AlreadyOwned,
-                    unpurchasableReason: "已达上限（已持有该遗物）");
+                    unpurchasableReason: "已达上限（已持有该遗物）",
+                    effectivePrice: effectivePrice,
+                    loreText: loreText);
             }
 
             if (section == ShopSectionKind.Buff
@@ -419,10 +714,12 @@ namespace StarGrid.Core.Rooms
                     stock,
                     canPurchase: false,
                     failureKind: ShopPurchaseFailureKind.StackCapReached,
-                    unpurchasableReason: $"已达上限（{buffDef.DisplayName} 已满 {buffDef.MaxStacks} 层）");
+                    unpurchasableReason: $"已达上限（{buffDef.DisplayName} 已满 {buffDef.MaxStacks} 层）",
+                    effectivePrice: effectivePrice,
+                    loreText: loreText);
             }
 
-            if (currency < offer.Price)
+            if (currency < effectivePrice)
             {
                 return new ShopOfferRuntimeState(
                     offer,
@@ -430,7 +727,9 @@ namespace StarGrid.Core.Rooms
                     stock,
                     canPurchase: false,
                     failureKind: ShopPurchaseFailureKind.InsufficientCurrency,
-                    unpurchasableReason: $"金币不足（需要 {offer.Price}，当前 {currency}）");
+                    unpurchasableReason: $"金币不足（需要 {effectivePrice}，当前 {currency}）",
+                    effectivePrice: effectivePrice,
+                    loreText: loreText);
             }
 
             return new ShopOfferRuntimeState(
@@ -439,7 +738,31 @@ namespace StarGrid.Core.Rooms
                 stock,
                 canPurchase: true,
                 failureKind: ShopPurchaseFailureKind.None,
-                unpurchasableReason: string.Empty);
+                unpurchasableReason: string.Empty,
+                effectivePrice: effectivePrice,
+                loreText: loreText);
+        }
+
+        private static string ResolveOfferLoreText(
+            ShopItemOfferDefinition offer,
+            ShopSectionKind section,
+            RelicCatalog relicCatalog)
+        {
+            if (!string.IsNullOrWhiteSpace(offer.LoreText))
+            {
+                return offer.LoreText;
+            }
+
+            if (section == ShopSectionKind.Relic && !string.IsNullOrWhiteSpace(offer.TargetId))
+            {
+                RelicCatalog catalog = relicCatalog ?? RelicCatalog.Default;
+                if (catalog.TryGetById(offer.TargetId, out RelicDefinition relic))
+                {
+                    return relic.LoreText;
+                }
+            }
+
+            return string.Empty;
         }
 
         private ShopItemOfferDefinition FindOffer(string offerId)
@@ -450,12 +773,11 @@ namespace StarGrid.Core.Rooms
             }
 
             string trimmed = offerId.Trim();
-            IReadOnlyList<ShopItemOfferDefinition> offers = _payload.Offers;
-            for (int i = 0; i < offers.Count; i++)
+            for (int i = 0; i < _activeOffers.Count; i++)
             {
-                if (StringComparer.Ordinal.Equals(offers[i].OfferId, trimmed))
+                if (StringComparer.Ordinal.Equals(_activeOffers[i].OfferId, trimmed))
                 {
-                    return offers[i];
+                    return _activeOffers[i];
                 }
             }
 
@@ -465,10 +787,9 @@ namespace StarGrid.Core.Rooms
         private void ResetStocks()
         {
             _remainingStock.Clear();
-            IReadOnlyList<ShopItemOfferDefinition> offers = _payload.Offers;
-            for (int i = 0; i < offers.Count; i++)
+            for (int i = 0; i < _activeOffers.Count; i++)
             {
-                _remainingStock[offers[i].OfferId] = offers[i].Stock;
+                _remainingStock[_activeOffers[i].OfferId] = _activeOffers[i].Stock;
             }
         }
     }

@@ -7,7 +7,7 @@ using StarGrid.Core.Combat;
 namespace StarGrid.Core.Relic
 {
     /// <summary>
-    /// 只读遗物目录（首批 8 件遗物：4 件 2星 + 4 件 3星，零 UnityEngine 依赖）。
+    /// 只读遗物目录（11 件默认遗物：4 件 1星 + 4 件 2星 + 3 件 3星特殊机制，零 UnityEngine 依赖）。
     /// </summary>
     public sealed class RelicCatalog
     {
@@ -18,7 +18,7 @@ namespace StarGrid.Core.Relic
         private readonly IReadOnlyList<RelicDefinition> _relics;
         private readonly IReadOnlyDictionary<string, RelicDefinition> _byId;
 
-        /// <summary>默认只读遗物目录单例（优先返回已注入的外部 JSON 目录，否则回退内置 8 件默认遗物）。</summary>
+        /// <summary>默认只读遗物目录单例（优先返回已注入的外部 JSON 目录，否则回退内置 11 件默认遗物）。</summary>
         public static RelicCatalog Default
         {
             get
@@ -56,7 +56,7 @@ namespace StarGrid.Core.Relic
             }
         }
 
-        /// <summary>清除外部注入默认目录，回退内置 8 件默认遗物（主要用于测试隔离）。</summary>
+        /// <summary>清除外部注入默认目录，回退内置 11 件默认遗物（主要用于测试隔离）。</summary>
         public static void ResetDefault()
         {
             lock (DefaultLock)
@@ -165,18 +165,18 @@ namespace StarGrid.Core.Relic
             return unowned.Count == 0 ? Array.Empty<RelicDefinition>() : Array.AsReadOnly(unowned.ToArray());
         }
 
-        /// <summary>创建首批 8 件默认只读遗物目录（4 件 2星 + 4 件 3星，词条全部对齐 KeywordCatalog）。</summary>
+        /// <summary>创建内置 11 件默认只读遗物目录（4 件 1星 + 4 件 2星 + 3 件 3星特殊机制，与磁盘 JSON 100% 对齐）。</summary>
         public static RelicCatalog CreateDefault()
         {
             var relics = new[]
             {
-                // ---- 2星遗物（4 件） ----
+                // ---- 1星遗物（4 件） ----
                 new RelicDefinition(
                     relicId: "relic_star_compass",
                     displayName: "星轨罗盘",
                     description: "校准星阵坐标，全队获得【攻击提升-4】与速度 +2。",
                     effectTag: "【攻击提升-4】",
-                    rarity: RarityTier.TwoStar,
+                    rarity: RarityTier.OneStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 4,
                         defenseFlat: 0,
@@ -186,14 +186,19 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 0,
                         speedFlat: 2,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    loreText: "昔日航道测绘艇上的辅助定向仪。虽无法替代主星盘，却仍能在裂隙噪声里勉强指认出尚未偏移的短跃迁坐标。",
+                    loreTag: "LORE_BEACON_ECHO",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_STAR_TRACK_SCOUT",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE"),
 
                 new RelicDefinition(
                     relicId: "relic_aegis_prism",
                     displayName: "棱光护符",
                     description: "折射前线炮火，全队获得【防御提升-4】与最大生命 +15。",
                     effectTag: "【防御提升-4】",
-                    rarity: RarityTier.TwoStar,
+                    rarity: RarityTier.OneStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 0,
                         defenseFlat: 4,
@@ -203,14 +208,19 @@ namespace StarGrid.Core.Relic
                         maxHpFlat: 15,
                         speedFlat: 0,
                         damageReductionFlat: 0,
-                        armorPierceFlat: 0)),
+                        armorPierceFlat: 0),
+                    loreText: "由旧星枢观测台边缘切割下的折光棱晶片，表面刻有极细的拓扑纹路，能将正面袭来的粒子流偏转成无害的冷光。",
+                    loreTag: "LORE_SUPPLY_CACHE",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: "THREAD_GOLDEN_BASTION"),
 
                 new RelicDefinition(
                     relicId: "relic_vanguard_emblem",
                     displayName: "先锋徽记",
                     description: "强化前哨阵型韧性，全队获得【格挡强化-10】与最大生命 +20。",
                     effectTag: "【格挡强化-10】",
-                    rarity: RarityTier.TwoStar,
+                    rarity: RarityTier.OneStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 0,
                         defenseFlat: 0,
@@ -230,14 +240,19 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【格挡强化-10】",
                             value: 10)
-                    }),
+                    },
+                    loreText: "失事护航舰舰首剥落的合金铭牌，编号早已被裂隙抹平，唯独边缘仍保持着撞击瞬间的冷硬折角。",
+                    loreTag: "LORE_OUTPOST_PERIMETER",
+                    faction: "rift_remnants",
+                    originTag: "ORIGIN_RIFT_WRECKAGE",
+                    eventThreadId: "THREAD_GOLDEN_BASTION"),
 
                 new RelicDefinition(
                     relicId: "relic_pulse_capacitor",
                     displayName: "脉冲电容",
                     description: "蓄积高频冲击波，全队获得【破击提升-10】与速度 +3。",
                     effectTag: "【破击提升-10】",
-                    rarity: RarityTier.TwoStar,
+                    rarity: RarityTier.OneStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 0,
                         defenseFlat: 0,
@@ -257,15 +272,20 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【破击提升-10】",
                             value: 10)
-                    }),
+                    },
+                    loreText: "旧星轨中继站的高频储能管。它发出单调的蜂鸣，提醒着持有者：在一切停摆的深空里，慢半拍就意味着永久静默。",
+                    loreTag: "LORE_RIFT_BLOCKADE",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_STAR_TRACK_SCOUT",
+                    eventThreadId: "THREAD_DRIFTING_WIND"),
 
-                // ---- 3星遗物（4 件） ----
+                // ---- 2星遗物（4 件） ----
                 new RelicDefinition(
                     relicId: "relic_solar_core",
                     displayName: "耀星核心",
                     description: "点燃星核增幅，全队获得【伤害提升-12】与【攻击提升-6】。",
                     effectTag: "【伤害提升-12】",
-                    rarity: RarityTier.ThreeStar,
+                    rarity: RarityTier.TwoStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 6,
                         defenseFlat: 0,
@@ -285,14 +305,19 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【伤害提升-12】",
                             value: 12)
-                    }),
+                    },
+                    loreText: "原本在恒星钟盘约束下稳定燃烧的微型恒星种子。失去轨道节流后，它开始向四周持续辐射高热与白光，随时可能灼穿承载它的船体。",
+                    loreTag: "LORE_GEAR_RUINS_FINALE",
+                    faction: "clockwork_overmind",
+                    originTag: "ORIGIN_SOLAR_FORGE",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE"),
 
                 new RelicDefinition(
                     relicId: "relic_bastion_heart",
                     displayName: "铁穹之心",
                     description: "展开恒星力场，全队获得【受伤降低-12】与【防御提升-5】。",
                     effectTag: "【受伤降低-12】",
-                    rarity: RarityTier.ThreeStar,
+                    rarity: RarityTier.TwoStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 0,
                         defenseFlat: 5,
@@ -312,14 +337,19 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【受伤降低-12】",
                             value: 12)
-                    }),
+                    },
+                    loreText: "前代星海为抵御超新星余波而铸造的微型引力炉心，在主轴断裂时被强行从哨站底座剥离。它只记得一个指令：在彻底熄灭前，把几何护壁张开到极限。",
+                    loreTag: "LORE_SUPPLY_CACHE",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: "THREAD_GOLDEN_BASTION"),
 
                 new RelicDefinition(
                     relicId: "relic_shatter_lens",
                     displayName: "裂星目镜",
                     description: "锁定敌方核心弱点，全队获得【暴击提升-15】与【暴伤提升-20】。",
                     effectTag: "【暴击提升-15】",
-                    rarity: RarityTier.ThreeStar,
+                    rarity: RarityTier.TwoStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 3,
                         defenseFlat: 0,
@@ -346,14 +376,19 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ApplyKeywordStatus,
                             keywordToken: "【暴伤提升-20】",
                             value: 20)
-                    }),
+                    },
+                    loreText: "从废弃观测站拆解出的多棱聚焦透镜。透过它观测深空时，恒星不再是光球，而是布满应力裂纹的几何壳体——它能直接指出任何结构最脆弱的那条缝隙。",
+                    loreTag: "LORE_STAR_MERCHANT",
+                    faction: "star_track_neutrals",
+                    originTag: "ORIGIN_CRYO_OBSERVATORY",
+                    eventThreadId: "THREAD_FROST_MIRROR"),
 
                 new RelicDefinition(
                     relicId: "relic_astral_siphon",
                     displayName: "星穹虹吸器",
                     description: "捕获战阵逸散星能，强化全队【点数获取-1】节奏并提升最大生命 +25。",
                     effectTag: "【点数获取-1】",
-                    rarity: RarityTier.ThreeStar,
+                    rarity: RarityTier.TwoStar,
                     passiveStatBonus: new StatBonus(
                         attackFlat: 0,
                         defenseFlat: 0,
@@ -373,7 +408,166 @@ namespace StarGrid.Core.Relic
                             effectType: RelicEffectType.ModifyPoints,
                             keywordToken: "【点数获取-1】",
                             value: 1)
-                    })
+                    },
+                    loreText: "旧钟盘用于在星轨节点间回收逸散以太的微型虹吸井。裂隙撕开后，它的过滤网早已失效，如今连时空断层里的残响与余波也会一并抽入核心。",
+                    loreTag: "LORE_GEAR_RUINS_FINALE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_CLOCKWORK_EXILE",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE"),
+
+                // ---- 3星特殊机制遗物（3 件） ----
+                new RelicDefinition(
+                    relicId: "relic_void_pendulum",
+                    displayName: "虚无摆锤",
+                    description: "【时间赊欠】前 2 个大回合开始时，全队获得【点数获取-1】与【伤害提升-18】；第 3 个大回合开始时，全队承受 12% 最大生命的无视护盾反噬并触发【点数降低-1】。",
+                    effectTag: "【时间赊欠】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "debt_early_points",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ModifyPoints,
+                            keywordToken: "【点数获取-1】",
+                            value: 1,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundMin"] = "1",
+                                ["roundMax"] = "2"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "debt_early_dmg_up",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-18】",
+                            value: 18,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundMin"] = "1",
+                                ["roundMax"] = "2"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "debt_round3_backlash_hp",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.DealDamagePercent,
+                            value: 0.12,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundEquals"] = "3",
+                                ["bypassShield"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "debt_round3_backlash_points",
+                            trigger: CombatTriggerTiming.OnFullRoundStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ModifyPoints,
+                            keywordToken: "【点数降低-1】",
+                            value: -1,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["roundEquals"] = "3"
+                            })
+                    },
+                    loreText: "从寂静观测台深处坠落的失准钟摆。它早已不再按星海节拍摆动，而是向着虚无蔓延的方向缓缓倾斜；每次挥动，都会从现实里赊走一毫秒的确定性。",
+                    loreTag: "LORE_OBSERVATORY_FINALE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_OBSERVATORY_CORE",
+                    eventThreadId: "THREAD_BROKEN_SPINDLE",
+                    specialMechanismTag: "【时间赊欠】"),
+
+                new RelicDefinition(
+                    relicId: "relic_cancerous_corona",
+                    displayName: "畸变日冕",
+                    description: "【异常增殖】每当触发元素反应后（每回合最多 2 次），对受击者十字相邻敌方造成 8% 最大生命伤害，并使全队获得【战役激增-6】；代价是开战时我方全体承受【受伤提升-10】。",
+                    effectTag: "【异常增殖】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "corona_reaction_splash",
+                            trigger: CombatTriggerTiming.OnElementReaction,
+                            targetScope: CombatTargetSelector.TargetAdjacent,
+                            effectType: RelicEffectType.DealDamagePercent,
+                            value: 0.08,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["maxTriggersPerRound"] = "2",
+                                ["triggerSideFilter"] = "PlayerAttacker"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "corona_reaction_surge",
+                            trigger: CombatTriggerTiming.OnElementReaction,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【战役激增-6】",
+                            value: 6,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["maxTriggersPerRound"] = "2",
+                                ["triggerSideFilter"] = "PlayerAttacker"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "corona_drawback_vuln",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【受伤提升-10】",
+                            value: 10)
+                    },
+                    loreText: "从失控增殖的天体残骸上剥离的结晶冠冕。它在没有恒星引力的地方仍像癌变组织一样缓慢生长，用冰冷的辉光吞噬并复制周围的一切以太波动。",
+                    loreTag: "LORE_RIFT_HEART_FINALE",
+                    faction: "rift_remnants",
+                    originTag: "ORIGIN_RIFT_HEART",
+                    eventThreadId: "THREAD_DRIFTING_WIND",
+                    specialMechanismTag: "【异常增殖】"),
+
+                new RelicDefinition(
+                    relicId: "relic_echo_blackbox",
+                    displayName: "分意识黑匣",
+                    description: "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方展开 25% 最大生命护盾并赋予【点数储备】。",
+                    effectTag: "【逆时校盾】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "blackbox_front_revive",
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.FrontRowAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【死亡复生-30】",
+                            value: 30),
+                        new RelicEffectEntry(
+                            effectId: "blackbox_crisis_shield",
+                            trigger: CombatTriggerTiming.OnBeforeDeath,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.AddShieldPercent,
+                            value: 0.25,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["maxTriggersPerBattle"] = "1",
+                                ["triggerSideFilter"] = "PlayerOnly"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "blackbox_crisis_point_reserve",
+                            trigger: CombatTriggerTiming.OnBeforeDeath,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【点数储备】",
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["maxTriggersPerBattle"] = "1",
+                                ["triggerSideFilter"] = "PlayerOnly"
+                            })
+                    },
+                    loreText: "主轴断裂时被一并抛射出的破损备份匣，内部封存着无数个未能醒来、或已化作星尘的执棋人分意识留下的最后一条校准日志。",
+                    loreTag: "LORE_STARFIRE_STATION",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_AEGIS_FOUNDRY",
+                    eventThreadId: "THREAD_GOLDEN_BASTION",
+                    specialMechanismTag: "【逆时校盾】")
             };
 
             return new RelicCatalog(relics);

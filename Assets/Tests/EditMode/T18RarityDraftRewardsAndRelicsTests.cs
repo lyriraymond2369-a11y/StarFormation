@@ -756,6 +756,9 @@ namespace StarGrid.Tests.EditMode
             Assert.IsNull(battle.GuaranteedMinBuffRarity);
             Assert.AreEqual(0, battle.RelicChoiceCount);
             Assert.IsFalse(battle.GuaranteesRelic);
+            Assert.AreEqual(80, battle.RelicRarityWeights[RarityTier.OneStar]);
+            Assert.AreEqual(20, battle.RelicRarityWeights[RarityTier.TwoStar]);
+            Assert.AreEqual(0, battle.RelicRarityWeights[RarityTier.ThreeStar]);
             Assert.IsNull(battle.GuaranteedMinRecruitRarity);
 
             NodeRewardTierProfile elite = profiles[MapNodeType.Elite];
@@ -767,6 +770,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(RarityTier.TwoStar, elite.GuaranteedMinBuffRarity);
             Assert.AreEqual(1, elite.RelicChoiceCount);
             Assert.IsFalse(elite.GuaranteesRelic);
+            Assert.AreEqual(45, elite.RelicRarityWeights[RarityTier.OneStar]);
+            Assert.AreEqual(55, elite.RelicRarityWeights[RarityTier.TwoStar]);
+            Assert.AreEqual(0, elite.RelicRarityWeights[RarityTier.ThreeStar]);
             Assert.AreEqual(RarityTier.TwoStar, elite.GuaranteedMinRecruitRarity);
 
             NodeRewardTierProfile boss = profiles[MapNodeType.Boss];
@@ -778,6 +784,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(RarityTier.ThreeStar, boss.GuaranteedMinBuffRarity);
             Assert.AreEqual(1, boss.RelicChoiceCount);
             Assert.IsTrue(boss.GuaranteesRelic);
+            Assert.AreEqual(0, boss.RelicRarityWeights[RarityTier.OneStar]);
+            Assert.AreEqual(35, boss.RelicRarityWeights[RarityTier.TwoStar]);
+            Assert.AreEqual(65, boss.RelicRarityWeights[RarityTier.ThreeStar]);
             Assert.AreEqual(RarityTier.ThreeStar, boss.GuaranteedMinRecruitRarity);
 
             var resolver = new RewardPoolResolver();
@@ -965,10 +974,11 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog catalog = RelicCatalog.Default;
             KeywordTextParser parser = CreateParser();
 
-            Assert.That(catalog.Count, Is.InRange(6, 8), "Default relic catalog should contain 6-8 relics.");
+            Assert.AreEqual(11, catalog.Count, "Default relic catalog should contain 11 relics (4 one-star, 4 two-star, 3 three-star).");
             Assert.AreEqual(catalog.Count, catalog.All.Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            int oneStar = 0;
             int twoStar = 0;
             int threeStar = 0;
             for (int i = 0; i < catalog.All.Count; i++)
@@ -981,10 +991,12 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrWhiteSpace(relic.Description));
                 Assert.IsFalse(string.IsNullOrWhiteSpace(relic.EffectTag));
                 Assert.IsTrue(RarityTierUtility.IsDefined(relic.Rarity));
-                Assert.IsTrue(
-                    relic.Rarity == RarityTier.TwoStar || relic.Rarity == RarityTier.ThreeStar,
-                    "Default relic rarity should be 2-star or 3-star: " + relic.RelicId);
-                if (relic.Rarity == RarityTier.TwoStar)
+                Assert.AreEqual((int)relic.Rarity, relic.Star, "Star must mirror Rarity: " + relic.RelicId);
+                if (relic.Rarity == RarityTier.OneStar)
+                {
+                    oneStar++;
+                }
+                else if (relic.Rarity == RarityTier.TwoStar)
                 {
                     twoStar++;
                 }
@@ -998,15 +1010,26 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(catalog.TryGetById("  " + relic.RelicId + "  ", out RelicDefinition trimmed));
                 Assert.AreSame(relic, trimmed);
 
-                AssertAllBracketTokensParse(parser, relic.EffectTag, "relic.EffectTag:" + relic.RelicId);
-                AssertAllBracketTokensParse(parser, relic.Description, "relic.Description:" + relic.RelicId);
+                HashSet<string> mechanismNames = null;
+                if (!string.IsNullOrWhiteSpace(relic.SpecialMechanismTag))
+                {
+                    string rawTag = relic.SpecialMechanismTag.Trim();
+                    string innerTag = rawTag.Length >= 2 && rawTag[0] == '【' && rawTag[rawTag.Length - 1] == '】'
+                        ? rawTag.Substring(1, rawTag.Length - 2)
+                        : rawTag;
+                    mechanismNames = new HashSet<string>(StringComparer.Ordinal) { innerTag };
+                }
+
+                AssertAllBracketTokensParse(parser, relic.EffectTag, "relic.EffectTag:" + relic.RelicId, mechanismNames);
+                AssertAllBracketTokensParse(parser, relic.Description, "relic.Description:" + relic.RelicId, mechanismNames);
             }
 
-            Assert.Greater(twoStar, 0, "Catalog should contain 2-star relics.");
-            Assert.Greater(threeStar, 0, "Catalog should contain 3-star relics.");
+            Assert.AreEqual(4, oneStar, "Catalog should contain 4 one-star relics.");
+            Assert.AreEqual(4, twoStar, "Catalog should contain 4 two-star relics.");
+            Assert.AreEqual(3, threeStar, "Catalog should contain 3 three-star special mechanism relics.");
+            Assert.AreEqual(oneStar, catalog.GetByRarity(RarityTier.OneStar).Count);
             Assert.AreEqual(twoStar, catalog.GetByRarity(RarityTier.TwoStar).Count);
             Assert.AreEqual(threeStar, catalog.GetByRarity(RarityTier.ThreeStar).Count);
-            Assert.AreEqual(0, catalog.GetByRarity(RarityTier.OneStar).Count);
 
             Assert.IsFalse(catalog.TryGetById(null, out _));
             Assert.IsFalse(catalog.TryGetById("   ", out _));
@@ -1471,8 +1494,13 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual("2星", deployCard.DisplayedRarityLabel);
                 StringAssert.DoesNotContain("\u25B6", deployCard.DisplayedRarityLabel);
 
-                string relicText = MainBattleView.FormatPlayerRelicText(RelicCatalog.Default.All.Take(2).ToArray());
+                string relicText = MainBattleView.FormatPlayerRelicText(new[]
+                {
+                    RelicCatalog.Default.GetByRarity(RarityTier.OneStar)[0],
+                    RelicCatalog.Default.GetByRarity(RarityTier.TwoStar)[0]
+                });
                 StringAssert.Contains("遗物", relicText);
+                StringAssert.Contains("1星", relicText);
                 StringAssert.Contains("2星", relicText);
                 StringAssert.DoesNotContain("\u25B6", relicText);
                 StringAssert.Contains(">", relicText);

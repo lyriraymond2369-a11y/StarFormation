@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_pendulum",
+  "displayName": "虚无摆锤",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "specialMechanismTag": "【时间赊欠】",
+  "description": "【时间赊欠】前 2 个大回合开始时，全队获得【点数获取-1】与【伤害提升-18】；第 3 个大回合开始时，全队承受 12% 最大生命的无视护盾反噬并触发【点数降低-1】。",
+  "effectTag": "【时间赊欠】",
+  "loreText": "从寂静观测台深处坠落的失准钟摆。它早已不再按星海节拍摆动，而是向着虚无蔓延的方向缓缓倾斜；每次挥动，都会从现实里赊走一毫秒的确定性。",
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_OBSERVATORY_CORE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "triggerEffects": [
+    {
+      "effectId": "debt_early_points",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ModifyPoints",
+      "keywordToken": "【点数获取-1】",
+      "value": 1,
+      "extraParams": {
+        "roundMin": "1",
+        "roundMax": "2"
+      }
+    },
+    {
+      "effectId": "debt_early_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-18】",
+      "value": 18,
+      "extraParams": {
+        "roundMin": "1",
+        "roundMax": "2"
+      }
+    },
+    {
+      "effectId": "debt_round3_backlash_hp",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "DealDamagePercent",
+      "value": 0.12,
+      "extraParams": {
+        "roundEquals": "3",
+        "bypassShield": "true"
+      }
+    },
+    {
+      "effectId": "debt_round3_backlash_points",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ModifyPoints",
+      "keywordToken": "【点数降低-1】",
+      "value": -1,
+      "extraParams": {
+        "roundEquals": "3"
+      }
+    }
+  ]
+}

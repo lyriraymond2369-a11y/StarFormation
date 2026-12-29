@@ -184,23 +184,26 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void RelicDatabaseJsonLoader_LoadsAll8ProductionRelics_ZeroWarningsAnd6HaveTriggerEffects()
+        public void RelicDatabaseJsonLoader_LoadsAll11ProductionRelics_ZeroWarningsAnd9HaveTriggerEffects()
         {
             RelicCatalog catalog = RelicDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 RelicsDirectory,
                 out IReadOnlyList<string> warnings);
 
             Assert.AreEqual(0, warnings.Count, "Production relic JSONs should load with zero warnings.");
-            Assert.AreEqual(8, catalog.Count);
+            Assert.AreEqual(11, catalog.Count);
 
             string[] expectedTriggeredIds =
             {
                 "relic_astral_siphon",
                 "relic_bastion_heart",
+                "relic_cancerous_corona",
+                "relic_echo_blackbox",
                 "relic_pulse_capacitor",
                 "relic_shatter_lens",
                 "relic_solar_core",
-                "relic_vanguard_emblem"
+                "relic_vanguard_emblem",
+                "relic_void_pendulum"
             };
 
             for (int i = 0; i < expectedTriggeredIds.Length; i++)

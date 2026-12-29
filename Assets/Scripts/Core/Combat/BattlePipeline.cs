@@ -451,6 +451,11 @@ namespace StarGrid.Core.Combat
             _buffHook?.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
             _passiveRuntime.OnRoundStart(_currentRound, _firstMover, _playerUnits, _enemyUnits, EmitCombatEvent);
             DispatchEffectHook(CombatTriggerTiming.OnFullRoundStart);
+            EvaluateWipeoutOutcome();
+            if (_outcome != BattleOutcome.Ongoing)
+            {
+                return true;
+            }
 
             List<ICharacterBase> playerQueue = BuildSortedAliveQueue(_playerUnits);
             List<ICharacterBase> enemyQueue = BuildSortedAliveQueue(_enemyUnits);
@@ -882,6 +887,14 @@ namespace StarGrid.Core.Combat
                 turnSequenceInRound,
                 _firstMover,
                 EmitCombatEvent);
+
+            DispatchEffectHook(
+                CombatTriggerTiming.OnBeforeDeath,
+                sourceUnit: unit,
+                attacker: null,
+                targetUnit: unit,
+                primaryTarget: unit,
+                damageAmount: restoredHp);
         }
 
         private List<ICharacterBase> GetTeamUnits(TeamSide side)

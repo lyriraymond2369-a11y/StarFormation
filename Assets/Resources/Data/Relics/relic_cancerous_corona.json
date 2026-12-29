@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_cancerous_corona",
+  "displayName": "畸变日冕",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "specialMechanismTag": "【异常增殖】",
+  "description": "【异常增殖】每当触发元素反应后（每回合最多 2 次），对受击者十字相邻敌方造成 8% 最大生命伤害，并使全队获得【战役激增-6】；代价是开战时我方全体承受【受伤提升-10】。",
+  "effectTag": "【异常增殖】",
+  "loreText": "从失控增殖的天体残骸上剥离的结晶冠冕。它在没有恒星引力的地方仍像癌变组织一样缓慢生长，用冰冷的辉光吞噬并复制周围的一切以太波动。",
+  "loreTag": "LORE_RIFT_HEART_FINALE",
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_HEART",
+  "eventThreadId": "THREAD_DRIFTING_WIND",
+  "triggerEffects": [
+    {
+      "effectId": "corona_reaction_splash",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "DealDamagePercent",
+      "value": 0.08,
+      "extraParams": {
+        "maxTriggersPerRound": "2",
+        "triggerSideFilter": "PlayerAttacker"
+      }
+    },
+    {
+      "effectId": "corona_reaction_surge",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【战役激增-6】",
+      "value": 6,
+      "extraParams": {
+        "maxTriggersPerRound": "2",
+        "triggerSideFilter": "PlayerAttacker"
+      }
+    },
+    {
+      "effectId": "corona_drawback_vuln",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-10】",
+      "value": 10
+    }
+  ]
+}

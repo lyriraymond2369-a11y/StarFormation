@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_echo_blackbox",
+  "displayName": "分意识黑匣",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "specialMechanismTag": "【逆时校盾】",
+  "description": "【逆时校盾】开战时赋予我方前排【死亡复生-30】；每场战斗我方首次濒临阵亡时，立即为全体存活友方展开 25% 最大生命护盾并赋予【点数储备】。",
+  "effectTag": "【逆时校盾】",
+  "loreText": "主轴断裂时被一并抛射出的破损备份匣，内部封存着无数个未能醒来、或已化作星尘的执棋人分意识留下的最后一条校准日志。",
+  "loreTag": "LORE_STARFIRE_STATION",
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_AEGIS_FOUNDRY",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "triggerEffects": [
+    {
+      "effectId": "blackbox_front_revive",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【死亡复生-30】",
+      "value": 30
+    },
+    {
+      "effectId": "blackbox_crisis_shield",
+      "isEnabled": true,
+      "trigger": "OnBeforeDeath",
+      "targetScope": "AllAliveAllies",
+      "effectType": "AddShieldPercent",
+      "value": 0.25,
+      "extraParams": {
+        "maxTriggersPerBattle": "1",
+        "triggerSideFilter": "PlayerOnly"
+      }
+    },
+    {
+      "effectId": "blackbox_crisis_point_reserve",
+      "isEnabled": true,
+      "trigger": "OnBeforeDeath",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【点数储备】",
+      "extraParams": {
+        "maxTriggersPerBattle": "1",
+        "triggerSideFilter": "PlayerOnly"
+      }
+    }
+  ]
+}

@@ -40,7 +40,7 @@
         "targetId": "relic_astral_siphon",
         "price": 120,
         "stock": 1,
-        "description": "【大主顾专供】从齿轮残墟边缘打捞的三星高阶遗物。",
+        "description": "【大主顾专供】从齿轮残墟边缘打捞的二星高阶遗物。",
         "conditionTags": [
           "currency_at_least:120"
         ]

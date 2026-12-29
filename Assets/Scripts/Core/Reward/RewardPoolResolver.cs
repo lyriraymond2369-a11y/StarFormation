@@ -21,6 +21,7 @@ namespace StarGrid.Core.Reward
         private readonly int _relicChoiceCount;
         private readonly bool _guaranteesRelic;
         private readonly IReadOnlyDictionary<RarityTier, int> _relicRarityWeights;
+        private readonly RarityTier? _guaranteedMinRelicRarity;
         private readonly IReadOnlyDictionary<RarityTier, int> _recruitRarityWeights;
         private readonly RarityTier? _guaranteedMinRecruitRarity;
 
@@ -31,6 +32,7 @@ namespace StarGrid.Core.Reward
         public int RelicChoiceCount => _relicChoiceCount;
         public bool GuaranteesRelic => _guaranteesRelic;
         public IReadOnlyDictionary<RarityTier, int> RelicRarityWeights => _relicRarityWeights;
+        public RarityTier? GuaranteedMinRelicRarity => _guaranteedMinRelicRarity;
         public IReadOnlyDictionary<RarityTier, int> RecruitRarityWeights => _recruitRarityWeights;
         public RarityTier? GuaranteedMinRecruitRarity => _guaranteedMinRecruitRarity;
 
@@ -43,7 +45,8 @@ namespace StarGrid.Core.Reward
             bool guaranteesRelic,
             IReadOnlyDictionary<RarityTier, int> relicRarityWeights,
             IReadOnlyDictionary<RarityTier, int> recruitRarityWeights,
-            RarityTier? guaranteedMinRecruitRarity = null)
+            RarityTier? guaranteedMinRecruitRarity = null,
+            RarityTier? guaranteedMinRelicRarity = null)
         {
             if (buffChoiceCount < 0)
             {
@@ -70,6 +73,11 @@ namespace StarGrid.Core.Reward
                 RarityTierUtility.Validate(guaranteedMinRecruitRarity.Value, nameof(guaranteedMinRecruitRarity));
             }
 
+            if (guaranteedMinRelicRarity.HasValue)
+            {
+                RarityTierUtility.Validate(guaranteedMinRelicRarity.Value, nameof(guaranteedMinRelicRarity));
+            }
+
             _nodeType = nodeType;
             _buffChoiceCount = buffChoiceCount;
             _buffRarityWeights = CopyAndValidateWeights(buffRarityWeights, nameof(buffRarityWeights));
@@ -77,6 +85,7 @@ namespace StarGrid.Core.Reward
             _relicChoiceCount = relicChoiceCount;
             _guaranteesRelic = guaranteesRelic;
             _relicRarityWeights = CopyAndValidateWeights(relicRarityWeights, nameof(relicRarityWeights));
+            _guaranteedMinRelicRarity = guaranteedMinRelicRarity;
             _recruitRarityWeights = CopyAndValidateWeights(recruitRarityWeights, nameof(recruitRarityWeights));
             _guaranteedMinRecruitRarity = guaranteedMinRecruitRarity;
         }
@@ -202,8 +211,8 @@ namespace StarGrid.Core.Reward
                     guaranteesRelic: false,
                     relicRarityWeights: new Dictionary<RarityTier, int>
                     {
-                        [RarityTier.OneStar] = 0,
-                        [RarityTier.TwoStar] = 100,
+                        [RarityTier.OneStar] = 80,
+                        [RarityTier.TwoStar] = 20,
                         [RarityTier.ThreeStar] = 0
                     },
                     recruitRarityWeights: new Dictionary<RarityTier, int>
@@ -228,9 +237,9 @@ namespace StarGrid.Core.Reward
                     guaranteesRelic: false,
                     relicRarityWeights: new Dictionary<RarityTier, int>
                     {
-                        [RarityTier.OneStar] = 0,
-                        [RarityTier.TwoStar] = 70,
-                        [RarityTier.ThreeStar] = 30
+                        [RarityTier.OneStar] = 45,
+                        [RarityTier.TwoStar] = 55,
+                        [RarityTier.ThreeStar] = 0
                     },
                     recruitRarityWeights: new Dictionary<RarityTier, int>
                     {
@@ -255,8 +264,8 @@ namespace StarGrid.Core.Reward
                     relicRarityWeights: new Dictionary<RarityTier, int>
                     {
                         [RarityTier.OneStar] = 0,
-                        [RarityTier.TwoStar] = 25,
-                        [RarityTier.ThreeStar] = 75
+                        [RarityTier.TwoStar] = 35,
+                        [RarityTier.ThreeStar] = 65
                     },
                     recruitRarityWeights: new Dictionary<RarityTier, int>
                     {
@@ -412,10 +421,8 @@ namespace StarGrid.Core.Reward
 
             if (shouldRollRelic)
             {
-                NodeRewardTierProfile relicProfile = profile.RelicChoiceCount > 0
-                    ? profile
-                    : GetTierProfile(MapNodeType.Elite);
-                relicChoices = RollRelicChoices(relicProfile, ownedRelicIds, random);
+                int rollCount = Math.Max(1, profile.RelicChoiceCount);
+                relicChoices = RollRelicChoices(profile, ownedRelicIds, random, relicCountOverride: rollCount);
                 if (relicChoices.Count > 0 && (profile.GuaranteesRelic || effectiveRelicChance >= 1.0))
                 {
                     guaranteedRelic = relicChoices[0];
@@ -506,9 +513,11 @@ namespace StarGrid.Core.Reward
         private IReadOnlyList<RelicDefinition> RollRelicChoices(
             NodeRewardTierProfile profile,
             IEnumerable<string> ownedRelicIds,
-            IRandomSource random)
+            IRandomSource random,
+            int? relicCountOverride = null)
         {
-            if (profile.RelicChoiceCount <= 0)
+            int requestedCount = relicCountOverride ?? profile.RelicChoiceCount;
+            if (requestedCount <= 0)
             {
                 return Array.Empty<RelicDefinition>();
             }
@@ -519,19 +528,52 @@ namespace StarGrid.Core.Reward
                 return Array.Empty<RelicDefinition>();
             }
 
+            // 严格 3 星隔离：当该节点档位配置 ThreeStar 权重为 0（如 Battle / Elite / Reward）时，
+            // 即使 1~2 星池已抽空也禁止向常规奖励池泄漏 3 星特殊机制遗物。
+            bool allowThreeStar = profile.RelicRarityWeights.TryGetValue(RarityTier.ThreeStar, out int threeStarWeight)
+                && threeStarWeight > 0;
+
             var available = new List<RelicDefinition>(unownedReadOnly.Count);
             for (int i = 0; i < unownedReadOnly.Count; i++)
             {
-                available.Add(unownedReadOnly[i]);
+                RelicDefinition relic = unownedReadOnly[i];
+                if (!allowThreeStar && relic.Rarity == RarityTier.ThreeStar)
+                {
+                    continue;
+                }
+
+                available.Add(relic);
             }
 
-            int targetCount = Math.Min(profile.RelicChoiceCount, available.Count);
+            if (available.Count == 0)
+            {
+                return Array.Empty<RelicDefinition>();
+            }
+
+            int targetCount = Math.Min(requestedCount, available.Count);
             var picked = new RelicDefinition[targetCount];
             for (int i = 0; i < targetCount; i++)
             {
-                RelicDefinition chosen = PickOneByRarityWeights(
-                    available,
-                    r => r.Rarity,
+                List<RelicDefinition> candidatePool = available;
+                if (profile.GuaranteedMinRelicRarity.HasValue)
+                {
+                    var minMatched = new List<RelicDefinition>(available.Count);
+                    for (int j = 0; j < available.Count; j++)
+                    {
+                        if (available[j].Rarity >= profile.GuaranteedMinRelicRarity.Value)
+                        {
+                            minMatched.Add(available[j]);
+                        }
+                    }
+
+                    if (minMatched.Count > 0)
+                    {
+                        candidatePool = minMatched;
+                    }
+                }
+
+                RelicDefinition chosen = PickRelicByRarityWeights(
+                    candidatePool,
                     profile.RelicRarityWeights,
                     random);
                 picked[i] = chosen;
@@ -539,6 +581,92 @@ namespace StarGrid.Core.Reward
             }
 
             return Array.AsReadOnly(picked);
+        }
+
+        private static RelicDefinition PickRelicByRarityWeights(
+            List<RelicDefinition> candidates,
+            IReadOnlyDictionary<RarityTier, int> weights,
+            IRandomSource random)
+        {
+            var tiers = new List<RarityTier>(3);
+            var tierWeights = new List<int>(3);
+            int totalWeight = 0;
+
+            RarityTier[] orderedTiers = { RarityTier.OneStar, RarityTier.TwoStar, RarityTier.ThreeStar };
+            for (int t = 0; t < orderedTiers.Length; t++)
+            {
+                RarityTier tier = orderedTiers[t];
+                bool hasTierItem = false;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    if (candidates[i].Rarity == tier)
+                    {
+                        hasTierItem = true;
+                        break;
+                    }
+                }
+
+                if (!hasTierItem)
+                {
+                    continue;
+                }
+
+                int weight = weights.TryGetValue(tier, out int configured) ? configured : 0;
+                if (weight > 0)
+                {
+                    tiers.Add(tier);
+                    tierWeights.Add(weight);
+                    totalWeight += weight;
+                }
+            }
+
+            if (totalWeight <= 0)
+            {
+                // 平滑降级（如 Boss 池 3★ 与 2★ 均已持有时平滑降级到 1★，优先高星向下回退）
+                RarityTier[] descending = { RarityTier.ThreeStar, RarityTier.TwoStar, RarityTier.OneStar };
+                for (int d = 0; d < descending.Length; d++)
+                {
+                    var tierPool = new List<RelicDefinition>();
+                    for (int i = 0; i < candidates.Count; i++)
+                    {
+                        if (candidates[i].Rarity == descending[d])
+                        {
+                            tierPool.Add(candidates[i]);
+                        }
+                    }
+
+                    if (tierPool.Count > 0)
+                    {
+                        return tierPool[random.NextInclusive(0, tierPool.Count - 1)];
+                    }
+                }
+
+                return candidates[random.NextInclusive(0, candidates.Count - 1)];
+            }
+
+            int roll = random.NextInclusive(1, totalWeight);
+            int cumulative = 0;
+            RarityTier selectedTier = tiers[tiers.Count - 1];
+            for (int i = 0; i < tiers.Count; i++)
+            {
+                cumulative += tierWeights[i];
+                if (roll <= cumulative)
+                {
+                    selectedTier = tiers[i];
+                    break;
+                }
+            }
+
+            var matching = new List<RelicDefinition>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (candidates[i].Rarity == selectedTier)
+                {
+                    matching.Add(candidates[i]);
+                }
+            }
+
+            return matching[random.NextInclusive(0, matching.Count - 1)];
         }
 
         private static T PickOneByRarityWeights<T>(

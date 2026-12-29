@@ -164,6 +164,10 @@ namespace StarGrid.Core.Combat
             private readonly RelicDefinition _relic;
             private readonly RelicEffectEntry _entry;
             private readonly Action<string, CombatEffectContext> _reportDiagnostic;
+            private int _lastTriggeredRound = int.MinValue;
+            private int _triggersInCurrentRound;
+            private int _triggersInBattle;
+            private bool _reportedUnknownSideFilter;
 
             public string HookId { get; }
             public CombatTriggerTiming TriggerTiming => _entry.Trigger;
@@ -185,11 +189,45 @@ namespace StarGrid.Core.Combat
 
             public bool CanTrigger(CombatEffectContext context)
             {
-                return context != null && _entry.IsEnabled;
+                if (context == null || !_entry.IsEnabled)
+                {
+                    return false;
+                }
+
+                if (!MatchesRoundConstraints(context.RoundIndex))
+                {
+                    return false;
+                }
+
+                if (!MatchesSideFilter(context))
+                {
+                    return false;
+                }
+
+                if (_entry.MaxTriggersPerBattle.HasValue && _triggersInBattle >= _entry.MaxTriggersPerBattle.Value)
+                {
+                    return false;
+                }
+
+                if (_entry.MaxTriggersPerRound.HasValue)
+                {
+                    int roundTriggers = context.RoundIndex == _lastTriggeredRound ? _triggersInCurrentRound : 0;
+                    if (roundTriggers >= _entry.MaxTriggersPerRound.Value)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             }
 
             public void Execute(CombatEffectContext context)
             {
+                if (!CanTrigger(context))
+                {
+                    return;
+                }
+
                 if (_entry.TargetScope == CombatTargetSelector.None || _entry.TargetScope == CombatTargetSelector.Custom)
                 {
                     _reportDiagnostic(
@@ -197,6 +235,16 @@ namespace StarGrid.Core.Combat
                         context);
                     return;
                 }
+
+                if (!IsSupportedEffectType(_entry.EffectType))
+                {
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' has unsupported effectType '{_entry.EffectType}' (raw: '{_entry.RawEffectType}'); skipped gracefully.",
+                        context);
+                    return;
+                }
+
+                RecordTriggerExecution(context.RoundIndex);
 
                 IReadOnlyList<ICharacterBase> targets = ResolveRelicTargets(context);
                 if (targets.Count == 0)
@@ -218,12 +266,131 @@ namespace StarGrid.Core.Combat
                         ExecuteModifyPoints(targets, context);
                         break;
 
-                    default:
-                        _reportDiagnostic(
-                            $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' has unsupported effectType '{_entry.EffectType}' (raw: '{_entry.RawEffectType}'); skipped gracefully.",
-                            context);
+                    case RelicEffectType.AddShieldPercent:
+                        ExecuteAddShieldPercent(targets, context);
+                        break;
+
+                    case RelicEffectType.HealPercent:
+                        ExecuteHealPercent(targets, context);
+                        break;
+
+                    case RelicEffectType.DealDamagePercent:
+                        ExecuteDealDamagePercent(targets, context);
                         break;
                 }
+            }
+
+            private static bool IsSupportedEffectType(RelicEffectType effectType)
+            {
+                switch (effectType)
+                {
+                    case RelicEffectType.ApplyKeywordStatus:
+                    case RelicEffectType.AddShield:
+                    case RelicEffectType.ModifyPoints:
+                    case RelicEffectType.AddShieldPercent:
+                    case RelicEffectType.HealPercent:
+                    case RelicEffectType.DealDamagePercent:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+
+            private bool MatchesRoundConstraints(int roundIndex)
+            {
+                if (_entry.RoundEquals.HasValue && roundIndex != _entry.RoundEquals.Value)
+                {
+                    return false;
+                }
+
+                if (_entry.RoundMin.HasValue && roundIndex < _entry.RoundMin.Value)
+                {
+                    return false;
+                }
+
+                if (_entry.RoundMax.HasValue && roundIndex > _entry.RoundMax.Value)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            private bool MatchesSideFilter(CombatEffectContext context)
+            {
+                string filter = _entry.TriggerSideFilter;
+                if (string.IsNullOrWhiteSpace(filter)
+                    || StringComparer.OrdinalIgnoreCase.Equals(filter, "Any"))
+                {
+                    return true;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "PlayerOnly")
+                    || StringComparer.OrdinalIgnoreCase.Equals(filter, "Player"))
+                {
+                    ICharacterBase subject = context.SourceUnit ?? context.TargetUnit ?? context.Attacker;
+                    return subject != null && subject.TeamSide == TeamSide.Player;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "EnemyOnly")
+                    || StringComparer.OrdinalIgnoreCase.Equals(filter, "Enemy"))
+                {
+                    ICharacterBase subject = context.SourceUnit ?? context.TargetUnit ?? context.Attacker;
+                    return subject != null && subject.TeamSide == TeamSide.Enemy;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "PlayerAttacker"))
+                {
+                    ICharacterBase attacker = context.Attacker ?? context.SourceUnit;
+                    return attacker != null && attacker.TeamSide == TeamSide.Player;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "EnemyAttacker"))
+                {
+                    ICharacterBase attacker = context.Attacker ?? context.SourceUnit;
+                    return attacker != null && attacker.TeamSide == TeamSide.Enemy;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "PlayerTarget"))
+                {
+                    ICharacterBase target = context.TargetUnit ?? context.PrimaryTarget ?? context.SourceUnit;
+                    return target != null && target.TeamSide == TeamSide.Player;
+                }
+
+                if (StringComparer.OrdinalIgnoreCase.Equals(filter, "EnemyTarget"))
+                {
+                    ICharacterBase target = context.TargetUnit ?? context.PrimaryTarget ?? context.SourceUnit;
+                    return target != null && target.TeamSide == TeamSide.Enemy;
+                }
+
+                if (!_reportedUnknownSideFilter)
+                {
+                    _reportedUnknownSideFilter = true;
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' has unknown triggerSideFilter '{filter}'; skipped gracefully.",
+                        context);
+                }
+
+                return false;
+            }
+
+            private void RecordTriggerExecution(int roundIndex)
+            {
+                if (roundIndex != _lastTriggeredRound)
+                {
+                    _lastTriggeredRound = roundIndex;
+                    _triggersInCurrentRound = 0;
+                }
+
+                _triggersInCurrentRound++;
+                _triggersInBattle++;
+            }
+
+            private bool IsTrueExtraParam(string key)
+            {
+                return _entry.ExtraParams != null
+                    && _entry.ExtraParams.TryGetValue(key, out string raw)
+                    && StringComparer.OrdinalIgnoreCase.Equals(raw?.Trim(), "true");
             }
 
             private IReadOnlyList<ICharacterBase> ResolveRelicTargets(CombatEffectContext context)
@@ -356,6 +523,87 @@ namespace StarGrid.Core.Combat
                             EmitRelicBuffEvent(context, target, -requestedDelta, -actualSignedDelta, "点数降低");
                         }
                     });
+            }
+
+            private void ExecuteAddShieldPercent(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
+            {
+                double ratio = CombatEffectExecutor.NormalizePercentRatio(_entry.Value ?? 0.0);
+                if (ratio <= 0.0)
+                {
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' AddShieldPercent has non-positive value ({_entry.Value?.ToString(CultureInfo.InvariantCulture) ?? "null"}); skipped.",
+                        context);
+                    return;
+                }
+
+                CombatEffectExecutor.AddShieldByMaxHpPercent(
+                    targets,
+                    ratio,
+                    (target, rawAmt, gained) => EmitRelicBuffEvent(context, target, rawAmt, gained, "护盾"));
+            }
+
+            private void ExecuteHealPercent(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
+            {
+                double ratio = CombatEffectExecutor.NormalizePercentRatio(_entry.Value ?? 0.0);
+                if (ratio <= 0.0)
+                {
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' HealPercent has non-positive value ({_entry.Value?.ToString(CultureInfo.InvariantCulture) ?? "null"}); skipped.",
+                        context);
+                    return;
+                }
+
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    CombatEffectExecutor.HealUnitByMaxHpPercent(
+                        targets[i],
+                        ratio,
+                        (target, rawPct, healed) => EmitRelicBuffEvent(context, target, rawPct, healed, "生命恢复"));
+                }
+            }
+
+            private void ExecuteDealDamagePercent(IReadOnlyList<ICharacterBase> targets, CombatEffectContext context)
+            {
+                double ratio = CombatEffectExecutor.NormalizePercentRatio(_entry.Value ?? 0.0);
+                if (ratio <= 0.0)
+                {
+                    _reportDiagnostic(
+                        $"[RelicEffectDispatcher] Relic '{_relic.RelicId}' effect '{_entry.EffectId}' DealDamagePercent has non-positive value ({_entry.Value?.ToString(CultureInfo.InvariantCulture) ?? "null"}); skipped.",
+                        context);
+                    return;
+                }
+
+                bool bypassShield = IsTrueExtraParam("bypassShield");
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    CombatEffectExecutor.DealDirectDamageByMaxHpPercent(
+                        targets[i],
+                        ratio,
+                        bypassShield,
+                        (target, rawDamage, shieldAbsorbed, actualHpDamage) =>
+                            EmitRelicDamageEvent(context, target, rawDamage, shieldAbsorbed, actualHpDamage));
+                }
+            }
+
+            private void EmitRelicDamageEvent(
+                CombatEffectContext context,
+                ICharacterBase target,
+                int rawDamage,
+                int shieldAbsorbed,
+                int actualHpDamage)
+            {
+                string mechanismLabel = !string.IsNullOrWhiteSpace(_relic.SpecialMechanismTag)
+                    ? _relic.SpecialMechanismTag
+                    : _relic.DisplayName;
+                string shieldSuffix = shieldAbsorbed > 0 ? $"（护盾吸收 {shieldAbsorbed}）" : string.Empty;
+                CombatEffectExecutor.EmitBuffTriggeredEvent(
+                    context,
+                    target,
+                    rawAmount: rawDamage,
+                    finalAmount: actualHpDamage,
+                    triggerTags: new[] { _relic.DisplayName, mechanismLabel },
+                    detailText: $"遗物【{_relic.DisplayName}】造成 {actualHpDamage} 点伤害{shieldSuffix}",
+                    shieldAbsorbed: shieldAbsorbed);
             }
 
             private void EmitRelicBuffEvent(

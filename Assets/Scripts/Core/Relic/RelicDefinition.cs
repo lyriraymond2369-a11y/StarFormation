@@ -17,6 +17,12 @@ namespace StarGrid.Core.Relic
         private readonly string _effectTag;
         private readonly StatBonus _passiveStatBonus;
         private readonly IReadOnlyList<RelicEffectEntry> _triggerEffects;
+        private readonly string _loreText;
+        private readonly string _loreTag;
+        private readonly string _faction;
+        private readonly string _originTag;
+        private readonly string _eventThreadId;
+        private readonly string _specialMechanismTag;
 
         /// <summary>遗物唯一标识。</summary>
         public string RelicId => _relicId;
@@ -24,8 +30,11 @@ namespace StarGrid.Core.Relic
         /// <summary>遗物中文显示名称。</summary>
         public string DisplayName => _displayName;
 
-        /// <summary>遗物星级（默认 2星 / 3星）。</summary>
+        /// <summary>遗物星级枚举（1星 / 2星 / 3星，缺省默认 2星）。</summary>
         public RarityTier Rarity => _rarity;
+
+        /// <summary>遗物星级数值（1 / 2 / 3，与 <see cref="Rarity"/> 互为语义镜像）。</summary>
+        public int Star => (int)_rarity;
 
         /// <summary>遗物效果精确描述（支持嵌入 【词条-数值】 令牌）。</summary>
         public string Description => _description;
@@ -39,6 +48,24 @@ namespace StarGrid.Core.Relic
         /// <summary>遗物附带的战斗触发效果列表（可选，默认空只读列表）。</summary>
         public IReadOnlyList<RelicEffectEntry> TriggerEffects => _triggerEffects;
 
+        /// <summary>碎片化叙事背景文本（可选，默认空字符串）。</summary>
+        public string LoreText => _loreText;
+
+        /// <summary>世界观主题锚点标签（可选，默认 null）。</summary>
+        public string LoreTag => _loreTag;
+
+        /// <summary>遗物所属或遗留阵营标识（可选，默认 null）。</summary>
+        public string Faction => _faction;
+
+        /// <summary>遗物来源谱系标签（可选，默认 null）。</summary>
+        public string OriginTag => _originTag;
+
+        /// <summary>关联的跨房间主叙事线程 ID（可选，默认 null）。</summary>
+        public string EventThreadId => _eventThreadId;
+
+        /// <summary>3 星遗物专属特殊机制短标（可选，默认 null）。</summary>
+        public string SpecialMechanismTag => _specialMechanismTag;
+
         public RelicDefinition(
             string relicId,
             string displayName,
@@ -46,7 +73,13 @@ namespace StarGrid.Core.Relic
             string effectTag,
             RarityTier rarity = RarityTier.TwoStar,
             StatBonus passiveStatBonus = default,
-            IReadOnlyList<RelicEffectEntry> triggerEffects = null)
+            IReadOnlyList<RelicEffectEntry> triggerEffects = null,
+            string loreText = null,
+            string loreTag = null,
+            string faction = null,
+            string originTag = null,
+            string eventThreadId = null,
+            string specialMechanismTag = null)
         {
             if (relicId == null)
             {
@@ -96,6 +129,12 @@ namespace StarGrid.Core.Relic
             _description = description.Trim();
             _effectTag = effectTag.Trim();
             _passiveStatBonus = passiveStatBonus;
+            _loreText = string.IsNullOrWhiteSpace(loreText) ? string.Empty : loreText.Trim();
+            _loreTag = NormalizeOptional(loreTag);
+            _faction = NormalizeOptional(faction);
+            _originTag = NormalizeOptional(originTag);
+            _eventThreadId = NormalizeOptional(eventThreadId);
+            _specialMechanismTag = NormalizeOptional(specialMechanismTag);
 
             if (triggerEffects == null || triggerEffects.Count == 0)
             {
@@ -118,6 +157,11 @@ namespace StarGrid.Core.Relic
 
                 _triggerEffects = Array.AsReadOnly(copy);
             }
+        }
+
+        private static string NormalizeOptional(string value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }
