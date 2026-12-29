@@ -88,5 +88,38 @@
       "name": "时空追溯",
       "description": "获取大招点数时，若当前点数等于最大点数，立即获得【连携】。"
     }
-  ]
+  ],
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_CLOCKWORK_EXILE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "误差开始扩散。准备校正相位。"
+    ],
+    "onBattleStart": [
+      "时间流已锁定，开始清算。"
+    ],
+    "onPostBattle": [
+      "残片归位，继续沿星轨推进。"
+    ],
+    "onResonance": [
+      "共振开启——此刻由我裁决。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "BOSS_九重齿轮主脑",
+        "timing": "OnBattleStart",
+        "line": "主轴编号仍在跳动。这一次，由我来裁定你的误差。"
+      },
+      {
+        "targetId": "BOSS_九重齿轮主脑",
+        "timing": "OnPostBattle",
+        "line": "停摆不是意外……记录里写着上一位执棋人的签名。"
+      },
+      {
+        "targetId": "ROOM_EVT_主轴残片黑匣",
+        "timing": "OnRoomEnter",
+        "line": "这座信标的时钟慢了四十七年——别抹除它，那是主轴断裂前最后的坐标。"
+      }
+    ]
+  }
 }

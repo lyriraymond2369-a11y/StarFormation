@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_RWD_星枢应急夹舱",
+  "displayName": "星枢应急夹舱",
+  "nodeType": "Reward",
+  "layerMin": 3,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_reward_cache",
+  "introDialogue": "旧星枢的应急星御夹舱感应到原型机频段，内层防爆栓依次弹开。",
+  "tags": [
+    "supply",
+    "reward_cache",
+    "golden_bastion"
+  ],
+  "loreTag": "LORE_SUPPLY_CACHE",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "conditionTags": [],
+  "reward": {
+    "buffChoiceCount": 3,
+    "relicChance": 0.5,
+    "currencyMin": 35,
+    "currencyMax": 55,
+    "allowSkip": true,
+    "dialogueTree": {
+      "startNodeId": "vault_open",
+      "nodes": [
+        {
+          "nodeId": "vault_open",
+          "speakerName": "星枢应急终端",
+          "portraitKey": null,
+          "text": "检测到旧星枢防卫谱系频段。内层夹舱已解封，本次遗物检索概率大幅提升；若放弃祝福，也可折算为星尘或编队应急修复。",
+          "nextNodeId": "vault_ready",
+          "choices": []
+        },
+        {
+          "nodeId": "vault_ready",
+          "speakerName": "星枢应急终端",
+          "portraitKey": null,
+          "text": "三枚防重复筛检后的战术模组已就位，请执棋人选择其一或执行资源折算。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

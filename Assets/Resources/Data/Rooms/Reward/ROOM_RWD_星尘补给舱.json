@@ -12,6 +12,9 @@
     "supply",
     "reward_cache"
   ],
+  "loreTag": "LORE_SUPPLY_CACHE",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "conditionTags": [],
   "reward": {
     "buffChoiceCount": 3,
     "relicChance": 0.35,

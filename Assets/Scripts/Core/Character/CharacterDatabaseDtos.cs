@@ -444,6 +444,152 @@ namespace StarGrid.Core.Character
     }
 
     /// <summary>
+    /// 角色针对特定怪物或房间的精准叙事触发短句 DTO（T48/T49 可选契约，不可变只读，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class DialogueSpecificTriggerDto
+    {
+        private const char ForbiddenTriangleSymbol = '\u25B6';
+
+        private readonly string _targetId;
+        private readonly string _timing;
+        private readonly string _line;
+
+        public string TargetId => _targetId;
+        public string Timing => _timing;
+        public string Line => _line;
+
+        public DialogueSpecificTriggerDto(string targetId, string timing, string line)
+        {
+            if (string.IsNullOrWhiteSpace(targetId))
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.TargetId cannot be null or whitespace.", nameof(targetId));
+            }
+
+            if (string.IsNullOrWhiteSpace(timing))
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.Timing cannot be null or whitespace.", nameof(timing));
+            }
+
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.Line cannot be null or whitespace.", nameof(line));
+            }
+
+            if (targetId.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.TargetId cannot contain forbidden symbol U+25B6.", nameof(targetId));
+            }
+
+            if (timing.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.Timing cannot contain forbidden symbol U+25B6.", nameof(timing));
+            }
+
+            if (line.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new ArgumentException("DialogueSpecificTriggerDto.Line cannot contain forbidden symbol U+25B6.", nameof(line));
+            }
+
+            _targetId = targetId.Trim();
+            _timing = timing.Trim();
+            _line = line.Trim();
+        }
+    }
+
+    /// <summary>
+    /// 角色轻量叙事短句钩子 DTO（T48/T49 可选契约，不可变只读，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class CharacterDialogueHooksDto
+    {
+        private const char ForbiddenTriangleSymbol = '\u25B6';
+
+        public static readonly CharacterDialogueHooksDto Empty = new CharacterDialogueHooksDto();
+
+        private readonly IReadOnlyList<string> _onEncounter;
+        private readonly IReadOnlyList<string> _onBattleStart;
+        private readonly IReadOnlyList<string> _onPostBattle;
+        private readonly IReadOnlyList<string> _onResonance;
+        private readonly IReadOnlyList<DialogueSpecificTriggerDto> _specificTriggers;
+
+        public IReadOnlyList<string> OnEncounter => _onEncounter;
+        public IReadOnlyList<string> OnBattleStart => _onBattleStart;
+        public IReadOnlyList<string> OnPostBattle => _onPostBattle;
+        public IReadOnlyList<string> OnResonance => _onResonance;
+        public IReadOnlyList<DialogueSpecificTriggerDto> SpecificTriggers => _specificTriggers;
+
+        public bool IsEmpty =>
+            _onEncounter.Count == 0
+            && _onBattleStart.Count == 0
+            && _onPostBattle.Count == 0
+            && _onResonance.Count == 0
+            && _specificTriggers.Count == 0;
+
+        public CharacterDialogueHooksDto(
+            IReadOnlyList<string> onEncounter = null,
+            IReadOnlyList<string> onBattleStart = null,
+            IReadOnlyList<string> onPostBattle = null,
+            IReadOnlyList<string> onResonance = null,
+            IReadOnlyList<DialogueSpecificTriggerDto> specificTriggers = null)
+        {
+            _onEncounter = NormalizeLines(onEncounter, nameof(onEncounter));
+            _onBattleStart = NormalizeLines(onBattleStart, nameof(onBattleStart));
+            _onPostBattle = NormalizeLines(onPostBattle, nameof(onPostBattle));
+            _onResonance = NormalizeLines(onResonance, nameof(onResonance));
+            _specificTriggers = NormalizeTriggers(specificTriggers, nameof(specificTriggers));
+        }
+
+        private static IReadOnlyList<string> NormalizeLines(IReadOnlyList<string> source, string paramName)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var copy = new string[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                string line = source[i];
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    throw new ArgumentException($"{paramName} cannot contain null or whitespace entries.", paramName);
+                }
+
+                if (line.IndexOf(ForbiddenTriangleSymbol) >= 0)
+                {
+                    throw new ArgumentException($"{paramName} cannot contain forbidden symbol U+25B6.", paramName);
+                }
+
+                copy[i] = line.Trim();
+            }
+
+            return Array.AsReadOnly(copy);
+        }
+
+        private static IReadOnlyList<DialogueSpecificTriggerDto> NormalizeTriggers(
+            IReadOnlyList<DialogueSpecificTriggerDto> source,
+            string paramName)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<DialogueSpecificTriggerDto>();
+            }
+
+            var copy = new DialogueSpecificTriggerDto[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (source[i] == null)
+                {
+                    throw new ArgumentException($"{paramName} cannot contain null entries.", paramName);
+                }
+
+                copy[i] = source[i];
+            }
+
+            return Array.AsReadOnly(copy);
+        }
+    }
+
+    /// <summary>
     /// 角色外部 JSON 数据传输对象（对齐 Character_Creation_Template v2.2 与 T22 可空覆写语义）。
     /// 可无损转换为 <see cref="CharacterDefinition"/>、<see cref="CharacterProfile"/> 与 <see cref="Draft.UnitTemplate"/>。
     /// </summary>
@@ -475,6 +621,9 @@ namespace StarGrid.Core.Character
         private readonly int? _maxUltimatePoints;
         private readonly IReadOnlyList<CustomKeywordDto> _customKeywords;
         private readonly IReadOnlyList<CharacterEffectEntryDto> _effects;
+        private readonly string _faction;
+        private readonly string _originTag;
+        private readonly CharacterDialogueHooksDto _dialogueHooks;
 
         public int SchemaVersion => _schemaVersion;
         public string UnitId => _unitId;
@@ -501,6 +650,15 @@ namespace StarGrid.Core.Character
         public IReadOnlyList<CustomKeywordDto> CustomKeywords => _customKeywords;
         public IReadOnlyList<CharacterEffectEntryDto> Effects => _effects;
 
+        /// <summary>角色/怪物世界观阵营标识（T48/T49 可选字段，缺省为 null）。</summary>
+        public string Faction => _faction;
+
+        /// <summary>角色出身/构体谱系标签（T48/T49 可选字段，缺省为 null）。</summary>
+        public string OriginTag => _originTag;
+
+        /// <summary>角色轻量叙事短句钩子（T48/T49 可选字段，缺省为 null）。</summary>
+        public CharacterDialogueHooksDto DialogueHooks => _dialogueHooks;
+
         public CharacterProfileDto(
             string unitId,
             string displayName,
@@ -525,7 +683,10 @@ namespace StarGrid.Core.Character
             bool? isPlayerRoster = null,
             int schemaVersion = CurrentSchemaVersion,
             IReadOnlyList<CharacterEffectEntryDto> effects = null,
-            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None)
+            AdvancedRoleFlags advancedRoleFlags = AdvancedRoleFlags.None,
+            string faction = null,
+            string originTag = null,
+            CharacterDialogueHooksDto dialogueHooks = null)
         {
             if (schemaVersion < 1)
             {
@@ -642,6 +803,9 @@ namespace StarGrid.Core.Character
             _maxUltimatePoints = maxUltimatePoints;
             _customKeywords = NormalizeCustomKeywords(customKeywords);
             _effects = CharacterEffectEntryDto.NormalizeList(effects, nameof(effects));
+            _faction = NormalizeOptionalNarrativeTag(faction, nameof(faction));
+            _originTag = NormalizeOptionalNarrativeTag(originTag, nameof(originTag));
+            _dialogueHooks = dialogueHooks;
         }
 
         /// <summary>转换为领域模型 <see cref="CharacterDefinition"/>（自动应用职业默认被动与专有词条校验）。</summary>
@@ -692,7 +856,10 @@ namespace StarGrid.Core.Character
                 basicAttackTargetPattern: _basicAttack.TargetPattern,
                 basicAttackMultiplierMode: _basicAttack.MultiplierMode,
                 ultimateTargetPattern: _ultimate.TargetPattern,
-                ultimateMultiplierMode: _ultimate.MultiplierMode);
+                ultimateMultiplierMode: _ultimate.MultiplierMode,
+                faction: _faction,
+                originTag: _originTag,
+                dialogueHooks: _dialogueHooks);
         }
 
         /// <summary>从领域模型 <see cref="CharacterDefinition"/> 构建 DTO。</summary>
@@ -767,7 +934,10 @@ namespace StarGrid.Core.Character
                 isPlayerRoster: isPlayerRoster,
                 schemaVersion: CurrentSchemaVersion,
                 effects: definition.Effects,
-                advancedRoleFlags: definition.AdvancedRoleFlags);
+                advancedRoleFlags: definition.AdvancedRoleFlags,
+                faction: definition.Faction,
+                originTag: definition.OriginTag,
+                dialogueHooks: definition.DialogueHooks);
         }
 
         private static IReadOnlyList<CustomKeywordDto> NormalizeCustomKeywords(IReadOnlyList<CustomKeywordDto> source)
@@ -811,6 +981,21 @@ namespace StarGrid.Core.Character
                     value,
                     $"{paramName} must be a finite probability within [0.0, 1.0].");
             }
+        }
+
+        private static string NormalizeOptionalNarrativeTag(string value, string paramName)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (value.IndexOf('\u25B6') >= 0)
+            {
+                throw new ArgumentException($"{paramName} cannot contain forbidden symbol U+25B6.", paramName);
+            }
+
+            return value.Trim();
         }
     }
 }

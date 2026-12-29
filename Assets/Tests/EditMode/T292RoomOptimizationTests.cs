@@ -346,7 +346,7 @@ namespace StarGrid.Tests.EditMode
                 "*.json",
                 recursive: true);
 
-            Assert.AreEqual(7, result.Database.Count);
+            Assert.GreaterOrEqual(result.Database.Count, 7);
 
             Assert.IsTrue(result.Database.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
             Assert.AreEqual(4, bossRoom.CombatPayload.Rules.Count);

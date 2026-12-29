@@ -262,6 +262,9 @@ namespace StarGrid.Core.Rooms
             string bgmKey = OptionalNullableString(root, "bgmKey", JoinPath(prefix, "bgmKey"), sourceName);
             string introDialogue = OptionalNullableString(root, "introDialogue", JoinPath(prefix, "introDialogue"), sourceName);
             IReadOnlyList<string> tags = ParseOptionalStringArray(root, "tags", JoinPath(prefix, "tags"), sourceName);
+            string loreTag = OptionalNullableString(root, "loreTag", JoinPath(prefix, "loreTag"), sourceName);
+            string eventThreadId = OptionalNullableString(root, "eventThreadId", JoinPath(prefix, "eventThreadId"), sourceName);
+            IReadOnlyList<string> conditionTags = ParseOptionalStringArray(root, "conditionTags", JoinPath(prefix, "conditionTags"), sourceName);
 
             CombatRoomPayload combatPayload = null;
             EventRoomPayload eventPayload = null;
@@ -342,7 +345,10 @@ namespace StarGrid.Core.Rooms
                     rewardPayload: rewardPayload,
                     schemaVersion: schemaVersion,
                     shopPayload: shopPayload,
-                    restPayload: restPayload);
+                    restPayload: restPayload,
+                    loreTag: loreTag,
+                    eventThreadId: eventThreadId,
+                    conditionTags: conditionTags);
             }
             catch (RoomDataValidationException ex)
             {
@@ -744,6 +750,11 @@ namespace StarGrid.Core.Rooms
                         "requirementTag",
                         JoinPath(itemPath, "requirementTag"),
                         sourceName);
+                    IReadOnlyList<string> choiceConditionTags = ParseOptionalStringArray(
+                        choiceObj,
+                        "conditionTags",
+                        JoinPath(itemPath, "conditionTags"),
+                        sourceName);
 
                     string resultTextsPath = JoinPath(itemPath, "resultTexts");
                     List<object> rawResultTexts = RequireArrayProperty(choiceObj, "resultTexts", resultTextsPath, sourceName);
@@ -781,7 +792,8 @@ namespace StarGrid.Core.Rooms
                         label: label,
                         resultTexts: resultTexts,
                         outcomes: outcomes,
-                        requirementTag: requirementTag);
+                        requirementTag: requirementTag,
+                        conditionTags: choiceConditionTags);
                 }
             }
 
@@ -882,6 +894,11 @@ namespace StarGrid.Core.Rooms
                 string choiceId = RequireString(choiceObj, "choiceId", JoinPath(choicePath, "choiceId"), sourceName);
                 string label = RequireString(choiceObj, "label", JoinPath(choicePath, "label"), sourceName);
                 string requirementTag = OptionalNullableString(choiceObj, "requirementTag", JoinPath(choicePath, "requirementTag"), sourceName);
+                IReadOnlyList<string> choiceConditionTags = ParseOptionalStringArray(
+                    choiceObj,
+                    "conditionTags",
+                    JoinPath(choicePath, "conditionTags"),
+                    sourceName);
                 string nextNodeId = OptionalNullableString(choiceObj, "nextNodeId", JoinPath(choicePath, "nextNodeId"), sourceName);
                 IReadOnlyList<EventOutcomeDefinition> outcomes = ParseOptionalEventOutcomes(
                     choiceObj,
@@ -894,7 +911,8 @@ namespace StarGrid.Core.Rooms
                     label: label,
                     requirementTag: requirementTag,
                     nextNodeId: nextNodeId,
-                    outcomes: outcomes);
+                    outcomes: outcomes,
+                    conditionTags: choiceConditionTags);
             }
 
             return Array.AsReadOnly(choices);
@@ -995,10 +1013,15 @@ namespace StarGrid.Core.Rooms
                 int price = RequireInt(offerObj, "price", JoinPath(itemPath, "price"), sourceName);
                 int stock = OptionalInt(offerObj, "stock", 1, JoinPath(itemPath, "stock"), sourceName);
                 string description = OptionalNullableString(offerObj, "description", JoinPath(itemPath, "description"), sourceName);
+                IReadOnlyList<string> offerConditionTags = ParseOptionalStringArray(
+                    offerObj,
+                    "conditionTags",
+                    JoinPath(itemPath, "conditionTags"),
+                    sourceName);
 
                 try
                 {
-                    offers[i] = new ShopItemOfferDefinition(offerId, displayName, itemKind, price, stock, targetId, description);
+                    offers[i] = new ShopItemOfferDefinition(offerId, displayName, itemKind, price, stock, targetId, description, offerConditionTags);
                 }
                 catch (RoomDataValidationException ex)
                 {
@@ -1049,10 +1072,15 @@ namespace StarGrid.Core.Rooms
                 string description = OptionalNullableString(optionObj, "description", JoinPath(itemPath, "description"), sourceName);
                 double? value = OptionalNullableDouble(optionObj, "value", JoinPath(itemPath, "value"), sourceName);
                 bool isEnabled = OptionalBool(optionObj, "isEnabled", true, JoinPath(itemPath, "isEnabled"), sourceName);
+                IReadOnlyList<string> optionConditionTags = ParseOptionalStringArray(
+                    optionObj,
+                    "conditionTags",
+                    JoinPath(itemPath, "conditionTags"),
+                    sourceName);
 
                 try
                 {
-                    options[i] = new RestOptionDefinition(optionId, displayName, actionKind, description, value, isEnabled);
+                    options[i] = new RestOptionDefinition(optionId, displayName, actionKind, description, value, isEnabled, optionConditionTags);
                 }
                 catch (RoomDataValidationException ex)
                 {

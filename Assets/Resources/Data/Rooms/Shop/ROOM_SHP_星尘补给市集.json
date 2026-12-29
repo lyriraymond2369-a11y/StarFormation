@@ -12,6 +12,9 @@
     "shop",
     "market"
   ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
   "shop": {
     "relicSlotCount": 3,
     "refreshCost": 25,

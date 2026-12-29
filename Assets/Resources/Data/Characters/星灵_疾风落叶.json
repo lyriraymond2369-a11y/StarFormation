@@ -79,5 +79,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_STAR_TRACK_SCOUT",
+  "dialogueHooks": {
+    "onEncounter": [
+      "旧航道巡逻频段还没换？速度慢了半拍。"
+    ],
+    "onBattleStart": [
+      "风道测绘完毕，先手交给我。"
+    ],
+    "onPostBattle": [
+      "航道已清空，继续推进。"
+    ],
+    "onResonance": [
+      "疾风切线，破空。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "ROOM_EVT_残风跃迁航标",
+        "timing": "OnRoomEnter",
+        "line": "求救频段里混着风道噪声，是裂隙斥候的诱饵——我能抢在闸门合拢前切入。"
+      },
+      {
+        "targetId": "ROOM_ELT_S2_裂隙守卫",
+        "timing": "OnBattleStart",
+        "line": "信号源锁定。后排那台斥候交给我先手。"
+      }
+    ]
+  }
 }

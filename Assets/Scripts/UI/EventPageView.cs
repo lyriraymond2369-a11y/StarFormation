@@ -239,6 +239,104 @@ namespace StarGrid.UI
             }
         }
 
+        /// <summary>
+        /// T49 渲染带条件分支解锁/高亮状态的事件选项列表：
+        /// 满足条件的专属选项高亮显示并可点击；未满足条件的分支灰显锁定并展示具体缺失原因。
+        /// </summary>
+        public void RenderEventChoices(
+            int layerNumber,
+            int totalLayers,
+            MapNodeData node,
+            string eventTitle,
+            string eventBody,
+            IReadOnlyList<StarGrid.UI.Rooms.EventChoiceViewItem> choices)
+        {
+            InitializeIfNeeded();
+            ClearOptionButtons();
+            ResetOutcomeSequenceState();
+
+            if (headerText != null)
+            {
+                headerText.text = IndependentPageUiHelper.FormatLayerHeader(layerNumber, totalLayers, "事件节点");
+            }
+
+            if (subtitleText != null)
+            {
+                subtitleText.text = node != null
+                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  星海奇遇档案"
+                    : "> 星海奇遇档案";
+            }
+
+            if (eventTitleText != null)
+            {
+                eventTitleText.text = !string.IsNullOrWhiteSpace(eventTitle)
+                    ? eventTitle
+                    : "星海遗迹信标遭遇";
+            }
+
+            if (eventBodyText != null)
+            {
+                eventBodyText.text = !string.IsNullOrWhiteSpace(eventBody)
+                    ? eventBody
+                    : string.Empty;
+            }
+
+            int count = choices != null ? choices.Count : 0;
+            const int visualRowCount = 4;
+            int totalRows = Mathf.Max(visualRowCount, count);
+            const float rowWidth = 960f;
+            const float rowHeight = 148f;
+            const float spacing = 22f;
+            float totalHeight = (totalRows * rowHeight) + ((totalRows - 1) * spacing);
+            float startY = (totalHeight * 0.5f) - (rowHeight * 0.5f);
+
+            for (int i = 0; i < count; i++)
+            {
+                StarGrid.UI.Rooms.EventChoiceViewItem item = choices[i];
+                int capturedIndex = i;
+                float y = startY - (i * (rowHeight + spacing));
+
+                string label = $"> {item.Label}";
+                string tagText;
+                Color accent;
+                if (!item.IsUnlocked)
+                {
+                    tagText = string.IsNullOrEmpty(item.LockReason)
+                        ? "[未解锁] 条件未满足"
+                        : $"[未解锁] {item.LockReason}";
+                    accent = TacticalUiTheme.SlateBorder;
+                }
+                else if (item.IsConditional)
+                {
+                    tagText = "[专属分支已解锁]  [星轨共鸣触发]";
+                    accent = TacticalUiTheme.AmberBright;
+                }
+                else
+                {
+                    tagText = "[可选分支]";
+                    accent = TacticalUiTheme.CyanGlow;
+                }
+
+                Button optBtn = CreateEventOptionRow(
+                    $"Btn_EventOption_{i}",
+                    optionsContainer,
+                    new Vector2(0f, y),
+                    new Vector2(rowWidth, rowHeight),
+                    i + 1,
+                    label,
+                    tagText,
+                    accent,
+                    interactable: item.IsUnlocked);
+
+                if (item.IsUnlocked)
+                {
+                    optBtn.onClick.AddListener(() => HandleOptionClicked(capturedIndex));
+                }
+
+                _optionButtons.Add(optBtn);
+            }
+        }
+
         /// <summary>更新事件结果反馈正文（点击选项后调用，保持旧签名兼容）。</summary>
         public void SetOutcomeBody(string outcomeText, bool disableOptions = true)
         {

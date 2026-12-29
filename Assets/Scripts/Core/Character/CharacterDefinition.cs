@@ -47,6 +47,9 @@ namespace StarGrid.Core.Character
         private readonly SkillMultiplierMode _basicAttackMultiplierMode;
         private readonly AttackTargetPattern? _ultimateTargetPattern;
         private readonly SkillMultiplierMode _ultimateMultiplierMode;
+        private readonly string _faction;
+        private readonly string _originTag;
+        private readonly CharacterDialogueHooksDto _dialogueHooks;
 
         public string UnitId => _unitId;
         public string DisplayName => _displayName;
@@ -121,6 +124,15 @@ namespace StarGrid.Core.Character
         /// <summary>可选大招倍率分配模式（默认 PerTarget）。</summary>
         public SkillMultiplierMode UltimateMultiplierMode => _ultimateMultiplierMode;
 
+        /// <summary>角色/怪物世界观阵营标识（T48/T49 可选字段，缺省为 null）。</summary>
+        public string Faction => _faction;
+
+        /// <summary>角色出身/构体谱系标签（T48/T49 可选字段，缺省为 null）。</summary>
+        public string OriginTag => _originTag;
+
+        /// <summary>角色轻量叙事短句钩子（T48/T49 可选字段，缺省为 null）。</summary>
+        public CharacterDialogueHooksDto DialogueHooks => _dialogueHooks;
+
         public CharacterDefinition(
             string unitId,
             string displayName,
@@ -156,7 +168,10 @@ namespace StarGrid.Core.Character
             AttackTargetPattern? basicAttackTargetPattern = null,
             SkillMultiplierMode basicAttackMultiplierMode = SkillMultiplierMode.PerTarget,
             AttackTargetPattern? ultimateTargetPattern = null,
-            SkillMultiplierMode ultimateMultiplierMode = SkillMultiplierMode.PerTarget)
+            SkillMultiplierMode ultimateMultiplierMode = SkillMultiplierMode.PerTarget,
+            string faction = null,
+            string originTag = null,
+            CharacterDialogueHooksDto dialogueHooks = null)
         {
             if (unitId == null)
             {
@@ -326,6 +341,9 @@ namespace StarGrid.Core.Character
             _basicAttackMultiplierMode = basicAttackMultiplierMode;
             _ultimateTargetPattern = ultimateTargetPattern;
             _ultimateMultiplierMode = ultimateMultiplierMode;
+            _faction = NormalizeOptionalNarrativeTag(faction, nameof(faction));
+            _originTag = NormalizeOptionalNarrativeTag(originTag, nameof(originTag));
+            _dialogueHooks = dialogueHooks;
         }
 
         /// <summary>按职业获取对应的默认职业被动名称（独立于 CharacterProfileCatalog，避免静态构造环）。</summary>
@@ -612,7 +630,10 @@ namespace StarGrid.Core.Character
                 _basicAttackTargetPattern,
                 _basicAttackMultiplierMode,
                 _ultimateTargetPattern,
-                _ultimateMultiplierMode);
+                _ultimateMultiplierMode,
+                _faction,
+                _originTag,
+                _dialogueHooks);
         }
 
         /// <summary>返回更新星级后的新不可变角色定义副本。</summary>
@@ -653,7 +674,10 @@ namespace StarGrid.Core.Character
                 _basicAttackTargetPattern,
                 _basicAttackMultiplierMode,
                 _ultimateTargetPattern,
-                _ultimateMultiplierMode);
+                _ultimateMultiplierMode,
+                _faction,
+                _originTag,
+                _dialogueHooks);
         }
 
         /// <summary>返回更新元素属性后的新不可变角色定义副本。</summary>
@@ -694,7 +718,10 @@ namespace StarGrid.Core.Character
                 _basicAttackTargetPattern,
                 _basicAttackMultiplierMode,
                 _ultimateTargetPattern,
-                _ultimateMultiplierMode);
+                _ultimateMultiplierMode,
+                _faction,
+                _originTag,
+                _dialogueHooks);
         }
 
         /// <summary>投影为只读 <see cref="UnitTemplate"/> 战斗/备战池快照。</summary>
@@ -785,6 +812,21 @@ namespace StarGrid.Core.Character
                     maxUltimatePoints.Value,
                     $"{paramName} must be at least 1.");
             }
+        }
+
+        private static string NormalizeOptionalNarrativeTag(string value, string paramName)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (value.IndexOf('\u25B6') >= 0)
+            {
+                throw new ArgumentException($"{paramName} cannot contain forbidden symbol U+25B6.", paramName);
+            }
+
+            return value.Trim();
         }
     }
 }

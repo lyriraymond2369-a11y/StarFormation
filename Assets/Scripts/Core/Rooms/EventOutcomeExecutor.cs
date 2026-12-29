@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using StarGrid.Core.Buff;
+using StarGrid.Core.Combat;
+using StarGrid.Core.Relic;
+
+namespace StarGrid.Core.Rooms
+{
+    /// <summary>
+    /// 事件房间结算执行报告（不可变只读，零 UnityEngine 依赖）。
+    /// </summary>
+    public sealed class EventOutcomeExecutionReport
+    {
+        public int TotalHealed { get; }
+        public int TotalDamage { get; }
+        public int CurrencyDelta { get; }
+        public int FinalCurrency { get; }
+        public IReadOnlyList<string> GrantedBuffIds { get; }
+        public IReadOnlyList<string> GrantedRelicIds { get; }
+        public string RedirectTargetRoomId { get; }
+        public bool HasRedirect => !string.IsNullOrEmpty(RedirectTargetRoomId);
+        public IReadOnlyList<string> Warnings { get; }
+
+        public EventOutcomeExecutionReport(
+            int totalHealed,
+            int totalDamage,
+            int currencyDelta,
+            int finalCurrency,
+            IReadOnlyList<string> grantedBuffIds,
+            IReadOnlyList<string> grantedRelicIds,
+            string redirectTargetRoomId,
+            IReadOnlyList<string> warnings)
+        {
+            TotalHealed = totalHealed;
+            TotalDamage = totalDamage;
+            CurrencyDelta = currencyDelta;
+            FinalCurrency = finalCurrency;
+            GrantedBuffIds = grantedBuffIds ?? Array.Empty<string>();
+            GrantedRelicIds = grantedRelicIds ?? Array.Empty<string>();
+            RedirectTargetRoomId = string.IsNullOrWhiteSpace(redirectTargetRoomId) ? null : redirectTargetRoomId.Trim();
+            Warnings = warnings ?? Array.Empty<string>();
+        }
+    }
+
+    /// <summary>
+    /// T49 事件房间统一结算执行器（纯 C#，零 UnityEngine 依赖）：
+    /// 将事件选项的 <see cref="EventOutcomeDefinition"/> 列表统一落地到编队生命（复用 <see cref="CombatEffectExecutor"/>）、
+    /// 永久 Buff（<see cref="BuffSystem"/>）、遗物背包（<see cref="RelicInventory"/>）、货币与隐藏战斗重定向。
+    /// </summary>
+    public static class EventOutcomeExecutor
+    {
+        public static EventOutcomeExecutionReport Execute(
+            IReadOnlyList<EventOutcomeDefinition> outcomes,
+            IReadOnlyList<ICharacterBase> partyUnits,
+            BuffSystem buffSystem,
+            RelicInventory relicInventory,
+            ref int currency,
+            RelicCatalog relicCatalog = null)
+        {
+            if (outcomes == null || outcomes.Count == 0)
+            {
+                return new EventOutcomeExecutionReport(
+                    totalHealed: 0,
+                    totalDamage: 0,
+                    currencyDelta: 0,
+                    finalCurrency: currency,
+                    grantedBuffIds: Array.Empty<string>(),
+                    grantedRelicIds: Array.Empty<string>(),
+                    redirectTargetRoomId: null,
+                    warnings: Array.Empty<string>());
+            }
+
+            RelicCatalog effectiveRelicCatalog = relicCatalog ?? RelicCatalog.Default;
+            int totalHealed = 0;
+            int totalDamage = 0;
+            int initialCurrency = currency;
+            var grantedBuffs = new List<string>();
+            var grantedRelics = new List<string>();
+            var warnings = new List<string>();
+            string redirectRoomId = null;
+
+            for (int i = 0; i < outcomes.Count; i++)
+            {
+                EventOutcomeDefinition item = outcomes[i];
+                if (item == null)
+                {
+                    continue;
+                }
+
+                switch (item.Kind)
+                {
+                    case EventOutcomeKind.HealPercent:
+                        if (partyUnits != null)
+                        {
+                            for (int u = 0; u < partyUnits.Count; u++)
+                            {
+                                ICharacterBase unit = partyUnits[u];
+                                if (unit != null && unit.IsAlive)
+                                {
+                                    totalHealed += CombatEffectExecutor.HealUnitByMaxHpPercent(unit, item.Value);
+                                }
+                            }
+                        }
+
+                        break;
+
+                    case EventOutcomeKind.DamagePercent:
+                        if (partyUnits != null)
+                        {
+                            for (int u = 0; u < partyUnits.Count; u++)
+                            {
+                                ICharacterBase unit = partyUnits[u];
+                                if (unit != null && unit.IsAlive)
+                                {
+                                    // 事件反噬伤害默认先由护盾承接，复用 CombatEffectExecutor；且不低于 1 HP 保底避免非战斗房间直接团灭
+                                    int rawDamage = (int)Math.Round(
+                                        unit.MaxHp * CombatEffectExecutor.NormalizePercentRatio(item.Value),
+                                        MidpointRounding.AwayFromZero);
+                                    int maxSafeDamage = Math.Max(0, unit.CurrentHp + unit.CurrentShield - 1);
+                                    int clampedDamage = Math.Min(rawDamage, maxSafeDamage);
+                                    if (clampedDamage > 0)
+                                    {
+                                        totalDamage += CombatEffectExecutor.DealDirectDamage(unit, clampedDamage, bypassShield: false);
+                                    }
+                                }
+                            }
+                        }
+
+                        break;
+
+                    case EventOutcomeKind.ModifyCurrency:
+                        int delta = (int)Math.Round(item.Value, MidpointRounding.AwayFromZero);
+                        currency = Math.Max(0, currency + delta);
+                        break;
+
+                    case EventOutcomeKind.GrantBuff:
+                        if (buffSystem != null && !string.IsNullOrWhiteSpace(item.TargetId))
+                        {
+                            int stacks = item.Value >= 1.0
+                                ? (int)Math.Round(item.Value, MidpointRounding.AwayFromZero)
+                                : 1;
+                            for (int s = 0; s < stacks; s++)
+                            {
+                                if (buffSystem.TryGrantBuffDirect(item.TargetId, out BuffDefinition granted))
+                                {
+                                    grantedBuffs.Add(granted.BuffId);
+                                }
+                                else
+                                {
+                                    warnings.Add($"Failed to grant buff '{item.TargetId}' (not in pool or max stacks reached).");
+                                    break;
+                                }
+                            }
+                        }
+
+                        break;
+
+                    case EventOutcomeKind.GrantRelic:
+                        if (relicInventory != null && !string.IsNullOrWhiteSpace(item.TargetId))
+                        {
+                            if (effectiveRelicCatalog.TryGetById(item.TargetId, out RelicDefinition relic))
+                            {
+                                if (relicInventory.TryAdd(relic))
+                                {
+                                    grantedRelics.Add(relic.RelicId);
+                                }
+                                else
+                                {
+                                    warnings.Add($"Relic '{item.TargetId}' is already owned.");
+                                }
+                            }
+                            else
+                            {
+                                warnings.Add($"Relic '{item.TargetId}' was not found in RelicCatalog.");
+                            }
+                        }
+
+                        break;
+
+                    case EventOutcomeKind.RedirectToRoom:
+                        if (string.IsNullOrEmpty(redirectRoomId) && !string.IsNullOrWhiteSpace(item.TargetId))
+                        {
+                            redirectRoomId = item.TargetId.Trim();
+                        }
+
+                        break;
+                }
+            }
+
+            return new EventOutcomeExecutionReport(
+                totalHealed: totalHealed,
+                totalDamage: totalDamage,
+                currencyDelta: currency - initialCurrency,
+                finalCurrency: currency,
+                grantedBuffIds: grantedBuffs.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(grantedBuffs.ToArray()),
+                grantedRelicIds: grantedRelics.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(grantedRelics.ToArray()),
+                redirectTargetRoomId: redirectRoomId,
+                warnings: warnings.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warnings.ToArray()));
+        }
+    }
+}

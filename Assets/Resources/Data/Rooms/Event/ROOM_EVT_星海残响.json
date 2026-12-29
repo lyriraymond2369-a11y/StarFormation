@@ -13,6 +13,9 @@
     "star_sea",
     "redirect_sample"
   ],
+  "loreTag": "LORE_BEACON_ECHO",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
   "event": {
     "bodyText": "你在破碎观测台中央发现一枚仍在运转的星海信标。强行汲取残响能量可立即强化星阵，但会反噬生命；若顺着求救频段追踪，则可能直接闯入裂隙守卫的警戒区。",
     "choices": [

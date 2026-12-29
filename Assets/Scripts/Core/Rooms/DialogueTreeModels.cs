@@ -11,6 +11,7 @@ namespace StarGrid.Core.Rooms
         public string ChoiceId { get; }
         public string Label { get; }
         public string RequirementTag { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
         public string NextNodeId { get; }
         public IReadOnlyList<EventOutcomeDefinition> Outcomes { get; }
 
@@ -19,7 +20,8 @@ namespace StarGrid.Core.Rooms
             string label,
             string requirementTag = null,
             string nextNodeId = null,
-            IReadOnlyList<EventOutcomeDefinition> outcomes = null)
+            IReadOnlyList<EventOutcomeDefinition> outcomes = null,
+            IReadOnlyList<string> conditionTags = null)
         {
             if (string.IsNullOrWhiteSpace(choiceId))
             {
@@ -59,6 +61,7 @@ namespace StarGrid.Core.Rooms
             ChoiceId = choiceId.Trim();
             Label = label.Trim();
             RequirementTag = string.IsNullOrWhiteSpace(requirementTag) ? null : requirementTag.Trim();
+            ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "conditionTags");
             NextNodeId = string.IsNullOrWhiteSpace(nextNodeId) ? null : nextNodeId.Trim();
             Outcomes = outcomeCopy.Length == 0 ? Array.Empty<EventOutcomeDefinition>() : Array.AsReadOnly(outcomeCopy);
         }

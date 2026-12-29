@@ -462,6 +462,20 @@ namespace StarGrid.Core.Buff
             RarityTier? guaranteedMinRarity = null,
             IRandomSource randomOverride = null)
         {
+            return RollChoicesByWeights(count, weights, guaranteedMinRarity, randomOverride, excludedBuffIds: null);
+        }
+
+        /// <summary>
+        /// 带防重复优先池的星级权重抽卡：优先排除 <paramref name="excludedBuffIds"/> 中近期已出现的 Buff，
+        /// 仅当非重复候选不足 <paramref name="count"/> 时才从剩余未满层候选补齐，避免空抽或卡死。
+        /// </summary>
+        public IReadOnlyList<BuffDefinition> RollChoicesByWeights(
+            int count,
+            IReadOnlyDictionary<RarityTier, int> weights,
+            RarityTier? guaranteedMinRarity,
+            IRandomSource randomOverride,
+            IEnumerable<string> excludedBuffIds)
+        {
             if (count < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(count), "Choice count cannot be negative.");
@@ -491,7 +505,20 @@ namespace StarGrid.Core.Buff
 
             _currentChoices.Clear();
 
-            var available = new List<BuffDefinition>(_pool.Count);
+            var excludedSet = new HashSet<string>(StringComparer.Ordinal);
+            if (excludedBuffIds != null)
+            {
+                foreach (string id in excludedBuffIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        excludedSet.Add(id.Trim());
+                    }
+                }
+            }
+
+            var preferredAvailable = new List<BuffDefinition>(_pool.Count);
+            var fallbackExcluded = new List<BuffDefinition>(_pool.Count);
             for (int i = 0; i < _pool.Count; i++)
             {
                 BuffDefinition candidate = _pool[i];
@@ -500,10 +527,18 @@ namespace StarGrid.Core.Buff
                     continue;
                 }
 
-                available.Add(candidate);
+                if (excludedSet.Count > 0 && excludedSet.Contains(candidate.BuffId))
+                {
+                    fallbackExcluded.Add(candidate);
+                }
+                else
+                {
+                    preferredAvailable.Add(candidate);
+                }
             }
 
-            int targetCount = Math.Min(count, available.Count);
+            int totalAvailableCount = preferredAvailable.Count + fallbackExcluded.Count;
+            int targetCount = Math.Min(count, totalAvailableCount);
             if (targetCount == 0)
             {
                 return Array.Empty<BuffDefinition>();
@@ -514,12 +549,24 @@ namespace StarGrid.Core.Buff
 
             if (guaranteedMinRarity.HasValue)
             {
-                var guaranteedPool = new List<BuffDefinition>(available.Count);
-                for (int i = 0; i < available.Count; i++)
+                List<BuffDefinition> guaranteedSource = preferredAvailable.Count > 0 ? preferredAvailable : fallbackExcluded;
+                var guaranteedPool = new List<BuffDefinition>(guaranteedSource.Count);
+                for (int i = 0; i < guaranteedSource.Count; i++)
                 {
-                    if (available[i].Rarity >= guaranteedMinRarity.Value)
+                    if (guaranteedSource[i].Rarity >= guaranteedMinRarity.Value)
                     {
-                        guaranteedPool.Add(available[i]);
+                        guaranteedPool.Add(guaranteedSource[i]);
+                    }
+                }
+
+                if (guaranteedPool.Count == 0 && guaranteedSource != fallbackExcluded && fallbackExcluded.Count > 0)
+                {
+                    for (int i = 0; i < fallbackExcluded.Count; i++)
+                    {
+                        if (fallbackExcluded[i].Rarity >= guaranteedMinRarity.Value)
+                        {
+                            guaranteedPool.Add(fallbackExcluded[i]);
+                        }
                     }
                 }
 
@@ -527,15 +574,25 @@ namespace StarGrid.Core.Buff
                 {
                     BuffDefinition guaranteedPick = PickOneByTierWeights(guaranteedPool, weights, rng);
                     picked.Add(guaranteedPick);
-                    available.Remove(guaranteedPick);
+                    if (!preferredAvailable.Remove(guaranteedPick))
+                    {
+                        fallbackExcluded.Remove(guaranteedPick);
+                    }
                 }
             }
 
-            while (picked.Count < targetCount && available.Count > 0)
+            while (picked.Count < targetCount && preferredAvailable.Count > 0)
             {
-                BuffDefinition nextPick = PickOneByTierWeights(available, weights, rng);
+                BuffDefinition nextPick = PickOneByTierWeights(preferredAvailable, weights, rng);
                 picked.Add(nextPick);
-                available.Remove(nextPick);
+                preferredAvailable.Remove(nextPick);
+            }
+
+            while (picked.Count < targetCount && fallbackExcluded.Count > 0)
+            {
+                BuffDefinition nextPick = PickOneByTierWeights(fallbackExcluded, weights, rng);
+                picked.Add(nextPick);
+                fallbackExcluded.Remove(nextPick);
             }
 
             // 当存在保底项时对已抽取结果做一次确定性洗牌，避免保底高星卡固定停留在首位
@@ -662,6 +719,69 @@ namespace StarGrid.Core.Buff
             _stackCounts[matched.BuffId] = currentStacks + 1;
             _currentChoices.Clear();
             return true;
+        }
+
+        /// <summary>
+        /// 直接从池中按 buffId 永久赋予 1 层 Buff（用于事件/商店结算，不依赖 CurrentChoices，仍严格校验 MaxStacks）。
+        /// </summary>
+        public bool TryGrantBuffDirect(string buffId, out BuffDefinition granted)
+        {
+            granted = null;
+            if (string.IsNullOrWhiteSpace(buffId))
+            {
+                return false;
+            }
+
+            string trimmed = buffId.Trim();
+            BuffDefinition matched = null;
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_pool[i].BuffId, trimmed))
+                {
+                    matched = _pool[i];
+                    break;
+                }
+            }
+
+            if (matched == null)
+            {
+                return false;
+            }
+
+            int currentStacks = GetStackCount(matched.BuffId);
+            if (matched.MaxStacks > 0 && currentStacks >= matched.MaxStacks)
+            {
+                return false;
+            }
+
+            _activeBuffs.Add(matched);
+            _stackCounts[matched.BuffId] = currentStacks + 1;
+            granted = matched;
+            return true;
+        }
+
+        /// <summary>
+        /// 按 buffId 查找池中的 Buff 定义（未找到返回 false）。
+        /// </summary>
+        public bool TryGetPoolBuff(string buffId, out BuffDefinition definition)
+        {
+            definition = null;
+            if (string.IsNullOrWhiteSpace(buffId))
+            {
+                return false;
+            }
+
+            string trimmed = buffId.Trim();
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_pool[i].BuffId, trimmed))
+                {
+                    definition = _pool[i];
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

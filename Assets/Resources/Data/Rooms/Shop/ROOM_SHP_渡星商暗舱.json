@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_SHP_渡星商暗舱",
+  "displayName": "渡星商暗舱",
+  "nodeType": "Shop",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_shop_market",
+  "introDialogue": "渡星商拉开货船内侧的低温隔板，分区陈列着遗物、战术词条与战地维修包。",
+  "tags": [
+    "shop",
+    "market",
+    "frost_mirror"
+  ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "shop": {
+    "relicSlotCount": 2,
+    "refreshCost": 25,
+    "allowSkip": true,
+    "offers": [
+      {
+        "offerId": "OFFER_FROST_CIPHER_LENS",
+        "displayName": "霜晶加密匣·碎晶棱镜",
+        "itemKind": "Relic",
+        "targetId": "relic_shatter_lens",
+        "price": 85,
+        "stock": 1,
+        "description": "【霜星·天鹅特供】撤除屏蔽层后的折光遗物，暴击与破防收益极高。",
+        "conditionTags": [
+          "unit_in_party:星灵_霜星天鹅"
+        ]
+      },
+      {
+        "offerId": "OFFER_VIP_ASTRAL_SIPHON",
+        "displayName": "暗舱高阶遗物·星穹虹吸",
+        "itemKind": "Relic",
+        "targetId": "relic_astral_siphon",
+        "price": 120,
+        "stock": 1,
+        "description": "【大主顾专供】从齿轮残墟边缘打捞的三星高阶遗物。",
+        "conditionTags": [
+          "currency_at_least:120"
+        ]
+      },
+      {
+        "offerId": "OFFER_BUFF_ARMOR_PIERCE",
+        "displayName": "破甲锋芒模组",
+        "itemKind": "Buff",
+        "targetId": "buff_armor_pierce",
+        "price": 65,
+        "stock": 1,
+        "description": "立即装配永久祝福【破甲锋芒】，大幅削弱重甲敌军防御。",
+        "conditionTags": []
+      },
+      {
+        "offerId": "OFFER_BUFF_FRONT_BASTION",
+        "displayName": "前排壁垒模组",
+        "itemKind": "Buff",
+        "targetId": "buff_front_bastion",
+        "price": 60,
+        "stock": 1,
+        "description": "立即装配永久祝福【前排壁垒】，稳固前排承伤防线。",
+        "conditionTags": []
+      },
+      {
+        "offerId": "OFFER_CRYO_REPAIR",
+        "displayName": "星轨战地维修包",
+        "itemKind": "Heal",
+        "targetId": null,
+        "price": 40,
+        "stock": 2,
+        "description": "立即为全体存活星灵恢复 30% 最大生命值。",
+        "conditionTags": []
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "dark_shop_open",
+      "nodes": [
+        {
+          "nodeId": "dark_shop_open",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "遗物、模组、维修包都分好区摆在台面上了。想换批新货可以付星尘刷新——不过每次刷新运费都得涨一截。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

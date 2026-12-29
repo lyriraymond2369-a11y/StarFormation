@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_渡星商加密匣",
+  "displayName": "渡星商加密匣",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "游走于星轨夹缝间的渡星商抛下一只凝着白霜的合金匣，声称里面装着旧观测站遗失的光学组件。",
+  "tags": [
+    "narrative",
+    "frost_mirror",
+    "merchant"
+  ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "event": {
+    "bodyText": "合金匣外壳覆着一层极低温折光屏蔽层。渡星商笑眯眯地表示可以按市价购入，也可以免费盲开——前提是你们承受得住里面的低温防盗陷阱。",
+    "choices": [
+      {
+        "choiceId": "frost_swan_unseal",
+        "label": "【霜星·天鹅】识破低温屏蔽层并无损开匣（获得碎晶棱镜遗物）",
+        "requirementTag": null,
+        "conditionTags": [
+          "unit_in_party:星灵_霜星天鹅"
+        ],
+        "resultTexts": [
+          "霜星·天鹅冷眼扫过匣面：渡星商，那只凝着霜晶的合金匣不是本星区产物——把屏蔽层撤掉再开价。",
+          "渡星商讪笑着解除了低温陷阱，把里面的碎晶棱镜拱手奉上以求结个善缘。"
+        ],
+        "outcomes": [
+          {
+            "kind": "GrantRelic",
+            "targetId": "relic_shatter_lens",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "choiceId": "pay_merchant_cipher",
+        "label": "【持有 60 星尘】按市价买断破甲模组（-60 星尘，获得破甲锋芒祝福）",
+        "requirementTag": null,
+        "conditionTags": [
+          "currency_at_least:60"
+        ],
+        "resultTexts": [
+          "星尘划转完成，渡星商利落地输入解锁码，将一枚高精破甲战术模组交予编队。"
+        ],
+        "outcomes": [
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": -60
+          },
+          {
+            "kind": "GrantBuff",
+            "targetId": "buff_armor_pierce",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "choiceId": "blind_open_cipher",
+        "label": "强行盲开霜晶加密匣（获得 +35 星尘，承受 10% 低温反噬）",
+        "requirementTag": null,
+        "conditionTags": [],
+        "resultTexts": [
+          "低温粒子在开锁瞬间喷涌而出，冻伤了前排构体，但匣底仍藏着一袋应急星尘。"
+        ],
+        "outcomes": [
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 35
+          },
+          {
+            "kind": "DamagePercent",
+            "targetId": null,
+            "value": 0.1
+          }
+        ]
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "frost_intro",
+      "nodes": [
+        {
+          "nodeId": "frost_intro",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "执棋人，这只从裂隙外环打捞上来的霜晶加密匣可是稀罕货。花点星尘买个安稳，还是赌一把直接撬开？",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "frost_swan_unseal",
+              "label": "【霜星·天鹅】拆穿屏蔽层来源并无损开启（免费获得碎晶棱镜）",
+              "requirementTag": null,
+              "conditionTags": [
+                "unit_in_party:星灵_霜星天鹅"
+              ],
+              "nextNodeId": "frost_swan_res",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_shatter_lens",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "pay_merchant_cipher",
+              "label": "【至少 60 星尘】按市价买断破甲模组（-60 星尘，获得破甲锋芒）",
+              "requirementTag": null,
+              "conditionTags": [
+                "currency_at_least:60"
+              ],
+              "nextNodeId": "frost_pay_res",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -60
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "buff_armor_pierce",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "blind_open_cipher",
+              "label": "无视警告直接盲开（+35 星尘，承受 10% 低温伤害）",
+              "requirementTag": null,
+              "conditionTags": [],
+              "nextNodeId": "frost_blind_res",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 35
+                },
+                {
+                  "kind": "DamagePercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "frost_swan_res",
+          "speakerName": "霜星·天鹅",
+          "portraitKey": "星灵_霜星天鹅",
+          "text": "低温观测站的光学屏蔽层我有全部密匙。渡星商，下次别拿旧站遗物糊弄识货的人。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "frost_pay_res",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "爽快！这枚破甲锋芒模组在齿轮残墟里绝对值回票价，祝你们星轨顺风。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "frost_blind_res",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "早就提醒过屏蔽层会咬人了嘛——不过匣底那点星尘归你们，买卖两清。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

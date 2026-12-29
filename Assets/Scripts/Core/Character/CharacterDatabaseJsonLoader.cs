@@ -117,8 +117,71 @@ namespace StarGrid.Core.Character
                 WriteEffectsProperty(writer, "effects", dto.Effects);
             }
 
+            if (!string.IsNullOrEmpty(dto.Faction))
+            {
+                writer.WriteProperty("faction", dto.Faction);
+            }
+
+            if (!string.IsNullOrEmpty(dto.OriginTag))
+            {
+                writer.WriteProperty("originTag", dto.OriginTag);
+            }
+
+            if (dto.DialogueHooks != null && !dto.DialogueHooks.IsEmpty)
+            {
+                WriteDialogueHooksProperty(writer, "dialogueHooks", dto.DialogueHooks);
+            }
+
             writer.EndObject();
             return writer.ToString();
+        }
+
+        private static void WriteDialogueHooksProperty(
+            JsonWriter writer,
+            string propertyName,
+            CharacterDialogueHooksDto hooks)
+        {
+            writer.WritePropertyName(propertyName);
+            writer.BeginObject();
+            WriteStringArrayIfNonEmpty(writer, "onEncounter", hooks.OnEncounter);
+            WriteStringArrayIfNonEmpty(writer, "onBattleStart", hooks.OnBattleStart);
+            WriteStringArrayIfNonEmpty(writer, "onPostBattle", hooks.OnPostBattle);
+            WriteStringArrayIfNonEmpty(writer, "onResonance", hooks.OnResonance);
+            if (hooks.SpecificTriggers.Count > 0)
+            {
+                writer.WritePropertyName("specificTriggers");
+                writer.BeginArray();
+                for (int i = 0; i < hooks.SpecificTriggers.Count; i++)
+                {
+                    DialogueSpecificTriggerDto trigger = hooks.SpecificTriggers[i];
+                    writer.BeginObject();
+                    writer.WriteProperty("targetId", trigger.TargetId);
+                    writer.WriteProperty("timing", trigger.Timing);
+                    writer.WriteProperty("line", trigger.Line);
+                    writer.EndObject();
+                }
+                writer.EndArray();
+            }
+            writer.EndObject();
+        }
+
+        private static void WriteStringArrayIfNonEmpty(
+            JsonWriter writer,
+            string propertyName,
+            IReadOnlyList<string> values)
+        {
+            if (values == null || values.Count == 0)
+            {
+                return;
+            }
+
+            writer.WritePropertyName(propertyName);
+            writer.BeginArray();
+            for (int i = 0; i < values.Count; i++)
+            {
+                writer.WriteStringValue(values[i]);
+            }
+            writer.EndArray();
         }
 
         private static void WriteEffectsProperty(
@@ -357,6 +420,14 @@ namespace StarGrid.Core.Character
                 JoinPath(prefix, "effects"),
                 sourceName);
 
+            string faction = OptionalNullableString(root, "faction", JoinPath(prefix, "faction"), sourceName);
+            string originTag = OptionalNullableString(root, "originTag", JoinPath(prefix, "originTag"), sourceName);
+            CharacterDialogueHooksDto dialogueHooks = ParseOptionalDialogueHooks(
+                root,
+                "dialogueHooks",
+                JoinPath(prefix, "dialogueHooks"),
+                sourceName);
+
             try
             {
                 return new CharacterProfileDto(
@@ -383,7 +454,10 @@ namespace StarGrid.Core.Character
                     isPlayerRoster: isPlayerRoster,
                     schemaVersion: schemaVersion,
                     effects: rootEffects,
-                    advancedRoleFlags: advancedRoleFlags);
+                    advancedRoleFlags: advancedRoleFlags,
+                    faction: faction,
+                    originTag: originTag,
+                    dialogueHooks: dialogueHooks);
             }
             catch (ArgumentException ex)
             {
@@ -608,6 +682,86 @@ namespace StarGrid.Core.Character
                 try
                 {
                     list[i] = new CustomKeywordDto(name, description);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new CharacterDataValidationException(ex.Message, itemPath, sourceName);
+                }
+            }
+
+            return Array.AsReadOnly(list);
+        }
+
+        private static CharacterDialogueHooksDto ParseOptionalDialogueHooks(
+            Dictionary<string, object> parent,
+            string propertyName,
+            string prefix,
+            string sourceName)
+        {
+            if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
+            {
+                return null;
+            }
+
+            Dictionary<string, object> obj = RequireObject(raw, prefix, sourceName);
+            IReadOnlyList<string> onEncounter = ParseOptionalStringArray(obj, "onEncounter", JoinPath(prefix, "onEncounter"), sourceName);
+            IReadOnlyList<string> onBattleStart = ParseOptionalStringArray(obj, "onBattleStart", JoinPath(prefix, "onBattleStart"), sourceName);
+            IReadOnlyList<string> onPostBattle = ParseOptionalStringArray(obj, "onPostBattle", JoinPath(prefix, "onPostBattle"), sourceName);
+            IReadOnlyList<string> onResonance = ParseOptionalStringArray(obj, "onResonance", JoinPath(prefix, "onResonance"), sourceName);
+            IReadOnlyList<DialogueSpecificTriggerDto> specificTriggers = ParseOptionalSpecificTriggers(
+                obj,
+                "specificTriggers",
+                JoinPath(prefix, "specificTriggers"),
+                sourceName);
+
+            try
+            {
+                return new CharacterDialogueHooksDto(
+                    onEncounter: onEncounter,
+                    onBattleStart: onBattleStart,
+                    onPostBattle: onPostBattle,
+                    onResonance: onResonance,
+                    specificTriggers: specificTriggers);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new CharacterDataValidationException(ex.Message, prefix, sourceName);
+            }
+        }
+
+        private static IReadOnlyList<DialogueSpecificTriggerDto> ParseOptionalSpecificTriggers(
+            Dictionary<string, object> parent,
+            string propertyName,
+            string prefix,
+            string sourceName)
+        {
+            if (!parent.TryGetValue(propertyName, out object raw) || raw == null)
+            {
+                return Array.Empty<DialogueSpecificTriggerDto>();
+            }
+
+            if (!(raw is List<object> array))
+            {
+                throw new CharacterDataValidationException($"Expected JSON array at '{prefix}'.", prefix, sourceName);
+            }
+
+            if (array.Count == 0)
+            {
+                return Array.Empty<DialogueSpecificTriggerDto>();
+            }
+
+            var list = new DialogueSpecificTriggerDto[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                string itemPath = $"{prefix}[{i}]";
+                Dictionary<string, object> itemObj = RequireObject(array[i], itemPath, sourceName);
+                string targetId = RequireString(itemObj, "targetId", JoinPath(itemPath, "targetId"), sourceName);
+                string timing = RequireString(itemObj, "timing", JoinPath(itemPath, "timing"), sourceName);
+                string line = RequireString(itemObj, "line", JoinPath(itemPath, "line"), sourceName);
+
+                try
+                {
+                    list[i] = new DialogueSpecificTriggerDto(targetId, timing, line);
                 }
                 catch (ArgumentException ex)
                 {

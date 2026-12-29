@@ -97,13 +97,13 @@ namespace StarGrid.UI
                     if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
                         && _activeEventRoomAdapter != null)
                     {
-                        eventPageView?.RenderEvent(
+                        eventPageView?.RenderEventChoices(
                             layerNumber,
                             totalLayers,
                             node,
                             _activeEventRoomAdapter.RoomTitle,
                             _activeEventRoomAdapter.CurrentBodyText,
-                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                            _activeEventRoomAdapter.GetCurrentChoices());
                     }
                     else
                     {
@@ -115,7 +115,7 @@ namespace StarGrid.UI
                     return true;
 
                 case MapNodeType.Shop:
-                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    OpenShopRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Shop);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -303,13 +303,13 @@ namespace StarGrid.UI
                     if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
                         && _activeEventRoomAdapter != null)
                     {
-                        eventPageView?.RenderEvent(
+                        eventPageView?.RenderEventChoices(
                             layerNumber,
                             totalLayers,
                             node,
                             _activeEventRoomAdapter.RoomTitle,
                             _activeEventRoomAdapter.CurrentBodyText,
-                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                            _activeEventRoomAdapter.GetCurrentChoices());
                     }
                     else
                     {
@@ -321,7 +321,7 @@ namespace StarGrid.UI
                     return true;
 
                 case MapNodeType.Shop:
-                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    OpenShopRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Shop);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -410,7 +410,26 @@ namespace StarGrid.UI
             HandleSkipBuffRequested();
         }
 
+        /// <summary>
+        /// T49 奖励房间“放弃奖励换取资源/恢复”通用保底入口。
+        /// </summary>
+        public RewardFallbackResult OnRewardFallbackExchangeClicked(RewardFallbackOptionKind kind)
+        {
+            RewardFallbackResult result = RewardFallbackService.ApplyFallback(
+                kind,
+                _playerUnits,
+                ref _shopPlaceholderCurrency);
+            mainBattleView?.SetBattleToast($"> {result.Summary}");
+            HandleSkipBuffRequested(applyDefaultFallback: false);
+            return result;
+        }
+
         private void HandleSkipBuffRequested()
+        {
+            HandleSkipBuffRequested(applyDefaultFallback: true);
+        }
+
+        private void HandleSkipBuffRequested(bool applyDefaultFallback)
         {
             if (_stageManager == null || _isBattlePlaying)
             {
@@ -423,6 +442,15 @@ namespace StarGrid.UI
                 && _activeRewardRoomAdapter.AllowSkip)
             {
                 _activeRewardRoomAdapter.SkipReward();
+            }
+
+            if (applyDefaultFallback)
+            {
+                RewardFallbackResult fallback = RewardFallbackService.ApplyFallback(
+                    RewardFallbackOptionKind.Currency,
+                    _playerUnits,
+                    ref _shopPlaceholderCurrency);
+                mainBattleView?.SetBattleToast($"> {fallback.Summary}");
             }
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
@@ -619,13 +647,20 @@ namespace StarGrid.UI
 
             if (_rewardPoolResolver != null && _random != null)
             {
-                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                double baseRelicChance = _activeRewardRoomAdapter != null ? _activeRewardRoomAdapter.RelicChance : 0.35;
+                double partyBonusRelicChance = HasAlivePartyUnit("星灵_磐岩黄金") ? 0.15 : 0.0;
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewardsWithAntiRepeatAndPity(
                     rewardTier,
                     _buffSystem,
                     _random,
                     _relicInventory?.OwnedRelicIds,
                     catalog.CreateUnitTemplates(),
-                    GetOwnedUnitIds());
+                    GetOwnedUnitIds(),
+                    recentOfferedBuffIds: _recentOfferedBuffIds,
+                    baseRelicChance: baseRelicChance,
+                    noRelicStreakCount: _noRelicStreakCount,
+                    bonusRelicChance: partyBonusRelicChance);
+                UpdateRewardAntiRepeatAndPity(_pendingRewardBundle);
             }
             else
             {
@@ -698,7 +733,33 @@ namespace StarGrid.UI
                 IReadOnlyList<EventChoiceViewItem> choices = _activeEventRoomAdapter.GetCurrentChoices();
                 if (optionIndex >= 0 && optionIndex < choices.Count)
                 {
+                    if (!choices[optionIndex].IsUnlocked)
+                    {
+                        eventPageView?.SetOutcomeBody(
+                            $"> 该分支尚未解锁：{choices[optionIndex].LockReason}",
+                            disableOptions: false);
+                        return;
+                    }
+
                     EventRoomResolution resolution = _activeEventRoomAdapter.SelectChoice(optionIndex);
+                    EventOutcomeExecutionReport execReport = EventOutcomeExecutor.Execute(
+                        resolution.Outcomes,
+                        _playerUnits,
+                        _buffSystem,
+                        _relicInventory,
+                        ref _shopPlaceholderCurrency,
+                        _relicCatalog ?? RelicCatalog.Default);
+
+                    if (execReport.GrantedBuffIds.Count > 0 || execReport.GrantedRelicIds.Count > 0)
+                    {
+                        if (_buffSystem != null)
+                        {
+                            _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                        }
+
+                        mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
+                    }
+
                     if (resolution.HasRedirect)
                     {
                         _pendingRedirectRoomId = resolution.RedirectTargetRoomId;
@@ -744,6 +805,39 @@ namespace StarGrid.UI
 
         private void HandleShopItemPurchaseRequested(int slotIndex)
         {
+            if (_activeShopRoomController != null)
+            {
+                IReadOnlyList<ShopItemOfferDefinition> offers = _activeShopRoomController.Payload.Offers;
+                if (slotIndex >= 0 && slotIndex < offers.Count)
+                {
+                    ShopPurchaseResult result = _activeShopRoomController.TryPurchase(
+                        offers[slotIndex].OfferId,
+                        ref _shopPlaceholderCurrency,
+                        _playerUnits,
+                        BuildNarrativeEvaluationContext(),
+                        _buffSystem,
+                        _relicInventory,
+                        _relicCatalog ?? RelicCatalog.Default);
+
+                    if (!result.Success)
+                    {
+                        shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                        shopPageView?.SetStatusMessage($"> 无法购买：{result.Message}");
+                        return;
+                    }
+
+                    if (_buffSystem != null)
+                    {
+                        _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                        mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+                    }
+
+                    shopPageView?.MarkItemPurchased(slotIndex, $"> {result.Message}");
+                    shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                    return;
+                }
+            }
+
             int fallbackPrice = slotIndex == 0 ? 50 : (slotIndex == 1 ? 90 : 40);
             int price = shopPageView != null && shopPageView.GetItemPrice(slotIndex) > 0
                 ? shopPageView.GetItemPrice(slotIndex)
@@ -888,6 +982,7 @@ namespace StarGrid.UI
             _activeCombatRoomAdapter = null;
             _activeEventRoomAdapter = null;
             _activeRewardRoomAdapter = null;
+            _activeShopRoomController = null;
             _activeRoomBgmKey = null;
             _pendingRedirectRoomId = null;
         }
@@ -904,6 +999,10 @@ namespace StarGrid.UI
 
             _activeRoomSession = session;
             _activeRoomBgmKey = router.ResolveBgmKey(session);
+            if (!string.IsNullOrEmpty(session.Room.EventThreadId))
+            {
+                _seenNarrativeThreads.Add(session.Room.EventThreadId);
+            }
 
             if (session.Room.IsCombatRoom)
             {
@@ -911,7 +1010,7 @@ namespace StarGrid.UI
             }
             else if (session.NodeType == MapNodeType.Event)
             {
-                _activeEventRoomAdapter = new EventRoomUiAdapter(session, router);
+                _activeEventRoomAdapter = new EventRoomUiAdapter(session, router, BuildNarrativeEvaluationContext());
             }
             else if (session.NodeType == MapNodeType.Reward)
             {
@@ -919,6 +1018,121 @@ namespace StarGrid.UI
             }
 
             return true;
+        }
+
+        private void OpenShopRoomPage(int layerNumber, int totalLayers, MapNodeData node)
+        {
+            _activeShopRoomController = null;
+            IRoomDatabase db = GetOrCreateRoomUiRouter().Database;
+            if (db != null && db.TrySelectRoom(MapNodeType.Shop, layerNumber, node != null ? node.BattleSeed : 1, out RoomDefinition shopRoom))
+            {
+                if (!string.IsNullOrEmpty(shopRoom.EventThreadId))
+                {
+                    _seenNarrativeThreads.Add(shopRoom.EventThreadId);
+                }
+
+                _activeShopRoomController = new ShopRoomController(shopRoom);
+                IReadOnlyList<ShopOfferRuntimeState> states = _activeShopRoomController.GetAllOfferStates(
+                    _shopPlaceholderCurrency,
+                    BuildNarrativeEvaluationContext(),
+                    _buffSystem,
+                    _relicInventory);
+
+                var slotItems = new ShopPageView.ShopItemSlotData[states.Count];
+                for (int i = 0; i < states.Count; i++)
+                {
+                    ShopOfferRuntimeState st = states[i];
+                    string sectionTag = $"[{ShopRoomController.GetSectionDisplayName(st.Section)}]";
+                    string desc = st.CanPurchase
+                        ? $"{sectionTag} {st.Definition.Description}"
+                        : $"{sectionTag} {st.Definition.Description}\n[不可购：{st.UnpurchasableReason}]";
+                    slotItems[i] = new ShopPageView.ShopItemSlotData(
+                        st.Definition.DisplayName,
+                        st.Definition.Price,
+                        desc,
+                        st.RemainingStock);
+                }
+
+                shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency, slotItems);
+                return;
+            }
+
+            shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+        }
+
+        private NarrativeEvaluationContext BuildNarrativeEvaluationContext()
+        {
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            var party = new List<NarrativePartyUnitInfo>(_playerUnits.Count);
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (unit == null)
+                {
+                    continue;
+                }
+
+                catalog.TryGetDefinition(unit.InstanceId, out CharacterDefinition def);
+                party.Add(NarrativePartyUnitInfo.FromCharacter(unit, def));
+            }
+
+            var ownedBuffIds = new List<string>();
+            if (_buffSystem != null)
+            {
+                IReadOnlyList<BuffDefinition> active = _buffSystem.ActiveBuffs;
+                for (int i = 0; i < active.Count; i++)
+                {
+                    ownedBuffIds.Add(active[i].BuffId);
+                }
+            }
+
+            return new NarrativeEvaluationContext(
+                partyUnits: party,
+                ownedRelicIds: _relicInventory?.OwnedRelicIds,
+                ownedBuffIds: ownedBuffIds,
+                currency: _shopPlaceholderCurrency,
+                seenThreadIds: _seenNarrativeThreads);
+        }
+
+        private bool HasAlivePartyUnit(string unitId)
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (unit != null && unit.IsAlive && StringComparer.Ordinal.Equals(unit.InstanceId, unitId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void UpdateRewardAntiRepeatAndPity(NodeRewardBundle bundle)
+        {
+            if (bundle == null)
+            {
+                return;
+            }
+
+            if (bundle.HasRelicReward)
+            {
+                _noRelicStreakCount = 0;
+            }
+            else
+            {
+                _noRelicStreakCount++;
+            }
+
+            if (_recentOfferedBuffIds.Count >= 9)
+            {
+                _recentOfferedBuffIds.Clear();
+            }
+
+            for (int i = 0; i < bundle.BuffChoices.Count; i++)
+            {
+                _recentOfferedBuffIds.Add(bundle.BuffChoices[i].BuffId);
+            }
         }
 
         private void CompleteActiveCombatRoomIfPending(bool victory)

@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_主轴残片黑匣",
+  "displayName": "主轴残片黑匣",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "半截断裂的青铜主轴悬浮在星尘带中央，外壳缝隙中渗出周期性的时空校准脉冲。",
+  "tags": [
+    "narrative",
+    "broken_spindle",
+    "thread_main"
+  ],
+  "loreTag": "LORE_BEACON_ECHO",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "bodyText": "主轴残片内置的旧纪元黑匣仍在向空白星域广播最后一段误差日志。强行抽取能量会触发反噬脉冲，但若队内有前钟盘审计构体或星轨罗盘，或许能无损读取封存的偏差缓存。",
+    "choices": [
+      {
+        "choiceId": "decode_drift_cache",
+        "label": "【寂灭·时空】读取四十七年前的偏差缓存（免反噬，+25 星尘并获得星轨罗盘）",
+        "requirementTag": null,
+        "conditionTags": [
+          "unit_in_party:寂灭_时空"
+        ],
+        "resultTexts": [
+          "寂灭·时空将指尖贴上主轴断口：这座信标的时钟慢了四十七年——别抹除它，那是主轴断裂前最后的坐标。",
+          "反噬协议在旧仲裁密钥前静默退散，黑匣吐出封存的星尘储罐与一枚仍在微弱指北的星轨罗盘。"
+        ],
+        "outcomes": [
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 25
+          },
+          {
+            "kind": "GrantRelic",
+            "targetId": "relic_star_compass",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "choiceId": "compass_recalibrate",
+        "label": "【星轨罗盘】与主轴残片二次校准（无损回收 +35 星尘）",
+        "requirementTag": null,
+        "conditionTags": [
+          "has_relic:relic_star_compass"
+        ],
+        "resultTexts": [
+          "星轨罗盘与残破信标发生二次校准，星图边缘浮现出一段未标记的短跃迁补给航线。",
+          "舰队无损回收了航标内侧的高纯度星尘，未触发任何旧制防卫脉冲。"
+        ],
+        "outcomes": [
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 35
+          }
+        ]
+      },
+      {
+        "choiceId": "force_extract_spindle",
+        "label": "强行抽取主轴残余出力（获得攻击强化与 +30 星尘，承受 10% 生命反噬）",
+        "requirementTag": null,
+        "conditionTags": [],
+        "resultTexts": [
+          "过载的钟盘齿轮在剥离瞬间迸出炽白电弧，灼伤了编队护甲。",
+          "但高能星核残片成功并入星阵回路，全队火力显著抬升。"
+        ],
+        "outcomes": [
+          {
+            "kind": "GrantBuff",
+            "targetId": "buff_atk_pct_12",
+            "value": 1
+          },
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 30
+          },
+          {
+            "kind": "DamagePercent",
+            "targetId": null,
+            "value": 0.1
+          }
+        ]
+      },
+      {
+        "choiceId": "leave_spindle",
+        "label": "封存坐标后谨慎撤离（全队微幅休整 10% 生命）",
+        "requirementTag": null,
+        "conditionTags": [],
+        "resultTexts": [
+          "你记录下主轴残片的漂移轨迹，在脉冲周期切换前平稳撤出辐射区。"
+        ],
+        "outcomes": [
+          {
+            "kind": "HealPercent",
+            "targetId": null,
+            "value": 0.1
+          }
+        ]
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "spindle_intro",
+      "nodes": [
+        {
+          "nodeId": "spindle_intro",
+          "speakerName": "主轴残片黑匣",
+          "portraitKey": null,
+          "text": "半截断裂的青铜主轴在虚空中低频震颤，终端屏幕不断回放同一条告警：[时钟偏差 47 年，等待执棋人覆写]。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "decode_drift_cache",
+              "label": "【寂灭·时空】读取四十七年前的偏差缓存（免反噬，+25 星尘与星轨罗盘）",
+              "requirementTag": null,
+              "conditionTags": [
+                "unit_in_party:寂灭_时空"
+              ],
+              "nextNodeId": "spindle_oblivion_res",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 25
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_star_compass",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "compass_recalibrate",
+              "label": "【星轨罗盘】执行二次校准（无损回收 +35 星尘）",
+              "requirementTag": null,
+              "conditionTags": [
+                "has_relic:relic_star_compass"
+              ],
+              "nextNodeId": "spindle_compass_res",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 35
+                }
+              ]
+            },
+            {
+              "choiceId": "force_extract_spindle",
+              "label": "强行抽取主轴残余出力（攻击强化 +30 星尘，承受 10% 生命反噬）",
+              "requirementTag": null,
+              "conditionTags": [],
+              "nextNodeId": "spindle_force_res",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "buff_atk_pct_12",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 30
+                },
+                {
+                  "kind": "DamagePercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            },
+            {
+              "choiceId": "leave_spindle",
+              "label": "封存坐标后平稳撤离（全队恢复 10% 生命）",
+              "requirementTag": null,
+              "conditionTags": [],
+              "nextNodeId": "spindle_leave_res",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "spindle_oblivion_res",
+          "speakerName": "寂灭·时空",
+          "portraitKey": "寂灭_时空",
+          "text": "这座信标的时钟慢了四十七年——别抹除它，那是主轴断裂前最后的坐标。日志末尾留着上一位执棋人的签名。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "spindle_compass_res",
+          "speakerName": "星轨罗盘",
+          "portraitKey": null,
+          "text": "星轨罗盘与残破信标完成二次校准，隐蔽储舱无声弹开，你们无损回收了全部高纯度星尘。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "spindle_force_res",
+          "speakerName": "主轴残片黑匣",
+          "portraitKey": null,
+          "text": "强行剥离引发了短暂的脉冲反噬，但残余出力成功注入星阵核心，全队火力获得永久增幅。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "spindle_leave_res",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "坐标已封存归档。舰队借星尘微光短暂休整后重新汇入主航道。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

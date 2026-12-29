@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Combat;
 using StarGrid.Core.Draft;
 using StarGrid.Core.Map;
 using StarGrid.Core.Relic;
@@ -333,6 +334,107 @@ namespace StarGrid.Core.Reward
         }
 
         /// <summary>
+        /// 计算叠加保底连续未出遗物次数与队伍额外加成后的有效遗物掉落概率（钳制在 [0.0, 1.0]）。
+        /// 连续未出遗物达到 <paramref name="pityGuaranteedStreak"/> 时保底必出（1.0）。
+        /// </summary>
+        public static double ComputeEffectiveRelicChance(
+            double baseChance,
+            int noRelicStreakCount,
+            double bonusChance = 0.0,
+            double pityBonusPerStreak = 0.15,
+            int pityGuaranteedStreak = 3)
+        {
+            if (pityGuaranteedStreak > 0 && noRelicStreakCount >= pityGuaranteedStreak)
+            {
+                return 1.0;
+            }
+
+            double clampedBase = double.IsNaN(baseChance) || double.IsInfinity(baseChance) ? 0.0 : Math.Max(0.0, baseChance);
+            double clampedBonus = double.IsNaN(bonusChance) || double.IsInfinity(bonusChance) ? 0.0 : Math.Max(0.0, bonusChance);
+            double streakBonus = noRelicStreakCount > 0 && pityBonusPerStreak > 0.0
+                ? noRelicStreakCount * pityBonusPerStreak
+                : 0.0;
+
+            return Math.Min(1.0, clampedBase + clampedBonus + streakBonus);
+        }
+
+        /// <summary>
+        /// T49 增强奖励解析：支持近期 Buff 防重复排除池（<paramref name="recentOfferedBuffIds"/>）
+        /// 与遗物保底概率权重（连续未出遗物递增并在阈值保底必出）。
+        /// </summary>
+        public NodeRewardBundle ResolveRewardsWithAntiRepeatAndPity(
+            MapNodeType nodeType,
+            BuffSystem buffSystem,
+            IRandomSource random,
+            IEnumerable<string> ownedRelicIds = null,
+            IReadOnlyList<UnitTemplate> allPlayerTemplates = null,
+            IEnumerable<string> ownedUnitIds = null,
+            IEnumerable<string> recentOfferedBuffIds = null,
+            double baseRelicChance = 0.35,
+            int noRelicStreakCount = 0,
+            double bonusRelicChance = 0.0,
+            int pityGuaranteedStreak = 3)
+        {
+            if (buffSystem == null)
+            {
+                throw new ArgumentNullException(nameof(buffSystem));
+            }
+
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            NodeRewardTierProfile profile = GetTierProfile(nodeType);
+
+            IReadOnlyList<BuffDefinition> buffChoices = buffSystem.RollChoicesByWeights(
+                profile.BuffChoiceCount,
+                profile.BuffRarityWeights,
+                profile.GuaranteedMinBuffRarity,
+                randomOverride: random,
+                excludedBuffIds: recentOfferedBuffIds);
+
+            IReadOnlyList<RelicDefinition> relicChoices = Array.Empty<RelicDefinition>();
+            RelicDefinition guaranteedRelic = null;
+
+            double effectiveRelicChance = profile.GuaranteesRelic
+                ? 1.0
+                : ComputeEffectiveRelicChance(
+                    baseRelicChance,
+                    noRelicStreakCount,
+                    bonusRelicChance,
+                    pityBonusPerStreak: 0.15,
+                    pityGuaranteedStreak: pityGuaranteedStreak);
+
+            bool shouldRollRelic = profile.GuaranteesRelic
+                || effectiveRelicChance >= 1.0
+                || (effectiveRelicChance > 0.0 && (random.NextInclusive(0, 9999) / 10000.0) < effectiveRelicChance);
+
+            if (shouldRollRelic)
+            {
+                NodeRewardTierProfile relicProfile = profile.RelicChoiceCount > 0
+                    ? profile
+                    : GetTierProfile(MapNodeType.Elite);
+                relicChoices = RollRelicChoices(relicProfile, ownedRelicIds, random);
+                if (relicChoices.Count > 0 && (profile.GuaranteesRelic || effectiveRelicChance >= 1.0))
+                {
+                    guaranteedRelic = relicChoices[0];
+                }
+            }
+
+            UnitTemplate recruitCandidate = allPlayerTemplates != null && allPlayerTemplates.Count > 0
+                ? RollRecruitCandidate(nodeType, allPlayerTemplates, ownedUnitIds, random)
+                : null;
+
+            return new NodeRewardBundle(
+                nodeType: nodeType,
+                buffChoices: buffChoices,
+                relicChoices: relicChoices,
+                guaranteedRelic: guaranteedRelic,
+                recruitCandidate: recruitCandidate);
+        }
+
+        /// <summary>
         /// 从尚未持有的我方角色池中按当前节点奖励档位（星级权重与可选保底）随机抽取 1 名援军。
         /// </summary>
         public UnitTemplate RollRecruitCandidate(
@@ -530,6 +632,86 @@ namespace StarGrid.Core.Reward
             }
 
             return new ReadOnlyDictionary<MapNodeType, NodeRewardTierProfile>(merged);
+        }
+    }
+
+    /// <summary>
+    /// 奖励房间放弃祝福/遗物时的通用保底换取类型。
+    /// </summary>
+    public enum RewardFallbackOptionKind
+    {
+        Currency = 0,
+        HealPercent = 1
+    }
+
+    /// <summary>
+    /// 放弃奖励换取资源/恢复的执行结果快照（不可变只读）。
+    /// </summary>
+    public sealed class RewardFallbackResult
+    {
+        public RewardFallbackOptionKind Kind { get; }
+        public int GrantedCurrency { get; }
+        public int TotalHealed { get; }
+        public string Summary { get; }
+
+        public RewardFallbackResult(
+            RewardFallbackOptionKind kind,
+            int grantedCurrency,
+            int totalHealed,
+            string summary)
+        {
+            Kind = kind;
+            GrantedCurrency = grantedCurrency;
+            TotalHealed = totalHealed;
+            Summary = summary ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// T49 奖励房间“放弃奖励换取资源/恢复”通用保底结算器（纯 C#，复用 <see cref="CombatEffectExecutor"/>）。
+    /// </summary>
+    public static class RewardFallbackService
+    {
+        public const int DefaultFallbackCurrency = 35;
+        public const double DefaultFallbackHealPercent = 0.25;
+
+        public static RewardFallbackResult ApplyFallback(
+            RewardFallbackOptionKind kind,
+            IReadOnlyList<ICharacterBase> partyUnits,
+            ref int currency,
+            int fallbackCurrencyAmount = DefaultFallbackCurrency,
+            double fallbackHealPercent = DefaultFallbackHealPercent)
+        {
+            if (kind == RewardFallbackOptionKind.Currency)
+            {
+                int gained = Math.Max(0, fallbackCurrencyAmount);
+                currency = Math.Max(0, currency + gained);
+                return new RewardFallbackResult(
+                    kind,
+                    grantedCurrency: gained,
+                    totalHealed: 0,
+                    summary: $"放弃奖励，回收 +{gained} 星尘货币（当前 {currency}）。");
+            }
+
+            int totalHealed = 0;
+            if (partyUnits != null)
+            {
+                for (int i = 0; i < partyUnits.Count; i++)
+                {
+                    ICharacterBase unit = partyUnits[i];
+                    if (unit != null && unit.IsAlive)
+                    {
+                        totalHealed += CombatEffectExecutor.HealUnitByMaxHpPercent(unit, fallbackHealPercent);
+                    }
+                }
+            }
+
+            int pct = (int)Math.Round(CombatEffectExecutor.NormalizePercentRatio(fallbackHealPercent) * 100.0, MidpointRounding.AwayFromZero);
+            return new RewardFallbackResult(
+                kind,
+                grantedCurrency: 0,
+                totalHealed: totalHealed,
+                summary: $"放弃奖励，为存活编队恢复 {pct}% 生命（共回复 {totalHealed} HP）。");
         }
     }
 }

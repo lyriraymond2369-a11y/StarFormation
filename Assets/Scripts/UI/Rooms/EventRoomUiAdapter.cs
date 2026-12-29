@@ -6,18 +6,31 @@ using StarGrid.Core.Rooms;
 
 namespace StarGrid.UI.Rooms
 {
-    /// <summary>事件选项只读展示项（统一抹平 DialogueTree 分支与传统 EventChoiceDefinition 差异）。</summary>
+    /// <summary>事件选项只读展示项（统一抹平 DialogueTree 分支与传统 EventChoiceDefinition 差异，含 T49 条件解锁状态）。</summary>
     public sealed class EventChoiceViewItem
     {
         public string ChoiceId { get; }
         public string Label { get; }
         public string RequirementTag { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
+        public bool IsConditional => !string.IsNullOrEmpty(RequirementTag) || ConditionTags.Count > 0;
+        public bool IsUnlocked { get; }
+        public string LockReason { get; }
 
-        public EventChoiceViewItem(string choiceId, string label, string requirementTag = null)
+        public EventChoiceViewItem(
+            string choiceId,
+            string label,
+            string requirementTag = null,
+            IReadOnlyList<string> conditionTags = null,
+            bool isUnlocked = true,
+            string lockReason = null)
         {
             ChoiceId = choiceId ?? string.Empty;
             Label = label ?? string.Empty;
             RequirementTag = string.IsNullOrWhiteSpace(requirementTag) ? null : requirementTag.Trim();
+            ConditionTags = conditionTags ?? Array.Empty<string>();
+            IsUnlocked = isUnlocked;
+            LockReason = string.IsNullOrWhiteSpace(lockReason) ? string.Empty : lockReason.Trim();
         }
     }
 
@@ -60,6 +73,7 @@ namespace StarGrid.UI.Rooms
         private readonly RoomSession _session;
         private readonly RoomUiRouter _router;
         private readonly DialogueTreeNavigator _navigator;
+        private readonly NarrativeEvaluationContext _narrativeContext;
         private bool _resolved;
 
         public RoomSession Session => _session;
@@ -93,7 +107,10 @@ namespace StarGrid.UI.Rooms
             }
         }
 
-        public EventRoomUiAdapter(RoomSession session, RoomUiRouter router)
+        public EventRoomUiAdapter(
+            RoomSession session,
+            RoomUiRouter router,
+            NarrativeEvaluationContext narrativeContext = null)
         {
             if (session == null)
             {
@@ -114,6 +131,7 @@ namespace StarGrid.UI.Rooms
 
             _session = session;
             _router = router;
+            _narrativeContext = narrativeContext;
 
             if (session.EventData.HasDialogueTree)
             {
@@ -148,7 +166,26 @@ namespace StarGrid.UI.Rooms
                 for (int i = 0; i < treeChoices.Count; i++)
                 {
                     DialogueChoiceNode choice = treeChoices[i];
-                    items[i] = new EventChoiceViewItem(choice.ChoiceId, choice.Label, choice.RequirementTag);
+                    bool unlocked = true;
+                    string lockReason = string.Empty;
+                    if (_narrativeContext != null
+                        && (choice.ConditionTags.Count > 0 || !string.IsNullOrEmpty(choice.RequirementTag)))
+                    {
+                        NarrativeConditionResult eval = NarrativeConditionEvaluator.Evaluate(
+                            _narrativeContext,
+                            choice.ConditionTags,
+                            choice.RequirementTag);
+                        unlocked = eval.IsSatisfied;
+                        lockReason = eval.PrimaryReason;
+                    }
+
+                    items[i] = new EventChoiceViewItem(
+                        choice.ChoiceId,
+                        choice.Label,
+                        choice.RequirementTag,
+                        choice.ConditionTags,
+                        unlocked,
+                        lockReason);
                 }
 
                 return Array.AsReadOnly(items);
@@ -164,7 +201,26 @@ namespace StarGrid.UI.Rooms
             for (int i = 0; i < payloadChoices.Count; i++)
             {
                 EventChoiceDefinition choice = payloadChoices[i];
-                result[i] = new EventChoiceViewItem(choice.ChoiceId, choice.Label, choice.RequirementTag);
+                bool unlocked = true;
+                string lockReason = string.Empty;
+                if (_narrativeContext != null
+                    && (choice.ConditionTags.Count > 0 || !string.IsNullOrEmpty(choice.RequirementTag)))
+                {
+                    NarrativeConditionResult eval = NarrativeConditionEvaluator.Evaluate(
+                        _narrativeContext,
+                        choice.ConditionTags,
+                        choice.RequirementTag);
+                    unlocked = eval.IsSatisfied;
+                    lockReason = eval.PrimaryReason;
+                }
+
+                result[i] = new EventChoiceViewItem(
+                    choice.ChoiceId,
+                    choice.Label,
+                    choice.RequirementTag,
+                    choice.ConditionTags,
+                    unlocked,
+                    lockReason);
             }
 
             return Array.AsReadOnly(result);

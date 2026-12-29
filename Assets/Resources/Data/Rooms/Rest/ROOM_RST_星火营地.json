@@ -12,6 +12,9 @@
     "rest",
     "camp"
   ],
+  "loreTag": "LORE_STARFIRE_STATION",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
   "rest": {
     "allowSkip": true,
     "options": [

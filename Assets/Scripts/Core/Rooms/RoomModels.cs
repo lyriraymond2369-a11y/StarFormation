@@ -400,6 +400,7 @@ namespace StarGrid.Core.Rooms
         public string ChoiceId { get; }
         public string Label { get; }
         public string RequirementTag { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
         public IReadOnlyList<string> ResultTexts { get; }
         public IReadOnlyList<EventOutcomeDefinition> Outcomes { get; }
 
@@ -408,7 +409,8 @@ namespace StarGrid.Core.Rooms
             string label,
             IReadOnlyList<string> resultTexts,
             IReadOnlyList<EventOutcomeDefinition> outcomes = null,
-            string requirementTag = null)
+            string requirementTag = null,
+            IReadOnlyList<string> conditionTags = null)
         {
             if (string.IsNullOrWhiteSpace(choiceId))
             {
@@ -466,6 +468,7 @@ namespace StarGrid.Core.Rooms
             ChoiceId = choiceId.Trim();
             Label = label.Trim();
             RequirementTag = string.IsNullOrWhiteSpace(requirementTag) ? null : requirementTag.Trim();
+            ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "conditionTags");
             ResultTexts = Array.AsReadOnly(textCopy);
             Outcomes = outcomeCopy.Length == 0 ? Array.Empty<EventOutcomeDefinition>() : Array.AsReadOnly(outcomeCopy);
         }
@@ -625,6 +628,7 @@ namespace StarGrid.Core.Rooms
         public int Price { get; }
         public int Stock { get; }
         public string Description { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
 
         public ShopItemOfferDefinition(
             string offerId,
@@ -633,7 +637,8 @@ namespace StarGrid.Core.Rooms
             int price,
             int stock = 1,
             string targetId = null,
-            string description = null)
+            string description = null,
+            IReadOnlyList<string> conditionTags = null)
         {
             if (string.IsNullOrWhiteSpace(offerId))
             {
@@ -677,6 +682,7 @@ namespace StarGrid.Core.Rooms
             Price = price;
             Stock = stock;
             Description = string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim();
+            ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "shop.offers.conditionTags");
         }
     }
 
@@ -760,6 +766,7 @@ namespace StarGrid.Core.Rooms
         public string ActionKind { get; }
         public double? Value { get; }
         public bool IsEnabled { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
 
         public RestOptionDefinition(
             string optionId,
@@ -767,7 +774,8 @@ namespace StarGrid.Core.Rooms
             string actionKind,
             string description = null,
             double? value = null,
-            bool isEnabled = true)
+            bool isEnabled = true,
+            IReadOnlyList<string> conditionTags = null)
         {
             if (string.IsNullOrWhiteSpace(optionId))
             {
@@ -803,6 +811,7 @@ namespace StarGrid.Core.Rooms
             ActionKind = actionKind.Trim();
             Value = value;
             IsEnabled = isEnabled;
+            ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "rest.options.conditionTags");
         }
     }
 
@@ -872,6 +881,9 @@ namespace StarGrid.Core.Rooms
         public string BgmKey { get; }
         public string IntroDialogue { get; }
         public IReadOnlyList<string> Tags { get; }
+        public string LoreTag { get; }
+        public string EventThreadId { get; }
+        public IReadOnlyList<string> ConditionTags { get; }
 
         public CombatRoomPayload CombatPayload { get; }
         public EventRoomPayload EventPayload { get; }
@@ -899,7 +911,10 @@ namespace StarGrid.Core.Rooms
             RewardRoomPayload rewardPayload = null,
             int schemaVersion = CurrentSchemaVersion,
             ShopRoomPayload shopPayload = null,
-            RestRoomPayload restPayload = null)
+            RestRoomPayload restPayload = null,
+            string loreTag = null,
+            string eventThreadId = null,
+            IReadOnlyList<string> conditionTags = null)
         {
             if (schemaVersion < 1)
             {
@@ -1005,6 +1020,9 @@ namespace StarGrid.Core.Rooms
             BgmKey = string.IsNullOrWhiteSpace(bgmKey) ? null : bgmKey.Trim();
             IntroDialogue = string.IsNullOrWhiteSpace(introDialogue) ? null : introDialogue.Trim();
             Tags = tagCopy.Length == 0 ? Array.Empty<string>() : Array.AsReadOnly(tagCopy);
+            LoreTag = RoomNarrativeValidationHelper.NormalizeOptionalTag(loreTag, "loreTag");
+            EventThreadId = RoomNarrativeValidationHelper.NormalizeOptionalTag(eventThreadId, "eventThreadId");
+            ConditionTags = RoomNarrativeValidationHelper.NormalizeConditionTags(conditionTags, "conditionTags");
             CombatPayload = combatPayload;
             EventPayload = eventPayload;
             RewardPayload = rewardPayload;
@@ -1258,6 +1276,57 @@ namespace StarGrid.Core.Rooms
             AllowSkip = allowSkip;
             SelectedRewardId = string.IsNullOrWhiteSpace(selectedRewardId) ? null : selectedRewardId.Trim();
             Summary = summary ?? string.Empty;
+        }
+    }
+
+    internal static class RoomNarrativeValidationHelper
+    {
+        private const char ForbiddenTriangleSymbol = '\u25B6';
+
+        public static string NormalizeOptionalTag(string raw, string fieldPath)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return null;
+            }
+
+            if (raw.IndexOf(ForbiddenTriangleSymbol) >= 0)
+            {
+                throw new RoomDataValidationException(
+                    $"Property '{fieldPath}' cannot contain forbidden symbol U+25B6.",
+                    fieldPath);
+            }
+
+            return raw.Trim();
+        }
+
+        public static IReadOnlyList<string> NormalizeConditionTags(IReadOnlyList<string> source, string fieldPath)
+        {
+            if (source == null || source.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var list = new List<string>(source.Count);
+            for (int i = 0; i < source.Count; i++)
+            {
+                string item = source[i];
+                if (string.IsNullOrWhiteSpace(item))
+                {
+                    continue;
+                }
+
+                if (item.IndexOf(ForbiddenTriangleSymbol) >= 0)
+                {
+                    throw new RoomDataValidationException(
+                        $"Property '{fieldPath}[{i}]' cannot contain forbidden symbol U+25B6.",
+                        $"{fieldPath}[{i}]");
+                }
+
+                list.Add(item.Trim());
+            }
+
+            return list.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(list.ToArray());
         }
     }
 }

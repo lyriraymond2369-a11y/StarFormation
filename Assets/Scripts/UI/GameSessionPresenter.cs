@@ -138,6 +138,10 @@ namespace StarGrid.UI
         private RoomSession _activeRoomSession;
         private CombatRoomUiAdapter _activeCombatRoomAdapter;
         private EventRoomUiAdapter _activeEventRoomAdapter;
+        private ShopRoomController _activeShopRoomController;
+        private readonly HashSet<string> _seenNarrativeThreads = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _recentOfferedBuffIds = new HashSet<string>(StringComparer.Ordinal);
+        private int _noRelicStreakCount;
         private RewardRoomUiAdapter _activeRewardRoomAdapter;
         private string _activeRoomBgmKey;
         private string _pendingRedirectRoomId;

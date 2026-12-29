@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_停摆的护盾单元",
+  "displayName": "停摆的护盾单元",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一具刻着旧星枢徽记的重装星御单元半埋在陨石残骸中，胸口鎏金护盾灯仍有微弱余辉。",
+  "tags": [
+    "narrative",
+    "golden_bastion",
+    "aegis_foundry"
+  ],
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "conditionTags": [],
+  "event": {
+    "bodyText": "这台停摆的星御单元与前哨重卫同出旧星御铸造炉，内部仍封存着完整的壁垒核心。强行拆解可能触发自毁反噬，但同源原型机或许能直接接管它的防护协议。",
+    "choices": [
+      {
+        "choiceId": "golden_aegis_resonance",
+        "label": "【磐岩·黄金】接入原型机星御权限（无损获得壁垒之心遗物与前排壁垒祝福）",
+        "requirementTag": null,
+        "conditionTags": [
+          "unit_in_party:星灵_磐岩黄金"
+        ],
+        "resultTexts": [
+          "磐岩·黄金将重盾抵在残骸胸甲上：同一座星御炉铸出的外壳，可惜你们只剩下死循环。把余辉交给我吧。",
+          "残骸解除戒备，鎏金星御核心完整脱离并并入我方星阵。"
+        ],
+        "outcomes": [
+          {
+            "kind": "GrantRelic",
+            "targetId": "relic_bastion_heart",
+            "value": 1
+          },
+          {
+            "kind": "GrantBuff",
+            "targetId": "buff_front_bastion",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "choiceId": "aegis_emergency_siphon",
+        "label": "【濒危星御】低血应急汲取备用生命能量（全队恢复 25% 生命）",
+        "requirementTag": null,
+        "conditionTags": [
+          "party_avg_hp_below:0.5"
+        ],
+        "resultTexts": [
+          "检测到编队护甲濒临断链，护盾单元自动开启旧时代医疗救援协议。",
+          "温润的岩相以太覆盖全队，大幅修复了严重受损的构体。"
+        ],
+        "outcomes": [
+          {
+            "kind": "HealPercent",
+            "targetId": null,
+            "value": 0.25
+          }
+        ]
+      },
+      {
+        "choiceId": "salvage_shield_core",
+        "label": "强行拆解重甲外壳（回收 +40 星尘，承受 10% 生命反噬）",
+        "requirementTag": null,
+        "conditionTags": [],
+        "resultTexts": [
+          "切割炬触及锁死回路时引发了小型电浆爆燃，前排护甲出现焦痕。",
+          "你们仍从熔毁的装甲板中挖出了价值不菲的星尘电容。"
+        ],
+        "outcomes": [
+          {
+            "kind": "ModifyCurrency",
+            "targetId": null,
+            "value": 40
+          },
+          {
+            "kind": "DamagePercent",
+            "targetId": null,
+            "value": 0.1
+          }
+        ]
+      }
+    ],
+    "dialogueTree": {
+      "startNodeId": "bastion_intro",
+      "nodes": [
+        {
+          "nodeId": "bastion_intro",
+          "speakerName": "停摆的护盾单元",
+          "portraitKey": null,
+          "text": "残破的星御构体重复着最后一行残缺指令：[守卫……星枢……直至……能源耗尽]。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "golden_aegis_resonance",
+              "label": "【磐岩·黄金】以星御母机权限接管核心（获得壁垒之心与前排壁垒）",
+              "requirementTag": null,
+              "conditionTags": [
+                "unit_in_party:星灵_磐岩黄金"
+              ],
+              "nextNodeId": "bastion_golden_res",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bastion_heart",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "buff_front_bastion",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "aegis_emergency_siphon",
+              "label": "【编队平均血量低于 50%】启动应急救援频段（全队恢复 25% 生命）",
+              "requirementTag": null,
+              "conditionTags": [
+                "party_avg_hp_below:0.5"
+              ],
+              "nextNodeId": "bastion_heal_res",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.25
+                }
+              ]
+            },
+            {
+              "choiceId": "salvage_shield_core",
+              "label": "强行拆解外壳回收电容（+40 星尘，承受 10% 生命反噬）",
+              "requirementTag": null,
+              "conditionTags": [],
+              "nextNodeId": "bastion_salvage_res",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 40
+                },
+                {
+                  "kind": "DamagePercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "bastion_golden_res",
+          "speakerName": "磐岩·黄金",
+          "portraitKey": "星灵_磐岩黄金",
+          "text": "权限码匹配。旧星御的重量不该锁死在废墟里——由我们把这面盾带向下一条星轨。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "bastion_heal_res",
+          "speakerName": "停摆的护盾单元",
+          "portraitKey": null,
+          "text": "应急救援协议执行完毕，残余能源悉数化作护体以太汇入我方编队。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "bastion_salvage_res",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "护盾单元在过载中彻底熄灭，回收到的星尘电容已转入储备仓。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}
