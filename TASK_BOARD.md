@@ -3,7 +3,7 @@
 > 规则：任意 Agent 开始工作前先读本文件；结束后更新【当前任务状态】并在【交接记录】末尾追加一条记录。
 
 ## 当前任务状态
-- **任务目标**：T47-Smoke：多 Agent 协作链路冒烟测试（7 条 JSON 数据管线文件数核对与轻量巡检记录）
+- **任务目标**：升级 tools/relay_assistant.py 为本地 Ollama 自动复核闭环（方案 B）并纳管协作基建文件
 - **当前负责人**：User
 - **状态**：复核通过
 - **验收命令**：`powershell -ExecutionPolicy Bypass -File .\auto_ci.ps1 -Message "<type>: <提交信息>"`
@@ -26,3 +26,15 @@
   - 已完成事项：[自动复核/qwen3:8b] T47-Smoke测试文档完备，硬约束合规，无阻塞性缺陷（检查点：通过 - 7条JSON管线文件数核对闭环，字典滞后项记录在案）
   - 改动文件：无（自动轻量复核）
   - 遗留问题/注意点：硬约束（通过）：StarGrid.Core.asmdef noEngineReferences=true，无U+25B6字符 | 风险提示：需后续同步更新StarGrid.Core.csproj的partial文件引用
+- **[2026-12-29 11:52:35] Antigravity**（状态：已完成 | 下一步：User）：
+  - 已完成事项：完成 tools/relay_assistant.py 方案 B 自动复核闭环升级并将 TASK_BOARD.md、tools/relay_assistant.py、tools/start_relay.ps1 精准纳入版本管理（commit f5433ee，push=false）：新增待复核状态（负责人/下一步为 WorkBuddy 或 LocalReviewer）自动触发，采集 TASK_BOARD.md、git status/log/变更摘要与程序确定性硬约束预检（noEngineReferences 与 U+25B6），调用本地 Ollama qwen3:8b 输出结构化 JSON 复核结论并加锁写回 TASK_BOARD.md（更新为复核通过/待处理，含硬约束强拦截与自写回哈希+防抖防重入），保留剪贴板与 Windows Toast 兜底及 --once/--no-clipboard/--no-toast/--dry-run 开关。实测 .\tools\start_relay.ps1 --once --no-clipboard --no-toast 在 24s 内跑通 T47-Smoke 待复核闭环并成功写回复核通过，二次防重入与硬约束拦截断言全部通过。
+  - 改动文件：tools/relay_assistant.py, tools/start_relay.ps1, TASK_BOARD.md
+  - 遗留问题/注意点：未触碰任何 Unity C# 代码、asmdef、场景或美术资源；StarGrid.Core.asmdef 保持 noEngineReferences: true，修改文件均零 U+25B6 字符；本地提交 f5433ee 未推送远端。后续可通过 .\tools\start_relay.ps1 常驻监听或加 --once / --no-clipboard / --no-toast / --dry-run 按需执行。
+- **[2026-12-29 11:54:33] Antigravity**（状态：待复核 | 下一步：LocalReviewer）：
+  - 已完成事项：全自动复核链路端到端探测（不改动任何代码或提交）
+  - 改动文件：无
+  - 遗留问题/注意点：验证后台 start_relay.ps1 自动监听 -> 本地 qwen3:8b 复核 -> 自动写回 TASK_BOARD.md 是否正常。
+- **[2026-12-29 11:54:53] LocalReviewer (qwen3:8b)**（状态：复核通过 | 下一步：User）：
+  - 已完成事项：[自动复核/qwen3:8b] 工具升级闭环完成，硬约束合规，存在.csproj引用同步风险（检查点：通过 - T47-Smoke测试文档完备，硬约束合规，无阻塞性缺陷）
+  - 改动文件：无（自动轻量复核）
+  - 遗留问题/注意点：硬约束（通过）：StarGrid.Core.asmdef noEngineReferences=true，无U+25B6字符 | 风险提示：需同步更新StarGrid.Core.csproj的partial文件引用

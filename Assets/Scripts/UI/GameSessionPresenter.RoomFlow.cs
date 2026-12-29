@@ -1,0 +1,1139 @@
+using System;
+using System.Collections.Generic;
+using StarGrid.Core;
+using StarGrid.Core.Buff;
+using StarGrid.Core.Character;
+using StarGrid.Core.Combat;
+using StarGrid.Core.Config;
+using StarGrid.Core.Draft;
+using StarGrid.Core.Map;
+using StarGrid.Core.Relic;
+using StarGrid.Core.Reward;
+using StarGrid.Core.Rooms;
+using StarGrid.Core.Stage;
+using StarGrid.UI.Rooms;
+using TMPro;
+using UnityEngine;
+
+namespace StarGrid.UI
+{
+    public sealed partial class GameSessionPresenter
+    {
+        /// <summary>
+        /// 开启一轮全新的 T20 每层 2–3 选 1 闯关流程（主流程入口，取代原 DAG 路线图展示）。
+        /// 第 1 层固定单起点 Battle，中间层每次产出 2–3 个不重复类型候选并内置 Event/Reward 保底计数器，末层固定唯一 Boss。
+        /// </summary>
+        public void StartStepChoiceRun(NextNodeChoiceConfig stepConfig = null)
+        {
+            NextNodeChoiceConfig effectiveConfig = stepConfig
+                ?? NextNodeChoiceConfig.Default.WithSeed(Environment.TickCount ^ GetInstanceID());
+
+            InitializeSessionCoreServices(effectiveConfig.Seed);
+
+            _isNodeMapMode = false;
+            _runMapController = null;
+            _isStepChoiceMode = true;
+            _runStepController = new RunStepController(effectiveConfig);
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            ClearActiveRoomState();
+            _lastAppliedBattleSeed = 0;
+            _shopPlaceholderCurrency = 120;
+
+            nodeMapPageView?.SetVisible(false);
+            EnsureIndependentPagesIfNeeded();
+            RenderCurrentStepChoicesPage();
+            SwitchActivePage(SessionPageType.NextNodeChoice);
+        }
+
+        /// <summary>
+        /// 在 T20 每层选关模式下选中一个下一关候选节点并路由至对应的独立页面或战斗界面。
+        /// </summary>
+        public bool TrySelectNextNodeChoice(string nodeId)
+        {
+            if (!_isStepChoiceMode || _runStepController == null || _isBattlePlaying)
+            {
+                return false;
+            }
+
+            if (!_runStepController.TrySelectChoice(nodeId, out MapNodeData node))
+            {
+                return false;
+            }
+
+            _activeMapNode = node;
+            StepChoiceNodeEntered?.Invoke(node);
+
+            if (node.IsCombatNode)
+            {
+                MapBattleLaunchContext context = MapBattleLaunchContext.FromNode(node, _runStepController.TotalLayers);
+                _activeMapBattleContext = context;
+                _lastAppliedBattleSeed = context.BattleSeed;
+                _random = new SeededRandomSource(context.BattleSeed);
+                TryStartActiveRoom(node.NodeType, node.LayerIndex + 1, context.BattleSeed);
+
+                MapBattleLaunching?.Invoke(context);
+
+                SwitchActivePage(SessionPageType.Battle);
+                PrepareMapCombatEncounter(context);
+                return true;
+            }
+
+            _activeMapBattleContext = null;
+            _random = new SeededRandomSource(node.BattleSeed);
+            EnsureIndependentPagesIfNeeded();
+
+            int layerNumber = node.LayerIndex + 1;
+            int totalLayers = _runStepController.TotalLayers;
+
+            switch (node.NodeType)
+            {
+                case MapNodeType.Reward:
+                    TryStartActiveRoom(MapNodeType.Reward, layerNumber, node.BattleSeed);
+                    OpenIndependentRewardPage(node.NodeType, layerNumber, totalLayers, "奖励节点", node);
+                    return true;
+
+                case MapNodeType.Event:
+                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
+                        && _activeEventRoomAdapter != null)
+                    {
+                        eventPageView?.RenderEvent(
+                            layerNumber,
+                            totalLayers,
+                            node,
+                            _activeEventRoomAdapter.RoomTitle,
+                            _activeEventRoomAdapter.CurrentBodyText,
+                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                    }
+                    else
+                    {
+                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    }
+
+                    SwitchActivePage(SessionPageType.Event);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Shop:
+                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    SwitchActivePage(SessionPageType.Shop);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Rest:
+                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    SwitchActivePage(SessionPageType.Rest);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                default:
+                    CompleteActiveStepNodeAndShowNextChoices();
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// 完成当前 T20 每层选关节点并切换回独立选关页展示下一层 2–3 选 1 卡片。
+        /// </summary>
+        public bool CompleteActiveStepNodeAndShowNextChoices()
+        {
+            if (!_isStepChoiceMode || _runStepController == null || !_runStepController.IsNodeInProgress)
+            {
+                return false;
+            }
+
+            if (!_runStepController.CompleteCurrentNode())
+            {
+                return false;
+            }
+
+            CompleteActiveCombatRoomIfPending(victory: true);
+            ClearActiveRoomState();
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+
+            mainBattleView?.HideAllModals();
+            attackTrajectoryVfx?.ClearAll();
+            elementReactionVfx?.ClearAll();
+            statusEffectVfx?.ClearAll();
+            sfxController?.ClearAll();
+            mainBattleView?.ResetAllCombatFeedback();
+            mainBattleView?.SetCombatHudVisible(false);
+            mainBattleView?.HideUnitHoverTooltip();
+            mainBattleView?.ClearAllActingHighlights();
+
+            EnsureIndependentPagesIfNeeded();
+            RenderCurrentStepChoicesPage();
+            SwitchActivePage(SessionPageType.NextNodeChoice);
+            return true;
+        }
+
+        /// <summary>
+        /// 按 MapConfigCatalog 中的 <paramref name="mapId"/> 开启一轮大地图闯关流程。
+        /// </summary>
+        public void StartNodeMapRunById(string mapId, int? seed = null)
+        {
+            int effectiveSeed = seed ?? (Environment.TickCount ^ GetInstanceID());
+            IMapConfig resolved = !string.IsNullOrWhiteSpace(mapId)
+                && MapConfigCatalog.Default.TryGetById(mapId, out MapConfigDefinition def)
+                ? def.WithSeed(effectiveSeed)
+                : ResolveDefaultMapConfig(effectiveSeed);
+
+            StartNodeMapRun(resolved);
+        }
+
+        private IMapConfig ResolveDefaultMapConfig(int seed)
+        {
+            if (useLargeNodeMapByDefault
+                && MapConfigCatalog.Default.TryGetById(defaultMapConfigId, out MapConfigDefinition def))
+            {
+                return def.WithSeed(seed);
+            }
+
+            return MapConfig.Default.WithSeed(seed);
+        }
+
+        /// <summary>
+        /// 开启一轮全新的 T17/T32.1 Roguelike 节点地图闯关流程。
+        /// 显式传入 <paramref name="mapConfig"/> 时严格使用该配置（完整兼容 6 层旧路径）；
+        /// 未传入时按 <see cref="UseLargeNodeMapByDefault"/> 从 <see cref="MapConfigCatalog"/> 读取大地图配置或回退 6 层默认配置。
+        /// </summary>
+        public void StartNodeMapRun(IMapConfig mapConfig = null)
+        {
+            IMapConfig effectiveConfig = mapConfig
+                ?? ResolveDefaultMapConfig(Environment.TickCount ^ GetInstanceID());
+
+            InitializeSessionCoreServices(effectiveConfig.Seed);
+
+            var generator = new RunMapGenerator();
+            RunMapData mapData = generator.Generate(effectiveConfig);
+            _runMapController = new RunMapController(mapData);
+            _isNodeMapMode = true;
+            _isStepChoiceMode = false;
+            _runStepController = null;
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            ClearActiveRoomState();
+            _lastAppliedBattleSeed = 0;
+
+            HideAllIndependentPages();
+            UpdateBgmForPage(SessionPageType.NextNodeChoice);
+            mainBattleView?.SetBattleSceneHudVisible(false);
+            SetMainPageRootVisibleForMap(false);
+            if (nodeMapPageView != null)
+            {
+                nodeMapPageView.InitializeIfNeeded();
+                nodeMapPageView.HidePlaceholderModal();
+                nodeMapPageView.RenderMap(_runMapController);
+                nodeMapPageView.SetVisible(true);
+            }
+        }
+
+        /// <summary>
+        /// 尝试进入节点地图中的目标节点：
+        /// Battle / Elite / Boss 节点传递对应 battleSeed 并进入战斗准备界面；
+        /// Reward 节点无需战斗，直接走 RewardPoolResolver 弹出 Buff 3 选 1 / 遗物奖励弹窗；
+        /// Event / Rest / Shop 节点触发占位回调并弹出占位视图。
+        /// </summary>
+        public bool TrySelectMapNode(string nodeId)
+        {
+            if (!_isNodeMapMode || _runMapController == null || _isBattlePlaying)
+            {
+                return false;
+            }
+
+            if (!_runMapController.TryEnterNode(nodeId))
+            {
+                return false;
+            }
+
+            MapNodeData node = _runMapController.Map.GetNode(nodeId);
+            _activeMapNode = node;
+
+            if (node.IsCombatNode)
+            {
+                MapBattleLaunchContext context = MapBattleLaunchContext.FromNode(node, _runMapController.Map.LayerCount);
+                _activeMapBattleContext = context;
+                _lastAppliedBattleSeed = context.BattleSeed;
+                _random = new SeededRandomSource(context.BattleSeed);
+                TryStartActiveRoom(node.NodeType, node.LayerIndex + 1, context.BattleSeed);
+
+                MapBattleLaunching?.Invoke(context);
+
+                nodeMapPageView?.SetVisible(false);
+                SetMainPageRootVisibleForMap(true);
+                mainBattleView?.SetBattleSceneHudVisible(true);
+                UpdateBgmForPage(SessionPageType.Battle, node.NodeType);
+                PrepareMapCombatEncounter(context);
+                return true;
+            }
+
+            if (node.NodeType == MapNodeType.Reward)
+            {
+                _activeMapBattleContext = null;
+                _random = new SeededRandomSource(node.BattleSeed);
+                TryStartActiveRoom(MapNodeType.Reward, node.LayerIndex + 1, node.BattleSeed);
+
+                nodeMapPageView?.SetVisible(false);
+                SetMainPageRootVisibleForMap(true);
+                mainBattleView?.HideAllModals();
+                mainBattleView?.SetCombatHudVisible(false);
+                mainBattleView?.SetBattleSceneHudVisible(false);
+                mainBattleView?.HideUnitHoverTooltip();
+                mainBattleView?.SetPrimaryButtonsInteractable(false, false);
+
+                UpdateBgmForPage(SessionPageType.Reward, node.NodeType);
+                OpenRewardNodeDraft(node);
+                return true;
+            }
+
+            _activeMapBattleContext = null;
+            _random = new SeededRandomSource(node.BattleSeed);
+            EnsureIndependentPagesIfNeeded();
+            nodeMapPageView?.HidePlaceholderModal();
+            nodeMapPageView?.SetVisible(false);
+            SetMainPageRootVisibleForMap(false);
+
+            int layerNumber = node.LayerIndex + 1;
+            int totalLayers = _runMapController.Map.LayerCount;
+
+            switch (node.NodeType)
+            {
+                case MapNodeType.Event:
+                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
+                        && _activeEventRoomAdapter != null)
+                    {
+                        eventPageView?.RenderEvent(
+                            layerNumber,
+                            totalLayers,
+                            node,
+                            _activeEventRoomAdapter.RoomTitle,
+                            _activeEventRoomAdapter.CurrentBodyText,
+                            _activeEventRoomAdapter.GetCurrentOptionLabels());
+                    }
+                    else
+                    {
+                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+                    }
+
+                    SwitchActivePage(SessionPageType.Event);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Shop:
+                    shopPageView?.RenderShop(layerNumber, totalLayers, node, _shopPlaceholderCurrency);
+                    SwitchActivePage(SessionPageType.Shop);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                case MapNodeType.Rest:
+                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    SwitchActivePage(SessionPageType.Rest);
+                    MapPlaceholderNodeEntered?.Invoke(node);
+                    return true;
+
+                default:
+                    CompleteActivePlaceholderNode();
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// 完成当前处于非战斗独立页面（Event / Rest / Shop）的大地图节点并返回大地图可选下一跳状态。
+        /// </summary>
+        public bool CompleteActivePlaceholderNode()
+        {
+            if (!_isNodeMapMode
+                || _runMapController == null
+                || _activeMapNode == null
+                || _activeMapNode.IsCombatNode
+                || _activeMapNode.NodeType == MapNodeType.Reward
+                || !_runMapController.IsCurrentNodeInProgress)
+            {
+                return false;
+            }
+
+            if (!_runMapController.CompleteCurrentNode())
+            {
+                return false;
+            }
+
+            ClearActiveRoomState();
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            HideAllIndependentPages();
+            SetMainPageRootVisibleForMap(false);
+            nodeMapPageView?.HidePlaceholderModal();
+            nodeMapPageView?.RenderMap(_runMapController);
+            nodeMapPageView?.SetVisible(true);
+            UpdateBgmForPage(SessionPageType.NextNodeChoice);
+            return true;
+        }
+
+        private void HandleBuffChoiceSelected(string buffId)
+        {
+            if (_buffSystem == null || !_buffSystem.ApplyChoice(buffId))
+            {
+                return;
+            }
+
+            if (_activeRewardRoomAdapter != null && !_activeRewardRoomAdapter.IsCompleted)
+            {
+                _activeRewardRoomAdapter.ClaimReward(buffId);
+            }
+
+            _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+            mainBattleView?.HideBuffDraftModal();
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isStepChoiceMode)
+            {
+                CompleteActiveStepNodeAndShowNextChoices();
+                return;
+            }
+
+            if (_isNodeMapMode)
+            {
+                CompleteActiveCombatNodeAndReturnToMap();
+                return;
+            }
+
+            _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+        }
+
+        /// <summary>
+        /// 拒绝/跳过本轮 Buff 选择并正常进入下一阶段（供按钮回调或外部直接调用）。
+        /// </summary>
+        public void OnSkipBuffClicked()
+        {
+            HandleSkipBuffRequested();
+        }
+
+        private void HandleSkipBuffRequested()
+        {
+            if (_stageManager == null || _isBattlePlaying)
+            {
+                return;
+            }
+
+            _buffSystem?.SkipCurrentChoices();
+            if (_activeRewardRoomAdapter != null
+                && !_activeRewardRoomAdapter.IsCompleted
+                && _activeRewardRoomAdapter.AllowSkip)
+            {
+                _activeRewardRoomAdapter.SkipReward();
+            }
+            mainBattleView?.HideBuffDraftModal();
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
+
+            TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            if (_isStepChoiceMode)
+            {
+                CompleteActiveStepNodeAndShowNextChoices();
+                return;
+            }
+
+            if (_isNodeMapMode)
+            {
+                CompleteActiveCombatNodeAndReturnToMap();
+                return;
+            }
+
+            _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+        }
+
+        private void HandleBuffDraftCloseRequested()
+        {
+            HandleSkipBuffRequested();
+        }
+
+        private MapNodeType GetCurrentRewardNodeType()
+        {
+            return (_isNodeMapMode || _isStepChoiceMode) && _activeMapNode != null
+                ? _activeMapNode.NodeType
+                : MapNodeType.Battle;
+        }
+
+        private void EnsureIndependentPagesIfNeeded()
+        {
+            Transform parent = ResolveIndependentPageParent();
+            TMP_Text fontSource = mainBattleView != null ? mainBattleView.FontSourceText : null;
+
+            if (nextNodeChoicePageView == null)
+            {
+                nextNodeChoicePageView = CreateRuntimePage<NextNodeChoicePageView>("NextNodeChoicePage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                nextNodeChoicePageView.SetFontSource(fontSource);
+                nextNodeChoicePageView.InitializeIfNeeded();
+            }
+
+            if (rewardPageView == null)
+            {
+                rewardPageView = CreateRuntimePage<RewardPageView>("RewardPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                rewardPageView.SetFontSource(fontSource);
+                rewardPageView.InitializeIfNeeded();
+            }
+
+            if (eventPageView == null)
+            {
+                eventPageView = CreateRuntimePage<EventPageView>("EventPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                eventPageView.SetFontSource(fontSource);
+                eventPageView.InitializeIfNeeded();
+            }
+
+            if (shopPageView == null)
+            {
+                shopPageView = CreateRuntimePage<ShopPageView>("ShopPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                shopPageView.SetFontSource(fontSource);
+                shopPageView.InitializeIfNeeded();
+            }
+
+            if (restPageView == null)
+            {
+                restPageView = CreateRuntimePage<RestPageView>("RestPage_Runtime", parent, fontSource);
+            }
+            else
+            {
+                restPageView.SetFontSource(fontSource);
+                restPageView.InitializeIfNeeded();
+            }
+
+            BindIndependentPageEvents();
+            AttachUiButtonSfxToAllViews();
+        }
+
+        private T CreateRuntimePage<T>(string objectName, Transform parent, TMP_Text fontSource) where T : MonoBehaviour
+        {
+            var go = new GameObject(objectName, typeof(RectTransform));
+            go.SetActive(false);
+            go.transform.SetParent(parent, false);
+
+            // 若与 SettingsPanel 同级，则把独立页面放在 SettingsPanel 之前，确保设置弹窗始终盖在最顶层
+            if (settingsPanelView != null && settingsPanelView.transform.parent == parent)
+            {
+                go.transform.SetSiblingIndex(settingsPanelView.transform.GetSiblingIndex());
+            }
+
+            // 先保持 inactive 再 AddComponent，确保先注入中文字体源再执行 InitializeIfNeeded 构建 TMP_Text，
+            // 彻底避免 Awake 早于 SetFontSource 导致 FooterStatusText 等节点使用 LiberationSans SDF 报缺字黄字。
+            T view = go.AddComponent<T>();
+            if (view is NextNodeChoicePageView choiceView)
+            {
+                choiceView.SetFontSource(fontSource);
+                choiceView.InitializeIfNeeded();
+            }
+            else if (view is RewardPageView rewardView)
+            {
+                rewardView.SetFontSource(fontSource);
+                rewardView.InitializeIfNeeded();
+            }
+            else if (view is EventPageView eventView)
+            {
+                eventView.SetFontSource(fontSource);
+                eventView.InitializeIfNeeded();
+            }
+            else if (view is ShopPageView shopView)
+            {
+                shopView.SetFontSource(fontSource);
+                shopView.InitializeIfNeeded();
+            }
+            else if (view is RestPageView restView)
+            {
+                restView.SetFontSource(fontSource);
+                restView.InitializeIfNeeded();
+            }
+
+            return view;
+        }
+
+        private Transform ResolveIndependentPageParent()
+        {
+            if (mainPageRoot != null && mainPageRoot.transform.parent != null)
+            {
+                return mainPageRoot.transform.parent;
+            }
+
+            if (startPageView != null && startPageView.transform.parent != null)
+            {
+                return startPageView.transform.parent;
+            }
+
+            if (nodeMapPageView != null && nodeMapPageView.transform.parent != null)
+            {
+                return nodeMapPageView.transform.parent;
+            }
+
+            Canvas canvas = mainBattleView != null ? mainBattleView.GetComponentInParent<Canvas>() : GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                return canvas.transform;
+            }
+
+            return transform;
+        }
+
+        private void HideAllIndependentPages()
+        {
+            nextNodeChoicePageView?.SetVisible(false);
+            rewardPageView?.SetVisible(false);
+            eventPageView?.SetVisible(false);
+            shopPageView?.SetVisible(false);
+            restPageView?.SetVisible(false);
+        }
+
+        private void RenderCurrentStepChoicesPage()
+        {
+            if (_runStepController == null || nextNodeChoicePageView == null)
+            {
+                return;
+            }
+
+            int layerNumber = Mathf.Clamp(_runStepController.NextLayerIndex + 1, 1, _runStepController.TotalLayers);
+            nextNodeChoicePageView.RenderChoices(
+                layerNumber,
+                _runStepController.TotalLayers,
+                _runStepController.CurrentChoices);
+        }
+
+        private void OpenIndependentRewardPage(
+            MapNodeType rewardTier,
+            int layerNumber,
+            int totalLayers,
+            string pageTitle,
+            MapNodeData sourceNode)
+        {
+            EnsureIndependentPagesIfNeeded();
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    rewardTier,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
+                    ? _activeRewardRoomAdapter.BuffChoiceCount
+                    : 3;
+                _pendingRewardBundle = new NodeRewardBundle(rewardTier, _buffSystem.RollChoices(choiceCount));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            if (_activeRewardRoomAdapter != null)
+            {
+                IReadOnlyList<string> roomIntroLines = _activeRewardRoomAdapter.ExtractIntroDialogueLines();
+                string effectiveRoomTitle = !string.IsNullOrWhiteSpace(_activeRewardRoomAdapter.RoomTitle)
+                    ? _activeRewardRoomAdapter.RoomTitle
+                    : pageTitle;
+
+                rewardPageView?.RenderRewards(
+                    layerNumber,
+                    totalLayers,
+                    effectiveRoomTitle,
+                    _pendingRewardBundle.BuffChoices,
+                    _buffSystem.GetStackCount,
+                    addedRelic ? grantedRelic : null,
+                    introDialogue: null);
+
+                if (roomIntroLines.Count > 0)
+                {
+                    rewardPageView?.ShowIntroDialogueBeforeRewards(effectiveRoomTitle, roomIntroLines);
+                }
+            }
+            else
+            {
+                string introDialogue = rewardTier == MapNodeType.Reward
+                    ? "检测到残存信标补给信号……恒星钟盘已锁定漂浮于星轨间的星尘与祝福核心。"
+                    : "敌方阵列已瓦解，恒星钟盘正在回收逸散的星尘与战术祝福……";
+
+                rewardPageView?.RenderRewards(
+                    layerNumber,
+                    totalLayers,
+                    pageTitle,
+                    _pendingRewardBundle.BuffChoices,
+                    _buffSystem.GetStackCount,
+                    addedRelic ? grantedRelic : null,
+                    introDialogue: introDialogue);
+            }
+
+            SwitchActivePage(SessionPageType.Reward);
+
+            if (sourceNode != null && sourceNode.NodeType == MapNodeType.Reward)
+            {
+                MapRewardNodeEntered?.Invoke(sourceNode, _pendingRewardBundle);
+            }
+        }
+
+        private void HandleNextNodeChoiceSelected(string nodeId)
+        {
+            TrySelectNextNodeChoice(nodeId);
+        }
+
+        private void HandleEventOptionSelected(int optionIndex)
+        {
+            if (_activeEventRoomAdapter != null && _activeEventRoomAdapter.IsWaitingForChoice)
+            {
+                IReadOnlyList<EventChoiceViewItem> choices = _activeEventRoomAdapter.GetCurrentChoices();
+                if (optionIndex >= 0 && optionIndex < choices.Count)
+                {
+                    EventRoomResolution resolution = _activeEventRoomAdapter.SelectChoice(optionIndex);
+                    if (resolution.HasRedirect)
+                    {
+                        _pendingRedirectRoomId = resolution.RedirectTargetRoomId;
+                    }
+
+                    eventPageView?.ShowOutcomeSequence(resolution.ResultLines, resolution.RewardBanner);
+                    return;
+                }
+            }
+
+            string[] dialogueLines;
+            string rewardBanner;
+
+            switch (optionIndex)
+            {
+                case 0:
+                    dialogueLines = new[]
+                    {
+                        "> 已选择事件分支 1：恒星钟盘完成共振解码，残存星御阵列向编队同步了旧时代战术铭文。"
+                    };
+                    rewardBanner = "> 获得：战术强化记录（恒星钟盘解析完成）";
+                    break;
+
+                case 1:
+                    dialogueLines = new[]
+                    {
+                        "> 已选择事件分支 2：采集艇沿星轨外缘回收了高纯度星尘结晶，未惊动遗迹防卫脉冲。"
+                    };
+                    rewardBanner = "> 获得：+50 星尘补给记录";
+                    break;
+
+                default:
+                    dialogueLines = new[]
+                    {
+                        $"> 已选择事件分支 {optionIndex + 1}：舰队校准恒星钟盘航向并标记遗迹坐标，维持星御稳态安全绕行。"
+                    };
+                    rewardBanner = "> 状态：编队星御完好，已安全通过星域";
+                    break;
+            }
+
+            eventPageView?.ShowOutcomeSequence(dialogueLines, rewardBanner);
+        }
+
+        private void HandleShopItemPurchaseRequested(int slotIndex)
+        {
+            int fallbackPrice = slotIndex == 0 ? 50 : (slotIndex == 1 ? 90 : 40);
+            int price = shopPageView != null && shopPageView.GetItemPrice(slotIndex) > 0
+                ? shopPageView.GetItemPrice(slotIndex)
+                : fallbackPrice;
+
+            if (shopPageView != null && shopPageView.GetRemainingStock(slotIndex) <= 0)
+            {
+                shopPageView.SetStatusMessage($"> 商店槽位 {slotIndex + 1} 商品已售罄。");
+                return;
+            }
+
+            if (_shopPlaceholderCurrency < price)
+            {
+                shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                shopPageView?.SetStatusMessage(
+                    $"> 星尘不足：购买槽位 {slotIndex + 1} 需要 {price} 星尘，当前仅持有 {_shopPlaceholderCurrency} 星尘。");
+                return;
+            }
+
+            _shopPlaceholderCurrency -= price;
+            shopPageView?.MarkItemPurchased(
+                slotIndex,
+                $"> 已选购商店槽位 {slotIndex + 1}（消耗 {price} 星尘），剩余 {_shopPlaceholderCurrency} 星尘。");
+            shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+        }
+
+        private void HandleRestHealRequested()
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (unit != null && unit.IsAlive)
+                {
+                    unit.Heal(unit.MaxHp);
+                }
+            }
+
+            restPageView?.SetRestFeedback(
+                "> 全队已完成休整恢复（状态已整备完毕），请点击“离开并继续”前往下一层。",
+                disableActionButtons: true);
+        }
+
+        private void HandleRestEnhanceRequested()
+        {
+            restPageView?.SetRestFeedback(
+                "> 战备强化已登记（强化基座占位生效），请点击“离开并继续”前往下一层。",
+                disableActionButtons: true);
+        }
+
+        private void HandleIndependentNonCombatContinueRequested()
+        {
+            if (_isNodeMapMode)
+            {
+                CompleteActivePlaceholderNode();
+                return;
+            }
+
+            CompleteActiveStepNodeAndShowNextChoices();
+        }
+
+        private RelicDefinition ResolveAndGrantBossVictoryReward()
+        {
+            if (_rewardPoolResolver == null || _buffSystem == null || _random == null)
+            {
+                return null;
+            }
+
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                MapNodeType.Boss,
+                _buffSystem,
+                _random,
+                _relicInventory?.OwnedRelicIds,
+                catalog.CreateUnitTemplates(),
+                GetOwnedUnitIds());
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            if (grantedRelic != null && _relicInventory != null)
+            {
+                _relicInventory.TryAdd(grantedRelic);
+            }
+
+            return grantedRelic;
+        }
+
+        private void OpenRewardNodeDraft(MapNodeData node)
+        {
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    MapNodeType.Reward,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
+                    ? _activeRewardRoomAdapter.BuffChoiceCount
+                    : 3;
+                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, _buffSystem.RollChoices(choiceCount));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            string roomIntro = _activeRoomSession != null
+                ? GetOrCreateRoomUiRouter().ResolveIntroDialogue(_activeRoomSession)
+                : string.Empty;
+
+            string toast = addedRelic
+                ? $"> 奖励节点 {node.NodeId}：获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
+                : (!string.IsNullOrWhiteSpace(roomIntro)
+                    ? $"> 奖励节点 {node.NodeId}：{roomIntro}"
+                    : $"> 奖励节点 {node.NodeId}：请选择 1 项永久强化 Buff");
+            mainBattleView?.SetBattleToast(toast);
+            mainBattleView?.ShowBuffDraftModal(node.LayerIndex + 1, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
+            MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
+        }
+
+        private RoomUiRouter GetOrCreateRoomUiRouter()
+        {
+            if (_roomUiRouter == null)
+            {
+                _roomUiRouter = new RoomUiRouter(RoomDatabase.Default, RoomRegistry.CreateDefault());
+            }
+
+            return _roomUiRouter;
+        }
+
+        private void ClearActiveRoomState()
+        {
+            _activeRoomSession = null;
+            _activeCombatRoomAdapter = null;
+            _activeEventRoomAdapter = null;
+            _activeRewardRoomAdapter = null;
+            _activeRoomBgmKey = null;
+            _pendingRedirectRoomId = null;
+        }
+
+        private bool TryStartActiveRoom(MapNodeType nodeType, int layer, int seed, string preferredRoomId = null)
+        {
+            ClearActiveRoomState();
+
+            RoomUiRouter router = GetOrCreateRoomUiRouter();
+            if (!router.TryStartRoom(nodeType, layer, seed, preferredRoomId, out RoomSession session))
+            {
+                return false;
+            }
+
+            _activeRoomSession = session;
+            _activeRoomBgmKey = router.ResolveBgmKey(session);
+
+            if (session.Room.IsCombatRoom)
+            {
+                _activeCombatRoomAdapter = new CombatRoomUiAdapter(session, router);
+            }
+            else if (session.NodeType == MapNodeType.Event)
+            {
+                _activeEventRoomAdapter = new EventRoomUiAdapter(session, router);
+            }
+            else if (session.NodeType == MapNodeType.Reward)
+            {
+                _activeRewardRoomAdapter = new RewardRoomUiAdapter(session, router);
+            }
+
+            return true;
+        }
+
+        private void CompleteActiveCombatRoomIfPending(bool victory)
+        {
+            if (_activeCombatRoomAdapter == null || _activeCombatRoomAdapter.IsCompleted)
+            {
+                return;
+            }
+
+            _activeCombatRoomAdapter.CompleteCombat(victory);
+        }
+
+        private void OpenPostStageBuffChoice(int clearedStageIndex)
+        {
+            MapNodeType nodeType = GetCurrentRewardNodeType();
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+
+            if (_rewardPoolResolver != null && _random != null)
+            {
+                _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
+                    nodeType,
+                    _buffSystem,
+                    _random,
+                    _relicInventory?.OwnedRelicIds,
+                    catalog.CreateUnitTemplates(),
+                    GetOwnedUnitIds());
+            }
+            else
+            {
+                _pendingRewardBundle = new NodeRewardBundle(nodeType, _buffSystem.RollChoices(3));
+            }
+
+            RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
+                ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
+            bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
+
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+
+            string tierLabel = FormatRewardNodeTierLabel(nodeType);
+            string toast = addedRelic
+                ? $"{tierLabel}胜利！获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
+                : $"第 {clearedStageIndex} 关（{tierLabel}）胜利！请选择 1 项永久强化 Buff";
+            mainBattleView.SetBattleToast(toast);
+            mainBattleView.ShowBuffDraftModal(clearedStageIndex, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
+        }
+
+        private void TryRecruitNewRosterUnit(int clearedStageIndex)
+        {
+            if (_draftService == null)
+            {
+                return;
+            }
+
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            RewardPoolResolver resolver = _rewardPoolResolver ?? new RewardPoolResolver(_relicCatalog ?? RelicCatalog.Default);
+            IReadOnlyList<string> ownedIds = GetOwnedUnitIds();
+
+            UnitTemplate newRecruit = _pendingRewardBundle?.RecruitCandidate;
+            if (newRecruit == null || ContainsUnitId(ownedIds, newRecruit.UnitId))
+            {
+                newRecruit = resolver.RollRecruitCandidate(
+                    GetCurrentRewardNodeType(),
+                    catalog.CreateUnitTemplates(),
+                    ownedIds,
+                    _random);
+            }
+
+            _pendingRewardBundle = null;
+
+            if (newRecruit != null && _draftService.TryAddToPool(newRecruit))
+            {
+                CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(
+                    newRecruit.UnitId,
+                    newRecruit.RoleType,
+                    TeamSide.Player);
+                mainBattleView?.SetBattleToast(
+                    $"新援军【{profile.DisplayName} {RarityTierUtility.FormatBracketTag(newRecruit.Rarity)}】已加入备战池！可点击“布阵”编入阵型。");
+            }
+        }
+
+        /// <summary>
+        /// 从单点角色目录经 SpriteDraftService.RollUniqueCandidates 无放回随机抽取开局角色，
+        /// 并保证至少包含 1 名 Tank 或 Balanced（避免纯脆皮开局），全程走注入的 IRandomSource。
+        /// </summary>
+        public static IReadOnlyList<UnitTemplate> RollStarterRosterWithFrontlineGuarantee(
+            IReadOnlyList<UnitTemplate> fullPool,
+            IRandomSource random,
+            IGameConfig config = null,
+            int starterCount = StarterTeamSize)
+        {
+            if (fullPool == null)
+            {
+                throw new ArgumentNullException(nameof(fullPool));
+            }
+
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            if (starterCount <= 0 || fullPool.Count == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var poolDraft = new SpriteDraftService(fullPool, random, config);
+            IReadOnlyList<UnitTemplate> rolled = poolDraft.RollUniqueCandidates(starterCount);
+            if (rolled.Count == 0)
+            {
+                return Array.Empty<UnitTemplate>();
+            }
+
+            var selected = new List<UnitTemplate>(rolled.Count);
+            bool hasFrontline = false;
+            var selectedIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < rolled.Count; i++)
+            {
+                UnitTemplate unit = rolled[i];
+                selected.Add(unit);
+                selectedIds.Add(unit.UnitId);
+                if (IsFrontlineRole(unit.RoleType))
+                {
+                    hasFrontline = true;
+                }
+            }
+
+            if (!hasFrontline)
+            {
+                var remainingFrontline = new List<UnitTemplate>();
+                for (int i = 0; i < fullPool.Count; i++)
+                {
+                    UnitTemplate candidate = fullPool[i];
+                    if (candidate != null
+                        && !selectedIds.Contains(candidate.UnitId)
+                        && IsFrontlineRole(candidate.RoleType))
+                    {
+                        remainingFrontline.Add(candidate);
+                    }
+                }
+
+                if (remainingFrontline.Count > 0)
+                {
+                    int pickIndex = random.NextInclusive(0, remainingFrontline.Count - 1);
+                    selected[selected.Count - 1] = remainingFrontline[pickIndex];
+                }
+            }
+
+            return selected.AsReadOnly();
+        }
+
+        private static bool IsFrontlineRole(RoleType roleType)
+        {
+            return roleType == RoleType.Tank || roleType == RoleType.Balanced;
+        }
+
+        private IReadOnlyList<string> GetOwnedUnitIds()
+        {
+            if (_draftService == null || _draftService.Roster.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            IReadOnlyList<UnitTemplate> roster = _draftService.Roster;
+            var ids = new string[roster.Count];
+            for (int i = 0; i < roster.Count; i++)
+            {
+                ids[i] = roster[i].UnitId;
+            }
+
+            return ids;
+        }
+
+        private static bool ContainsUnitId(IReadOnlyList<string> ids, string unitId)
+        {
+            if (ids == null || string.IsNullOrWhiteSpace(unitId))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(ids[i], unitId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string FormatRewardNodeTierLabel(MapNodeType nodeType)
+        {
+            switch (nodeType)
+            {
+                case MapNodeType.Elite:
+                    return "精英节点";
+                case MapNodeType.Boss:
+                    return "Boss 节点";
+                case MapNodeType.Reward:
+                    return "奖励节点";
+                default:
+                    return "普通战斗";
+            }
+        }
+
+        private Dictionary<string, UnitTemplate> BuildRosterLookup()
+        {
+            IReadOnlyList<UnitTemplate> roster = _draftService.Roster;
+            var map = new Dictionary<string, UnitTemplate>(roster.Count, StringComparer.Ordinal);
+            for (int i = 0; i < roster.Count; i++)
+            {
+                map[roster[i].UnitId] = roster[i];
+            }
+
+            return map;
+        }
+    }
+}
