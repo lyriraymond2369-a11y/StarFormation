@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using StarGrid.Core;
 using StarGrid.Core.Grid;
+using StarGrid.Core.Relic;
 
 namespace StarGrid.Core.Buff
 {
@@ -80,6 +81,39 @@ namespace StarGrid.Core.Buff
 
         /// <summary>永久 Buff 星级（1星 / 2星 / 3星，默认 1星）。</summary>
         public RarityTier Rarity { get; }
+
+        /// <summary>Schema 版本（1 = 旧版永久 Buff；2 = T60 新版系列共鸣 Buff）。</summary>
+        public int SchemaVersion { get; }
+
+        /// <summary>是否属于 T60 系列共鸣 Buff（SchemaVersion >= 2）。</summary>
+        public bool IsSeriesBuff => SchemaVersion >= 2;
+
+        /// <summary>系列共鸣点数列表（旧版 v1 为空；v2 支持单系 +1/+2 或双系各 +1）。</summary>
+        public IReadOnlyList<BuffSeriesPoint> SeriesPoints { get; }
+
+        /// <summary>系列 Buff 总共鸣点数之和。</summary>
+        public int TotalSeriesPoints { get; }
+
+        /// <summary>系列 Buff 阶位（Star1 / Star2 / Star3Event / FusionEx；旧版 v1 为 None）。</summary>
+        public BuffTier Tier { get; }
+
+        /// <summary>系列 Buff 来源渠道（StandardPool / Event / ShopFusion；旧版 v1 为 None）。</summary>
+        public BuffSourceChannel SourceChannel { get; }
+
+        /// <summary>是否允许进入常规随机池（事件 3★ 与融合 EX 恒为 false）。</summary>
+        public bool AllowInStandardPool { get; }
+
+        /// <summary>商店融合 EX 专属来源 Buff ID 列表（非融合 EX 为空）。</summary>
+        public IReadOnlyList<string> SourceBuffIds { get; }
+
+        /// <summary>事件 3★ 可选代价文案占位（默认空字符串）。</summary>
+        public string DrawbackDescription { get; }
+
+        /// <summary>系列 Buff 词条驱动触发效果列表（复用 <see cref="RelicEffectEntry"/>，旧版 v1 为空）。</summary>
+        public IReadOnlyList<RelicEffectEntry> TriggerEffects { get; }
+
+        /// <summary>事件 3★ 可选结构化代价效果占位列表（默认空）。</summary>
+        public IReadOnlyList<RelicEffectEntry> CostEffects { get; }
 
         /// <summary>
         /// T06 向后兼容构造函数（不设叠层上限，自动推断分类与生效范围文本，默认 1星）。
@@ -159,6 +193,305 @@ namespace StarGrid.Core.Buff
             TriggerTag = triggerTag ?? string.Empty;
             ParameterCap = parameterCap;
             Rarity = rarity;
+            SchemaVersion = 1;
+            SeriesPoints = Array.Empty<BuffSeriesPoint>();
+            TotalSeriesPoints = 0;
+            Tier = BuffTier.None;
+            SourceChannel = BuffSourceChannel.None;
+            AllowInStandardPool = true;
+            SourceBuffIds = Array.Empty<string>();
+            DrawbackDescription = string.Empty;
+            TriggerEffects = Array.Empty<RelicEffectEntry>();
+            CostEffects = Array.Empty<RelicEffectEntry>();
+        }
+
+        private BuffDefinition(
+            string id,
+            string displayName,
+            string description,
+            IReadOnlyList<BuffSeriesPoint> seriesPoints,
+            int totalSeriesPoints,
+            BuffTier tier,
+            BuffSourceChannel sourceChannel,
+            bool allowInStandardPool,
+            IReadOnlyList<string> sourceBuffIds,
+            string drawbackDescription,
+            IReadOnlyList<RelicEffectEntry> triggerEffects,
+            IReadOnlyList<RelicEffectEntry> costEffects,
+            int maxStacks)
+        {
+            BuffId = id;
+            DisplayName = displayName;
+            EffectType = BuffEffectType.GlobalAttackFlat;
+            Value = 0.0;
+            Description = description;
+            Category = BuffCategory.BaseStat;
+            ScopeText = "全队";
+            MaxStacks = maxStacks;
+            TriggerTag = string.Empty;
+            ParameterCap = 0;
+            Rarity = MapTierToRarity(tier);
+            SchemaVersion = 2;
+            SeriesPoints = seriesPoints;
+            TotalSeriesPoints = totalSeriesPoints;
+            Tier = tier;
+            SourceChannel = sourceChannel;
+            AllowInStandardPool = allowInStandardPool;
+            SourceBuffIds = sourceBuffIds;
+            DrawbackDescription = drawbackDescription;
+            TriggerEffects = triggerEffects;
+            CostEffects = costEffects;
+        }
+
+        /// <summary>
+        /// T60 新版系列共鸣 Buff 工厂（Schema v2，词条驱动，不含裸数值属性字段）。
+        /// 严格校验系列点数、阶位与来源渠道约束（事件 3★ 总点数 == 2；融合 EX 必须具备 >= 2 个来源 ID 且不可进常规池）。
+        /// </summary>
+        public static BuffDefinition CreateSeriesBuff(
+            string id,
+            IReadOnlyList<BuffSeriesPoint> seriesPoints,
+            BuffTier tier,
+            BuffSourceChannel sourceChannel,
+            IReadOnlyList<RelicEffectEntry> triggerEffects = null,
+            bool? allowInStandardPool = null,
+            IReadOnlyList<string> sourceBuffIds = null,
+            string displayName = "",
+            string description = "",
+            string drawbackDescription = "",
+            IReadOnlyList<RelicEffectEntry> costEffects = null,
+            int maxStacks = 1)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            string trimmedId = id.Trim();
+            if (string.IsNullOrEmpty(trimmedId))
+            {
+                throw new ArgumentException("Series buff id cannot be empty or whitespace.", nameof(id));
+            }
+
+            if (seriesPoints == null || seriesPoints.Count == 0)
+            {
+                throw new ArgumentException("Series buff must declare at least one BuffSeriesPoint.", nameof(seriesPoints));
+            }
+
+            if (!BuffTierHelper.IsValidSeriesTier(tier))
+            {
+                throw new ArgumentOutOfRangeException(nameof(tier), tier, "Series buff requires a valid non-None BuffTier.");
+            }
+
+            if (!BuffSourceChannelHelper.IsValidChannel(sourceChannel))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(sourceChannel),
+                    sourceChannel,
+                    "Series buff requires a valid non-None BuffSourceChannel.");
+            }
+
+            if (maxStacks < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxStacks), maxStacks, "Series buff maxStacks must be >= 1.");
+            }
+
+            var copiedPoints = new BuffSeriesPoint[seriesPoints.Count];
+            var seenSeries = new HashSet<BuffSeries>();
+            int totalPoints = 0;
+            for (int i = 0; i < seriesPoints.Count; i++)
+            {
+                BuffSeriesPoint point = seriesPoints[i];
+                if (!BuffSeriesHelper.IsValidSeries(point.Series))
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(seriesPoints),
+                        point.Series,
+                        "SeriesPoints cannot contain None or undefined BuffSeries.");
+                }
+
+                if (point.Points <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(seriesPoints),
+                        point.Points,
+                        "SeriesPoints points must be > 0.");
+                }
+
+                if (!seenSeries.Add(point.Series))
+                {
+                    throw new ArgumentException(
+                        $"Duplicate BuffSeries '{point.Series}' in seriesPoints of buff '{trimmedId}'.",
+                        nameof(seriesPoints));
+                }
+
+                copiedPoints[i] = point;
+                totalPoints = checked(totalPoints + point.Points);
+            }
+
+            bool effectiveAllowInStandardPool = allowInStandardPool ?? (sourceChannel == BuffSourceChannel.StandardPool);
+
+            if (tier == BuffTier.Star3Event)
+            {
+                if (sourceChannel != BuffSourceChannel.Event)
+                {
+                    throw new ArgumentException(
+                        $"Star3Event buff '{trimmedId}' must use sourceChannel 'Event', got '{sourceChannel}'.",
+                        nameof(sourceChannel));
+                }
+
+                if (totalPoints != 2)
+                {
+                    throw new ArgumentException(
+                        $"Star3Event buff '{trimmedId}' from Event channel must have total series points == 2, got {totalPoints}.",
+                        nameof(seriesPoints));
+                }
+
+                if (effectiveAllowInStandardPool)
+                {
+                    throw new ArgumentException(
+                        $"Star3Event buff '{trimmedId}' cannot set allowInStandardPool = true.",
+                        nameof(allowInStandardPool));
+                }
+            }
+            else if (tier == BuffTier.FusionEx)
+            {
+                if (sourceChannel != BuffSourceChannel.ShopFusion)
+                {
+                    throw new ArgumentException(
+                        $"FusionEx buff '{trimmedId}' must use sourceChannel 'ShopFusion', got '{sourceChannel}'.",
+                        nameof(sourceChannel));
+                }
+
+                if (effectiveAllowInStandardPool)
+                {
+                    throw new ArgumentException(
+                        $"FusionEx buff '{trimmedId}' cannot enter standard pool (allowInStandardPool must be false).",
+                        nameof(allowInStandardPool));
+                }
+            }
+            else
+            {
+                if (sourceChannel == BuffSourceChannel.ShopFusion)
+                {
+                    throw new ArgumentException(
+                        $"Non-FusionEx buff '{trimmedId}' ({tier}) cannot use sourceChannel 'ShopFusion'.",
+                        nameof(sourceChannel));
+                }
+
+                if (sourceChannel == BuffSourceChannel.StandardPool && !effectiveAllowInStandardPool)
+                {
+                    throw new ArgumentException(
+                        $"StandardPool buff '{trimmedId}' cannot set allowInStandardPool = false.",
+                        nameof(allowInStandardPool));
+                }
+
+                if (sourceChannel == BuffSourceChannel.Event && effectiveAllowInStandardPool)
+                {
+                    throw new ArgumentException(
+                        $"Event channel buff '{trimmedId}' cannot set allowInStandardPool = true.",
+                        nameof(allowInStandardPool));
+                }
+            }
+
+            IReadOnlyList<string> normalizedSourceIds = Array.Empty<string>();
+            if (sourceBuffIds != null && sourceBuffIds.Count > 0)
+            {
+                var ids = new List<string>(sourceBuffIds.Count);
+                var seenIds = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < sourceBuffIds.Count; i++)
+                {
+                    string rawSrc = sourceBuffIds[i];
+                    if (string.IsNullOrWhiteSpace(rawSrc))
+                    {
+                        throw new ArgumentException(
+                            $"sourceBuffIds[{i}] on buff '{trimmedId}' cannot be null or whitespace.",
+                            nameof(sourceBuffIds));
+                    }
+
+                    string trimmedSrc = rawSrc.Trim();
+                    if (StringComparer.Ordinal.Equals(trimmedSrc, trimmedId))
+                    {
+                        throw new ArgumentException(
+                            $"sourceBuffIds on buff '{trimmedId}' cannot reference itself.",
+                            nameof(sourceBuffIds));
+                    }
+
+                    if (!seenIds.Add(trimmedSrc))
+                    {
+                        throw new ArgumentException(
+                            $"Duplicate sourceBuffId '{trimmedSrc}' on buff '{trimmedId}'.",
+                            nameof(sourceBuffIds));
+                    }
+
+                    ids.Add(trimmedSrc);
+                }
+
+                normalizedSourceIds = Array.AsReadOnly(ids.ToArray());
+            }
+
+            if (tier == BuffTier.FusionEx && normalizedSourceIds.Count < 2)
+            {
+                throw new ArgumentException(
+                    $"FusionEx buff '{trimmedId}' must specify at least 2 distinct sourceBuffIds.",
+                    nameof(sourceBuffIds));
+            }
+
+            IReadOnlyList<RelicEffectEntry> normalizedTriggerEffects = CopyEffectList(triggerEffects, nameof(triggerEffects));
+            IReadOnlyList<RelicEffectEntry> normalizedCostEffects = CopyEffectList(costEffects, nameof(costEffects));
+
+            return new BuffDefinition(
+                id: trimmedId,
+                displayName: string.IsNullOrWhiteSpace(displayName) ? string.Empty : displayName.Trim(),
+                description: string.IsNullOrWhiteSpace(description) ? string.Empty : description.Trim(),
+                seriesPoints: Array.AsReadOnly(copiedPoints),
+                totalSeriesPoints: totalPoints,
+                tier: tier,
+                sourceChannel: sourceChannel,
+                allowInStandardPool: effectiveAllowInStandardPool,
+                sourceBuffIds: normalizedSourceIds,
+                drawbackDescription: string.IsNullOrWhiteSpace(drawbackDescription) ? string.Empty : drawbackDescription.Trim(),
+                triggerEffects: normalizedTriggerEffects,
+                costEffects: normalizedCostEffects,
+                maxStacks: maxStacks);
+        }
+
+        private static IReadOnlyList<RelicEffectEntry> CopyEffectList(
+            IReadOnlyList<RelicEffectEntry> effects,
+            string paramName)
+        {
+            if (effects == null || effects.Count == 0)
+            {
+                return Array.Empty<RelicEffectEntry>();
+            }
+
+            var copy = new RelicEffectEntry[effects.Count];
+            for (int i = 0; i < effects.Count; i++)
+            {
+                if (effects[i] == null)
+                {
+                    throw new ArgumentException($"{paramName} cannot contain null RelicEffectEntry.", paramName);
+                }
+
+                copy[i] = effects[i];
+            }
+
+            return Array.AsReadOnly(copy);
+        }
+
+        private static RarityTier MapTierToRarity(BuffTier tier)
+        {
+            switch (tier)
+            {
+                case BuffTier.Star1:
+                    return RarityTier.OneStar;
+                case BuffTier.Star2:
+                    return RarityTier.TwoStar;
+                case BuffTier.Star3Event:
+                case BuffTier.FusionEx:
+                    return RarityTier.ThreeStar;
+                default:
+                    return RarityTier.OneStar;
+            }
         }
 
         private static BuffCategory InferDefaultCategory(BuffEffectType effectType)

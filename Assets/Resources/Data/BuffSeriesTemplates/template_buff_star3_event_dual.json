@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "tpl_buff_star3_event_dual",
+  "displayName": "[样板] 事件独立3星双系增益",
+  "description": "样板占位（仅事件产出）：开战时我方前排获得【灵盾-20】与【防御提升-6】。",
+  "drawbackDescription": "样板代价占位：第 1 大回合开始时我方全体承受【受伤提升-10】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    },
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "tpl_evt_s3_front_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【灵盾-20】",
+      "value": 20
+    },
+    {
+      "effectId": "tpl_evt_s3_front_def",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-6】",
+      "value": 6
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "tpl_evt_s3_cost_vuln",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-10】",
+      "value": 10,
+      "roundEquals": 1
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "id": "tpl_buff_star2_frostmirror",
+  "displayName": "[样板] 2星单系霜镜增益",
+  "description": "样板占位：开战时我方全体获得【护盾-18】与【受伤降低-8】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "tpl_frostmirror_s2_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【护盾-18】",
+      "value": 18
+    },
+    {
+      "effectId": "tpl_frostmirror_s2_dmg_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-8】",
+      "value": 8
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "tpl_buff_fusion_ex_sample",
+  "displayName": "[样板] 商店融合EX增益",
+  "description": "样板占位（由商店融合产出，不进常规池）：开战时我方全体获得【暴击提升-15】与【伤害提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    },
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "tpl_buff_star1_collapse",
+    "tpl_buff_star2_corrosion_placeholder"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "tpl_ex_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-15】",
+      "value": 15
+    },
+    {
+      "effectId": "tpl_ex_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-12】",
+      "value": 12
+    }
+  ]
+}
