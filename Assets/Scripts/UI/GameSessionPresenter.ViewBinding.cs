@@ -138,6 +138,7 @@ namespace StarGrid.UI
             SfxController.AttachButtonsUnder(eventPageView != null ? eventPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(shopPageView != null ? shopPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(restPageView != null ? restPageView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(dialogueBoxView != null ? dialogueBoxView.transform : null, sfx);
         }
 
         private void HandleDeployRequested()

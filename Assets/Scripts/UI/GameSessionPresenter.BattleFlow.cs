@@ -75,13 +75,22 @@ namespace StarGrid.UI
 
             BattleResult result = SimulateCurrentStageBattle();
 
-            _playbackRoutine = StartCoroutine(PlayBattleRoutine(
-                result,
-                preBattlePlayerSpeed,
-                preBattleEnemySpeed,
-                unitSpeedByKey,
-                initialPlayerQueue,
-                initialEnemyQueue));
+            dialogueBoxView?.Hide();
+            TryPlayCombatHookDialogue(DialogueHookTiming.OnBattleStart, () =>
+            {
+                if (!_isBattlePlaying)
+                {
+                    return;
+                }
+
+                _playbackRoutine = StartCoroutine(PlayBattleRoutine(
+                    result,
+                    preBattlePlayerSpeed,
+                    preBattleEnemySpeed,
+                    unitSpeedByKey,
+                    initialPlayerQueue,
+                    initialEnemyQueue));
+            });
         }
 
         private void HandleSkipBattleRequested()
@@ -879,6 +888,19 @@ namespace StarGrid.UI
         {
             mainBattleView.SetBattleToast(string.Empty);
 
+            if (result != null && result.Outcome == BattleOutcome.PlayerWin)
+            {
+                TryPlayCombatHookDialogue(
+                    DialogueHookTiming.OnPostBattle,
+                    () => PresentBattlePlaybackResult(result));
+                return;
+            }
+
+            PresentBattlePlaybackResult(result);
+        }
+
+        private void PresentBattlePlaybackResult(BattleResult result)
+        {
             if (_isStepChoiceMode)
             {
                 if (result.Outcome == BattleOutcome.PlayerWin)
@@ -1015,6 +1037,7 @@ namespace StarGrid.UI
 
             if (mainBattleView == null)
             {
+                TryPlayCombatHookDialogue(DialogueHookTiming.OnEncounter);
                 return;
             }
 
@@ -1041,6 +1064,7 @@ namespace StarGrid.UI
                 ? $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}，Seed: {context.BattleSeed}）备战中"
                 : $"> 节点 {context.NodeId}（{NodeMapPageView.FormatNodeTypeLabel(context.NodeType)}）备战中：{EmptyFormationPromptText}");
             RefreshPrimaryButtonsState();
+            TryPlayCombatHookDialogue(DialogueHookTiming.OnEncounter);
         }
 
         private void CompleteActiveCombatNodeAndReturnToMap()
@@ -1893,6 +1917,169 @@ namespace StarGrid.UI
             }
 
             return "九重齿轮主脑进入 P1：持有【集中-全体】与【boss特性】！";
+        }
+
+        /// <summary>
+        /// T55 通用对话播放入口：若未挂载 <see cref="DialogueBoxView"/> 或序列为空，则直接跳过并立即触发回调（零阻塞）。
+        /// </summary>
+        public bool TryPlayNarrativeDialogue(IReadOnlyList<DialogueLineData> lines, Action onComplete = null)
+        {
+            if (dialogueBoxView == null || lines == null || lines.Count == 0)
+            {
+                onComplete?.Invoke();
+                return false;
+            }
+
+            if (mainBattleView != null)
+            {
+                dialogueBoxView.SetFontSource(mainBattleView.FontSourceText);
+            }
+
+            dialogueBoxView.PlaySequence(lines, onComplete);
+            return dialogueBoxView.IsPlaying;
+        }
+
+        /// <summary>
+        /// T55 按遭遇/开战/战后时机消费当前双方单位的 <c>dialogueHooks</c>（含 <c>specificTriggers</c>）；
+        /// 无数据或未挂载对话框时立即触发回调，零阻塞。
+        /// </summary>
+        public bool TryPlayCombatHookDialogue(DialogueHookTiming timing, Action onComplete = null)
+        {
+            if (dialogueBoxView == null)
+            {
+                onComplete?.Invoke();
+                return false;
+            }
+
+            bool fallbackToRoster = timing == DialogueHookTiming.OnEncounter || timing == DialogueHookTiming.OnRoomEnter;
+            bool aliveOnly = timing == DialogueHookTiming.OnPostBattle;
+            List<string> playerIds = CollectNarrativePlayerUnitIds(aliveOnly, fallbackToRoster);
+            List<string> enemyIds = CollectNarrativeEnemyUnitIds();
+            string roomId = _activeRoomSession?.Room?.RoomId;
+
+            IReadOnlyList<DialogueLineData> lines = DialogueBoxView.BuildLinesFromCharacterHooks(
+                playerIds,
+                enemyIds,
+                timing,
+                roomId: roomId,
+                characterDatabase: CharacterDatabase.Default,
+                maxLines: 2);
+
+            return TryPlayNarrativeDialogue(lines, onComplete);
+        }
+
+        /// <summary>
+        /// T55 进入 Event 房间前的叙事短对话入口：合并房间 <see cref="DialogueTreeDefinition"/> / <c>IntroDialogue</c>
+        /// 与在队角色的 <c>OnRoomEnter</c> 专属钩子；若均为空则直接跳过，零阻塞。
+        /// </summary>
+        public bool TryPlayActiveEventIntroDialogue(Action onComplete = null)
+        {
+            if (dialogueBoxView == null || _activeRoomSession == null || _activeRoomSession.NodeType != MapNodeType.Event)
+            {
+                onComplete?.Invoke();
+                return false;
+            }
+
+            var combined = new List<DialogueLineData>(4);
+            var seenTexts = new HashSet<string>(StringComparer.Ordinal);
+
+            DialogueTreeDefinition tree = _activeRoomSession.EventData?.DialogueTree;
+            if (tree != null)
+            {
+                IReadOnlyList<DialogueLineData> treeLines = DialogueBoxView.BuildLinesFromDialogueTree(
+                    tree,
+                    startNodeId: tree.StartNodeId,
+                    includeChoiceNodeLine: true,
+                    characterDatabase: CharacterDatabase.Default);
+                for (int i = 0; i < treeLines.Count; i++)
+                {
+                    if (seenTexts.Add(treeLines[i].Text))
+                    {
+                        combined.Add(treeLines[i]);
+                    }
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(_activeRoomSession.Room?.IntroDialogue))
+            {
+                string introText = _activeRoomSession.Room.IntroDialogue.Trim();
+                if (seenTexts.Add(introText))
+                {
+                    combined.Add(new DialogueLineData(
+                        text: introText,
+                        speakerName: _activeRoomSession.Room.DisplayName,
+                        speakerId: null,
+                        faction: "star_track_neutrals"));
+                }
+            }
+
+            List<string> playerIds = CollectNarrativePlayerUnitIds(aliveOnly: false, fallbackToRoster: true);
+            IReadOnlyList<DialogueLineData> roomHookLines = DialogueBoxView.BuildLinesFromCharacterHooks(
+                playerIds,
+                Array.Empty<string>(),
+                DialogueHookTiming.OnRoomEnter,
+                roomId: _activeRoomSession.Room?.RoomId,
+                characterDatabase: CharacterDatabase.Default,
+                maxLines: 2);
+            for (int i = 0; i < roomHookLines.Count; i++)
+            {
+                if (seenTexts.Add(roomHookLines[i].Text))
+                {
+                    combined.Add(roomHookLines[i]);
+                }
+            }
+
+            return TryPlayNarrativeDialogue(combined, onComplete);
+        }
+
+        private List<string> CollectNarrativePlayerUnitIds(bool aliveOnly, bool fallbackToRoster)
+        {
+            var ids = new List<string>(8);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                ICharacterBase unit = _playerUnits[i];
+                if (unit == null || (aliveOnly && !unit.IsAlive) || string.IsNullOrWhiteSpace(unit.InstanceId))
+                {
+                    continue;
+                }
+
+                if (seen.Add(unit.InstanceId))
+                {
+                    ids.Add(unit.InstanceId);
+                }
+            }
+
+            if (fallbackToRoster && ids.Count == 0 && _draftService != null)
+            {
+                IReadOnlyList<UnitTemplate> roster = _draftService.Roster;
+                for (int i = 0; i < roster.Count; i++)
+                {
+                    UnitTemplate template = roster[i];
+                    if (template != null && !string.IsNullOrWhiteSpace(template.UnitId) && seen.Add(template.UnitId))
+                    {
+                        ids.Add(template.UnitId);
+                    }
+                }
+            }
+
+            return ids;
+        }
+
+        private List<string> CollectNarrativeEnemyUnitIds()
+        {
+            var ids = new List<string>(_enemyUnits.Count);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                ICharacterBase unit = _enemyUnits[i];
+                if (unit != null && !string.IsNullOrWhiteSpace(unit.InstanceId) && seen.Add(unit.InstanceId))
+                {
+                    ids.Add(unit.InstanceId);
+                }
+            }
+
+            return ids;
         }
     }
 }

@@ -77,6 +77,9 @@ namespace StarGrid.UI
         [Header("T35 Status Effect VFX (Optional)")]
         [SerializeField] private StatusEffectVfx statusEffectVfx;
 
+        [Header("T55 Narrative Dialogue Box (Optional)")]
+        [SerializeField] private DialogueBoxView dialogueBoxView;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.34f;
@@ -259,6 +262,9 @@ namespace StarGrid.UI
         /// <summary>T27.1 敌方详情独立覆盖页视图引用（只读）。</summary>
         public EnemyDetailPageView EnemyDetailPage => enemyDetailPageView;
 
+        /// <summary>T55 通用底部立绘对话框视图引用（只读，未挂载时为 null）。</summary>
+        public DialogueBoxView DialogueBox => dialogueBoxView;
+
         /// <summary>T26.0 主页面 BGM 控制器引用（只读，供设置弹窗复用音量/静音接口）。</summary>
         public BgmController BgmController => bgmController;
 
@@ -428,6 +434,13 @@ namespace StarGrid.UI
             nodeMapPageView?.SetFontSource(mainBattleView.FontSourceText);
             nodeMapPageView?.InitializeIfNeeded();
             nodeMapPageView?.SetVisible(false);
+            if (dialogueBoxView != null)
+            {
+                dialogueBoxView.SetFontSource(mainBattleView.FontSourceText);
+                dialogueBoxView.InitializeIfNeeded();
+                dialogueBoxView.Hide();
+            }
+
             EnsureIndependentPagesIfNeeded();
             HideAllIndependentPages();
             EnsureSfxController();
@@ -539,6 +552,7 @@ namespace StarGrid.UI
             characterInfoPageView?.Close();
             enemyDetailPageView?.Close();
             nodeMapPageView?.SetVisible(false);
+            dialogueBoxView?.Hide();
 
             startPageView?.HideGameRulesModal();
             SwitchActivePage(SessionPageType.Start);
@@ -700,6 +714,18 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// 动态绑定或替换 T55 通用底部对话框视图（支持场景预绑定与测试注入）。
+        /// </summary>
+        public void SetDialogueBoxView(DialogueBoxView view)
+        {
+            dialogueBoxView = view;
+            if (dialogueBoxView != null && mainBattleView != null)
+            {
+                dialogueBoxView.SetFontSource(mainBattleView.FontSourceText);
+            }
+        }
+
+        /// <summary>
         /// 顶层互斥页面路由：同一时刻仅激活 1 个主内容页，进入任何非战斗独立页面时强制隐藏 MainBattleView 战斗 HUD。
         /// </summary>
         public void SwitchActivePage(SessionPageType targetPage)
@@ -724,6 +750,8 @@ namespace StarGrid.UI
                 statusEffectVfx?.ClearAll();
                 sfxController?.ClearAll();
             }
+
+            dialogueBoxView?.Hide();
 
             if (targetPage != SessionPageType.Battle && targetPage != SessionPageType.Result)
             {
@@ -751,6 +779,11 @@ namespace StarGrid.UI
             restPageView?.SetVisible(targetPage == SessionPageType.Rest);
 
             UpdateBgmForPage(targetPage);
+
+            if (targetPage == SessionPageType.Event)
+            {
+                TryPlayActiveEventIntroDialogue();
+            }
 
             if (previous != targetPage)
             {
@@ -838,6 +871,7 @@ namespace StarGrid.UI
             DeployInitialStarterFormation();
 
             mainBattleView?.HideAllModals();
+            dialogueBoxView?.Hide();
             attackTrajectoryVfx?.ClearAll();
             elementReactionVfx?.ClearAll();
             statusEffectVfx?.ClearAll();
@@ -937,6 +971,7 @@ namespace StarGrid.UI
             }
 
             RefreshPrimaryButtonsState();
+            TryPlayCombatHookDialogue(DialogueHookTiming.OnEncounter);
         }
 
         private void StopPlaybackIfRunning()
