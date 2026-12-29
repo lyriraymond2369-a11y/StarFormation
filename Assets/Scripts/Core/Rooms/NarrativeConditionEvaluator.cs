@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using StarGrid.Core.Character;
+using StarGrid.Core.Draft;
 
 namespace StarGrid.Core.Rooms
 {
@@ -233,6 +234,12 @@ namespace StarGrid.Core.Rooms
         {
             unsatisfiedReason = string.Empty;
             warning = string.Empty;
+
+            // 0. T61 特殊事件角色获取授权词条（allow_recruit / grant_character）属于事件能力声明而非玩家门槛，直接放行
+            if (CharacterAcquisitionGuard.IsSpecialRecruitTag(tag))
+            {
+                return true;
+            }
 
             // 1. 兼容旧标签 has_scout：显式标签或存活编队中含任意 Speedster / 星灵_疾风落叶
             if (StringComparer.Ordinal.Equals(tag, LegacyScoutTag))

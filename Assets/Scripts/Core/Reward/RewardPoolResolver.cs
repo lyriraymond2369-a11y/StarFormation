@@ -443,6 +443,8 @@ namespace StarGrid.Core.Reward
 
         /// <summary>
         /// 从尚未持有的我方角色池中按当前节点奖励档位（星级权重与可选保底）随机抽取 1 名援军。
+        /// T61 全渠道硬收口：仅限战斗节点（Battle / Elite / Boss）战后结算抽样；
+        /// 普通 Reward / Shop / Rest / Event 渠道一律经由 <see cref="CharacterAcquisitionGuard"/> 拦截并返回 null。
         /// </summary>
         public UnitTemplate RollRecruitCandidate(
             MapNodeType nodeType,
@@ -458,6 +460,21 @@ namespace StarGrid.Core.Reward
             if (random == null)
             {
                 throw new ArgumentNullException(nameof(random));
+            }
+
+            if (nodeType != MapNodeType.Battle
+                && nodeType != MapNodeType.Elite
+                && nodeType != MapNodeType.Boss)
+            {
+                CharacterAcquisitionContext blockedContext = nodeType == MapNodeType.Shop
+                    ? CharacterAcquisitionContext.ForShop()
+                    : (nodeType == MapNodeType.Rest
+                        ? CharacterAcquisitionContext.ForRest()
+                        : (nodeType == MapNodeType.Event
+                            ? CharacterAcquisitionContext.ForEvent(null)
+                            : CharacterAcquisitionContext.ForReward()));
+                CharacterAcquisitionGuard.Evaluate(blockedContext);
+                return null;
             }
 
             var ownedSet = new HashSet<string>(StringComparer.Ordinal);

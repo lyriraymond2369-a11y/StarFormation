@@ -340,6 +340,218 @@ namespace StarGrid.UI
             return true;
         }
 
+        /// <summary>
+        /// T61 带开局 4 次「3 选 1」选角的 T20 选关闯关入口：先完成 4 轮开局选角，再进入第 1 层选关页。
+        /// </summary>
+        public void StartStepChoiceRunWithOpeningDraft(NextNodeChoiceConfig stepConfig = null)
+        {
+            NextNodeChoiceConfig effectiveConfig = stepConfig
+                ?? NextNodeChoiceConfig.Default.WithSeed(Environment.TickCount ^ GetInstanceID());
+
+            _useInteractiveCharacterDraft = true;
+            InitializeSessionCoreServices(effectiveConfig.Seed, emptyStarterRoster: true);
+
+            _isNodeMapMode = false;
+            _runMapController = null;
+            _isStepChoiceMode = true;
+            _runStepController = new RunStepController(effectiveConfig);
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            ClearActiveRoomState();
+            _lastAppliedBattleSeed = 0;
+            _shopPlaceholderCurrency = 120;
+
+            nodeMapPageView?.SetVisible(false);
+            EnsureIndependentPagesIfNeeded();
+            HideAllIndependentPages();
+
+            BeginOpeningCharacterDraft(() =>
+            {
+                DeployInitialStarterFormation();
+                RenderCurrentStepChoicesPage();
+                SwitchActivePage(SessionPageType.NextNodeChoice);
+            });
+        }
+
+        /// <summary>
+        /// T61 带开局 4 次「3 选 1」选角的大地图闯关入口：先完成 4 轮开局选角，再进入大地图页面。
+        /// </summary>
+        public void StartNodeMapRunWithOpeningDraft(IMapConfig mapConfig = null)
+        {
+            IMapConfig effectiveConfig = mapConfig
+                ?? ResolveDefaultMapConfig(Environment.TickCount ^ GetInstanceID());
+
+            _useInteractiveCharacterDraft = true;
+            InitializeSessionCoreServices(effectiveConfig.Seed, emptyStarterRoster: true);
+
+            var generator = new RunMapGenerator();
+            RunMapData mapData = generator.Generate(effectiveConfig);
+            _runMapController = new RunMapController(mapData);
+            _isNodeMapMode = true;
+            _isStepChoiceMode = false;
+            _runStepController = null;
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            ClearActiveRoomState();
+            _lastAppliedBattleSeed = 0;
+
+            HideAllIndependentPages();
+            mainBattleView?.SetBattleSceneHudVisible(false);
+            SetMainPageRootVisibleForMap(false);
+            nodeMapPageView?.SetVisible(false);
+
+            BeginOpeningCharacterDraft(() =>
+            {
+                DeployInitialStarterFormation();
+                UpdateBgmForPage(SessionPageType.NextNodeChoice);
+                if (nodeMapPageView != null)
+                {
+                    nodeMapPageView.InitializeIfNeeded();
+                    nodeMapPageView.HidePlaceholderModal();
+                    nodeMapPageView.RenderMap(_runMapController);
+                    nodeMapPageView.SetVisible(true);
+                }
+            });
+        }
+
+        /// <summary>
+        /// T61 在当前活跃选角流程（开局 4×3 选 1 或战后 3 选 1）中确认选择指定角色。
+        /// </summary>
+        public bool TrySelectDraftCharacter(string unitId)
+        {
+            if (_characterDraftService == null || !_characterDraftService.IsActive)
+            {
+                return false;
+            }
+
+            if (!_characterDraftService.TrySelectCandidate(
+                    unitId,
+                    out UnitTemplate selected,
+                    out _,
+                    targetRoster: _draftService))
+            {
+                return false;
+            }
+
+            if (selected != null)
+            {
+                CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(
+                    selected.UnitId,
+                    selected.RoleType,
+                    TeamSide.Player);
+                mainBattleView?.SetBattleToast(
+                    $"新星灵【{profile.DisplayName} {RarityTierUtility.FormatBracketTag(selected.Rarity)}】已加入备战池！");
+            }
+
+            if (_characterDraftService.IsActive)
+            {
+                characterDraftView?.RenderState(_characterDraftService.State, _draftService?.Roster);
+                return true;
+            }
+
+            CompleteActiveCharacterDraft();
+            return true;
+        }
+
+        /// <summary>
+        /// T61 尝试跳过当前选角流程（仅战后选角允许；开局 4 轮选角一律返回 false）。
+        /// </summary>
+        public bool TrySkipPostBattleDraft()
+        {
+            if (_characterDraftService == null || !_characterDraftService.IsActive)
+            {
+                return false;
+            }
+
+            if (!_characterDraftService.TrySkip(out _))
+            {
+                return false;
+            }
+
+            CompleteActiveCharacterDraft();
+            return true;
+        }
+
+        private void BeginOpeningCharacterDraft(Action onCompleted)
+        {
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            IRandomSource rng = _random ?? new SeededRandomSource(_lastSessionSeed);
+            _characterDraftService = new CharacterDraftService(catalog.CreateUnitTemplates(), rng);
+            OpeningDraftState state = _characterDraftService.StartOpeningDraft(GetOwnedUnitIds());
+            _pendingAfterCharacterDraftAction = onCompleted;
+
+            if (state.IsCompleted)
+            {
+                CompleteActiveCharacterDraft();
+                return;
+            }
+
+            EnsureCharacterDraftViewIfNeeded();
+            characterDraftView?.RenderState(state, _draftService?.Roster);
+            characterDraftView?.SetVisible(true);
+        }
+
+        private void BeginPostBattleCharacterDraft(Action onCompleted)
+        {
+            CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
+            IRandomSource rng = _random ?? new SeededRandomSource(_lastSessionSeed);
+            _characterDraftService = new CharacterDraftService(catalog.CreateUnitTemplates(), rng);
+            OpeningDraftState state = _characterDraftService.StartPostBattleDraft(GetOwnedUnitIds());
+            _pendingAfterCharacterDraftAction = onCompleted;
+
+            if (state.IsCompleted)
+            {
+                CompleteActiveCharacterDraft();
+                return;
+            }
+
+            EnsureCharacterDraftViewIfNeeded();
+            characterDraftView?.RenderState(state, _draftService?.Roster);
+            characterDraftView?.SetVisible(true);
+        }
+
+        private void CompleteActiveCharacterDraft()
+        {
+            characterDraftView?.SetVisible(false);
+            Action callback = _pendingAfterCharacterDraftAction;
+            _pendingAfterCharacterDraftAction = null;
+            callback?.Invoke();
+        }
+
+        private void EnsureCharacterDraftViewIfNeeded()
+        {
+            TMP_Text fontSource = mainBattleView != null ? mainBattleView.FontSourceText : null;
+            if (characterDraftView == null)
+            {
+                Transform parent = ResolveIndependentPageParent();
+                var go = new GameObject("CharacterDraftView_Runtime", typeof(RectTransform));
+                go.SetActive(false);
+                go.transform.SetParent(parent, false);
+
+                if (settingsPanelView != null && settingsPanelView.transform.parent == parent)
+                {
+                    go.transform.SetSiblingIndex(settingsPanelView.transform.GetSiblingIndex());
+                }
+
+                characterDraftView = go.AddComponent<CharacterDraftView>();
+            }
+
+            characterDraftView.SetFontSource(fontSource);
+            characterDraftView.InitializeIfNeeded();
+            BindCharacterDraftEvents();
+            AttachUiButtonSfxToAllViews();
+        }
+
+        private void HandleCharacterDraftCandidateConfirmed(string unitId)
+        {
+            TrySelectDraftCharacter(unitId);
+        }
+
+        private void HandleCharacterDraftSkipRequested()
+        {
+            TrySkipPostBattleDraft();
+        }
+
         private void HandleBuffChoiceSelected(string buffId)
         {
             if (_buffSystem == null || !_buffSystem.ApplyChoice(buffId))
@@ -356,20 +568,7 @@ namespace StarGrid.UI
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
-            TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
-            if (_isStepChoiceMode)
-            {
-                CompleteActiveStepNodeAndShowNextChoices();
-                return;
-            }
-
-            if (_isNodeMapMode)
-            {
-                CompleteActiveCombatNodeAndReturnToMap();
-                return;
-            }
-
-            _stageManager.AdvanceAfterBattle(BattleOutcome.PlayerWin);
+            FinalizeRewardStepAndMaybeLaunchPostBattleDraft();
         }
 
         /// <summary>
@@ -425,7 +624,37 @@ namespace StarGrid.UI
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
+            FinalizeRewardStepAndMaybeLaunchPostBattleDraft();
+        }
+
+        private void FinalizeRewardStepAndMaybeLaunchPostBattleDraft()
+        {
+            MapNodeType currentNodeType = GetCurrentRewardNodeType();
+            bool isCombatNode = currentNodeType == MapNodeType.Battle
+                || currentNodeType == MapNodeType.Elite
+                || currentNodeType == MapNodeType.Boss;
+
+            if (!isCombatNode)
+            {
+                // T61 全渠道硬收口：普通 Reward 节点严禁获取角色
+                _pendingRewardBundle = null;
+                AdvanceAfterRewardOrPostBattleDraft();
+                return;
+            }
+
+            if (_useInteractiveCharacterDraft || characterDraftView != null)
+            {
+                _pendingRewardBundle = null;
+                BeginPostBattleCharacterDraft(AdvanceAfterRewardOrPostBattleDraft);
+                return;
+            }
+
             TryRecruitNewRosterUnit(GetCurrentEncounterStageIndex());
+            AdvanceAfterRewardOrPostBattleDraft();
+        }
+
+        private void AdvanceAfterRewardOrPostBattleDraft()
+        {
             if (_isStepChoiceMode)
             {
                 CompleteActiveStepNodeAndShowNextChoices();
@@ -829,7 +1058,9 @@ namespace StarGrid.UI
                         ref _shopPlaceholderCurrency,
                         out execReport,
                         out condResult,
-                        relicCatalog);
+                        relicCatalog,
+                        rosterService: _draftService,
+                        characterCatalog: _characterCatalog);
                 }
                 else if (_activeEventRoomAdapter.TryGetCurrentLegacyChoice(optionIndex, out EventChoiceDefinition legacyChoice))
                 {
@@ -842,7 +1073,9 @@ namespace StarGrid.UI
                         ref _shopPlaceholderCurrency,
                         out execReport,
                         out condResult,
-                        relicCatalog);
+                        relicCatalog,
+                        rosterService: _draftService,
+                        characterCatalog: _characterCatalog);
                 }
                 else
                 {
@@ -1613,11 +1846,20 @@ namespace StarGrid.UI
             RewardPoolResolver resolver = _rewardPoolResolver ?? new RewardPoolResolver(_relicCatalog ?? RelicCatalog.Default);
             IReadOnlyList<string> ownedIds = GetOwnedUnitIds();
 
+            MapNodeType nodeType = GetCurrentRewardNodeType();
+            if (nodeType != MapNodeType.Battle
+                && nodeType != MapNodeType.Elite
+                && nodeType != MapNodeType.Boss)
+            {
+                _pendingRewardBundle = null;
+                return;
+            }
+
             UnitTemplate newRecruit = _pendingRewardBundle?.RecruitCandidate;
             if (newRecruit == null || ContainsUnitId(ownedIds, newRecruit.UnitId))
             {
                 newRecruit = resolver.RollRecruitCandidate(
-                    GetCurrentRewardNodeType(),
+                    nodeType,
                     catalog.CreateUnitTemplates(),
                     ownedIds,
                     _random);
@@ -1625,7 +1867,11 @@ namespace StarGrid.UI
 
             _pendingRewardBundle = null;
 
-            if (newRecruit != null && _draftService.TryAddToPool(newRecruit))
+            if (newRecruit != null && CharacterAcquisitionGuard.TryAcquireUnit(
+                _draftService,
+                newRecruit,
+                CharacterAcquisitionContext.ForPostBattleDraft(isPostBattleSettlement: true),
+                out _))
             {
                 CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(
                     newRecruit.UnitId,

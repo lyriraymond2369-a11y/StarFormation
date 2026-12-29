@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using StarGrid.Core.Buff;
 using StarGrid.Core.Combat;
+using StarGrid.Core.Draft;
 using StarGrid.Core.Relic;
 
 namespace StarGrid.Core.Rooms
@@ -746,6 +747,21 @@ namespace StarGrid.Core.Rooms
                 grantedTargetId: relic.RelicId);
         }
 
+        /// <summary>判断商品类型是否属于被全渠道硬收口禁止的角色/招募类商品。</summary>
+        public static bool IsCharacterOfferKind(string itemKind)
+        {
+            if (string.IsNullOrWhiteSpace(itemKind))
+            {
+                return false;
+            }
+
+            string normalized = itemKind.Trim();
+            return StringComparer.OrdinalIgnoreCase.Equals(normalized, "Character")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "Recruit")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "Unit")
+                || StringComparer.OrdinalIgnoreCase.Equals(normalized, "Sprite");
+        }
+
         private ShopOfferRuntimeState EvaluateOfferInternal(
             ShopItemOfferDefinition offer,
             int currency,
@@ -758,6 +774,22 @@ namespace StarGrid.Core.Rooms
             int stock = GetRemainingStock(offer.OfferId);
             int effectivePrice = ResolveEffectiveOfferPrice(offer, relicCatalog);
             string loreText = ResolveOfferLoreText(offer, section, relicCatalog);
+
+            if (IsCharacterOfferKind(offer.ItemKind))
+            {
+                CharacterAcquisitionDecision guardDecision = CharacterAcquisitionGuard.Evaluate(
+                    CharacterAcquisitionContext.ForShop(),
+                    offer.TargetId);
+                return new ShopOfferRuntimeState(
+                    offer,
+                    section,
+                    stock,
+                    canPurchase: false,
+                    failureKind: ShopPurchaseFailureKind.ConditionNotMet,
+                    unpurchasableReason: guardDecision.DiagnosticMessage,
+                    effectivePrice: effectivePrice,
+                    loreText: loreText);
+            }
 
             if (offer.ConditionTags.Count > 0)
             {

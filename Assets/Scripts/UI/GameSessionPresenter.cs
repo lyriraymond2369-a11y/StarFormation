@@ -80,6 +80,9 @@ namespace StarGrid.UI
         [Header("T55 Narrative Dialogue Box (Optional)")]
         [SerializeField] private DialogueBoxView dialogueBoxView;
 
+        [Header("T61 Character Draft View (Optional)")]
+        [SerializeField] private CharacterDraftView characterDraftView;
+
         [Header("Session & Playback Settings")]
         [SerializeField] private int maxRoundsPerBattle = 50;
         [SerializeField, Min(0.05f)] private float actionHighlightDuration = 0.34f;
@@ -135,6 +138,10 @@ namespace StarGrid.UI
         private bool _shopPageEventsBound;
         private bool _restPageEventsBound;
         private bool _enemyDetailEventsBound;
+        private CharacterDraftService _characterDraftService;
+        private bool _characterDraftEventsBound;
+        private bool _useInteractiveCharacterDraft;
+        private Action _pendingAfterCharacterDraftAction;
         private int _shopPlaceholderCurrency = 120;
         private bool _combatFeedbackEnabled = true;
         private RoomUiRouter _roomUiRouter;
@@ -565,6 +572,9 @@ namespace StarGrid.UI
             enemyDetailPageView?.Close();
             nodeMapPageView?.SetVisible(false);
             dialogueBoxView?.Hide();
+            characterDraftView?.SetVisible(false);
+            _characterDraftService = null;
+            _pendingAfterCharacterDraftAction = null;
 
             startPageView?.HideGameRulesModal();
             SwitchActivePage(SessionPageType.Start);
@@ -725,6 +735,43 @@ namespace StarGrid.UI
             }
         }
 
+        /// <summary>T61 是否启用交互式开局 4×3 选 1 与战后选角界面（从标题页“开始游戏”进入时自动开启）。</summary>
+        public bool UseInteractiveCharacterDraft
+        {
+            get => _useInteractiveCharacterDraft;
+            set => _useInteractiveCharacterDraft = value;
+        }
+
+        /// <summary>T61 当前激活的选角色核心状态机（无进行中选角时可为 null）。</summary>
+        public CharacterDraftService ActiveCharacterDraftService => _characterDraftService;
+
+        /// <summary>T61 当前绑定的运行时选角色视图。</summary>
+        public CharacterDraftView CharacterDraftView => characterDraftView;
+
+        /// <summary>T61 当前是否正处于选角色阶段（开局 4 轮或战后 1 轮）。</summary>
+        public bool IsCharacterDraftActive => _characterDraftService != null && _characterDraftService.IsActive;
+
+        /// <summary>动态绑定或替换 T61 选角色视图（支持场景预绑定与测试注入）。</summary>
+        public void SetCharacterDraftView(CharacterDraftView view)
+        {
+            if (ReferenceEquals(characterDraftView, view))
+            {
+                return;
+            }
+
+            UnbindCharacterDraftEvents();
+            characterDraftView = view;
+            if (characterDraftView != null && mainBattleView != null)
+            {
+                characterDraftView.SetFontSource(mainBattleView.FontSourceText);
+            }
+
+            if (isActiveAndEnabled)
+            {
+                BindCharacterDraftEvents();
+            }
+        }
+
         /// <summary>
         /// 动态绑定或替换 T55 通用底部对话框视图（支持场景预绑定与测试注入）。
         /// </summary>
@@ -837,7 +884,7 @@ namespace StarGrid.UI
                 : value.Trim();
         }
 
-        private void InitializeSessionCoreServices(int sessionSeed)
+        private void InitializeSessionCoreServices(int sessionSeed, bool emptyStarterRoster = false)
         {
             StopPlaybackIfRunning();
             DetachStageManagerEvents();
@@ -851,6 +898,9 @@ namespace StarGrid.UI
             _lastSessionSeed = sessionSeed;
             _pendingRewardBundle = null;
             _shopPlaceholderCurrency = 120;
+            _characterDraftService = null;
+            _pendingAfterCharacterDraftAction = null;
+            characterDraftView?.SetVisible(false);
 
             _config = new GameConfig(
                 rows: GameConfig.DefaultRows,
@@ -871,11 +921,13 @@ namespace StarGrid.UI
             _relicInventory = new RelicInventory();
             _rewardPoolResolver = new RewardPoolResolver(_relicCatalog);
 
-            IReadOnlyList<UnitTemplate> starterRoster = RollStarterRosterWithFrontlineGuarantee(
-                _characterCatalog.CreateUnitTemplates(),
-                _random,
-                _config,
-                StarterTeamSize);
+            IReadOnlyList<UnitTemplate> starterRoster = emptyStarterRoster
+                ? Array.Empty<UnitTemplate>()
+                : RollStarterRosterWithFrontlineGuarantee(
+                    _characterCatalog.CreateUnitTemplates(),
+                    _random,
+                    _config,
+                    StarterTeamSize);
             _draftService = new SpriteDraftService(starterRoster, _random, _config);
             _buffSystem = new BuffSystem(BuildSessionBuffPool(), _random);
             _battleBuffRuntime = new BattleBuffRuntime(_buffSystem);

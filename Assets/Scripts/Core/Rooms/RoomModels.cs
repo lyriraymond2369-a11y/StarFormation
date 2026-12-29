@@ -41,7 +41,8 @@ namespace StarGrid.Core.Rooms
         ModifyCurrency = 2,
         HealPercent = 3,
         DamagePercent = 4,
-        RedirectToRoom = 5
+        RedirectToRoom = 5,
+        GrantCharacter = 6
     }
 
     /// <summary>

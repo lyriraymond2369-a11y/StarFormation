@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using StarGrid.Core.Buff;
+using StarGrid.Core.Character;
 using StarGrid.Core.Combat;
+using StarGrid.Core.Draft;
 using StarGrid.Core.Relic;
 
 namespace StarGrid.Core.Rooms
@@ -17,6 +19,7 @@ namespace StarGrid.Core.Rooms
         public int FinalCurrency { get; }
         public IReadOnlyList<string> GrantedBuffIds { get; }
         public IReadOnlyList<string> GrantedRelicIds { get; }
+        public IReadOnlyList<string> GrantedCharacterIds { get; }
         public string RedirectTargetRoomId { get; }
         public bool HasRedirect => !string.IsNullOrEmpty(RedirectTargetRoomId);
         public IReadOnlyList<string> Warnings { get; }
@@ -29,7 +32,8 @@ namespace StarGrid.Core.Rooms
             IReadOnlyList<string> grantedBuffIds,
             IReadOnlyList<string> grantedRelicIds,
             string redirectTargetRoomId,
-            IReadOnlyList<string> warnings)
+            IReadOnlyList<string> warnings,
+            IReadOnlyList<string> grantedCharacterIds = null)
         {
             TotalHealed = totalHealed;
             TotalDamage = totalDamage;
@@ -37,6 +41,7 @@ namespace StarGrid.Core.Rooms
             FinalCurrency = finalCurrency;
             GrantedBuffIds = grantedBuffIds ?? Array.Empty<string>();
             GrantedRelicIds = grantedRelicIds ?? Array.Empty<string>();
+            GrantedCharacterIds = grantedCharacterIds ?? Array.Empty<string>();
             RedirectTargetRoomId = string.IsNullOrWhiteSpace(redirectTargetRoomId) ? null : redirectTargetRoomId.Trim();
             Warnings = warnings ?? Array.Empty<string>();
         }
@@ -89,6 +94,8 @@ namespace StarGrid.Core.Rooms
         /// <summary>
         /// 先按 <see cref="NarrativeConditionEvaluator"/> 校验对话树选项条件，满足时再结算 <see cref="DialogueChoiceNode.Outcomes"/>；
         /// 条件不满足时返回 <c>false</c> 且不产生任何状态变更。
+        /// 若包含 <see cref="EventOutcomeKind.GrantCharacter"/>，必须携带特殊招募词条（<c>allow_recruit</c> / <c>grant_character</c>），
+        /// 否则经由 <see cref="CharacterAcquisitionGuard"/> 硬拦截且不向队伍追加角色。
         /// </summary>
         public static bool TryExecuteChoice(
             DialogueChoiceNode choice,
@@ -99,7 +106,10 @@ namespace StarGrid.Core.Rooms
             ref int currency,
             out EventOutcomeExecutionReport report,
             out NarrativeConditionResult conditionResult,
-            RelicCatalog relicCatalog = null)
+            RelicCatalog relicCatalog = null,
+            SpriteDraftService rosterService = null,
+            CharacterTemplateCatalog characterCatalog = null,
+            IEnumerable<string> eventSpecialTags = null)
         {
             if (choice == null)
             {
@@ -117,17 +127,22 @@ namespace StarGrid.Core.Rooms
                     grantedBuffIds: Array.Empty<string>(),
                     grantedRelicIds: Array.Empty<string>(),
                     redirectTargetRoomId: null,
-                    warnings: conditionResult.Warnings);
+                    warnings: conditionResult.Warnings,
+                    grantedCharacterIds: Array.Empty<string>());
                 return false;
             }
 
+            IReadOnlyList<string> mergedTags = MergeEventSpecialTags(choice.ConditionTags, choice.RequirementTag, eventSpecialTags);
             report = Execute(
                 choice.Outcomes,
                 partyUnits,
                 buffSystem,
                 relicInventory,
                 ref currency,
-                relicCatalog);
+                relicCatalog,
+                rosterService,
+                characterCatalog,
+                mergedTags);
             return true;
         }
 
@@ -144,7 +159,10 @@ namespace StarGrid.Core.Rooms
             ref int currency,
             out EventOutcomeExecutionReport report,
             out NarrativeConditionResult conditionResult,
-            RelicCatalog relicCatalog = null)
+            RelicCatalog relicCatalog = null,
+            SpriteDraftService rosterService = null,
+            CharacterTemplateCatalog characterCatalog = null,
+            IEnumerable<string> eventSpecialTags = null)
         {
             if (choice == null)
             {
@@ -162,17 +180,22 @@ namespace StarGrid.Core.Rooms
                     grantedBuffIds: Array.Empty<string>(),
                     grantedRelicIds: Array.Empty<string>(),
                     redirectTargetRoomId: null,
-                    warnings: conditionResult.Warnings);
+                    warnings: conditionResult.Warnings,
+                    grantedCharacterIds: Array.Empty<string>());
                 return false;
             }
 
+            IReadOnlyList<string> mergedTags = MergeEventSpecialTags(choice.ConditionTags, choice.RequirementTag, eventSpecialTags);
             report = Execute(
                 choice.Outcomes,
                 partyUnits,
                 buffSystem,
                 relicInventory,
                 ref currency,
-                relicCatalog);
+                relicCatalog,
+                rosterService,
+                characterCatalog,
+                mergedTags);
             return true;
         }
 
@@ -182,7 +205,10 @@ namespace StarGrid.Core.Rooms
             BuffSystem buffSystem,
             RelicInventory relicInventory,
             ref int currency,
-            RelicCatalog relicCatalog = null)
+            RelicCatalog relicCatalog = null,
+            SpriteDraftService rosterService = null,
+            CharacterTemplateCatalog characterCatalog = null,
+            IEnumerable<string> eventSpecialTags = null)
         {
             if (outcomes == null || outcomes.Count == 0)
             {
@@ -194,15 +220,18 @@ namespace StarGrid.Core.Rooms
                     grantedBuffIds: Array.Empty<string>(),
                     grantedRelicIds: Array.Empty<string>(),
                     redirectTargetRoomId: null,
-                    warnings: Array.Empty<string>());
+                    warnings: Array.Empty<string>(),
+                    grantedCharacterIds: Array.Empty<string>());
             }
 
             RelicCatalog effectiveRelicCatalog = relicCatalog ?? RelicCatalog.Default;
+            CharacterTemplateCatalog effectiveCharacterCatalog = characterCatalog ?? CharacterTemplateCatalog.Default;
             int totalHealed = 0;
             int totalDamage = 0;
             int initialCurrency = currency;
             var grantedBuffs = new List<string>();
             var grantedRelics = new List<string>();
+            var grantedCharacters = new List<string>();
             var warnings = new List<string>();
             string redirectRoomId = null;
 
@@ -316,6 +345,16 @@ namespace StarGrid.Core.Rooms
                         }
 
                         break;
+
+                    case EventOutcomeKind.GrantCharacter:
+                        HandleGrantCharacterOutcome(
+                            item,
+                            eventSpecialTags,
+                            rosterService,
+                            effectiveCharacterCatalog,
+                            grantedCharacters,
+                            warnings);
+                        break;
                 }
             }
 
@@ -327,7 +366,90 @@ namespace StarGrid.Core.Rooms
                 grantedBuffIds: grantedBuffs.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(grantedBuffs.ToArray()),
                 grantedRelicIds: grantedRelics.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(grantedRelics.ToArray()),
                 redirectTargetRoomId: redirectRoomId,
-                warnings: warnings.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warnings.ToArray()));
+                warnings: warnings.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(warnings.ToArray()),
+                grantedCharacterIds: grantedCharacters.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(grantedCharacters.ToArray()));
+        }
+
+        private static void HandleGrantCharacterOutcome(
+            EventOutcomeDefinition item,
+            IEnumerable<string> eventSpecialTags,
+            SpriteDraftService rosterService,
+            CharacterTemplateCatalog characterCatalog,
+            List<string> grantedCharacters,
+            List<string> warnings)
+        {
+            CharacterAcquisitionContext context = CharacterAcquisitionContext.ForEvent(eventSpecialTags);
+            CharacterAcquisitionDecision preCheck = CharacterAcquisitionGuard.Evaluate(context, item.TargetId);
+            if (!preCheck.IsAllowed)
+            {
+                warnings.Add(preCheck.DiagnosticMessage);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(item.TargetId))
+            {
+                warnings.Add("GrantCharacter outcome has empty targetId; skipped.");
+                return;
+            }
+
+            if (rosterService == null)
+            {
+                warnings.Add($"Cannot grant character '{item.TargetId}' because SpriteDraftService is null.");
+                return;
+            }
+
+            if (!characterCatalog.TryGetDefinition(item.TargetId, out CharacterDefinition definition))
+            {
+                warnings.Add($"Character '{item.TargetId}' was not found in CharacterTemplateCatalog.");
+                return;
+            }
+
+            UnitTemplate template = definition.ToUnitTemplate();
+            if (CharacterAcquisitionGuard.TryAcquireUnit(
+                rosterService,
+                template,
+                context,
+                out _,
+                diagnostic => warnings.Add(diagnostic)))
+            {
+                grantedCharacters.Add(template.UnitId);
+            }
+        }
+
+        private static IReadOnlyList<string> MergeEventSpecialTags(
+            IReadOnlyList<string> choiceConditionTags,
+            string choiceRequirementTag,
+            IEnumerable<string> explicitSpecialTags)
+        {
+            var merged = new List<string>();
+            if (choiceConditionTags != null)
+            {
+                for (int i = 0; i < choiceConditionTags.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(choiceConditionTags[i]))
+                    {
+                        merged.Add(choiceConditionTags[i].Trim());
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(choiceRequirementTag))
+            {
+                merged.Add(choiceRequirementTag.Trim());
+            }
+
+            if (explicitSpecialTags != null)
+            {
+                foreach (string tag in explicitSpecialTags)
+                {
+                    if (!string.IsNullOrWhiteSpace(tag))
+                    {
+                        merged.Add(tag.Trim());
+                    }
+                }
+            }
+
+            return merged.Count == 0 ? Array.Empty<string>() : Array.AsReadOnly(merged.ToArray());
         }
     }
 }

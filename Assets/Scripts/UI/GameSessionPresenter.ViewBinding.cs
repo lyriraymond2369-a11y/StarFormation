@@ -139,6 +139,7 @@ namespace StarGrid.UI
             SfxController.AttachButtonsUnder(shopPageView != null ? shopPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(restPageView != null ? restPageView.transform : null, sfx);
             SfxController.AttachButtonsUnder(dialogueBoxView != null ? dialogueBoxView.transform : null, sfx);
+            SfxController.AttachButtonsUnder(characterDraftView != null ? characterDraftView.transform : null, sfx);
         }
 
         private void HandleDeployRequested()
@@ -618,11 +619,11 @@ namespace StarGrid.UI
 
             if (useLargeNodeMapByDefault && nodeMapPageView != null)
             {
-                StartNodeMapRun();
+                StartNodeMapRunWithOpeningDraft();
                 return;
             }
 
-            StartStepChoiceRun();
+            StartStepChoiceRunWithOpeningDraft();
         }
 
         private void HandleGameRulesRequested()
@@ -803,6 +804,7 @@ namespace StarGrid.UI
             BindEventPageEvents();
             BindShopPageEvents();
             BindRestPageEvents();
+            BindCharacterDraftEvents();
         }
 
         private void UnbindIndependentPageEvents()
@@ -812,6 +814,7 @@ namespace StarGrid.UI
             UnbindEventPageEvents();
             UnbindShopPageEvents();
             UnbindRestPageEvents();
+            UnbindCharacterDraftEvents();
         }
 
         private void BindNextNodeChoiceEvents()
@@ -958,6 +961,30 @@ namespace StarGrid.UI
             restPageView.SettingsRequested -= HandleSettingsRequested;
             restPageView.ReturnToStartRequested -= HandleReturnToStartRequested;
             _restPageEventsBound = false;
+        }
+
+        private void BindCharacterDraftEvents()
+        {
+            if (characterDraftView == null || _characterDraftEventsBound)
+            {
+                return;
+            }
+
+            characterDraftView.CandidateConfirmed += HandleCharacterDraftCandidateConfirmed;
+            characterDraftView.SkipRequested += HandleCharacterDraftSkipRequested;
+            _characterDraftEventsBound = true;
+        }
+
+        private void UnbindCharacterDraftEvents()
+        {
+            if (characterDraftView == null || !_characterDraftEventsBound)
+            {
+                return;
+            }
+
+            characterDraftView.CandidateConfirmed -= HandleCharacterDraftCandidateConfirmed;
+            characterDraftView.SkipRequested -= HandleCharacterDraftSkipRequested;
+            _characterDraftEventsBound = false;
         }
 
         private void SyncAfterFormationEdited()
