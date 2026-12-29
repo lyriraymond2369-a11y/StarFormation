@@ -3,9 +3,9 @@
 > 规则：任意 Agent 开始工作前先读本文件；结束后更新【当前任务状态】并在【交接记录】末尾追加一条记录。
 
 ## 当前任务状态
-- **任务目标**：升级 tools/relay_assistant.py 为本地 Ollama 自动复核闭环（方案 B）并纳管协作基建文件
-- **当前负责人**：User
-- **状态**：复核通过
+- **任务目标**：执行 T47：将 GameSessionPresenter.cs 按职责无损拆分为 4 个 sealed partial 文件并补充 T47PresenterModularizationTests 最小验收测试
+- **当前负责人**：Antigravity
+- **状态**：待处理
 - **验收命令**：`powershell -ExecutionPolicy Bypass -File .\auto_ci.ps1 -Message "<type>: <提交信息>"`
 
 ## 交接记录（按时间顺序追加）
@@ -38,3 +38,11 @@
   - 已完成事项：[自动复核/qwen3:8b] 工具升级闭环完成，硬约束合规，存在.csproj引用同步风险（检查点：通过 - T47-Smoke测试文档完备，硬约束合规，无阻塞性缺陷）
   - 改动文件：无（自动轻量复核）
   - 遗留问题/注意点：硬约束（通过）：StarGrid.Core.asmdef noEngineReferences=true，无U+25B6字符 | 风险提示：需同步更新StarGrid.Core.csproj的partial文件引用
+- **[2026-12-29 12:06:36] Antigravity**（状态：待复核 | 下一步：LocalReviewer）：
+  - 已完成事项：完成 T47：将 Assets/Scripts/UI/GameSessionPresenter.cs（原 5,422 行 / 222.2 KiB）按职责无损拆分为 4 个 sealed partial 文件——GameSessionPresenter.cs（1,425 行 / 62.1 KiB，序列化字段、生命周期、状态机调度、依赖注入与静态规则/Buff池构建）、GameSessionPresenter.BattleFlow.cs（1,898 行 / 81.6 KiB，战斗启动、模拟、回放协程、结算、单位/Boss构建与VFX/SFX映射）、GameSessionPresenter.RoomFlow.cs（1,139 行 / 43.3 KiB，选关与大地图节点流转、独立房间页与事件/奖励/商店/休整处理、RoomUiRouter管理与招募）、GameSessionPresenter.ViewBinding.cs（1,024 行 / 36.6 KiB，UI事件订阅/解绑、布阵交互、悬停提示、弹窗与BGM/SFX绑定），并新增 T47PresenterModularizationTests.cs（181 行，4 项回归用例验证类契约/21个序列化字段完整性、页面状态机、房间流转与跨文件静态辅助方法）。run_auto_ci（skip_lint=true, push=false）退出码 0，EditMode 测试 1139 passed / 0 failed（总计 1139），本地提交 5ef8d09。现交由后台本地 Ollama 自动复核。
+  - 改动文件：Assets/Scripts/UI/GameSessionPresenter.cs, Assets/Scripts/UI/GameSessionPresenter.BattleFlow.cs (+ .meta), Assets/Scripts/UI/GameSessionPresenter.RoomFlow.cs (+ .meta), Assets/Scripts/UI/GameSessionPresenter.ViewBinding.cs (+ .meta), Assets/Tests/EditMode/T47PresenterModularizationTests.cs (+ .meta)
+  - 遗留问题/注意点：硬约束全部满足：1) 保持 StarGrid.UI.GameSessionPresenter 的 public sealed partial class : MonoBehaviour 签名、全部 21 个 [SerializeField] 字段及 GameSessionPresenter.cs.meta 原 GUID (53c63c3ec6d237f4e95914af71a79aa6) 未改动；2) StarGrid.UI.asmdef 未引入 Unity.InputSystem；3) StarGrid.Core.asmdef 保持 noEngineReferences: true，所有修改与新增文件零 U+25B6 字符；4) 未改动任何无关脏文件（如 MainBattle.unity、立绘、字体等）。本次验收使用 skip_lint=true 由 Unity BatchMode 全量编译并生成新 .meta 文件，后续在 Unity 编辑器打开时自动同步 .csproj 引用；本地已提交未推送远端。
+- **[2026-12-29 12:07:01] LocalReviewer (qwen3:8b)**（状态：待处理 | 下一步：Antigravity）：
+  - 已完成事项：[自动复核/qwen3:8b] 自动复核发现待处理项。（检查点：未通过 - 检查点存在待确认项）
+  - 改动文件：无（自动轻量复核）
+  - 遗留问题/注意点：硬约束（通过）：StarGrid.Core.asmdef noEngineReferences=true（通过）；已扫描 10 个近期/工作区变更文本文件，未发现 U+25B6（通过） | 风险提示：无明显阻塞风险

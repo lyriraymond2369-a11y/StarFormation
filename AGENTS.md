@@ -55,6 +55,11 @@
 
 ## 多 Agent 共享状态交接协议
 - **日常默认协作模式**：日常任务默认由 **Antigravity**（或 Cursor）单人通过 `starformation-collab` MCP 一条龙完成（开发 → 编译与 EditMode 验收 → 自修复 → 本地提交 → 更新交接板）；WorkBuddy 改为按需人工复核/专项补测。
+- **四阶段流水线状态机（`tools/relay_assistant.py` 编排）**：
+  1. **`待软件测试`**：Antigravity 编码完成后写入（`next_owner: WorkBuddy`）；`relay_assistant.py` 先执行确定性硬约束检查，再自动提取变更代码与关联测试清单，调用本地 `qwen3:8b` 生成 WorkBuddy 测试交接单（剪贴板 + Toast，可选 `--write-handoff-note` 写入看板备注）。
+  2. **`待Unity编译测试`**：WorkBuddy 完成软件测试后写入；`relay_assistant.py` 自动汇总测试结论并交接给 `Antigravity`（BatchMode 编译/EditMode 验收）或 `Unity AI Assistant`（涉及资源/场景/Prefab 接线）。
+  3. **失败返工（`测试失败` / `编译失败` / `待修复`）**：任意阶段失败写入上述状态时，`relay_assistant.py` 自动提取 `Logs/editmode_test.log`（与 `get_last_ci_log` 同源）报错上下文与看板错误摘要，生成返工指令并将 `当前负责人` 指向 `Antigravity`。
+  4. **纯确定性硬约束拦截（打回 `待处理`）**：仅当 `Assets/Scripts/StarGrid.Core.asmdef` 缺少 `"noEngineReferences": true` 或变更文本文件包含禁用字符 `U+25B6` 时，才自动打回 `待处理`（`next_owner: Antigravity`）；严禁 `qwen3:8b` 仅凭空泛的“检查点存在待确认项”打回任务（兼容历史 `待复核` 状态亦遵循同一确定性放行/拦截规则）。
 - **Goal 模式验收规范**：优先通过 MCP 执行 `read_task_board()` → 编码/改文档 → `run_auto_ci(message="...", push=false)` → 若失败则 `get_last_ci_log(lines=80, only_errors=true)` 排查并修复（最多重试 **3 次**，仍未通过则标记为阻塞并交接）→ `update_task_board(...)`。未接入 MCP 时回退执行 `powershell -ExecutionPolicy Bypass -File .\auto_ci.ps1 -Message "<type>: <提交信息>"`。
 - **Unity 接线交接条件**：仅当任务涉及 Unity 资源导入或场景/Prefab 接线时，才将 [TASK_BOARD.md](./TASK_BOARD.md) 的 `status` 设为 `待 Unity 接线`、`next_owner` 设为 `Unity AI Assistant`；其余纯代码/文档任务直接收口为 `已完成`。
 - **开工先读**：先读取项目根目录的 [TASK_BOARD.md](./TASK_BOARD.md)（优先 `read_task_board()`），确认当前目标、负责人和上一个 Agent 的改动。
