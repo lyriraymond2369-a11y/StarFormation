@@ -94,22 +94,7 @@ namespace StarGrid.UI
                     return true;
 
                 case MapNodeType.Event:
-                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
-                        && _activeEventRoomAdapter != null)
-                    {
-                        eventPageView?.RenderEventChoices(
-                            layerNumber,
-                            totalLayers,
-                            node,
-                            _activeEventRoomAdapter.RoomTitle,
-                            _activeEventRoomAdapter.CurrentBodyText,
-                            _activeEventRoomAdapter.GetCurrentChoices());
-                    }
-                    else
-                    {
-                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
-                    }
-
+                    OpenEventRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Event);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -300,22 +285,7 @@ namespace StarGrid.UI
             switch (node.NodeType)
             {
                 case MapNodeType.Event:
-                    if (TryStartActiveRoom(MapNodeType.Event, layerNumber, node.BattleSeed)
-                        && _activeEventRoomAdapter != null)
-                    {
-                        eventPageView?.RenderEventChoices(
-                            layerNumber,
-                            totalLayers,
-                            node,
-                            _activeEventRoomAdapter.RoomTitle,
-                            _activeEventRoomAdapter.CurrentBodyText,
-                            _activeEventRoomAdapter.GetCurrentChoices());
-                    }
-                    else
-                    {
-                        eventPageView?.RenderEvent(layerNumber, totalLayers, node);
-                    }
-
+                    OpenEventRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Event);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -726,48 +696,189 @@ namespace StarGrid.UI
             TrySelectNextNodeChoice(nodeId);
         }
 
+        private void OpenEventRoomPage(int layerNumber, int totalLayers, MapNodeData node)
+        {
+            int seed = node != null ? node.BattleSeed : 1;
+            bool started = TryStartActiveRoom(MapNodeType.Event, layerNumber, seed);
+            _activeEventLayerNumber = layerNumber;
+            _activeEventTotalLayers = totalLayers;
+            _activeEventNode = node;
+
+            if (started && _activeEventRoomAdapter != null)
+            {
+                RenderActiveEventPageState();
+                return;
+            }
+
+            eventPageView?.RenderEvent(layerNumber, totalLayers, node);
+        }
+
+        private void RenderActiveEventPageState()
+        {
+            if (eventPageView == null || _activeEventRoomAdapter == null)
+            {
+                return;
+            }
+
+            int layerNumber = _activeEventLayerNumber > 0 ? _activeEventLayerNumber : 1;
+            int totalLayers = _activeEventTotalLayers > 0 ? _activeEventTotalLayers : 6;
+            NarrativeEvaluationContext liveContext = BuildNarrativeEvaluationContext();
+
+            if (_activeEventRoomAdapter.IsWaitingForChoice)
+            {
+                eventPageView.RenderEventChoices(
+                    layerNumber,
+                    totalLayers,
+                    _activeEventNode,
+                    _activeEventRoomAdapter.RoomTitle,
+                    _activeEventRoomAdapter.CurrentBodyText,
+                    _activeEventRoomAdapter.GetCurrentChoices(liveContext),
+                    _activeEventRoomAdapter.CurrentSpeakerName);
+                return;
+            }
+
+            if (_activeEventRoomAdapter.CanAdvanceDialogue)
+            {
+                string stepTag = _activeEventRoomAdapter.HasNextDialogueNode
+                    ? _activeEventRoomAdapter.FormatDialogueProgressTag()
+                    : "[事件对话尾声]  点击继续完成当前事件";
+                string buttonLabel = _activeEventRoomAdapter.HasNextDialogueNode
+                    ? "继续 >"
+                    : "完成事件 >";
+
+                eventPageView.RenderDialogueStep(
+                    layerNumber,
+                    totalLayers,
+                    _activeEventNode,
+                    _activeEventRoomAdapter.RoomTitle,
+                    _activeEventRoomAdapter.CurrentSpeakerName,
+                    _activeEventRoomAdapter.CurrentBodyText,
+                    stepTagText: stepTag,
+                    buttonLabel: buttonLabel);
+                return;
+            }
+
+            eventPageView.RenderEventChoices(
+                layerNumber,
+                totalLayers,
+                _activeEventNode,
+                _activeEventRoomAdapter.RoomTitle,
+                _activeEventRoomAdapter.CurrentBodyText,
+                Array.Empty<EventChoiceViewItem>(),
+                _activeEventRoomAdapter.CurrentSpeakerName);
+            eventPageView.ShowOutcomeSequence(
+                string.IsNullOrWhiteSpace(_activeEventRoomAdapter.CurrentBodyText)
+                    ? Array.Empty<string>()
+                    : new[] { _activeEventRoomAdapter.CurrentBodyText },
+                rewardBanner: null,
+                speakerNames: string.IsNullOrWhiteSpace(_activeEventRoomAdapter.CurrentSpeakerName)
+                    ? null
+                    : new[] { _activeEventRoomAdapter.CurrentSpeakerName });
+        }
+
+        private void HandleActiveEventIntroDialogueCompleted()
+        {
+            if (_activePage != SessionPageType.Event || _activeEventRoomAdapter == null)
+            {
+                return;
+            }
+
+            if (_activeEventRoomAdapter.UsesDialogueTree
+                && !_activeEventRoomAdapter.IsWaitingForChoice
+                && !_activeEventRoomAdapter.IsCompleted)
+            {
+                _activeEventRoomAdapter.AdvanceToChoiceOrEndNode();
+                RenderActiveEventPageState();
+            }
+        }
+
+        private void HandleEventDialogueAdvanceRequested()
+        {
+            if (_activeEventRoomAdapter == null || !_activeEventRoomAdapter.CanAdvanceDialogue)
+            {
+                return;
+            }
+
+            if (_activeEventRoomAdapter.AdvanceDialogue())
+            {
+                RenderActiveEventPageState();
+                return;
+            }
+
+            HandleIndependentNonCombatContinueRequested();
+        }
+
         private void HandleEventOptionSelected(int optionIndex)
         {
             if (_activeEventRoomAdapter != null && _activeEventRoomAdapter.IsWaitingForChoice)
             {
-                IReadOnlyList<EventChoiceViewItem> choices = _activeEventRoomAdapter.GetCurrentChoices();
-                if (optionIndex >= 0 && optionIndex < choices.Count)
-                {
-                    if (!choices[optionIndex].IsUnlocked)
-                    {
-                        eventPageView?.SetOutcomeBody(
-                            $"> 该分支尚未解锁：{choices[optionIndex].LockReason}",
-                            disableOptions: false);
-                        return;
-                    }
+                NarrativeEvaluationContext liveContext = BuildNarrativeEvaluationContext();
+                RelicCatalog relicCatalog = _relicCatalog ?? RelicCatalog.Default;
+                EventOutcomeExecutionReport execReport;
+                NarrativeConditionResult condResult;
+                bool executed;
 
-                    EventRoomResolution resolution = _activeEventRoomAdapter.SelectChoice(optionIndex);
-                    EventOutcomeExecutionReport execReport = EventOutcomeExecutor.Execute(
-                        resolution.Outcomes,
+                if (_activeEventRoomAdapter.TryGetCurrentDialogueChoice(optionIndex, out DialogueChoiceNode treeChoice))
+                {
+                    executed = EventOutcomeExecutor.TryExecuteChoice(
+                        treeChoice,
+                        liveContext,
                         _playerUnits,
                         _buffSystem,
                         _relicInventory,
                         ref _shopPlaceholderCurrency,
-                        _relicCatalog ?? RelicCatalog.Default);
-
-                    if (execReport.GrantedBuffIds.Count > 0 || execReport.GrantedRelicIds.Count > 0)
-                    {
-                        if (_buffSystem != null)
-                        {
-                            _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
-                        }
-
-                        mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
-                    }
-
-                    if (resolution.HasRedirect)
-                    {
-                        _pendingRedirectRoomId = resolution.RedirectTargetRoomId;
-                    }
-
-                    eventPageView?.ShowOutcomeSequence(resolution.ResultLines, resolution.RewardBanner);
+                        out execReport,
+                        out condResult,
+                        relicCatalog);
+                }
+                else if (_activeEventRoomAdapter.TryGetCurrentLegacyChoice(optionIndex, out EventChoiceDefinition legacyChoice))
+                {
+                    executed = EventOutcomeExecutor.TryExecuteChoice(
+                        legacyChoice,
+                        liveContext,
+                        _playerUnits,
+                        _buffSystem,
+                        _relicInventory,
+                        ref _shopPlaceholderCurrency,
+                        out execReport,
+                        out condResult,
+                        relicCatalog);
+                }
+                else
+                {
                     return;
                 }
+
+                if (!executed)
+                {
+                    string reason = !string.IsNullOrWhiteSpace(condResult?.PrimaryReason)
+                        ? condResult.PrimaryReason
+                        : "条件未满足";
+                    eventPageView?.SetOutcomeBody(
+                        $"> 该分支尚未解锁：{reason}",
+                        disableOptions: false);
+                    return;
+                }
+
+                EventRoomResolution resolution = _activeEventRoomAdapter.SelectChoice(optionIndex);
+
+                if (execReport.GrantedBuffIds.Count > 0 || execReport.GrantedRelicIds.Count > 0)
+                {
+                    if (_buffSystem != null)
+                    {
+                        _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                    }
+
+                    mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
+                }
+
+                if (resolution.HasRedirect)
+                {
+                    _pendingRedirectRoomId = resolution.RedirectTargetRoomId;
+                }
+
+                PresentEventChoiceResolution(resolution);
+                return;
             }
 
             string[] dialogueLines;
@@ -801,6 +912,70 @@ namespace StarGrid.UI
             }
 
             eventPageView?.ShowOutcomeSequence(dialogueLines, rewardBanner);
+        }
+
+        private void PresentEventChoiceResolution(EventRoomResolution resolution)
+        {
+            if (resolution == null)
+            {
+                return;
+            }
+
+            if (resolution.HasFollowUpChoices)
+            {
+                if (dialogueBoxView != null && resolution.ResultNodes.Count > 0)
+                {
+                    IReadOnlyList<DialogueLineData> bridgeLines = BuildDialogueLinesFromNodes(resolution.ResultNodes);
+                    if (TryPlayNarrativeDialogue(bridgeLines, RenderActiveEventPageState))
+                    {
+                        return;
+                    }
+                }
+
+                RenderActiveEventPageState();
+                return;
+            }
+
+            IReadOnlyList<string> speakers = resolution.GetResultSpeakerNames();
+            if (dialogueBoxView != null && resolution.ResultNodes.Count > 0)
+            {
+                IReadOnlyList<DialogueLineData> postLines = BuildDialogueLinesFromNodes(resolution.ResultNodes);
+                int lastIdx = resolution.ResultLines.Count - 1;
+                IReadOnlyList<string> finalLine = lastIdx >= 0
+                    ? new[] { resolution.ResultLines[lastIdx] }
+                    : Array.Empty<string>();
+                IReadOnlyList<string> finalSpeaker = speakers != null && lastIdx >= 0 && lastIdx < speakers.Count
+                    ? new[] { speakers[lastIdx] }
+                    : null;
+
+                eventPageView?.ShowOutcomeSequence(finalLine, resolution.RewardBanner, finalSpeaker);
+                if (TryPlayNarrativeDialogue(postLines))
+                {
+                    return;
+                }
+            }
+
+            eventPageView?.ShowOutcomeSequence(resolution.ResultLines, resolution.RewardBanner, speakers);
+        }
+
+        private static IReadOnlyList<DialogueLineData> BuildDialogueLinesFromNodes(
+            IReadOnlyList<DialogueNodeDefinition> nodes)
+        {
+            if (nodes == null || nodes.Count == 0)
+            {
+                return Array.Empty<DialogueLineData>();
+            }
+
+            var lines = new List<DialogueLineData>(nodes.Count);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (nodes[i] != null && !string.IsNullOrWhiteSpace(nodes[i].Text))
+                {
+                    lines.Add(DialogueLineData.FromDialogueNode(nodes[i], CharacterDatabase.Default));
+                }
+            }
+
+            return lines.Count == 0 ? Array.Empty<DialogueLineData>() : lines.AsReadOnly();
         }
 
         private void HandleShopItemPurchaseRequested(int slotIndex)
@@ -981,6 +1156,9 @@ namespace StarGrid.UI
             _activeRoomSession = null;
             _activeCombatRoomAdapter = null;
             _activeEventRoomAdapter = null;
+            _activeEventLayerNumber = 0;
+            _activeEventTotalLayers = 0;
+            _activeEventNode = null;
             _activeRewardRoomAdapter = null;
             _activeShopRoomController = null;
             _activeRoomBgmKey = null;

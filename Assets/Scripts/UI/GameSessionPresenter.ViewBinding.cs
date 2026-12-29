@@ -876,6 +876,7 @@ namespace StarGrid.UI
             }
 
             eventPageView.OptionSelected += HandleEventOptionSelected;
+            eventPageView.DialogueAdvanceRequested += HandleEventDialogueAdvanceRequested;
             eventPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
             eventPageView.SettingsRequested += HandleSettingsRequested;
             eventPageView.ReturnToStartRequested += HandleReturnToStartRequested;
@@ -890,6 +891,7 @@ namespace StarGrid.UI
             }
 
             eventPageView.OptionSelected -= HandleEventOptionSelected;
+            eventPageView.DialogueAdvanceRequested -= HandleEventDialogueAdvanceRequested;
             eventPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
             eventPageView.SettingsRequested -= HandleSettingsRequested;
             eventPageView.ReturnToStartRequested -= HandleReturnToStartRequested;

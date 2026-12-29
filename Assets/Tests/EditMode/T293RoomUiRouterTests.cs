@@ -207,7 +207,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual("BOSS_PROFILE_NINE_GEAR_OVERMIND", bossOutcome.BossPhaseProfileId);
 
             // Event (layer 1)
-            Assert.IsTrue(router.TryStartRoom(MapNodeType.Event, 1, 1004, out RoomSession eventSession));
+            Assert.IsTrue(router.TryStartRoom(MapNodeType.Event, 1, 1004, "ROOM_EVT_星海残响", out RoomSession eventSession));
             Assert.AreEqual("ROOM_EVT_星海残响", eventSession.Room.RoomId);
             RoomOutcome eventOutcome = router.CompleteRoom(eventSession, RoomPlayerAction.ForEventChoice("absorb_echo"));
             Assert.AreEqual(RoomOutcomeStatus.Completed, eventOutcome.Status);
@@ -261,7 +261,7 @@ namespace StarGrid.Tests.EditMode
             var router = new RoomUiRouter(db, RoomRegistry.CreateDefault());
 
             // ROOM_EVT_星海残响 同时拥有 dialogueTree 与 introDialogue -> 优先取 dialogueTree 起始节点文本
-            Assert.IsTrue(router.TryStartRoom(MapNodeType.Event, 1, 77, out RoomSession eventSession));
+            Assert.IsTrue(router.TryStartRoom(MapNodeType.Event, 1, 77, "ROOM_EVT_星海残响", out RoomSession eventSession));
             string eventIntro = router.ResolveIntroDialogue(eventSession);
             Assert.IsTrue(eventIntro.Contains("破碎观测台中央的古代信标"), $"Unexpected event intro: {eventIntro}");
 

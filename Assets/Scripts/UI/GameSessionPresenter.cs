@@ -141,6 +141,9 @@ namespace StarGrid.UI
         private RoomSession _activeRoomSession;
         private CombatRoomUiAdapter _activeCombatRoomAdapter;
         private EventRoomUiAdapter _activeEventRoomAdapter;
+        private int _activeEventLayerNumber;
+        private int _activeEventTotalLayers;
+        private MapNodeData _activeEventNode;
         private ShopRoomController _activeShopRoomController;
         private readonly HashSet<string> _seenNarrativeThreads = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _recentOfferedBuffIds = new HashSet<string>(StringComparer.Ordinal);
@@ -780,9 +783,9 @@ namespace StarGrid.UI
 
             UpdateBgmForPage(targetPage);
 
-            if (targetPage == SessionPageType.Event)
+            if (targetPage == SessionPageType.Event && dialogueBoxView != null)
             {
-                TryPlayActiveEventIntroDialogue();
+                TryPlayActiveEventIntroDialogue(HandleActiveEventIntroDialogueCompleted);
             }
 
             if (previous != targetPage)

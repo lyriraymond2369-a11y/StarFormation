@@ -20,6 +20,7 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text headerText;
         [SerializeField] private TMP_Text subtitleText;
         [SerializeField] private TMP_Text eventTitleText;
+        [SerializeField] private TMP_Text eventSpeakerText;
         [SerializeField] private TMP_Text eventBodyText;
         [SerializeField] private RectTransform optionsContainer;
         [SerializeField] private Button continueButton;
@@ -29,18 +30,26 @@ namespace StarGrid.UI
 
         private const string LeaveButtonLabel = "LEAVE >";
         private const string ContinueDialogueButtonLabel = "继续 >";
+        private const string DecisionSectionHeaderText = "DECISION BRANCHES // 请选择行动方案（收益 / 代价）";
+        private const string DialogueSectionHeaderText = "EVENT DIALOGUE // 事件对话推进（点击继续展开行动分支）";
 
         private readonly List<Button> _optionButtons = new List<Button>(4);
         private readonly List<GameObject> _decorativeOptionRows = new List<GameObject>(1);
         private readonly List<string> _outcomeDialogueLines = new List<string>(4);
+        private readonly List<string> _outcomeSpeakerNames = new List<string>(4);
         private GameObject _outcomeRewardBannerRoot;
         private TMP_Text _outcomeRewardBannerText;
         private TMP_Text _continueButtonLabel;
+        private TMP_Text _optionsSectionTagText;
+        private Button _dialogueAdvanceButton;
+        private TMP_Text _dialogueAdvanceButtonLabel;
         private int _outcomeLineIndex;
         private bool _isShowingOutcomeSequence;
+        private bool _isDialogueAdvanceMode;
         private bool _initialized;
 
         public event Action<int> OptionSelected;
+        public event Action DialogueAdvanceRequested;
         public event Action ContinueRequested;
         public event Action SettingsRequested;
         public event Action ReturnToStartRequested;
@@ -48,8 +57,12 @@ namespace StarGrid.UI
         public bool IsVisible => ResolveRoot().activeSelf;
         public string HeaderText => headerText != null ? headerText.text : string.Empty;
         public string EventTitleText => eventTitleText != null ? eventTitleText.text : string.Empty;
+        public string EventSpeakerText => eventSpeakerText != null ? eventSpeakerText.text : string.Empty;
         public string EventBodyText => eventBodyText != null ? eventBodyText.text : string.Empty;
         public int OptionButtonCount => _optionButtons.Count;
+        public bool IsDialogueAdvanceMode => _isDialogueAdvanceMode;
+        public Button DialogueAdvanceButton => _dialogueAdvanceButton;
+        public string DialogueAdvanceButtonText => _dialogueAdvanceButtonLabel != null ? _dialogueAdvanceButtonLabel.text : string.Empty;
         public Button ContinueButton => continueButton;
         public bool IsShowingOutcomeSequence => _isShowingOutcomeSequence;
         public bool HasMoreOutcomeLines => _isShowingOutcomeSequence && _outcomeLineIndex < _outcomeDialogueLines.Count - 1;
@@ -139,6 +152,8 @@ namespace StarGrid.UI
             InitializeIfNeeded();
             ClearOptionButtons();
             ResetOutcomeSequenceState();
+            SetOptionsSectionHeader(DecisionSectionHeaderText);
+            SetSpeakerDisplay(null);
 
             if (headerText != null)
             {
@@ -211,7 +226,7 @@ namespace StarGrid.UI
                     optionsContainer,
                     new Vector2(0f, y),
                     new Vector2(rowWidth, rowHeight),
-                    i + 1,
+                    $"0{i + 1}",
                     options[i],
                     tagText,
                     accent,
@@ -230,7 +245,7 @@ namespace StarGrid.UI
                     optionsContainer,
                     new Vector2(0f, y),
                     new Vector2(rowWidth, rowHeight),
-                    i + 1,
+                    $"0{i + 1}",
                     "> 选项四：启动古星阵共鸣协议 [未解锁]",
                     "[锁定] 需持有特定星轨遗物方可触发",
                     TacticalUiTheme.SlateBorder,
@@ -240,20 +255,25 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// T49 渲染带条件分支解锁/高亮状态的事件选项列表：
-        /// 满足条件的专属选项高亮显示并可点击；未满足条件的分支灰显锁定并展示具体缺失原因。
+        /// T57 渲染纯 dialogueTree 事件的线性前导对话推进态：
+        /// 左列同步显示事件标题、当前节点说话人与对话正文；
+        /// 右列渲染当前节点的“继续 &gt;”推进按钮（点击触发 <see cref="DialogueAdvanceRequested"/>），
+        /// 保持右下角 LEAVE &gt; 离开按钮随时可用。
         /// </summary>
-        public void RenderEventChoices(
+        public void RenderDialogueStep(
             int layerNumber,
             int totalLayers,
             MapNodeData node,
             string eventTitle,
+            string speakerName,
             string eventBody,
-            IReadOnlyList<StarGrid.UI.Rooms.EventChoiceViewItem> choices)
+            string stepTagText = null,
+            string buttonLabel = null)
         {
             InitializeIfNeeded();
             ClearOptionButtons();
             ResetOutcomeSequenceState();
+            SetOptionsSectionHeader(DialogueSectionHeaderText);
 
             if (headerText != null)
             {
@@ -273,6 +293,79 @@ namespace StarGrid.UI
                     ? eventTitle
                     : "星海遗迹信标遭遇";
             }
+
+            SetSpeakerDisplay(speakerName);
+
+            if (eventBodyText != null)
+            {
+                eventBodyText.text = !string.IsNullOrWhiteSpace(eventBody)
+                    ? eventBody
+                    : string.Empty;
+            }
+
+            string effectiveLabel = !string.IsNullOrWhiteSpace(buttonLabel)
+                ? buttonLabel.Trim()
+                : ContinueDialogueButtonLabel;
+            string effectiveTag = !string.IsNullOrWhiteSpace(stepTagText)
+                ? stepTagText.Trim()
+                : "[事件对话推进]  点击继续阅读下一段，推进至行动分支";
+
+            Button advanceBtn = CreateEventOptionRow(
+                "Btn_DialogueAdvance",
+                optionsContainer,
+                new Vector2(0f, 160f),
+                new Vector2(960f, 160f),
+                ">>",
+                effectiveLabel,
+                effectiveTag,
+                TacticalUiTheme.CyanGlow,
+                interactable: true,
+                out TMP_Text advanceLbl);
+
+            advanceBtn.onClick.AddListener(HandleDialogueAdvanceClicked);
+            _dialogueAdvanceButton = advanceBtn;
+            _dialogueAdvanceButtonLabel = advanceLbl;
+            _isDialogueAdvanceMode = true;
+        }
+
+        /// <summary>
+        /// T49 / T57 渲染带条件分支解锁/高亮状态的事件选项列表：
+        /// 满足条件的专属选项高亮显示并可点击；未满足条件的分支灰显锁定并展示具体缺失原因。
+        /// </summary>
+        public void RenderEventChoices(
+            int layerNumber,
+            int totalLayers,
+            MapNodeData node,
+            string eventTitle,
+            string eventBody,
+            IReadOnlyList<StarGrid.UI.Rooms.EventChoiceViewItem> choices,
+            string speakerName = null)
+        {
+            InitializeIfNeeded();
+            ClearOptionButtons();
+            ResetOutcomeSequenceState();
+            SetOptionsSectionHeader(DecisionSectionHeaderText);
+
+            if (headerText != null)
+            {
+                headerText.text = IndependentPageUiHelper.FormatLayerHeader(layerNumber, totalLayers, "事件节点");
+            }
+
+            if (subtitleText != null)
+            {
+                subtitleText.text = node != null
+                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  星海奇遇档案"
+                    : "> 星海奇遇档案";
+            }
+
+            if (eventTitleText != null)
+            {
+                eventTitleText.text = !string.IsNullOrWhiteSpace(eventTitle)
+                    ? eventTitle
+                    : "星海遗迹信标遭遇";
+            }
+
+            SetSpeakerDisplay(speakerName);
 
             if (eventBodyText != null)
             {
@@ -322,7 +415,7 @@ namespace StarGrid.UI
                     optionsContainer,
                     new Vector2(0f, y),
                     new Vector2(rowWidth, rowHeight),
-                    i + 1,
+                    $"0{i + 1}",
                     label,
                     tagText,
                     accent,
@@ -352,15 +445,19 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// T26.5 选后多段结果对话队列与底部高亮奖励反馈条：
-        /// 禁用选项条，逐句显示结果对话；若有后续句则右下角主按钮切为“继续 &gt;”，到达末句时恢复为“LEAVE &gt;”。
+        /// T26.5 / T57 选后多段结果对话队列与底部高亮奖励反馈条：
+        /// 禁用选项条，逐句显示结果对话（可选同步更新每句说话人）；若有后续句则右下角主按钮切为“继续 &gt;”，到达末句时恢复为“LEAVE &gt;”。
         /// </summary>
-        public void ShowOutcomeSequence(IReadOnlyList<string> dialogueLines, string rewardBanner = null)
+        public void ShowOutcomeSequence(
+            IReadOnlyList<string> dialogueLines,
+            string rewardBanner = null,
+            IReadOnlyList<string> speakerNames = null)
         {
             InitializeIfNeeded();
             DisableAllOptionButtons();
 
             _outcomeDialogueLines.Clear();
+            _outcomeSpeakerNames.Clear();
             if (dialogueLines != null)
             {
                 for (int i = 0; i < dialogueLines.Count; i++)
@@ -368,6 +465,8 @@ namespace StarGrid.UI
                     if (!string.IsNullOrWhiteSpace(dialogueLines[i]))
                     {
                         _outcomeDialogueLines.Add(dialogueLines[i]);
+                        string spk = speakerNames != null && i < speakerNames.Count ? speakerNames[i] : null;
+                        _outcomeSpeakerNames.Add(spk ?? string.Empty);
                     }
                 }
             }
@@ -375,9 +474,17 @@ namespace StarGrid.UI
             _outcomeLineIndex = 0;
             _isShowingOutcomeSequence = _outcomeDialogueLines.Count > 0;
 
-            if (_isShowingOutcomeSequence && eventBodyText != null)
+            if (_isShowingOutcomeSequence)
             {
-                eventBodyText.text = _outcomeDialogueLines[0];
+                if (eventBodyText != null)
+                {
+                    eventBodyText.text = _outcomeDialogueLines[0];
+                }
+
+                if (speakerNames != null)
+                {
+                    SetSpeakerDisplay(_outcomeSpeakerNames[0]);
+                }
             }
 
             UpdateOutcomeRewardBanner(rewardBanner);
@@ -393,15 +500,41 @@ namespace StarGrid.UI
                     _optionButtons[i].interactable = false;
                 }
             }
+
+            if (_dialogueAdvanceButton != null)
+            {
+                _dialogueAdvanceButton.interactable = false;
+            }
         }
 
         private void ResetOutcomeSequenceState()
         {
             _outcomeDialogueLines.Clear();
+            _outcomeSpeakerNames.Clear();
             _outcomeLineIndex = 0;
             _isShowingOutcomeSequence = false;
             UpdateOutcomeRewardBanner(null);
             RefreshContinueButtonLabel();
+        }
+
+        private void SetSpeakerDisplay(string speakerName)
+        {
+            if (eventSpeakerText == null)
+            {
+                return;
+            }
+
+            bool hasSpeaker = !string.IsNullOrWhiteSpace(speakerName);
+            eventSpeakerText.text = hasSpeaker ? $"[ {speakerName.Trim()} ]" : string.Empty;
+            eventSpeakerText.gameObject.SetActive(hasSpeaker);
+        }
+
+        private void SetOptionsSectionHeader(string text)
+        {
+            if (_optionsSectionTagText != null && !string.IsNullOrWhiteSpace(text))
+            {
+                _optionsSectionTagText.text = text;
+            }
         }
 
         private void UpdateOutcomeRewardBanner(string rewardBanner)
@@ -522,9 +655,31 @@ namespace StarGrid.UI
                     tRect.anchorMin = new Vector2(0f, 1f);
                     tRect.anchorMax = new Vector2(1f, 1f);
                     tRect.pivot = new Vector2(0.5f, 1f);
-                    tRect.anchoredPosition = new Vector2(0f, -26f);
-                    tRect.sizeDelta = new Vector2(-56f, 40f);
+                    tRect.anchoredPosition = new Vector2(0f, -22f);
+                    tRect.sizeDelta = new Vector2(-56f, 38f);
                     eventTitleText = titleTmp;
+                }
+
+                if (eventSpeakerText == null)
+                {
+                    TextMeshProUGUI speakerTmp = TacticalUiTheme.CreateText(
+                        "EventSpeakerText",
+                        narrativeBox.transform,
+                        fontSourceText,
+                        18f,
+                        TacticalUiTheme.CyanGlow,
+                        TextAlignmentOptions.Left,
+                        true,
+                        false);
+                    RectTransform sRect = speakerTmp.rectTransform;
+                    sRect.anchorMin = new Vector2(0f, 1f);
+                    sRect.anchorMax = new Vector2(1f, 1f);
+                    sRect.pivot = new Vector2(0.5f, 1f);
+                    sRect.anchoredPosition = new Vector2(0f, -64f);
+                    sRect.sizeDelta = new Vector2(-56f, 26f);
+                    speakerTmp.text = string.Empty;
+                    speakerTmp.gameObject.SetActive(false);
+                    eventSpeakerText = speakerTmp;
                 }
 
                 if (eventBodyText == null)
@@ -542,7 +697,7 @@ namespace StarGrid.UI
                     bRect.anchorMin = Vector2.zero;
                     bRect.anchorMax = Vector2.one;
                     bRect.offsetMin = new Vector2(28f, 80f);
-                    bRect.offsetMax = new Vector2(-28f, -82f);
+                    bRect.offsetMax = new Vector2(-28f, -96f);
                     eventBodyText = bodyTmp;
                 }
 
@@ -611,7 +766,8 @@ namespace StarGrid.UI
                 ohRect.pivot = new Vector2(0.5f, 1f);
                 ohRect.anchoredPosition = new Vector2(0f, -20f);
                 ohRect.sizeDelta = new Vector2(-56f, 26f);
-                optHeader.text = "DECISION BRANCHES // 请选择行动方案（收益 / 代价）";
+                optHeader.text = DecisionSectionHeaderText;
+                _optionsSectionTagText = optHeader;
 
                 if (optionsContainer == null)
                 {
@@ -681,11 +837,36 @@ namespace StarGrid.UI
             Transform parent,
             Vector2 anchoredPos,
             Vector2 size,
-            int indexNumber,
+            string badgeText,
             string optionText,
             string tagText,
             Color accent,
             bool interactable)
+        {
+            return CreateEventOptionRow(
+                name,
+                parent,
+                anchoredPos,
+                size,
+                badgeText,
+                optionText,
+                tagText,
+                accent,
+                interactable,
+                out _);
+        }
+
+        private Button CreateEventOptionRow(
+            string name,
+            Transform parent,
+            Vector2 anchoredPos,
+            Vector2 size,
+            string badgeText,
+            string optionText,
+            string tagText,
+            Color accent,
+            bool interactable,
+            out TMP_Text mainLabel)
         {
             var rowGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
             rowGo.transform.SetParent(parent, false);
@@ -731,7 +912,7 @@ namespace StarGrid.UI
             ilRect.anchorMax = Vector2.one;
             ilRect.offsetMin = Vector2.zero;
             ilRect.offsetMax = Vector2.zero;
-            idxLbl.text = $"0{indexNumber}";
+            idxLbl.text = badgeText ?? string.Empty;
 
             // 主选项文案
             TextMeshProUGUI mainLbl = TacticalUiTheme.CreateText(
@@ -750,6 +931,7 @@ namespace StarGrid.UI
             mlRect.anchoredPosition = new Vector2(36f, -24f);
             mlRect.sizeDelta = new Vector2(-140f, 44f);
             mainLbl.text = optionText ?? string.Empty;
+            mainLabel = mainLbl;
 
             // 收益/代价标签条
             TextMeshProUGUI tagLbl = TacticalUiTheme.CreateText(
@@ -777,6 +959,16 @@ namespace StarGrid.UI
 
         private void ClearOptionButtons()
         {
+            if (_dialogueAdvanceButton != null)
+            {
+                _dialogueAdvanceButton.onClick.RemoveListener(HandleDialogueAdvanceClicked);
+                IndependentPageUiHelper.DestroyChildSafe(_dialogueAdvanceButton.gameObject);
+                _dialogueAdvanceButton = null;
+            }
+
+            _dialogueAdvanceButtonLabel = null;
+            _isDialogueAdvanceMode = false;
+
             for (int i = 0; i < _optionButtons.Count; i++)
             {
                 if (_optionButtons[i] != null)
@@ -800,6 +992,11 @@ namespace StarGrid.UI
             OptionSelected?.Invoke(index);
         }
 
+        private void HandleDialogueAdvanceClicked()
+        {
+            DialogueAdvanceRequested?.Invoke();
+        }
+
         private void HandleContinueClicked()
         {
             if (HasMoreOutcomeLines)
@@ -808,6 +1005,12 @@ namespace StarGrid.UI
                 if (eventBodyText != null && _outcomeLineIndex < _outcomeDialogueLines.Count)
                 {
                     eventBodyText.text = _outcomeDialogueLines[_outcomeLineIndex];
+                }
+
+                if (_outcomeLineIndex < _outcomeSpeakerNames.Count
+                    && !string.IsNullOrWhiteSpace(_outcomeSpeakerNames[_outcomeLineIndex]))
+                {
+                    SetSpeakerDisplay(_outcomeSpeakerNames[_outcomeLineIndex]);
                 }
 
                 RefreshContinueButtonLabel();
