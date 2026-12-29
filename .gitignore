@@ -45,3 +45,7 @@ Assets/Plugins/Editor/JetBrains*
 # CI / EditMode temporary test results
 TestResults_EditMode.xml
 
+# Local multi-agent MCP lock files
+.auto_ci.lock
+.task_board.lock
+

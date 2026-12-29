@@ -44,6 +44,7 @@
   - [[#7.13 KeywordCategory（StarGrid.Core.Keywords）|7.13 KeywordCategory（StarGrid.Core.Keywords）]]
   - [[#7.14 角色常用辅助枚举（StarGrid.Core）|7.14 角色常用辅助枚举（StarGrid.Core）]]
   - [[#7.15 CombatTargetSelector（StarGrid.Core.Combat）|7.15 CombatTargetSelector（StarGrid.Core.Combat）]]
+  - [[#7.16 RelicEffectType（StarGrid.Core.Relic）|7.16 RelicEffectType（StarGrid.Core.Relic）]]
 - [[#8. 防御性扩展说明（降级告警 vs 严格报错）]]
   - [[#8.1 会降级告警、不崩溃的场景（通过 *WithDiagnostics(..., out warnings) 收集）|8.1 会降级告警、不崩溃的场景]]
   - [[#8.2 仍会严格报错（抛 RoomDataValidationException）的结构性错误|8.2 仍会严格报错的结构性错误]]
@@ -51,6 +52,7 @@
   - [[#9.1 Buff 顶层字段表（BuffDefinition）]]
   - [[#9.2 遗物顶层字段表（RelicDefinition）]]
   - [[#9.3 passiveStatBonus 字段表（StatBonus）]]
+  - [[#9.4 triggerEffects[] 字段表（RelicEffectEntry）|9.4 triggerEffects[] 字段表（RelicEffectEntry）]]
 - [[#10. 词条目录（Keywords）JSON 字段表]]
   - [[#10.1 词条顶层字段表（KeywordDefinition）]]
 - [[#11. Boss 阶段配置档（BossPhases）JSON 字段表]]
@@ -65,11 +67,11 @@
 
 | 数据模块            | 默认目录                                | 加载方式                                                             | 核心加载器                         |
 | --------------- | ----------------------------------- | ---------------------------------------------------------------- | ----------------------------- |
-| 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载                    | `CharacterDatabaseJsonLoader` |
+| 角色数据（Schema v2） | `Assets/Resources/Data/Characters/` | 单角色单文件（`<unitId>.json`），默认按顶层目录 `*.json` 排序加载（当前磁盘共 22 份） | `CharacterDatabaseJsonLoader` |
 | 房间数据（Schema v1） | `Assets/Resources/Data/Rooms/`      | 按房间类型分子目录存放，默认 `recursive: true` 递归加载全部 `*.json` 并按路径 Ordinal 排序 | `RoomDatabaseJsonLoader`      |
 | 永久 Buff（Schema v1） | `Assets/Resources/Data/Buffs/`      | 单 Buff 单文件（`<buffId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 18 项     | `BuffDatabaseJsonLoader`      |
-| 遗物数据（Schema v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
-| 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 63 项词条       | `KeywordDatabaseJsonLoader`   |
+| 遗物数据（Schema v2，向下兼容 v1） | `Assets/Resources/Data/Relics/`     | 单遗物单文件（`<relicId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 8 件      | `RelicDatabaseJsonLoader`     |
+| 词条目录（Schema v1） | `Assets/Resources/Data/Keywords/`   | 单词条单文件（`<id>.json`），按顶层目录 `*.json` 排序加载（当前磁盘共 68 份），失败回退内置词条目录 | `KeywordDatabaseJsonLoader`   |
 | Boss 阶段配置档（Schema v1） | `Assets/Resources/Data/BossPhases/` | 单配置档单文件（`<profileId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置默认档   | `BossPhaseDatabaseJsonLoader` |
 | 地图配置（Schema v1） | `Assets/Resources/Data/Maps/` | 单地图单文件（`<mapId>.json`），按顶层目录 `*.json` 排序加载，失败回退内置 12 层默认大地图 | `MapConfigDatabaseJsonLoader` |
 
@@ -483,6 +485,7 @@
 | `Swirl` | `8` | 扩散 | 风 + 水/火/雷/冰（不可逆向） |
 | `Crystallize` | `9` | 结晶 | 岩 + 水/火/雷/冰（不可逆向） |
 | `Freeze` | `10` | 冻结 | 冰 + 水（不可逆向） |
+| `Burning` | `11` | 燃烧 | 火 + 草 / 草 + 火（可逆向） |
 
 [[#目录|↑ 返回目录]]
 
@@ -668,6 +671,22 @@
 
 [[#目录|↑ 返回目录]]
 
+### 7.16 RelicEffectType（StarGrid.Core.Relic）
+
+对应 C# 类型：`StarGrid.Core.Relic.RelicEffectType`（`Assets/Scripts/Core/Relic/RelicEffectEntry.cs`）。
+
+| 枚举名 | 数值 | 中文解释 | 说明 |
+| --- | --- | --- | --- |
+| `None` | `0` | 未指定 | 未指定或空值 |
+| `ApplyKeywordStatus` | `1` | 施加词条状态 | 施加词条/状态效果（如 `【暴击提升-15】`、`【受伤降低-12】` 等） |
+| `AddShield` | `2` | 施加固定护盾 | 直接为目标施加固定护盾值 |
+| `ModifyPoints` | `3` | 增减大招点数 | 直接增减目标大招点数（正数增加，负数降低） |
+| `Custom` | `4` | 自定义效果 | 未知或未来扩展效果类型（保留 `rawEffectType` 供前向兼容与诊断） |
+
+> 解析策略（`RelicEffectTypeHelper.ParseOrCustom`）：大小写不敏感匹配标准枚举名（拒绝纯数字字符串误匹配）；空值映射为 `None` 并输出可读 warning；未知值映射为 `Custom`、保留原始字符串并输出可读 warning，不抛异常。
+
+[[#目录|↑ 返回目录]]
+
 ---
 
 ## 8. 防御性扩展说明（降级告警 vs 严格报错）
@@ -727,17 +746,18 @@
 
 ### 9.2 遗物顶层字段表（RelicDefinition）
 
-对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），目录：`Assets/Resources/Data/Relics/<relicId>.json`。
+对应 C# 类型：`StarGrid.Core.Relic.RelicDefinition`（`Assets/Scripts/Core/Relic/RelicDefinition.cs`），加载器：`RelicDatabaseJsonLoader`（`CurrentSchemaVersion = 2`，向下兼容 `schemaVersion: 1`），目录：`Assets/Resources/Data/Relics/<relicId>.json`。
 
 | 字段名 | 类型 | 必填 | 默认值 | 校验规则 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `schemaVersion` | `int` | 否 | `1` | `>= 1`（高于当前支持版本时产出 warning） | 遗物 JSON Schema 版本号 |
+| `schemaVersion` | `int` | 否 | `2` | `>= 1`（向下兼容 `1`；高于 `2` 时产出 warning） | 遗物 JSON Schema 版本号（v2 新增 `triggerEffects[]`，向下兼容 v1 无此字段的旧文件） |
 | `relicId` | `string` | **是** | 无 | 非空、非纯空白，目录内唯一，严禁 `U+25B6` | 遗物唯一标识（与文件名一致） |
 | `displayName` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物中文显示名 |
 | `rarity` | `string` / `int` (`RarityTier`) | 否 | `TwoStar` | 合法 `RarityTier`（`OneStar`(1) / `TwoStar`(2) / `ThreeStar`(3)） | 遗物星级分级 |
 | `description` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物效果精确描述（支持 `【词条-数值】`） |
 | `effectTag` | `string` | **是** | 无 | 非空、非纯空白，严禁 `U+25B6` | 遗物核心效果标签 |
 | `passiveStatBonus` | `object` (`StatBonus`) | 否 | 全零 `StatBonus` | 见 9.3 | 遗物附带的常驻基础属性加成 |
+| `triggerEffects` | `RelicEffectEntry[]` | 否 | `[]` | 可选数组（v1 可省略）；`effectId` 遗物内唯一；见 9.4 | 遗物附带的战斗触发效果列表（Schema v2 新增） |
 
 [[#目录|↑ 返回目录]]
 
@@ -756,6 +776,24 @@
 | `speedFlat` | `int` | 否 | `0` | 32 位整型 | 速度固定值加成 |
 | `damageReductionFlat` | `int` | 否 | `0` | 32 位整型 | 固定减伤加成 |
 | `armorPierceFlat` | `int` | 否 | `0` | 32 位整型 | 固定破防加成 |
+
+[[#目录|↑ 返回目录]]
+
+### 9.4 triggerEffects[] 字段表（RelicEffectEntry）
+
+对应 C# 类型：`StarGrid.Core.Relic.RelicEffectEntry`（`Assets/Scripts/Core/Relic/RelicEffectEntry.cs`）。
+
+| 字段名 | 类型 | 必填 | 默认值 | 校验规则 / 防御策略 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `effectId` | `string` | **是** | 无 | 严格校验：非空、非纯空白、所属遗物内唯一，严禁 `U+25B6` | 效果条目在所属遗物内的唯一标识 |
+| `isEnabled` | `bool` | 否 | `true` | 布尔值 | 是否启用该条效果 |
+| `trigger` | `string` (`CombatTriggerTiming`) | 否 | `None` | 防御性解析（`CombatTriggerTimingHelper.ParseOrCustom`）：兼容旧别名；空值映射为 `None`、未知值映射为 `Custom` 并保留 `rawTrigger` + 产出 warning | 战斗触发时机（见 7.1） |
+| `targetScope` | `string` (`CombatTargetSelector`) | 否 | `None` | 防御性解析（`CombatTargetSelectorHelper.ParseOrCustom`）：兼容常见别名；空值映射为 `None`、未知值映射为 `Custom` 并保留 `rawTargetScope` + 产出 warning | 空间目标选择器（见 7.15） |
+| `effectType` | `string` (`RelicEffectType`) | 否 | `None` | 防御性解析（`RelicEffectTypeHelper.ParseOrCustom`）：空值映射为 `None`、未知值映射为 `Custom` 并保留 `rawEffectType` + 产出 warning | 遗物触发效果类型（见 7.16） |
+| `keywordToken` | `string` | 否 | `""` | 字符串或 `null`，严禁 `U+25B6` | 词条令牌（如 `【暴击提升-15】` 或 `暴击提升-15`，可选） |
+| `value` | `double?` | 否 | `null` | 若存在须为有限数值（不可为 `NaN` / `Infinity`） | 数值参数（可选，缺省时可由 `keywordToken` 中解析） |
+| `duration` | `int?` | 否 | `null` | 若存在须为非负整数（`>= 0`） | 持续回合/次数参数（可选） |
+| `extraParams` | `object` (`Dictionary<string, string>`) | 否 | `{}` | 值统一字符串化并严禁 `U+25B6`；条目上的未知顶层扩展字段将产出 warning 并忽略以保持前向兼容 | 扩展键值参数只读字典 |
 
 [[#目录|↑ 返回目录]]
 

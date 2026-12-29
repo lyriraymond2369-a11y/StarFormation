@@ -14,11 +14,10 @@
 - **封装与接口化**：可变状态字段一律 `private`，外部统一面向接口（`ICharacterBase`、`IAttribute`、`IGameConfig`、`IGridFormation`、`ITargetSelector`）交互。
 - **单一事实源**：开发期任务包与规则索引以本地 `docs/`（随 Git 管理）为准；大里程碑收口后同步更新 Google Docs 看板。
 
-## 当前三方分工
-- **Gemini（地基与调度）**：架构规范、任务包撰写、验收核对、云端看板维护。
-- **Neon（核心主程）**：纯 C# 核心逻辑实现（T02–T06）。
-- **WorkBuddy（质检与 Git）**：EditMode 单元测试、防过拟合变异验证、规范审查、**本地 Git 操作**。
-- **Unity AI Assistant（编辑器内）**：仅用于 T07 等场景/Canvas/Prefab 连线与 Console 排查，不碰 `StarGrid.Core`。
+## 当前 Agent 分工
+- **Antigravity（反重力）**：日常默认主闭环负责人。通过 `starformation-collab` MCP 独立完成代码/文档开发、编译检查、EditMode 测试验收、报错排查自修复（最多 3 次）、本地 `git commit` 及 `TASK_BOARD.md` 更新。
+- **Unity AI Assistant（编辑器内）**：职责不变，负责资源导入、Prefab/场景节点挂载、UI 布局与 Inspector 接线及 Console 排查，不碰 `StarGrid.Core`。
+- **WorkBuddy**：调整为**按需人工复核 / 专项补测**（不作为日常必经自动化节点；仅在用户明确指定时介入补充 EditMode 测试或复核验收）。原因：其桌面端内嵌的 `codebuddy-lite-wb.mjs` 为 headless lite bundle，不支持独立无头 CLI 鉴权，暂不通过脚本自动派单。
 
 ## 当前进度基线
 - **T00** `CharacterBase` 与双接口契约：**已完成**
@@ -53,3 +52,32 @@
 - **下一步 → 人工 Play 复测 T23.2 后按下一阶段新构想推进**
 - **T23.3** 新增【生命提升-X】与【格挡之力-X】（`KeywordCatalog` 总数 `51 -> 53`、审计器纳入 `RegisteredImplemented`、`ApplyHpBoostPercent` 同步提升 MaxHp/CurrentHp 且阵亡不复活、`ApplyBlockPower`/`ConsumeBlockPowerOnHit` 与有效格挡率 `[0,1]` 钳制、`BattlePipeline` 受击结算后立即解除）：**已完成**（`T233HpBoostAndBlockPowerTests` 15 项，**856/856 全绿**，2/2 变异捕获）
 - **下一步 → 人工 Play 复测 T23.3 后按下一阶段新构想推进**
+
+## 多 Agent 共享状态交接协议
+- **日常默认协作模式**：日常任务默认由 **Antigravity**（或 Cursor）单人通过 `starformation-collab` MCP 一条龙完成（开发 → 编译与 EditMode 验收 → 自修复 → 本地提交 → 更新交接板）；WorkBuddy 改为按需人工复核/专项补测。
+- **Goal 模式验收规范**：优先通过 MCP 执行 `read_task_board()` → 编码/改文档 → `run_auto_ci(message="...", push=false)` → 若失败则 `get_last_ci_log(lines=80, only_errors=true)` 排查并修复（最多重试 **3 次**，仍未通过则标记为阻塞并交接）→ `update_task_board(...)`。未接入 MCP 时回退执行 `powershell -ExecutionPolicy Bypass -File .\auto_ci.ps1 -Message "<type>: <提交信息>"`。
+- **Unity 接线交接条件**：仅当任务涉及 Unity 资源导入或场景/Prefab 接线时，才将 [TASK_BOARD.md](./TASK_BOARD.md) 的 `status` 设为 `待 Unity 接线`、`next_owner` 设为 `Unity AI Assistant`；其余纯代码/文档任务直接收口为 `已完成`。
+- **开工先读**：先读取项目根目录的 [TASK_BOARD.md](./TASK_BOARD.md)（优先 `read_task_board()`），确认当前目标、负责人和上一个 Agent 的改动。
+- **完工必写**：任务结束或卡住时，更新 [TASK_BOARD.md](./TASK_BOARD.md)（优先 `update_task_board(...)`）的【当前任务状态】，并在【交接记录】末尾追加：`改动文件`、`已完成事项`、`遗留问题/注意点`、`下一步建议负责人`。
+
+## 本地 MCP 工具调用规范 (`starformation-collab`)
+
+### 1. 工具清单与优先原则
+已接入 `starformation-collab` MCP 的 Agent（如 Antigravity、Cursor 等），应优先通过以下 MCP 工具进行交接与验收，避免直接并发编辑 `TASK_BOARD.md` 或手动启动 Unity BatchMode：
+- `read_task_board()`：开工前调用，读取 `TASK_BOARD.md` 获取当前任务目标、负责人与历史交接记录。
+- `update_task_board(agent_name, status, next_owner, summary, changed_files="", notes="", task_goal="")`：完工、交接或阻塞时调用，自动加锁更新状态并追加带时间戳记录。
+- `run_auto_ci(message, push=False, skip_lint=False, timeout_seconds=600)`：验收提交时调用，内置 `.auto_ci.lock` 防止多 Agent 并发冲突，默认 `push=false`（除非用户明确要求推送远端）。
+- `get_last_ci_log(lines=80, only_errors=False)`：当 `run_auto_ci` 返回非 `0` 退出码时调用，建议先传 `only_errors=True` 快速定位报错上下文；若信息不足再传 `only_errors=False` 查看末尾完整日志。
+
+### 2. 日常默认 MCP Goal 闭环顺序
+日常任务默认由 **Antigravity**（或 Cursor）通过 `starformation-collab` MCP 独立走完：
+1. `read_task_board()` 确认上下文与分工。
+2. 完成代码/文档/配置修改。
+3. 确认无 Unity 编辑器占用项目后，调用 `run_auto_ci(message="<type>: <简明提交信息>", push=false)`。
+4. 若失败，调用 `get_last_ci_log(lines=80, only_errors=true)` 排查并修复后重试（最多 3 次）。
+5. 无论成功或阻塞，最后必须调用 `update_task_board(...)` 写明改动文件、测试结果、遗留问题与下一步建议负责人：
+   - 纯代码/文档任务验收通过后直接收口为 `已完成`；
+   - 仅当涉及 Unity 资源导入或场景/Prefab 接线时，将 `status` 设为 `待 Unity 接线`、`next_owner` 设为 `Unity AI Assistant`。
+
+### 3. 未接入 MCP 时的回退方案
+未连接 `starformation-collab` 的 Agent（如当前尚未配置 MCP 的客户端），仍按原有约定直接读写 [TASK_BOARD.md](./TASK_BOARD.md) 并通过终端调用 `powershell -ExecutionPolicy Bypass -File .\auto_ci.ps1 -Message "<type>: <提交信息>"`。
