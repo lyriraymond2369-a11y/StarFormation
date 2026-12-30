@@ -622,7 +622,8 @@ namespace StarGrid.Core.Relic
                     loreTag: "LORE_SPINDLE_ECHO",
                     faction: "star_compass_accord",
                     originTag: "ORIGIN_CLOCKWORK_EXILE",
-                    eventThreadId: "THREAD_BROKEN_SPINDLE"),
+                    eventThreadId: "THREAD_BROKEN_SPINDLE",
+                    bossOnly: true),
 
                 new RelicDefinition(
                     relicId: "relic_drift_chronometer",
@@ -963,7 +964,8 @@ namespace StarGrid.Core.Relic
                     faction: "star_compass_accord",
                     originTag: "ORIGIN_CLOCKWORK_EXILE",
                     eventThreadId: "THREAD_BROKEN_SPINDLE",
-                    specialMechanismTag: "【基准同频】")
+                    specialMechanismTag: "【基准同频】",
+                    bossOnly: true)
             };
 
             return new RelicCatalog(relics);

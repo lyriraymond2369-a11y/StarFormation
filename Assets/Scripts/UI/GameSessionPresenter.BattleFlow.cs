@@ -108,6 +108,16 @@ namespace StarGrid.UI
 
         private void HandleResultPrimaryActionRequested()
         {
+            if (_pendingNextActAfterResultModal)
+            {
+                _pendingNextActAfterResultModal = false;
+                string nextActId = _pendingNextActMapId;
+                _pendingNextActMapId = null;
+                mainBattleView.HideAllModals();
+                AdvanceToNextActMap(nextActId);
+                return;
+            }
+
             if (_pendingNextStageAfterResultModal)
             {
                 _pendingNextStageAfterResultModal = false;
@@ -1447,23 +1457,7 @@ namespace StarGrid.UI
                 {
                     if (_activeMapBattleContext != null && _activeMapBattleContext.IsBoss)
                     {
-                        RelicDefinition bossRelic = ResolveAndGrantBossVictoryReward();
-                        string relicLine = bossRelic != null
-                            ? $"\n获得 Boss 遗物：{bossRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossRelic.Rarity)}（已持有 {OwnedRelics.Count} 件）"
-                            : $"\n已持有遗物：{OwnedRelics.Count} 件";
-
-                        _runStepController?.CompleteCurrentNode();
-                        _activeMapNode = null;
-                        _activeMapBattleContext = null;
-                        _pendingNextStageAfterResultModal = false;
-                        mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
-                        mainBattleView.SetPrimaryButtonsInteractable(false, false);
-                        SwitchActivePage(SessionPageType.Result);
-                        PlayResultStinger(true);
-                        mainBattleView.ShowResultModal(
-                            true,
-                            $"已击破【九重齿轮主脑】并完成全部 {_runStepController?.TotalLayers ?? NextNodeChoiceConfig.DefaultTotalLayers} 层星阵闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
-                            "重新开始");
+                        HandleActBossVictoryForMapOrStepMode(isStepChoiceMode: true);
                         return;
                     }
 
@@ -1500,22 +1494,7 @@ namespace StarGrid.UI
                 {
                     if (_activeMapBattleContext != null && _activeMapBattleContext.IsBoss)
                     {
-                        RelicDefinition bossRelic = ResolveAndGrantBossVictoryReward();
-                        string relicLine = bossRelic != null
-                            ? $"\n获得 Boss 遗物：{bossRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossRelic.Rarity)}（已持有 {OwnedRelics.Count} 件）"
-                            : $"\n已持有遗物：{OwnedRelics.Count} 件";
-
-                        _runMapController?.CompleteCurrentNode();
-                        _activeMapNode = null;
-                        _activeMapBattleContext = null;
-                        _pendingNextStageAfterResultModal = false;
-                        mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
-                        mainBattleView.SetPrimaryButtonsInteractable(false, false);
-                        PlayResultStinger(true);
-                        mainBattleView.ShowResultModal(
-                            true,
-                            $"已击破【九重齿轮主脑】并完成本次航图闯关！\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}{relicLine}",
-                            "重新开始");
+                        HandleActBossVictoryForMapOrStepMode(isStepChoiceMode: false);
                         return;
                     }
 

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT3_03_终局奇点",
+  "actId": "MAP_DEFAULT_ACT3",
+  "displayName": "第三幕终战：裂隙核心 / 冻结星环",
+  "description": "L20 终局 Boss。深入裂隙核心或冻结星环完成最终清算，拼合完整星盘并触发零号坐标结局分支。",
+  "layerMin": 20,
+  "layerMax": 20,
+  "difficultyScale": 1.95,
+  "musicTag": "bgm_boss_singularity",
+  "themeTag": "theme_act3_singularity_finale",
+  "roomPoolIds": [
+    "ROOM_BOSS_裂隙核心",
+    "ROOM_BOSS_冻结星环"
+  ]
+}

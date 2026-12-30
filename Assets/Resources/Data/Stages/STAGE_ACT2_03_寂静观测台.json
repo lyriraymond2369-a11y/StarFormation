@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT2_03_寂静观测台",
+  "actId": "MAP_DEFAULT_ACT2",
+  "displayName": "第二幕终战：寂静观测台",
+  "description": "L20 关底 Boss。在静止赤道环与无声钟摆之间，突破寂静观测台守望核心并回收主线星盘残片。",
+  "layerMin": 20,
+  "layerMax": 20,
+  "difficultyScale": 1.75,
+  "musicTag": "bgm_boss_observatory",
+  "themeTag": "theme_act2_silent_observatory",
+  "roomPoolIds": [
+    "ROOM_BOSS_寂静观测台"
+  ]
+}

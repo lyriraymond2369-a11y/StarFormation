@@ -1452,8 +1452,11 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(3, bossBundle.BuffChoices.Count);
                 Assert.IsTrue(bossBundle.BuffChoices.Any(b => b.Rarity == RarityTier.ThreeStar));
                 Assert.IsNotNull(bossBundle.GuaranteedRelic);
-                Assert.AreEqual(2, presenter.OwnedRelics.Count, "Boss should grant a second distinct relic.");
-                Assert.AreEqual(2, presenter.OwnedRelics.Select(r => r.RelicId).Distinct(StringComparer.Ordinal).Count());
+                Assert.AreEqual(3, presenter.OwnedRelics.Count, "Boss should grant the mainline astrolabe shard plus a second distinct boss relic.");
+                Assert.AreEqual(3, presenter.OwnedRelics.Select(r => r.RelicId).Distinct(StringComparer.Ordinal).Count());
+                Assert.IsTrue(
+                    presenter.OwnedRelics.Any(r => r.RelicId == RunProgressionState.AstrolabeShardRelicId),
+                    "Act 1 boss victory should grant the mainline astrolabe shard.");
                 Assert.AreNotEqual(eliteRelicId, bossBundle.GuaranteedRelic.RelicId, "Boss guaranteed relic must not duplicate an owned relic.");
                 Assert.IsTrue(controller.IsRunCompleted);
                 Assert.IsNull(presenter.ActiveMapNode);

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT3_01_孢子暗流",
+  "actId": "MAP_DEFAULT_ACT3",
+  "displayName": "第三幕第一航段：孢子暗流",
+  "description": "L1-L9 裂隙边缘暗流段。穿越高危侵蚀航道，遭遇孢子暗流与异常增殖天体事件。",
+  "layerMin": 1,
+  "layerMax": 9,
+  "difficultyScale": 1.45,
+  "musicTag": "bgm_battle_s2",
+  "themeTag": "theme_act3_spore_current",
+  "roomPoolIds": [
+    "ROOM_BTL_S1_哨站巡逻",
+    "ROOM_BTL_S1_外环伏击",
+    "ROOM_BTL_S2_裂隙前锋",
+    "ROOM_BTL_S2_孢子暗流",
+    "ROOM_ELT_S2_裂隙守卫",
+    "ROOM_ELT_S2_裁定哨列",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_EVT_剥离癌变日冕",
+    "ROOM_EVT_读取报废分意识",
+    "ROOM_RWD_星尘补给舱",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

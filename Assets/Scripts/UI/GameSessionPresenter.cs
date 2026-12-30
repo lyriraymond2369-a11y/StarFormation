@@ -115,6 +115,9 @@ namespace StarGrid.UI
         private bool _isBattlePlaying;
         private bool _skipRequested;
         private bool _pendingNextStageAfterResultModal;
+        private bool _pendingNextActAfterResultModal;
+        private string _pendingNextActMapId;
+        private RunProgressionState _runProgression = new RunProgressionState();
         private int _displayedOverloadStacks;
         private int _displayedBossDeathReviveStacks;
         private int _displayedAliveEnemyCount;
@@ -207,6 +210,9 @@ namespace StarGrid.UI
 
         /// <summary>T29.3 当前房间透传的 BGM 键名。</summary>
         public string ActiveRoomBgmKey => _activeRoomBgmKey;
+
+        /// <summary>T85 多幕推进与终局状态契约（维护 ActOrder、已击败关底 Boss、虚无侵蚀度与四重结局）。</summary>
+        public RunProgressionState RunProgression => _runProgression;
 
         /// <summary>T29.3 事件结算产出的重定向目标房间 ID（无重定向时为 null）。</summary>
         public string PendingRedirectRoomId => _pendingRedirectRoomId;
@@ -572,6 +578,9 @@ namespace StarGrid.UI
             _isBattlePlaying = false;
             _skipRequested = false;
             _pendingNextStageAfterResultModal = false;
+            _pendingNextActAfterResultModal = false;
+            _pendingNextActMapId = null;
+            _runProgression = new RunProgressionState();
             _selectedRosterUnitId = null;
             _isNodeMapMode = false;
             _isStepChoiceMode = false;
@@ -915,6 +924,9 @@ namespace StarGrid.UI
             _isBattlePlaying = false;
             _skipRequested = false;
             _pendingNextStageAfterResultModal = false;
+            _pendingNextActAfterResultModal = false;
+            _pendingNextActMapId = null;
+            _runProgression = new RunProgressionState();
             _selectedRosterUnitId = null;
             _displayedOverloadStacks = 0;
             _displayedBossPhase = null;

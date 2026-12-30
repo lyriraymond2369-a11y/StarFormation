@@ -545,16 +545,23 @@ namespace StarGrid.Core.Reward
                 return Array.Empty<RelicDefinition>();
             }
 
-            // 严格 3 星隔离：当该节点档位配置 ThreeStar 权重为 0（如 Battle / Elite / Reward）时，
-            // 即使 1~2 星池已抽空也禁止向常规奖励池泄漏 3 星特殊机制遗物。
+            // 严格 3 星隔离 + Boss 专属遗物隔离：
+            // 1) 当该节点档位配置 ThreeStar 权重为 0（如 Battle / Elite / Reward）时，即使 1~2 星池抽空也禁止泄漏 3 星遗物；
+            // 2) 标记 bossOnly: true 的主线遗物（如星盘·碎片 / 星盘）严禁进入非 Boss 常规奖励池。
             bool allowThreeStar = profile.RelicRarityWeights.TryGetValue(RarityTier.ThreeStar, out int threeStarWeight)
                 && threeStarWeight > 0;
+            bool allowBossOnly = profile.NodeType == MapNodeType.Boss;
 
             var available = new List<RelicDefinition>(unownedReadOnly.Count);
             for (int i = 0; i < unownedReadOnly.Count; i++)
             {
                 RelicDefinition relic = unownedReadOnly[i];
                 if (!allowThreeStar && relic.Rarity == RarityTier.ThreeStar)
+                {
+                    continue;
+                }
+
+                if (!allowBossOnly && relic.BossOnly)
                 {
                     continue;
                 }

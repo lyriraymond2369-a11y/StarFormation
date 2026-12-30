@@ -180,6 +180,7 @@ namespace StarGrid.Core.Relic
             "originTag",
             "eventThreadId",
             "specialMechanismTag",
+            "bossOnly",
             "passiveStatBonus",
             "triggerEffects"
         };
@@ -444,6 +445,9 @@ namespace StarGrid.Core.Relic
             string specialMechanismTag = SimpleJsonReader.OptionalString(root, "specialMechanismTag", null, specialMechanismTagPath, sourceName);
             RejectForbiddenChar(specialMechanismTag, specialMechanismTagPath, sourceName);
 
+            string bossOnlyPath = SimpleJsonReader.JoinPath(prefix, "bossOnly");
+            bool bossOnly = SimpleJsonReader.OptionalBool(root, "bossOnly", false, bossOnlyPath, sourceName);
+
             string bonusPath = SimpleJsonReader.JoinPath(prefix, "passiveStatBonus");
             Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
             StatBonus passiveStatBonus = ParseStatBonus(bonusObj, bonusPath, sourceName, relicId, warnings);
@@ -499,7 +503,8 @@ namespace StarGrid.Core.Relic
                     faction: faction,
                     originTag: originTag,
                     eventThreadId: eventThreadId,
-                    specialMechanismTag: specialMechanismTag);
+                    specialMechanismTag: specialMechanismTag,
+                    bossOnly: bossOnly);
             }
             catch (ArgumentException ex)
             {

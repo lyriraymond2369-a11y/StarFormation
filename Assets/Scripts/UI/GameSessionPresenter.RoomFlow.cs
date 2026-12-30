@@ -165,6 +165,10 @@ namespace StarGrid.UI
                 : ResolveDefaultMapConfig(effectiveSeed);
 
             StartNodeMapRun(resolved);
+            if (!string.IsNullOrWhiteSpace(mapId))
+            {
+                _runProgression.TrySetCurrentActById(mapId);
+            }
         }
 
         private IMapConfig ResolveDefaultMapConfig(int seed)
@@ -1812,6 +1816,169 @@ namespace StarGrid.UI
             return grantedRelic;
         }
 
+        /// <summary>
+        /// T85 关底 Boss 胜利流转：发放主线遗物（Act 1/2 发放星盘·碎片，Act 3 发放星盘）、
+        /// 推进至下一幕（保留编队/遗物/Buff/星尘）或输出黑匣子终局结局结算。
+        /// </summary>
+        private void HandleActBossVictoryForMapOrStepMode(bool isStepChoiceMode)
+        {
+            string completedActId = _runProgression.CurrentActId;
+            string defeatedBossRoomId = _activeRoomSession?.Room?.RoomId ?? BossUnitId;
+            _runProgression.RecordDefeatedBossRoom(defeatedBossRoomId);
+
+            bool isFinalAct = _runProgression.IsFinalAct;
+            string mainlineRelicId = isFinalAct
+                ? RunProgressionState.AstrolabeCoreRelicId
+                : RunProgressionState.AstrolabeShardRelicId;
+
+            RelicDefinition grantedMainline = TryGrantMainlineRelic(mainlineRelicId);
+            RelicDefinition bossBonusRelic = ResolveAndGrantBossVictoryReward();
+            _runProgression.SyncOwnedRelics(_relicInventory?.OwnedRelicIds);
+
+            if (isStepChoiceMode)
+            {
+                _runStepController?.CompleteCurrentNode();
+            }
+            else
+            {
+                _runMapController?.CompleteCurrentNode();
+            }
+
+            CompleteActiveCombatRoomIfPending(victory: true);
+            ClearActiveRoomState();
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            _pendingNextStageAfterResultModal = false;
+
+            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            mainBattleView.SetPrimaryButtonsInteractable(false, false);
+            if (isStepChoiceMode)
+            {
+                SwitchActivePage(SessionPageType.Result);
+            }
+
+            PlayResultStinger(true);
+
+            if (!isFinalAct && _runProgression.TryAdvanceToNextAct(out string nextActId))
+            {
+                _pendingNextActAfterResultModal = true;
+                _pendingNextActMapId = nextActId;
+
+                string blackboxText = RunProgressionState.GetActTransitionBlackboxText(
+                    completedActId,
+                    nextActId,
+                    grantedMainline != null ? grantedMainline.DisplayName : null);
+                string bonusLine = bossBonusRelic != null
+                    ? $"\n额外 Boss 遗物：{bossBonusRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossBonusRelic.Rarity)}"
+                    : string.Empty;
+                string summaryLine = $"\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}  |  已持有遗物：{OwnedRelics.Count}  |  星尘：{_shopPlaceholderCurrency}";
+
+                mainBattleView.ShowResultModal(
+                    true,
+                    $"{blackboxText}{bonusLine}{summaryLine}",
+                    "前往下一幕");
+                return;
+            }
+
+            _pendingNextActAfterResultModal = false;
+            _pendingNextActMapId = null;
+
+            RunEndingType ending = ResolveRunEnding(defeatedHiddenBoss: false);
+            string endingTitle = RunProgressionState.GetEndingDisplayName(ending);
+            string endingBlackbox = RunProgressionState.GetEndingBlackboxText(ending);
+            string coreLine = grantedMainline != null
+                ? $"\n已拼合主线遗物：【{grantedMainline.DisplayName}】"
+                : string.Empty;
+            string extraLine = bossBonusRelic != null
+                ? $"\n获得 Boss 遗物：{bossBonusRelic.DisplayName} {RarityTierUtility.FormatBracketTag(bossBonusRelic.Rarity)}"
+                : string.Empty;
+
+            mainBattleView.ShowResultModal(
+                true,
+                $"【终局达成：{endingTitle}】\n{endingBlackbox}{coreLine}{extraLine}\n生效 Buff 数：{_buffSystem.ActiveBuffs.Count}  |  已持有遗物：{OwnedRelics.Count}  |  星尘：{_shopPlaceholderCurrency}",
+                "重新开始");
+        }
+
+        /// <summary>T85 结局判定入口（支持隐藏 Boss 击败与终局毁盘抉择参数）。</summary>
+        public RunEndingType ResolveRunEnding(bool defeatedHiddenBoss, bool chooseDestroyAstrolabe = false)
+        {
+            _runProgression.SyncOwnedRelics(_relicInventory?.OwnedRelicIds);
+            _runProgression.SetChooseDestroyAstrolabe(chooseDestroyAstrolabe);
+            return _runProgression.ResolveEnding(defeatedHiddenBoss);
+        }
+
+        /// <summary>
+        /// T85 切换至下一幕地图并从 L1 重新出发，完整保留当前编队、遗物、Buff、星尘与多幕进度。
+        /// </summary>
+        public void AdvanceToNextActMap(string nextActMapId)
+        {
+            string targetActId = string.IsNullOrWhiteSpace(nextActMapId)
+                ? _runProgression.CurrentActId
+                : nextActMapId.Trim();
+            _runProgression.TrySetCurrentActById(targetActId);
+
+            int actSeed = _lastSessionSeed + ((_runProgression.CurrentActIndex + 1) * 7919);
+            IMapConfig nextConfig = MapConfigCatalog.Default.TryGetById(targetActId, out MapConfigDefinition def)
+                ? def.WithSeed(actSeed)
+                : ResolveDefaultMapConfig(actSeed);
+
+            _activeMapNode = null;
+            _activeMapBattleContext = null;
+            ClearActiveRoomState();
+            _lastAppliedBattleSeed = 0;
+            _playerFormationStorage?.UnlockFormation();
+
+            if (_isStepChoiceMode)
+            {
+                NextNodeChoiceConfig nextStepConfig = new NextNodeChoiceConfig(
+                    totalLayers: nextConfig.LayerCount,
+                    seed: actSeed);
+                _runStepController = new RunStepController(nextStepConfig);
+                EnsureIndependentPagesIfNeeded();
+                RenderCurrentStepChoicesPage();
+                SwitchActivePage(SessionPageType.NextNodeChoice);
+                return;
+            }
+
+            if (_isNodeMapMode)
+            {
+                RunMapData mapData = new RunMapGenerator().Generate(nextConfig);
+                _runMapController = new RunMapController(mapData);
+                HideAllIndependentPages();
+                UpdateBgmForPage(SessionPageType.NextNodeChoice);
+                mainBattleView?.SetBattleSceneHudVisible(false);
+                SetMainPageRootVisibleForMap(false);
+                if (nodeMapPageView != null)
+                {
+                    nodeMapPageView.InitializeIfNeeded();
+                    nodeMapPageView.HidePlaceholderModal();
+                    nodeMapPageView.RenderMap(_runMapController);
+                    nodeMapPageView.SetVisible(true);
+                }
+            }
+        }
+
+        private RelicDefinition TryGrantMainlineRelic(string relicId)
+        {
+            if (string.IsNullOrWhiteSpace(relicId) || _relicInventory == null)
+            {
+                return null;
+            }
+
+            if (_relicInventory.Contains(relicId))
+            {
+                return null;
+            }
+
+            RelicCatalog catalog = _relicCatalog ?? RelicCatalog.Default;
+            if (!catalog.TryGetById(relicId, out RelicDefinition relic))
+            {
+                return null;
+            }
+
+            return _relicInventory.TryAdd(relic) ? relic : null;
+        }
+
         private void OpenRewardNodeDraft(MapNodeData node)
         {
             CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
@@ -1912,7 +2079,13 @@ namespace StarGrid.UI
             ClearActiveRoomState();
 
             RoomUiRouter router = GetOrCreateRoomUiRouter();
-            if (!router.TryStartRoom(nodeType, layer, seed, preferredRoomId, out RoomSession session))
+            string resolvedPreferredRoomId = preferredRoomId;
+            if (string.IsNullOrWhiteSpace(resolvedPreferredRoomId))
+            {
+                resolvedPreferredRoomId = TryResolveActStageRoomId(router.Database, nodeType, layer, seed);
+            }
+
+            if (!router.TryStartRoom(nodeType, layer, seed, resolvedPreferredRoomId, out RoomSession session))
             {
                 return false;
             }
@@ -1938,6 +2111,65 @@ namespace StarGrid.UI
             }
 
             return true;
+        }
+
+        private string TryResolveActStageRoomId(IRoomDatabase roomDatabase, MapNodeType nodeType, int layer, int seed)
+        {
+            if (roomDatabase == null || _runProgression == null)
+            {
+                return null;
+            }
+
+            StageDatabase stageDb = StageDatabase.Default;
+            if (stageDb == null || stageDb.Count == 0)
+            {
+                return null;
+            }
+
+            if (!stageDb.TryGetStageForLayer(layer, out StageDefinition stage, _runProgression.CurrentActId))
+            {
+                return null;
+            }
+
+            var candidates = new List<RoomDefinition>();
+            int totalWeight = 0;
+            for (int i = 0; i < stage.RoomPoolIds.Count; i++)
+            {
+                if (!roomDatabase.TryGetRoom(stage.RoomPoolIds[i], out RoomDefinition room))
+                {
+                    continue;
+                }
+
+                if (room.NodeType != nodeType
+                    || room.Weight <= 0
+                    || layer < room.LayerMin
+                    || layer > room.LayerMax)
+                {
+                    continue;
+                }
+
+                candidates.Add(room);
+                totalWeight += room.Weight;
+            }
+
+            if (candidates.Count == 0 || totalWeight <= 0)
+            {
+                return null;
+            }
+
+            var rng = new SeededRandomSource(seed);
+            int roll = rng.NextInclusive(1, totalWeight);
+            int cumulative = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                cumulative += candidates[i].Weight;
+                if (roll <= cumulative)
+                {
+                    return candidates[i].RoomId;
+                }
+            }
+
+            return candidates[candidates.Count - 1].RoomId;
         }
 
         private void OpenShopRoomPage(int layerNumber, int totalLayers, MapNodeData node)
@@ -1996,6 +2228,7 @@ namespace StarGrid.UI
                     resolvedRelic = foundRelic;
                     if (featuredRelics.Count < 3
                         && foundRelic.Rarity != RarityTier.ThreeStar
+                        && !foundRelic.BossOnly
                         && featuredIds.Add(foundRelic.RelicId))
                     {
                         featuredRelics.Add(foundRelic);
@@ -2026,6 +2259,7 @@ namespace StarGrid.UI
                     {
                         RelicDefinition candidate = unowned[u];
                         if (candidate != null
+                            && !candidate.BossOnly
                             && candidate.Rarity == regularTiers[t]
                             && featuredIds.Add(candidate.RelicId))
                         {
@@ -2039,6 +2273,7 @@ namespace StarGrid.UI
                 {
                     RelicDefinition candidate = unowned[u];
                     if (candidate != null
+                        && !candidate.BossOnly
                         && candidate.Rarity != RarityTier.ThreeStar
                         && featuredIds.Add(candidate.RelicId))
                     {

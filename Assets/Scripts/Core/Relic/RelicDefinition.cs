@@ -23,6 +23,7 @@ namespace StarGrid.Core.Relic
         private readonly string _originTag;
         private readonly string _eventThreadId;
         private readonly string _specialMechanismTag;
+        private readonly bool _bossOnly;
 
         /// <summary>遗物唯一标识。</summary>
         public string RelicId => _relicId;
@@ -66,6 +67,9 @@ namespace StarGrid.Core.Relic
         /// <summary>3 星遗物专属特殊机制短标（可选，默认 null）。</summary>
         public string SpecialMechanismTag => _specialMechanismTag;
 
+        /// <summary>是否为关底 Boss 专属主线遗物（true 时严格隔离于常规商店与非 Boss 奖励随机池）。</summary>
+        public bool BossOnly => _bossOnly;
+
         public RelicDefinition(
             string relicId,
             string displayName,
@@ -79,7 +83,8 @@ namespace StarGrid.Core.Relic
             string faction = null,
             string originTag = null,
             string eventThreadId = null,
-            string specialMechanismTag = null)
+            string specialMechanismTag = null,
+            bool bossOnly = false)
         {
             if (relicId == null)
             {
@@ -135,6 +140,7 @@ namespace StarGrid.Core.Relic
             _originTag = NormalizeOptional(originTag);
             _eventThreadId = NormalizeOptional(eventThreadId);
             _specialMechanismTag = NormalizeOptional(specialMechanismTag);
+            _bossOnly = bossOnly;
 
             if (triggerEffects == null || triggerEffects.Count == 0)
             {

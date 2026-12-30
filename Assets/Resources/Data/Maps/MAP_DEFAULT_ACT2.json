@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mapId": "MAP_DEFAULT_ACT2",
+  "displayName": "第二幕：寂静观测台",
+  "description": "第二幕 20 层 Roguelike 星阵大地图（L1-L9 赤道外环、L10-L19 裁定哨列、L20 寂静观测台终战 Boss），首层固定战斗，第 19 层保底休整，每条路径保底包含事件与奖励节点。",
+  "layerCount": 20,
+  "minNodesPerLayer": 2,
+  "maxNodesPerLayer": 4,
+  "seed": 20260402,
+  "battleWeight": 36,
+  "eliteWeight": 18,
+  "eventWeight": 20,
+  "restWeight": 14,
+  "shopWeight": 14,
+  "rewardWeight": 18,
+  "forceFirstLayerBattle": true,
+  "guaranteeRestBeforeBoss": true,
+  "forbidConsecutiveElite": true,
+  "forbidConsecutiveShop": true,
+  "guaranteeEventAndRewardOnEveryPath": true
+}

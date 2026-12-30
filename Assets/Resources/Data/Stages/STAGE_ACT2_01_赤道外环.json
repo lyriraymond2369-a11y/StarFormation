@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT2_01_赤道外环",
+  "actId": "MAP_DEFAULT_ACT2",
+  "displayName": "第二幕第一航段：赤道外环",
+  "description": "L1-L9 观测台外环航段。穿越静止赤道环与失准哨站，遭遇赤道外环巡逻阵与裁定哨列先遣队。",
+  "layerMin": 1,
+  "layerMax": 9,
+  "difficultyScale": 1.25,
+  "musicTag": "bgm_battle_s2",
+  "themeTag": "theme_act2_equator_ring",
+  "roomPoolIds": [
+    "ROOM_BTL_S1_哨站巡逻",
+    "ROOM_BTL_S1_外环伏击",
+    "ROOM_BTL_S2_赤道外环",
+    "ROOM_BTL_S2_裂隙前锋",
+    "ROOM_ELT_S2_裂隙守卫",
+    "ROOM_ELT_S2_裁定哨列",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_EVT_直面停摆钟摆",
+    "ROOM_EVT_慢了四十七年的航标",
+    "ROOM_EVT_余温驿站",
+    "ROOM_RWD_星尘补给舱",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

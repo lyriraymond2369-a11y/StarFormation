@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT3_02_折光冰阵",
+  "actId": "MAP_DEFAULT_ACT3",
+  "displayName": "第三幕第二航段：折光冰阵",
+  "description": "L10-L19 深度奇点与低温星环交界段。直面折光冰阵、类星炮阵与双星霜冕，第 19 层保底休整冲刺终局。",
+  "layerMin": 10,
+  "layerMax": 19,
+  "difficultyScale": 1.7,
+  "musicTag": "bgm_battle_s3",
+  "themeTag": "theme_act3_refraction_ice",
+  "roomPoolIds": [
+    "ROOM_BTL_S2_孢子暗流",
+    "ROOM_BTL_S3_折光冰阵",
+    "ROOM_BTL_S3_护盾联防",
+    "ROOM_ELT_S2_类星炮阵",
+    "ROOM_ELT_S3_双星霜冕",
+    "ROOM_ELT_S3_主脑先遣矩阵",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_EVT_剥离癌变日冕",
+    "ROOM_EVT_读取报废分意识",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

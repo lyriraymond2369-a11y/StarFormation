@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mapId": "MAP_DEFAULT_ACT3",
+  "displayName": "第三幕：裂隙核心与冻结星环",
+  "description": "第三幕 20 层 Roguelike 星阵大地图（L1-L9 孢子暗流、L10-L19 折光冰阵、L20 裂隙核心/冻结星环终局 Boss），首层固定战斗，第 19 层保底休整，每条路径保底包含事件与奖励节点。",
+  "layerCount": 20,
+  "minNodesPerLayer": 2,
+  "maxNodesPerLayer": 4,
+  "seed": 20260403,
+  "battleWeight": 34,
+  "eliteWeight": 20,
+  "eventWeight": 20,
+  "restWeight": 14,
+  "shopWeight": 14,
+  "rewardWeight": 18,
+  "forceFirstLayerBattle": true,
+  "guaranteeRestBeforeBoss": true,
+  "forbidConsecutiveElite": true,
+  "forbidConsecutiveShop": true,
+  "guaranteeEventAndRewardOnEveryPath": true
+}

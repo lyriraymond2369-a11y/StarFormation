@@ -107,6 +107,12 @@ namespace StarGrid.Core.Map
         /// <summary>内置默认第一幕大地图配置 ID（20 层）。</summary>
         public const string DefaultAct1MapId = "MAP_DEFAULT_ACT1";
 
+        /// <summary>内置默认第二幕大地图配置 ID（20 层：寂静观测台）。</summary>
+        public const string DefaultAct2MapId = "MAP_DEFAULT_ACT2";
+
+        /// <summary>内置默认第三幕大地图配置 ID（20 层：裂隙核心 / 冻结星环）。</summary>
+        public const string DefaultAct3MapId = "MAP_DEFAULT_ACT3";
+
         /// <summary>默认第一幕大地图层数（T81 扩展至 20 层）。</summary>
         public const int DefaultAct1LayerCount = 20;
 
@@ -233,7 +239,7 @@ namespace StarGrid.Core.Map
             throw new KeyNotFoundException($"Map config '{mapId}' was not found in MapConfigCatalog.");
         }
 
-        /// <summary>创建内置默认地图配置目录（包含 20 层 MAP_DEFAULT_ACT1）。</summary>
+        /// <summary>创建内置默认地图配置目录（包含 20 层 MAP_DEFAULT_ACT1 / ACT2 / ACT3）。</summary>
         public static MapConfigCatalog CreateDefault()
         {
             var act1Config = new MapConfig(
@@ -259,7 +265,53 @@ namespace StarGrid.Core.Map
                 config: act1Config,
                 description: "标准 20 层 Roguelike 星阵大地图（L1-L5 启程段、L6-L11 中盘扩张段、L12-L16 高压推进段、L17-L19 决战前哨、L20 终战 Boss），首层固定战斗，第 19 层保底休整，每 4-5 层稳定穿插商店与休整以支撑同系 2★ 融合与 4/8/12 共鸣。");
 
-            return new MapConfigCatalog(new[] { act1Def });
+            var act2Config = new MapConfig(
+                layerCount: DefaultAct1LayerCount,
+                minNodesPerLayer: MapConfig.DefaultMinNodesPerLayer,
+                maxNodesPerLayer: MapConfig.DefaultMaxNodesPerLayer,
+                seed: 20260402,
+                battleWeight: 36,
+                eliteWeight: 18,
+                eventWeight: 20,
+                restWeight: 14,
+                shopWeight: 14,
+                forceFirstLayerBattle: true,
+                guaranteeRestBeforeBoss: true,
+                forbidConsecutiveElite: true,
+                forbidConsecutiveShop: true,
+                rewardWeight: 18,
+                guaranteeEventAndRewardOnEveryPath: true);
+
+            var act2Def = new MapConfigDefinition(
+                mapId: DefaultAct2MapId,
+                displayName: "第二幕：寂静观测台",
+                config: act2Config,
+                description: "第二幕 20 层 Roguelike 星阵大地图（L1-L9 赤道外环、L10-L19 裁定哨列、L20 寂静观测台终战 Boss），首层固定战斗，第 19 层保底休整，每条路径保底包含事件与奖励节点。");
+
+            var act3Config = new MapConfig(
+                layerCount: DefaultAct1LayerCount,
+                minNodesPerLayer: MapConfig.DefaultMinNodesPerLayer,
+                maxNodesPerLayer: MapConfig.DefaultMaxNodesPerLayer,
+                seed: 20260403,
+                battleWeight: 34,
+                eliteWeight: 20,
+                eventWeight: 20,
+                restWeight: 14,
+                shopWeight: 14,
+                forceFirstLayerBattle: true,
+                guaranteeRestBeforeBoss: true,
+                forbidConsecutiveElite: true,
+                forbidConsecutiveShop: true,
+                rewardWeight: 18,
+                guaranteeEventAndRewardOnEveryPath: true);
+
+            var act3Def = new MapConfigDefinition(
+                mapId: DefaultAct3MapId,
+                displayName: "第三幕：裂隙核心与冻结星环",
+                config: act3Config,
+                description: "第三幕 20 层 Roguelike 星阵大地图（L1-L9 孢子暗流、L10-L19 折光冰阵、L20 裂隙核心/冻结星环终局 Boss），首层固定战斗，第 19 层保底休整，每条路径保底包含事件与奖励节点。");
+
+            return new MapConfigCatalog(new[] { act1Def, act2Def, act3Def });
         }
     }
 

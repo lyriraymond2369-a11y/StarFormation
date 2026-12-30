@@ -296,6 +296,11 @@ namespace StarGrid.Core.Rooms
             for (int i = 0; i < unowned.Count; i++)
             {
                 RelicDefinition relic = unowned[i];
+                if (relic.BossOnly)
+                {
+                    continue;
+                }
+
                 if (relic.Rarity == RarityTier.OneStar)
                 {
                     oneStarPool.Add(relic);
@@ -304,7 +309,7 @@ namespace StarGrid.Core.Rooms
                 {
                     twoStarPool.Add(relic);
                 }
-                // RarityTier.ThreeStar 严格隔离，绝不进入常规商店刷新池
+                // RarityTier.ThreeStar 与 BossOnly 主线遗物严格隔离，绝不进入常规商店刷新池
             }
 
             int totalEligible = oneStarPool.Count + twoStarPool.Count;

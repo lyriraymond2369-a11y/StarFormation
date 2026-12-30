@@ -4,6 +4,7 @@
   "displayName": "星盘",
   "star": 3,
   "rarity": "ThreeStar",
+  "bossOnly": true,
   "specialMechanismTag": "【基准同频】",
   "description": "【基准同频】开战时全队获得【点数获取-1】与【灵盾-12】；每个大回合开始时全队获得【伤害提升-10】，第 4 个大回合起每回合承受 6% 最大生命的无视护盾误差反噬。",
   "effectTag": "【基准同频】",
