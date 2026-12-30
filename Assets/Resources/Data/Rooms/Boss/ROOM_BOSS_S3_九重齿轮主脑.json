@@ -38,7 +38,7 @@
       {
         "ruleId": "RULE_OVERMIND_OPENING_FORTIFY",
         "displayName": "齿轮阵列强化",
-        "description": "战斗开始时，所有存活敌人获得【生命提升-50】【受伤降低-15】【格挡强化-30】。",
+        "description": "战斗开始时，所有存活敌人获得【生命提升-50】【受伤降低-15】【格挡强化-30】【速度提升-7】。",
         "trigger": "OnBattleStart",
         "targetScope": "AllAliveEnemies",
         "effectKind": "GrantKeywords",
@@ -47,7 +47,8 @@
         "keywords": [
           "生命提升-50",
           "受伤降低-15",
-          "格挡强化-30"
+          "格挡强化-30",
+          "速度提升-7"
         ],
         "isEnabled": true
       },
@@ -104,6 +105,36 @@
           "requireSourceBossTrait": "true",
           "selectMode": "RotateOtherAliveAlly"
         }
+      },
+      {
+        "ruleId": "RULE_OVERMIND_GEAR_PLATING",
+        "displayName": "齿轮镀层",
+        "description": "战斗开始时，敌方前排齿轮获得【灵盾-15】【固伤降低-5】，防止首轮纵列群攻或高频连击瞬清前排。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "灵盾-15",
+          "固伤降低-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_OVERMIND_CORE_IMMUNITY",
+        "displayName": "主脑抗枷",
+        "description": "战斗开始时，敌方中排核心获得【枷锁抵抗-2】【破击提升-15】，抵御首轮锁点控死并提升穿透防线能力。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗-2",
+          "破击提升-15"
+        ],
+        "isEnabled": true
       }
     ]
   }

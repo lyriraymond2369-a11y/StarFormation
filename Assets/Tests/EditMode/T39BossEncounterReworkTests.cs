@@ -217,7 +217,8 @@ namespace StarGrid.Tests.EditMode
             pipeline.StepRound();
 
             Assert.IsFalse(e1.IsAlive, "P1 应击杀 E1 以触发减员衰减。");
-            Assert.AreEqual(30, e2.CurrentShield, "4 存活敌人触发【齿轮相生】应为 E2(MaxHp=150) 赋予 20% = 30 点灵盾。");
+            // T73: 开战 RULE_OVERMIND_GEAR_PLATING 为前排 E2(MaxHp=150) 赋予【灵盾-15】(23) + 回合1【齿轮相生】灵盾-20(30) = 53
+            Assert.AreEqual(53, e2.CurrentShield, "前排 E2(MaxHp=150) 应累计开战【齿轮镀层】23 点灵盾与回合 1【齿轮相生】30 点灵盾（共 53）。");
             Assert.AreEqual(60, e4.CurrentShield, "4 存活敌人触发【齿轮相生】应为 E4(MaxHp=300) 赋予 20% = 60 点灵盾。");
             Assert.AreEqual(0.15, e2.DynamicDamageUpRate, 1e-9, "减员至 3 名存活敌人后，【齿轮协力】应自动衰减为 15%。");
             Assert.AreEqual(0.15, e4.DynamicDamageUpRate, 1e-9);

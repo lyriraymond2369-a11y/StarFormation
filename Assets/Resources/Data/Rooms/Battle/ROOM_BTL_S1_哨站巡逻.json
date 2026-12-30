@@ -20,15 +20,46 @@
         "enemyUnitId": "S1_铁盾哨兵"
       },
       {
-        "slotIndex": 4,
+        "slotIndex": 3,
         "enemyUnitId": "S1_齿轮步兵"
       },
       {
-        "slotIndex": 7,
+        "slotIndex": 8,
         "enemyUnitId": "S1_星火射手"
       }
     ],
     "rewardTier": "Battle",
-    "bossPhaseProfileId": null
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S1_PATROL_GUARD",
+        "displayName": "前哨盾阵",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-15】【格挡强化-15】，稳固前哨防线。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-15",
+          "格挡强化-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S1_PATROL_ALERT",
+        "displayName": "哨站警戒",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-3】，提升前哨巡逻先手压力。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-3"
+        ],
+        "isEnabled": true
+      }
+    ]
   }
 }

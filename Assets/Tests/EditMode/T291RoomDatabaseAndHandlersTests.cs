@@ -43,7 +43,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(db.TryGetRoom("ROOM_ELT_S2_裂隙守卫", out RoomDefinition eliteRoom));
             Assert.AreEqual(MapNodeType.Elite, eliteRoom.NodeType);
             Assert.IsNotNull(eliteRoom.CombatPayload);
-            Assert.AreEqual(3, eliteRoom.CombatPayload.EnemySlots.Count);
+            Assert.AreEqual(4, eliteRoom.CombatPayload.EnemySlots.Count);
 
             Assert.IsTrue(db.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
             Assert.AreEqual(MapNodeType.Boss, bossRoom.NodeType);

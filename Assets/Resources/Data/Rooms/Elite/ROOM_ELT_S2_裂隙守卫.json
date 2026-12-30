@@ -7,7 +7,7 @@
   "layerMax": 3,
   "weight": 80,
   "bgmKey": "bgm_battle_elite",
-  "introDialogue": "裂隙闸门轰然闭合，重装卫队与高能炮手已锁定星阵坐标。",
+  "introDialogue": "裂隙闸门轰然闭合，双翼重甲卫士护卫高能炮手与脉冲斥候已锁定星阵坐标。",
   "tags": [
     "stage2",
     "rift",
@@ -20,6 +20,10 @@
         "enemyUnitId": "S2_重甲卫士A"
       },
       {
+        "slotIndex": 2,
+        "enemyUnitId": "S2_重甲卫士B"
+      },
+      {
         "slotIndex": 4,
         "enemyUnitId": "S2_裂隙炮手"
       },
@@ -29,6 +33,53 @@
       }
     ],
     "rewardTier": "Elite",
-    "bossPhaseProfileId": null
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S2_RIFT_INITIATIVE",
+        "displayName": "裂隙先手",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-4】，争夺先手权以激活后排斥候先手压制。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S2_RIFT_TWIN_AEGIS",
+        "displayName": "双翼重盾",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-25】【灵盾-20】【固伤降低-4】，稳固双翼重甲防线并抑制高频连击。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "灵盾-20",
+          "固伤降低-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S2_RIFT_CANNON_LOCK",
+        "displayName": "炮火锁定",
+        "description": "战斗开始时，敌方中排重火单位获得【生命提升-20】【点数获取-1】，加快裂隙炮手大招爆发节奏。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-20",
+          "点数获取-1"
+        ],
+        "isEnabled": true
+      }
+    ]
   }
 }

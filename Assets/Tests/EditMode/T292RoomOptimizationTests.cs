@@ -349,12 +349,12 @@ namespace StarGrid.Tests.EditMode
             Assert.GreaterOrEqual(result.Database.Count, 7);
 
             Assert.IsTrue(result.Database.TryGetRoom("ROOM_BOSS_S3_九重齿轮主脑", out RoomDefinition bossRoom));
-            Assert.AreEqual(4, bossRoom.CombatPayload.Rules.Count);
+            Assert.AreEqual(6, bossRoom.CombatPayload.Rules.Count);
             CombatRoomRuleDefinition openingRule = bossRoom.CombatPayload.Rules[0];
             Assert.AreEqual("RULE_OVERMIND_OPENING_FORTIFY", openingRule.RuleId);
             Assert.AreEqual(CombatTriggerTiming.OnBattleStart, openingRule.Trigger);
             Assert.AreEqual(RoomRuleEffectKind.GrantKeywords, openingRule.EffectKind);
-            Assert.AreEqual(3, openingRule.Keywords.Count);
+            Assert.AreEqual(4, openingRule.Keywords.Count);
 
             CombatRoomRuleDefinition synergyRule = bossRoom.CombatPayload.Rules[1];
             Assert.AreEqual("RULE_OVERMIND_GEAR_SYNERGY", synergyRule.RuleId);

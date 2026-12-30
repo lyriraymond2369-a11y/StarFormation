@@ -427,7 +427,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(4, combatAdapter.EnemySlots[3].SlotIndex);
             Assert.AreEqual("BOSS_九重齿轮主脑", combatAdapter.EnemySlots[3].EnemyUnitId);
 
-            Assert.AreEqual(4, combatAdapter.Rules.Count);
+            Assert.AreEqual(6, combatAdapter.Rules.Count);
             Assert.AreEqual("RULE_OVERMIND_OPENING_FORTIFY", combatAdapter.Rules[0].RuleId);
             Assert.AreEqual(RoomRuleEffectKind.GrantKeywords, combatAdapter.Rules[0].EffectKind);
             Assert.IsTrue(combatAdapter.Rules[0].IsEnabled);
