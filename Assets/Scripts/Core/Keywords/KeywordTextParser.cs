@@ -298,7 +298,7 @@ namespace StarGrid.Core.Keywords
                 IReadOnlyList<string> relatedIds = node.Definition.RelatedKeywordIds;
                 for (int i = 0; i < relatedIds.Count; i++)
                 {
-                    if (_catalog.TryGetById(relatedIds[i], out KeywordDefinition related)
+                    if (TryGetCatalogOrSupplementById(relatedIds[i], out KeywordDefinition related)
                         && visited.Add(related.Id))
                     {
                         ordered.Add(related);
@@ -336,12 +336,12 @@ namespace StarGrid.Core.Keywords
                 return string.Empty;
             }
 
-            if (_catalog.TryGetById(keywordIdOrDisplayName, out KeywordDefinition byId))
+            if (TryGetCatalogOrSupplementById(keywordIdOrDisplayName, out KeywordDefinition byId))
             {
                 return byId.FormatDescription(value);
             }
 
-            if (_catalog.TryGetByDisplayName(keywordIdOrDisplayName, out KeywordDefinition byName))
+            if (TryGetCatalogOrSupplementByDisplayName(keywordIdOrDisplayName, out KeywordDefinition byName))
             {
                 return byName.FormatDescription(value);
             }
@@ -559,7 +559,7 @@ namespace StarGrid.Core.Keywords
                 return false;
             }
 
-            if (_catalog.TryGetByDisplayName(candidateName, out definition))
+            if (TryGetCatalogOrSupplementByDisplayName(candidateName, out definition))
             {
                 return true;
             }
@@ -572,7 +572,7 @@ namespace StarGrid.Core.Keywords
                 string suffix = candidateName.Substring(dashIndex + 1).Trim();
                 if (!string.IsNullOrEmpty(baseName)
                     && !string.IsNullOrEmpty(suffix)
-                    && _catalog.TryGetByDisplayName(baseName, out definition))
+                    && TryGetCatalogOrSupplementByDisplayName(baseName, out definition))
                 {
                     // T28.1：【元素附着】已取消元素后缀，旧写法【元素附着-X】不再作为合法词条令牌解析
                     if (StringComparer.Ordinal.Equals(definition.Id, "kw_element_attach"))
@@ -700,6 +700,26 @@ namespace StarGrid.Core.Keywords
             }
 
             return -1;
+        }
+
+        private bool TryGetCatalogOrSupplementById(string id, out KeywordDefinition definition)
+        {
+            if (_catalog.TryGetById(id, out definition))
+            {
+                return true;
+            }
+
+            return KeywordRuntimeSupplementCatalog.TryGetById(id, out definition);
+        }
+
+        private bool TryGetCatalogOrSupplementByDisplayName(string displayName, out KeywordDefinition definition)
+        {
+            if (_catalog.TryGetByDisplayName(displayName, out definition))
+            {
+                return true;
+            }
+
+            return KeywordRuntimeSupplementCatalog.TryGetByDisplayName(displayName, out definition);
         }
 
         private readonly struct QueueNode

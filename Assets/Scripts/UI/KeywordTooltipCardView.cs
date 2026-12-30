@@ -855,7 +855,8 @@ namespace StarGrid.UI
                     : string.Empty;
 
                 KeywordCatalog effectiveCatalog = catalog ?? KeywordCatalog.Default;
-                if (effectiveCatalog.TryGetById(keywordId, out KeywordDefinition definition))
+                if (effectiveCatalog.TryGetById(keywordId, out KeywordDefinition definition)
+                    || KeywordRuntimeSupplementCatalog.TryGetById(keywordId, out definition))
                 {
                     tokenText = string.IsNullOrEmpty(suffix)
                         ? $"【{definition.DisplayName}】"

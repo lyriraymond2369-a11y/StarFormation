@@ -439,11 +439,11 @@ namespace StarGrid.Core
 
         /// <summary>
         /// 推进 1 个完整大回合（Round）结束时的【元素摆脱】结算：
-        /// 倒计时归零时清空当前附着元素并返回 true（默认 N=1 即每大回合结束统一清空附着，不解除冻结）。
+        /// 倒计时归零时清空当前附着元素并返回 true（T79：不解除【冻结】，且排除冰元素附着）。
         /// </summary>
         bool TickFullRoundEnd()
         {
-            if (AttachedElement != ElementType.None)
+            if (AttachedElement != ElementType.None && AttachedElement != ElementType.Cryo)
             {
                 ClearElementAttachment();
                 return true;

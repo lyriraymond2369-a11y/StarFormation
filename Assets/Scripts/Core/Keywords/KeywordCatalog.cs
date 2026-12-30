@@ -494,7 +494,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_element_clear",
                     displayName: "元素摆脱",
                     category: KeywordCategory.Special,
-                    shortDescription: "附着元素后，经过指定数量的完整大回合自动清除当前元素（默认每 1 个完整大回合结束时统一清空所有存活单位的元素附着；如 【元素摆脱-1】 代表经过 1 个完整大回合自动清除当前元素）。",
+                    shortDescription: "附着元素后，经过指定数量的完整大回合自动清除当前元素（默认每 1 个完整大回合结束时统一清空存活单位的元素附着，但不解除【冻结】及冰元素附着；如 【元素摆脱-1】 代表经过 1 个完整大回合自动清除当前元素）。",
                     isStackable: false,
                     valueDescriptionTemplate: "附着元素后，经过 {0} 个完整大回合自动清除当前元素"),
 
@@ -502,7 +502,7 @@ namespace StarGrid.Core.Keywords
                     id: "kw_freeze",
                     displayName: "冻结",
                     category: KeywordCategory.Control,
-                    shortDescription: "冰元素攻击命中水附着目标触发的控制状态（【冻结】）：下一次轮到该单位出手时取消本次出手并解除冻结；冻结目标在反应判定中视同附着冰元素，被火/雷/风/岩命中将触发对应反应并解除冻结。",
+                    shortDescription: "冰元素攻击命中水附着目标触发的控制状态（【冻结】）：下一次轮到该单位出手时取消本次出手并自然解除冻结；冻结目标在反应判定中视同附着冰元素，不受【元素摆脱】影响，仅在触发融化反应或持续结束时解除，触发结晶/超导等其他反应时仍保留冻结与冰元素附着。",
                     isStackable: false),
 
                 new KeywordDefinition(

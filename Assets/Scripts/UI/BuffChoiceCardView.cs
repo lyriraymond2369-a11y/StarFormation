@@ -144,11 +144,16 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text selectStateText;
         [SerializeField] private Image seriesIconImage;
 
+        private const float SeriesWatermarkAlpha = 0.15f;
+        private static readonly Vector2 SeriesWatermarkSize = new Vector2(210f, 210f);
+        private static readonly Vector2 SeriesWatermarkAnchor = new Vector2(0.5f, 0.36f);
+
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
         private KeywordCatalog _boundKeywordCatalog;
         private ScrollRect _descriptionScrollRect;
         private GameObject _descriptionScrollRoot;
+        private GameObject _runtimeSeriesWatermarkMask;
         private Image _runtimeSeriesIconImage;
         private BuffDefinition _boundBuff;
         private string _boundBuffId;
@@ -335,55 +340,92 @@ namespace StarGrid.UI
             {
                 targetIcon.sprite = iconSprite;
                 targetIcon.preserveAspect = true;
-                targetIcon.color = Color.white;
+                targetIcon.color = new Color(1f, 1f, 1f, SeriesWatermarkAlpha);
                 targetIcon.raycastTarget = false;
+                if (_runtimeSeriesWatermarkMask != null && ReferenceEquals(targetIcon, _runtimeSeriesIconImage))
+                {
+                    PositionWatermarkContainer(_runtimeSeriesWatermarkMask.transform);
+                    _runtimeSeriesWatermarkMask.SetActive(true);
+                }
+
                 targetIcon.gameObject.SetActive(true);
             }
             else
             {
                 targetIcon.sprite = null;
                 targetIcon.gameObject.SetActive(false);
+                if (_runtimeSeriesWatermarkMask != null && ReferenceEquals(targetIcon, _runtimeSeriesIconImage))
+                {
+                    _runtimeSeriesWatermarkMask.SetActive(false);
+                }
             }
         }
 
         private Image EnsureRuntimeSeriesIconImage()
         {
-            if (_runtimeSeriesIconImage != null || categoryBadgeText == null)
+            if (_runtimeSeriesIconImage != null)
             {
                 return _runtimeSeriesIconImage;
             }
 
-            RectTransform badgeRect = categoryBadgeText.rectTransform;
-            Transform parent = badgeRect != null && badgeRect.parent != null ? badgeRect.parent : transform;
+            var maskGo = new GameObject(
+                "SeriesWatermarkMask_Runtime",
+                typeof(RectTransform),
+                typeof(RectMask2D),
+                typeof(LayoutElement));
+            maskGo.transform.SetParent(transform, false);
+            PositionWatermarkContainer(maskGo.transform);
 
-            var iconGo = new GameObject("SeriesIcon_Runtime", typeof(RectTransform), typeof(Image));
-            iconGo.transform.SetParent(parent, false);
+            RectTransform maskRect = maskGo.GetComponent<RectTransform>();
+            maskRect.anchorMin = Vector2.zero;
+            maskRect.anchorMax = Vector2.one;
+            maskRect.pivot = new Vector2(0.5f, 0.5f);
+            maskRect.offsetMin = new Vector2(2f, 2f);
+            maskRect.offsetMax = new Vector2(-2f, -2f);
+            maskRect.localScale = Vector3.one;
+
+            LayoutElement maskLayout = maskGo.GetComponent<LayoutElement>();
+            maskLayout.ignoreLayout = true;
+
+            var iconGo = new GameObject("SeriesWatermark_Runtime", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(maskGo.transform, false);
             RectTransform iconRect = iconGo.GetComponent<RectTransform>();
-            if (badgeRect != null)
-            {
-                iconRect.anchorMin = new Vector2(0f, badgeRect.anchorMax.y);
-                iconRect.anchorMax = new Vector2(0f, badgeRect.anchorMax.y);
-                iconRect.pivot = new Vector2(0f, 0.5f);
-                iconRect.anchoredPosition = new Vector2(14f, badgeRect.anchoredPosition.y);
-            }
-            else
-            {
-                iconRect.anchorMin = new Vector2(0f, 1f);
-                iconRect.anchorMax = new Vector2(0f, 1f);
-                iconRect.pivot = new Vector2(0f, 1f);
-                iconRect.anchoredPosition = new Vector2(14f, -14f);
-            }
-
-            iconRect.sizeDelta = new Vector2(30f, 30f);
+            iconRect.anchorMin = SeriesWatermarkAnchor;
+            iconRect.anchorMax = SeriesWatermarkAnchor;
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = SeriesWatermarkSize;
             iconRect.localScale = Vector3.one;
 
             Image img = iconGo.GetComponent<Image>();
             img.preserveAspect = true;
             img.raycastTarget = false;
-            iconGo.SetActive(false);
+            img.color = new Color(1f, 1f, 1f, SeriesWatermarkAlpha);
 
+            iconGo.SetActive(false);
+            maskGo.SetActive(false);
+
+            _runtimeSeriesWatermarkMask = maskGo;
             _runtimeSeriesIconImage = img;
             return _runtimeSeriesIconImage;
+        }
+
+        private void PositionWatermarkContainer(Transform watermarkContainer)
+        {
+            if (watermarkContainer == null || watermarkContainer.parent != transform)
+            {
+                return;
+            }
+
+            int targetIndex = 0;
+            if (cardBackgroundImage != null
+                && cardBackgroundImage.transform != transform
+                && cardBackgroundImage.transform.parent == transform)
+            {
+                targetIndex = cardBackgroundImage.transform.GetSiblingIndex() + 1;
+            }
+
+            watermarkContainer.SetSiblingIndex(targetIndex);
         }
 
         private void ApplyTacticalVisualStyle(bool selected)

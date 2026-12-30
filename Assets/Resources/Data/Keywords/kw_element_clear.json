@@ -3,7 +3,7 @@
   "id": "kw_element_clear",
   "displayName": "元素摆脱",
   "category": "Special",
-  "shortDescription": "附着元素后，经过指定数量的完整大回合自动清除当前元素（默认每 1 个完整大回合结束时统一清空所有存活单位的元素附着；如 【元素摆脱-1】 代表经过 1 个完整大回合自动清除当前元素）。",
+  "shortDescription": "附着元素后，经过指定数量的完整大回合自动清除当前元素（默认每 1 个完整大回合结束时统一清空存活单位的元素附着，但不解除【冻结】及冰元素附着；如 【元素摆脱-1】 代表经过 1 个完整大回合自动清除当前元素）。",
   "isStackable": false,
   "relatedKeywordIds": [],
   "valueDescriptionTemplate": "附着元素后，经过 {0} 个完整大回合自动清除当前元素",
