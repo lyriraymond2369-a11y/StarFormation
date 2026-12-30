@@ -856,10 +856,35 @@ namespace StarGrid.Core.Rooms
 
             if (section == ShopSectionKind.Buff && buffSystem != null)
             {
+                if (buffSystem.Pool == null || buffSystem.Pool.Count == 0)
+                {
+                    return new ShopOfferRuntimeState(
+                        offer,
+                        section,
+                        stock,
+                        canPurchase: false,
+                        failureKind: ShopPurchaseFailureKind.OutOfStock,
+                        unpurchasableReason: "当前暂无可用 Buff",
+                        effectivePrice: effectivePrice,
+                        loreText: loreText);
+                }
+
                 if (!string.IsNullOrWhiteSpace(offer.TargetId))
                 {
-                    if (buffSystem.TryGetPoolBuff(offer.TargetId, out BuffDefinition buffDef)
-                        && buffDef.MaxStacks > 0
+                    if (!buffSystem.TryGetPoolBuff(offer.TargetId, out BuffDefinition buffDef))
+                    {
+                        return new ShopOfferRuntimeState(
+                            offer,
+                            section,
+                            stock,
+                            canPurchase: false,
+                            failureKind: ShopPurchaseFailureKind.OfferNotFound,
+                            unpurchasableReason: "当前暂无可用 Buff（模组未在当前池中）",
+                            effectivePrice: effectivePrice,
+                            loreText: loreText);
+                    }
+
+                    if (buffDef.MaxStacks > 0
                         && buffSystem.GetStackCount(buffDef.BuffId) >= buffDef.MaxStacks)
                     {
                         return new ShopOfferRuntimeState(

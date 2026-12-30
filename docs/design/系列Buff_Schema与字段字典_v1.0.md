@@ -1,20 +1,23 @@
-# 系列 Buff Schema v2 与字段字典（T60 地基）
+# 系列 Buff Schema v2 与字段字典（T60 地基 / T62 8 系列扩充）
 
-> 本文档定义 `StarGrid.Core.Buff` 中新版 **系列共鸣 Buff（Schema v2）** 的枚举契约、JSON 字段规范、硬校验规则与共鸣/融合计算工具说明。旧版 18 份 `schemaVersion: 1` Buff（位于 `Assets/Resources/Data/Buffs/`）保持完全向下兼容。
+> 本文档定义 `StarGrid.Core.Buff` 中新版 **系列共鸣 Buff（Schema v2）** 的枚举契约、JSON 字段规范、硬校验规则与共鸣/融合计算工具说明。T62 已清空 `Assets/Resources/Data/Buffs/` 下的旧版 18 份 `schemaVersion: 1` Buff 资产并启用空池安全降级，同时解析器保持对 `schemaVersion: 1` 的内存向下兼容。
 
 ## 1. 核心枚举（展示解耦，JSON 严禁数字下标）
 
 所有枚举本身**不绑定中文显示名、色值或图标路径**；JSON 中必须按枚举名字符串存储，加载器严格拒绝纯数字字符串与 `None`。
 
-### 1.1 `BuffSeries`（系列流派）
+### 1.1 `BuffSeries`（8 大系列流派）
 | 枚举值 | 数值 | 规划对应系列（仅文档语义，不写死在枚举内） | 说明 |
 | --- | --- | --- | --- |
 | `None` | 0 | 无 | 仅默认兜底，配置加载硬拦截 |
-| `Collapse` | 1 | 坍缩 | 合法系列 |
-| `Corrosion` | 2 | 蚀变 | 合法系列 |
-| `FrostMirror` | 3 | 霜镜 | 合法系列 |
-| `Bastion` | 4 | 壁垒 | 合法系列 |
-| `OrbitShift` | 5 | 变轨 | 合法系列 |
+| `Collapse` | 1 | 坍缩（融化 / 蒸发爆发） | 合法系列 |
+| `Corrosion` | 2 | 蚀变（负面效果流） | 合法系列 |
+| `FrostMirror` | 3 | 霜镜（冻结 / 时序控制） | 合法系列 |
+| `Bastion` | 4 | 壁垒（护盾 / 晶化反制） | 合法系列 |
+| `OrbitShift` | 5 | 变轨（回合获取 / 插队） | 合法系列 |
+| `Resonance` | 6 | 谐振（扩散 / 元素反应连锁） | 合法系列（T62 新增） |
+| `TwinStar` | 7 | 连星（连携 / 连击） | 合法系列（T62 新增） |
+| `Starfall` | 8 | 星雨（群攻 / 多目标覆盖） | 合法系列（T62 新增） |
 
 ### 1.2 `BuffTier`（阶位）
 | 枚举值 | 数值 | 说明 |
@@ -68,5 +71,5 @@
 
 ## 4. 共鸣统计与融合点数继承（`BuffResonanceCalculator`）
 
-- `CalculateSeriesPoints(IEnumerable<BuffDefinition> buffs)`：汇总当前持有 Buff 列表中全部 5 个合法 `BuffSeries` 的总点数（未持有系为 `0`，自动忽略 null 与旧版 v1 Buff）。
+- `CalculateSeriesPoints(IEnumerable<BuffDefinition> buffs)`：汇总当前持有 Buff 列表中全部 8 个合法 `BuffSeries` 的总点数（未持有系为 `0`，自动忽略 null 与旧版 v1 Buff）。
 - `MergeSeriesPoints(a, b)`：商店融合时无损继承双方点数——同系相加（如 `1+1=2`、`2+1=3`），异系完整保留，结果按 `BuffSeries` 枚举顺序稳定输出。

@@ -94,45 +94,50 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 2. Buffs/ 目录 18 份 JSON 全量一致性校验
+        // 2. Buffs/ 目录空池安全加载与内存 v1 JSON 解析一致性校验（T62 清理旧版 v1 Buff 资产）
         // ==================================================================
 
         [Test]
-        public void BuffDatabaseJsonLoader_LoadsAll18JsonFiles_MatchingBuiltInDefaultPool100Percent()
+        public void BuffDatabaseJsonLoader_HandlesClearedBuffsDirectorySafely_AndParsesInMemoryV1Json()
         {
+            Assert.IsTrue(Directory.Exists(BuffsDirectory), $"Expected Buffs directory to remain present: {BuffsDirectory}");
+
             IReadOnlyList<BuffDefinition> loaded = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 BuffsDirectory,
                 out IReadOnlyList<string> warnings);
 
-            IReadOnlyList<BuffDefinition> builtIn = BuffCatalog.CreateBuiltInDefaultPool();
+            Assert.AreEqual(0, warnings.Count, "Expected zero warnings when loading cleared Buffs directory.");
+            Assert.AreEqual(0, loaded.Count, "Legacy v1 Buff JSON files under Assets/Resources/Data/Buffs/ should be cleared.");
 
-            Assert.AreEqual(0, warnings.Count, "Expected zero warnings for built-in Buff JSON files.");
-            Assert.AreEqual(18, builtIn.Count);
-            Assert.AreEqual(builtIn.Count, loaded.Count);
+            const string inMemoryV1Json = @"{
+                ""schemaVersion"": 1,
+                ""buffId"": ""buff_mem_sample"",
+                ""displayName"": ""内存测试增益"",
+                ""effectType"": ""GlobalAttackFlat"",
+                ""value"": 6,
+                ""description"": ""全队获得 【攻击提升-6】"",
+                ""category"": ""BaseStat"",
+                ""scopeText"": ""全队"",
+                ""maxStacks"": 3,
+                ""triggerTag"": """",
+                ""parameterCap"": 0,
+                ""rarity"": ""OneStar""
+            }";
 
-            var loadedById = new Dictionary<string, BuffDefinition>(StringComparer.Ordinal);
-            for (int i = 0; i < loaded.Count; i++)
-            {
-                loadedById[loaded[i].BuffId] = loaded[i];
-            }
+            BuffDefinition parsed = BuffDatabaseJsonLoader.ParseBuffDefinitionWithDiagnostics(
+                inMemoryV1Json,
+                out IReadOnlyList<string> parseWarnings,
+                "buff_mem_sample.json");
 
-            for (int i = 0; i < builtIn.Count; i++)
-            {
-                BuffDefinition expected = builtIn[i];
-                Assert.IsTrue(loadedById.TryGetValue(expected.BuffId, out BuffDefinition actual),
-                    $"Missing Buff JSON for '{expected.BuffId}'.");
-
-                Assert.AreEqual(expected.DisplayName, actual.DisplayName, $"DisplayName mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.EffectType, actual.EffectType, $"EffectType mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.Value, actual.Value, 1e-9, $"Value mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.Description, actual.Description, $"Description mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.Category, actual.Category, $"Category mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.ScopeText, actual.ScopeText, $"ScopeText mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.MaxStacks, actual.MaxStacks, $"MaxStacks mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.TriggerTag, actual.TriggerTag, $"TriggerTag mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.ParameterCap, actual.ParameterCap, $"ParameterCap mismatch on {expected.BuffId}");
-                Assert.AreEqual(expected.Rarity, actual.Rarity, $"Rarity mismatch on {expected.BuffId}");
-            }
+            Assert.AreEqual(0, parseWarnings.Count);
+            Assert.AreEqual("buff_mem_sample", parsed.BuffId);
+            Assert.AreEqual("内存测试增益", parsed.DisplayName);
+            Assert.AreEqual(BuffEffectType.GlobalAttackFlat, parsed.EffectType);
+            Assert.AreEqual(6.0, parsed.Value, 1e-9);
+            Assert.AreEqual(BuffCategory.BaseStat, parsed.Category);
+            Assert.AreEqual("全队", parsed.ScopeText);
+            Assert.AreEqual(3, parsed.MaxStacks);
+            Assert.AreEqual(RarityTier.OneStar, parsed.Rarity);
         }
 
         // ==================================================================

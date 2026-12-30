@@ -74,7 +74,7 @@
         "outcomes": [
           {
             "kind": "GrantBuff",
-            "targetId": "buff_atk_pct_12",
+            "targetId": null,
             "value": 1
           },
           {
@@ -162,7 +162,7 @@
               "outcomes": [
                 {
                   "kind": "GrantBuff",
-                  "targetId": "buff_atk_pct_12",
+                  "targetId": null,
                   "value": 1
                 },
                 {

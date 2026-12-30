@@ -25,7 +25,16 @@ namespace StarGrid.Core.Buff
         Bastion = 4,
 
         /// <summary>变轨系列。</summary>
-        OrbitShift = 5
+        OrbitShift = 5,
+
+        /// <summary>谐振系列。</summary>
+        Resonance = 6,
+
+        /// <summary>连星系列。</summary>
+        TwinStar = 7,
+
+        /// <summary>星雨系列。</summary>
+        Starfall = 8
     }
 
     /// <summary>
@@ -39,7 +48,10 @@ namespace StarGrid.Core.Buff
             BuffSeries.Corrosion,
             BuffSeries.FrostMirror,
             BuffSeries.Bastion,
-            BuffSeries.OrbitShift
+            BuffSeries.OrbitShift,
+            BuffSeries.Resonance,
+            BuffSeries.TwinStar,
+            BuffSeries.Starfall
         });
 
         /// <summary>全部合法系列列表（不含 <see cref="BuffSeries.None"/>，按枚举顺序）。</summary>

@@ -844,7 +844,7 @@ namespace StarGrid.UI
             EnsureIndependentPagesIfNeeded();
             CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
 
-            if (_rewardPoolResolver != null && _random != null)
+            if (_rewardPoolResolver != null && _random != null && _buffSystem != null)
             {
                 double baseRelicChance = _activeRewardRoomAdapter != null ? _activeRewardRoomAdapter.RelicChance : 0.35;
                 double partyBonusRelicChance = HasAlivePartyUnit("星灵_磐岩黄金") ? 0.15 : 0.0;
@@ -866,14 +866,32 @@ namespace StarGrid.UI
                 int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
                     ? _activeRewardRoomAdapter.BuffChoiceCount
                     : 3;
-                _pendingRewardBundle = new NodeRewardBundle(rewardTier, _buffSystem.RollChoices(choiceCount));
+                IReadOnlyList<BuffDefinition> rolledBuffs = _buffSystem != null
+                    ? _buffSystem.RollChoices(choiceCount)
+                    : Array.Empty<BuffDefinition>();
+                _pendingRewardBundle = new NodeRewardBundle(rewardTier, rolledBuffs);
             }
 
             RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
                 ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
             bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
 
-            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
+
+            bool hasBuffChoices = _pendingRewardBundle.BuffChoices != null && _pendingRewardBundle.BuffChoices.Count > 0;
+            string emptyBuffBanner = !hasBuffChoices && !addedRelic
+                ? "[提示] 当前暂无可用 Buff，可点击右下 SKIP ALL > 直接跳过继续"
+                : null;
+            Func<string, int> stackCountProvider = _buffSystem != null
+                ? (Func<string, int>)_buffSystem.GetStackCount
+                : _ => 0;
+
+            if (!hasBuffChoices)
+            {
+                mainBattleView?.SetBattleToast(addedRelic
+                    ? $"> 获得遗物【{grantedRelic.DisplayName}】，当前暂无可用 Buff（可点击跳过继续）"
+                    : "> 当前暂无可用 Buff，可点击跳过继续下一步");
+            }
 
             if (_activeRewardRoomAdapter != null)
             {
@@ -887,8 +905,9 @@ namespace StarGrid.UI
                     totalLayers,
                     effectiveRoomTitle,
                     _pendingRewardBundle.BuffChoices,
-                    _buffSystem.GetStackCount,
+                    stackCountProvider,
                     addedRelic ? grantedRelic : null,
+                    bannerOverride: emptyBuffBanner,
                     introDialogue: null);
 
                 if (roomIntroLines.Count > 0)
@@ -907,8 +926,9 @@ namespace StarGrid.UI
                     totalLayers,
                     pageTitle,
                     _pendingRewardBundle.BuffChoices,
-                    _buffSystem.GetStackCount,
+                    stackCountProvider,
                     addedRelic ? grantedRelic : null,
+                    bannerOverride: emptyBuffBanner,
                     introDialogue: introDialogue);
             }
 
@@ -1449,7 +1469,7 @@ namespace StarGrid.UI
         {
             CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
 
-            if (_rewardPoolResolver != null && _random != null)
+            if (_rewardPoolResolver != null && _random != null && _buffSystem != null)
             {
                 _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
                     MapNodeType.Reward,
@@ -1464,18 +1484,39 @@ namespace StarGrid.UI
                 int choiceCount = _activeRewardRoomAdapter != null && _activeRewardRoomAdapter.BuffChoiceCount > 0
                     ? _activeRewardRoomAdapter.BuffChoiceCount
                     : 3;
-                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, _buffSystem.RollChoices(choiceCount));
+                IReadOnlyList<BuffDefinition> rolled = _buffSystem != null
+                    ? _buffSystem.RollChoices(choiceCount)
+                    : Array.Empty<BuffDefinition>();
+                _pendingRewardBundle = new NodeRewardBundle(MapNodeType.Reward, rolled);
             }
 
             RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
                 ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
             bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
 
-            mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
             string roomIntro = _activeRoomSession != null
                 ? GetOrCreateRoomUiRouter().ResolveIntroDialogue(_activeRoomSession)
                 : string.Empty;
+
+            if (_pendingRewardBundle.BuffChoices == null || _pendingRewardBundle.BuffChoices.Count == 0)
+            {
+                string emptyToast = addedRelic
+                    ? $"> 奖励节点 {node.NodeId}：获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，当前暂无可用 Buff，已自动跳过"
+                    : $"> 奖励节点 {node.NodeId}：当前暂无可用 Buff，已自动跳过";
+                mainBattleView?.SetBattleToast(emptyToast);
+                MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
+                if (_activeRewardRoomAdapter != null
+                    && !_activeRewardRoomAdapter.IsCompleted
+                    && _activeRewardRoomAdapter.AllowSkip)
+                {
+                    _activeRewardRoomAdapter.SkipReward();
+                }
+
+                FinalizeRewardStepAndMaybeLaunchPostBattleDraft();
+                return;
+            }
 
             string toast = addedRelic
                 ? $"> 奖励节点 {node.NodeId}：获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
@@ -1483,7 +1524,10 @@ namespace StarGrid.UI
                     ? $"> 奖励节点 {node.NodeId}：{roomIntro}"
                     : $"> 奖励节点 {node.NodeId}：请选择 1 项永久强化 Buff");
             mainBattleView?.SetBattleToast(toast);
-            mainBattleView?.ShowBuffDraftModal(node.LayerIndex + 1, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
+            mainBattleView?.ShowBuffDraftModal(
+                node.LayerIndex + 1,
+                _pendingRewardBundle.BuffChoices,
+                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0);
             MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
         }
 
@@ -1806,7 +1850,7 @@ namespace StarGrid.UI
             MapNodeType nodeType = GetCurrentRewardNodeType();
             CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
 
-            if (_rewardPoolResolver != null && _random != null)
+            if (_rewardPoolResolver != null && _random != null && _buffSystem != null)
             {
                 _pendingRewardBundle = _rewardPoolResolver.ResolveRewards(
                     nodeType,
@@ -1818,21 +1862,37 @@ namespace StarGrid.UI
             }
             else
             {
-                _pendingRewardBundle = new NodeRewardBundle(nodeType, _buffSystem.RollChoices(3));
+                IReadOnlyList<BuffDefinition> rolled = _buffSystem != null
+                    ? _buffSystem.RollChoices(3)
+                    : Array.Empty<BuffDefinition>();
+                _pendingRewardBundle = new NodeRewardBundle(nodeType, rolled);
             }
 
             RelicDefinition grantedRelic = _pendingRewardBundle.GuaranteedRelic
                 ?? (_pendingRewardBundle.RelicChoices.Count > 0 ? _pendingRewardBundle.RelicChoices[0] : null);
             bool addedRelic = grantedRelic != null && _relicInventory != null && _relicInventory.TryAdd(grantedRelic);
 
-            mainBattleView.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
 
             string tierLabel = FormatRewardNodeTierLabel(nodeType);
+            if (_pendingRewardBundle.BuffChoices == null || _pendingRewardBundle.BuffChoices.Count == 0)
+            {
+                string emptyToast = addedRelic
+                    ? $"{tierLabel}胜利！获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，当前暂无可用 Buff，已自动跳过"
+                    : $"第 {clearedStageIndex} 关（{tierLabel}）胜利！当前暂无可用 Buff，已自动跳过";
+                mainBattleView?.SetBattleToast(emptyToast);
+                FinalizeRewardStepAndMaybeLaunchPostBattleDraft();
+                return;
+            }
+
             string toast = addedRelic
                 ? $"{tierLabel}胜利！获得遗物【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】，请选择 1 项永久 Buff"
                 : $"第 {clearedStageIndex} 关（{tierLabel}）胜利！请选择 1 项永久强化 Buff";
-            mainBattleView.SetBattleToast(toast);
-            mainBattleView.ShowBuffDraftModal(clearedStageIndex, _pendingRewardBundle.BuffChoices, _buffSystem.GetStackCount);
+            mainBattleView?.SetBattleToast(toast);
+            mainBattleView?.ShowBuffDraftModal(
+                clearedStageIndex,
+                _pendingRewardBundle.BuffChoices,
+                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0);
         }
 
         private void TryRecruitNewRosterUnit(int clearedStageIndex)

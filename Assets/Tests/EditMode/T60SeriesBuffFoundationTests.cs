@@ -40,11 +40,18 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(3, (int)BuffSeries.FrostMirror);
             Assert.AreEqual(4, (int)BuffSeries.Bastion);
             Assert.AreEqual(5, (int)BuffSeries.OrbitShift);
-            Assert.AreEqual(5, BuffSeriesHelper.AllValidSeries.Count);
+            Assert.AreEqual(6, (int)BuffSeries.Resonance);
+            Assert.AreEqual(7, (int)BuffSeries.TwinStar);
+            Assert.AreEqual(8, (int)BuffSeries.Starfall);
+            Assert.AreEqual(8, BuffSeriesHelper.AllValidSeries.Count);
 
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Collapse", out BuffSeries s1) && s1 == BuffSeries.Collapse);
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("frostmirror", out BuffSeries s2) && s2 == BuffSeries.FrostMirror);
+            Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Resonance", out BuffSeries s3) && s3 == BuffSeries.Resonance);
+            Assert.IsTrue(BuffSeriesHelper.TryParseStrict("twinstar", out BuffSeries s4) && s4 == BuffSeries.TwinStar);
+            Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Starfall", out BuffSeries s5) && s5 == BuffSeries.Starfall);
             Assert.AreEqual("OrbitShift", BuffSeriesHelper.ToJsonString(BuffSeries.OrbitShift));
+            Assert.AreEqual("Starfall", BuffSeriesHelper.ToJsonString(BuffSeries.Starfall));
 
             // 严禁 None、数字下标、拼写错误与空白
             Assert.IsFalse(BuffSeriesHelper.TryParseStrict("None", out _));
@@ -167,14 +174,24 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(2, parsedSingle2Pt.TotalSeriesPoints);
             Assert.IsFalse(parsedSingle2Pt.AllowInStandardPool);
 
-            // 旧版 18 份 Buff 目录零回归
+            // T62 已清空旧版 Buffs 目录：空目录安全返回 0 且无告警；内存 v1 JSON 解析仍向下兼容
             IReadOnlyList<BuffDefinition> legacy = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 LegacyBuffsDirectory,
                 out IReadOnlyList<string> legacyWarnings);
             Assert.AreEqual(0, legacyWarnings.Count);
-            Assert.AreEqual(18, legacy.Count);
-            Assert.IsFalse(legacy[0].IsSeriesBuff);
-            Assert.AreEqual(1, legacy[0].SchemaVersion);
+            Assert.AreEqual(0, legacy.Count);
+
+            const string inMemoryLegacyV1Json = @"{
+                ""schemaVersion"": 1,
+                ""buffId"": ""mem_legacy_v1"",
+                ""displayName"": ""旧版内存样本"",
+                ""effectType"": ""GlobalAttackFlat"",
+                ""value"": 4,
+                ""maxStacks"": 1
+            }";
+            BuffDefinition parsedLegacyV1 = BuffDatabaseJsonLoader.ParseBuffDefinition(inMemoryLegacyV1Json, "mem_legacy.json");
+            Assert.IsFalse(parsedLegacyV1.IsSeriesBuff);
+            Assert.AreEqual(1, parsedLegacyV1.SchemaVersion);
         }
 
         // ==================================================================
@@ -479,13 +496,16 @@ namespace StarGrid.Tests.EditMode
             IReadOnlyDictionary<BuffSeries, int> totals = BuffResonanceCalculator.CalculateSeriesPoints(
                 new BuffDefinition[] { collapse1, collapse2Event, dualBastionOrbit, corrosion1, legacyV1, null });
 
-            Assert.AreEqual(5, totals.Count);
+            Assert.AreEqual(8, totals.Count);
             Assert.IsFalse(totals.ContainsKey(BuffSeries.None));
             Assert.AreEqual(3, totals[BuffSeries.Collapse]);
             Assert.AreEqual(1, totals[BuffSeries.Corrosion]);
             Assert.AreEqual(0, totals[BuffSeries.FrostMirror]);
             Assert.AreEqual(1, totals[BuffSeries.Bastion]);
             Assert.AreEqual(1, totals[BuffSeries.OrbitShift]);
+            Assert.AreEqual(0, totals[BuffSeries.Resonance]);
+            Assert.AreEqual(0, totals[BuffSeries.TwinStar]);
+            Assert.AreEqual(0, totals[BuffSeries.Starfall]);
             Assert.AreEqual(0, BuffResonanceCalculator.GetSeriesPoint(totals, BuffSeries.None));
 
             // 商店融合 1：同系叠加 1 + 1 = 2

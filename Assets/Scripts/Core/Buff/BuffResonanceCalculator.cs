@@ -11,7 +11,7 @@ namespace StarGrid.Core.Buff
     {
         /// <summary>
         /// 统计当前持有 Buff 列表的各 <see cref="BuffSeries"/> 总点数。
-        /// 返回包含全部 5 个合法系列键的只读字典（未持有的系列为 0，不含 <see cref="BuffSeries.None"/>）。
+        /// 返回包含全部 8 个合法系列键的只读字典（未持有的系列为 0，不含 <see cref="BuffSeries.None"/>）。
         /// 自动忽略 null 项与无系列点数的旧版 v1 Buff。
         /// </summary>
         public static IReadOnlyDictionary<BuffSeries, int> CalculateSeriesPoints(IEnumerable<BuffDefinition> buffs)
@@ -36,7 +36,7 @@ namespace StarGrid.Core.Buff
         }
 
         /// <summary>
-        /// 直接统计一组 <see cref="BuffSeriesPoint"/> 的各系列总点数（返回全部 5 个合法系列键，缺省为 0）。
+        /// 直接统计一组 <see cref="BuffSeriesPoint"/> 的各系列总点数（返回全部 8 个合法系列键，缺省为 0）。
         /// </summary>
         public static IReadOnlyDictionary<BuffSeries, int> CalculateSeriesPoints(IEnumerable<BuffSeriesPoint> points)
         {

@@ -290,7 +290,15 @@ namespace StarGrid.Core.Rooms
                         break;
 
                     case EventOutcomeKind.GrantBuff:
-                        if (buffSystem != null && !string.IsNullOrWhiteSpace(item.TargetId))
+                        if (string.IsNullOrWhiteSpace(item.TargetId))
+                        {
+                            warnings.Add("GrantBuff outcome has empty targetId; skipped.");
+                        }
+                        else if (buffSystem == null)
+                        {
+                            warnings.Add($"Cannot grant buff '{item.TargetId}' because BuffSystem is null.");
+                        }
+                        else
                         {
                             int stacks = item.Value >= 1.0
                                 ? (int)Math.Round(item.Value, MidpointRounding.AwayFromZero)

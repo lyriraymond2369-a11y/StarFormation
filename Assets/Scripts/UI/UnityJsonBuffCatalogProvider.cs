@@ -8,14 +8,15 @@ namespace StarGrid.UI
     /// <summary>
     /// Unity 运行时侧永久 Buff 池桥接提供器（位于 StarGrid.UI 程序集，不污染 StarGrid.Core）：
     /// 从 Resources/Data/Buffs 加载全部 Buff JSON 文本并经 <see cref="BuffDatabaseJsonLoader"/> 构造成纯 C# 只读池，
-    /// 注入 <see cref="BuffCatalog.SetDefaultPool"/>；加载失败时仅打 Warning 并回退内置 18 个默认 Buff。
+    /// 注入 <see cref="BuffCatalog.SetDefaultPool"/>；目录为空时安全注入空池（不抛异常、不回退旧版 v1 Buff），
+    /// 仅当 JSON 解析失败时打 Warning 并保持原有默认回退。
     /// </summary>
     public static class UnityJsonBuffCatalogProvider
     {
         /// <summary>默认 Resources 相对路径（对应 Assets/Resources/Data/Buffs）。</summary>
         public const string DefaultResourcesFolder = "Data/Buffs";
 
-        /// <summary>从指定 Resources 目录加载全部 Buff JSON 文本并构建只读 Buff 池。</summary>
+        /// <summary>从指定 Resources 目录加载全部 Buff JSON 文本并构建只读 Buff 池（空目录返回空只读列表）。</summary>
         public static IReadOnlyList<BuffDefinition> LoadFromResources(string resourcesFolder = DefaultResourcesFolder)
         {
             string folder = string.IsNullOrWhiteSpace(resourcesFolder)
@@ -25,8 +26,7 @@ namespace StarGrid.UI
             TextAsset[] assets = Resources.LoadAll<TextAsset>(folder);
             if (assets == null || assets.Length == 0)
             {
-                throw new InvalidOperationException(
-                    $"No buff JSON TextAssets found under Resources/{folder}.");
+                return Array.Empty<BuffDefinition>();
             }
 
             Array.Sort(assets, (a, b) => StringComparer.Ordinal.Compare(
@@ -47,8 +47,7 @@ namespace StarGrid.UI
 
             if (namedTexts.Count == 0)
             {
-                throw new InvalidOperationException(
-                    $"All loaded buff TextAssets under Resources/{folder} were null.");
+                return Array.Empty<BuffDefinition>();
             }
 
             return BuffDatabaseJsonLoader.LoadFromNamedJsonTexts(namedTexts);
@@ -74,7 +73,7 @@ namespace StarGrid.UI
             }
         }
 
-        /// <summary>从 Resources 加载全部 Buff JSON 并注入到 <see cref="BuffCatalog.SetDefaultPool"/>。</summary>
+        /// <summary>从 Resources 加载全部 Buff JSON 并注入到 <see cref="BuffCatalog.SetDefaultPool"/>（空目录时安全注入空池）。</summary>
         public static bool TryInstallFromResources(
             out IReadOnlyList<BuffDefinition> pool,
             out string error,
@@ -100,7 +99,14 @@ namespace StarGrid.UI
             if (!TryInstallFromResources(out IReadOnlyList<BuffDefinition> pool, out string error))
             {
                 Debug.LogWarning(
-                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载 Buff JSON，回退内置 18 个默认 Buff：{error}");
+                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载 Buff JSON，保持默认回退池：{error}");
+                return;
+            }
+
+            if (pool.Count == 0)
+            {
+                Debug.Log(
+                    $"[StarGrid] Resources/{DefaultResourcesFolder} 当前无 Buff JSON，已启用空 Buff 池安全降级模式。");
                 return;
             }
 

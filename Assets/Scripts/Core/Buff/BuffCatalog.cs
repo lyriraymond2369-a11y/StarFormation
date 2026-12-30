@@ -25,7 +25,7 @@ namespace StarGrid.Core.Buff
             }
         }
 
-        /// <summary>注入外部 Buff 池（如 Unity Resources JSON 加载结果）。</summary>
+        /// <summary>注入外部 Buff 池（如 Unity Resources JSON 加载结果；允许注入空池以支持无 Buff 安全降级）。</summary>
         public static void SetDefaultPool(IReadOnlyList<BuffDefinition> pool)
         {
             if (pool == null)
@@ -35,7 +35,12 @@ namespace StarGrid.Core.Buff
 
             if (pool.Count == 0)
             {
-                throw new ArgumentException("Buff pool cannot be empty.", nameof(pool));
+                lock (DefaultLock)
+                {
+                    _injectedDefaultPool = Array.Empty<BuffDefinition>();
+                }
+
+                return;
             }
 
             var copy = new BuffDefinition[pool.Count];

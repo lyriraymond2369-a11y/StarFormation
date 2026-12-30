@@ -1341,12 +1341,17 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 构建实战关间 Buff 池：完整保留默认 18 项基础/协同/节奏/破防 Buff，
-        /// 并追加关键词驱动的 EffectResolver 专属 Buff（含伤害乘区、暴击/破击/格挡与 T16 点数词条）。
+        /// 构建实战关间 Buff 池：当默认 Buff 池为空（如 Resources/Data/Buffs 已清空）时安全返回空池；
+        /// 否则保留默认 Buff 池并追加关键词驱动的 EffectResolver 专属 Buff（含伤害乘区、暴击/破击/格挡与 T16 点数词条）。
         /// </summary>
         public static IReadOnlyList<BuffDefinition> BuildSessionBuffPool()
         {
             IReadOnlyList<BuffDefinition> basePool = BuffCatalog.CreateDefaultPool();
+            if (basePool == null || basePool.Count == 0)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
             var combined = new List<BuffDefinition>(basePool.Count + 7);
             for (int i = 0; i < basePool.Count; i++)
             {

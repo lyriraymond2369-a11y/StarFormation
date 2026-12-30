@@ -293,7 +293,7 @@ namespace StarGrid.Tests.EditMode
                 res3.Outcomes, new ICharacterBase[] { goldenTank }, buffSys3, relics3, ref currency3);
 
             Assert.IsTrue(relics3.Contains("relic_bastion_heart"));
-            Assert.AreEqual(1, buffSys3.GetStackCount("buff_front_bastion"));
+            Assert.AreEqual(0, report3.GrantedBuffIds.Count);
             Assert.AreEqual(0, report3.TotalDamage);
 
             // --- 线程 4：THREAD_FROST_MIRROR (ROOM_EVT_渡星商加密匣) ---
