@@ -8,11 +8,11 @@ using StarGrid.Core.Buff;
 namespace StarGrid.Tests.EditMode
 {
     /// <summary>
-    /// T70 8 大 Buff 系列 2 / 4 / 6 点共鸣阶梯定义与 Core 查询器 EditMode 单测：
-    /// 1) 校验 8 系列 × 3 档 = 24 条共鸣定义齐全、无 None、无重复 StageKey、零 U+25B6；
-    /// 2) 校验 8 系列名称、标志词条与 2 / 4 / 6 档标题完全契合设计约定；
-    /// 3) 校验边界阈值（负数/0/1 不激活、2/3 激活 2 档、4/5 激活 2+4 档、>=6 激活 2+4+6 档）；
-    /// 4) 校验多系同时激活（如 Collapse: 4 + OrbitShift: 2）及与 BuffResonanceCalculator / BuffDefinition 全链路联动；
+    /// T70/T77 8 大 Buff 系列 4 / 8 / 12 点共鸣阶梯定义与 Core 查询器 EditMode 单测：
+    /// 1) 校验 8 系列 × 3 档 = 24 条共鸣定义齐全、无 None、无重复 StageKey、零 U+25B6，且 ToBuffDefinition() 恒不进常规池；
+    /// 2) 校验 8 系列名称、标志词条与 4 / 8 / 12 档标题完全契合设计约定；
+    /// 3) 校验边界阈值（负数/0..3 不激活、4..7 激活 4 档、8..11 激活 4+8 档、>=12 激活 4+8+12 档）；
+    /// 4) 校验多系同时激活（如 Collapse: 8 + OrbitShift: 4）及与 BuffResonanceCalculator / BuffDefinition 全链路联动；
     /// 5) 校验硬约束：StarGrid.Core.asmdef 保持 noEngineReferences: true，零 UnityEngine / UnityEditor，零 U+25B6。
     /// </summary>
     [TestFixture]
@@ -28,14 +28,14 @@ namespace StarGrid.Tests.EditMode
         public void T70_01_All24ResonanceStages_Complete_NoNone_UniqueStageKey_ZeroForbiddenChar()
         {
             Assert.AreEqual(3, BuffResonanceTierTable.AllThresholds.Count);
-            Assert.AreEqual(ResonanceTierThreshold.Tier2, BuffResonanceTierTable.AllThresholds[0]);
-            Assert.AreEqual(ResonanceTierThreshold.Tier4, BuffResonanceTierTable.AllThresholds[1]);
-            Assert.AreEqual(ResonanceTierThreshold.Tier6, BuffResonanceTierTable.AllThresholds[2]);
+            Assert.AreEqual(ResonanceTierThreshold.Tier4, BuffResonanceTierTable.AllThresholds[0]);
+            Assert.AreEqual(ResonanceTierThreshold.Tier8, BuffResonanceTierTable.AllThresholds[1]);
+            Assert.AreEqual(ResonanceTierThreshold.Tier12, BuffResonanceTierTable.AllThresholds[2]);
 
             Assert.AreEqual(3, BuffResonanceTierTable.RequiredPointThresholds.Count);
-            Assert.AreEqual(2, BuffResonanceTierTable.RequiredPointThresholds[0]);
-            Assert.AreEqual(4, BuffResonanceTierTable.RequiredPointThresholds[1]);
-            Assert.AreEqual(6, BuffResonanceTierTable.RequiredPointThresholds[2]);
+            Assert.AreEqual(4, BuffResonanceTierTable.RequiredPointThresholds[0]);
+            Assert.AreEqual(8, BuffResonanceTierTable.RequiredPointThresholds[1]);
+            Assert.AreEqual(12, BuffResonanceTierTable.RequiredPointThresholds[2]);
 
             IReadOnlyList<BuffResonanceStageDefinition> allStages = BuffResonanceTierTable.AllStages;
             Assert.AreEqual(24, allStages.Count, "Expected exactly 8 series * 3 tiers = 24 resonance stage definitions.");
@@ -75,6 +75,19 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(BuffResonanceTierTable.TryGetStage(stage.Series, stage.RequiredPoints, out BuffResonanceStageDefinition byInt));
                 Assert.AreSame(stage, byInt);
 
+                Assert.IsTrue(BuffResonanceTierTable.TryGetStageByBuffId(stage.BuffId, out BuffResonanceStageDefinition byBuffId));
+                Assert.AreSame(stage, byBuffId);
+
+                BuffDefinition resonanceBuff = stage.ToBuffDefinition();
+                Assert.IsNotNull(resonanceBuff);
+                Assert.IsTrue(resonanceBuff.IsResonanceBuff);
+                Assert.IsFalse(resonanceBuff.AllowInStandardPool);
+                Assert.AreEqual(stage.BuffId, resonanceBuff.BuffId);
+                Assert.AreEqual(stage.Series, resonanceBuff.ResonanceSeries);
+                Assert.AreEqual(stage.RequiredPoints, resonanceBuff.ResonanceRequiredPoints);
+                Assert.AreEqual(stage.StageKey, resonanceBuff.ResonanceStageKey);
+                Assert.AreEqual(0, resonanceBuff.SeriesPoints.Count);
+
                 countsBySeries.TryGetValue(stage.Series, out int prev);
                 countsBySeries[stage.Series] = prev + 1;
             }
@@ -91,9 +104,9 @@ namespace StarGrid.Tests.EditMode
 
                 IReadOnlyList<BuffResonanceStageDefinition> seriesStages = BuffResonanceTierTable.GetStagesForSeries(series);
                 Assert.AreEqual(3, seriesStages.Count);
-                Assert.AreEqual(2, seriesStages[0].RequiredPoints);
-                Assert.AreEqual(4, seriesStages[1].RequiredPoints);
-                Assert.AreEqual(6, seriesStages[2].RequiredPoints);
+                Assert.AreEqual(4, seriesStages[0].RequiredPoints);
+                Assert.AreEqual(8, seriesStages[1].RequiredPoints);
+                Assert.AreEqual(12, seriesStages[2].RequiredPoints);
             }
         }
 
@@ -111,33 +124,32 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 2. 边界阈值校验（0/1 不激活、2/3 激活 2 档、4/5 激活 2+4 档、>=6 激活 2+4+6 档）
+        // 2. 边界阈值校验（0..3 不激活、4..7 激活 4 档、8..11 激活 4+8 档、>=12 激活 4+8+12 档）
         // ==================================================================
 
         [Test]
-        public void T70_03_ThresholdBoundaries_0_1_2_3_4_5_6_AndAbove_AcrossAllEightSeries()
+        public void T70_03_ThresholdBoundaries_0_To_12_AndAbove_AcrossAllEightSeries()
         {
             Assert.AreEqual(ResonanceTierThreshold.None, BuffResonanceTierTable.ResolveHighestThreshold(-5));
             Assert.AreEqual(ResonanceTierThreshold.None, BuffResonanceTierTable.ResolveHighestThreshold(0));
-            Assert.AreEqual(ResonanceTierThreshold.None, BuffResonanceTierTable.ResolveHighestThreshold(1));
-            Assert.AreEqual(ResonanceTierThreshold.Tier2, BuffResonanceTierTable.ResolveHighestThreshold(2));
-            Assert.AreEqual(ResonanceTierThreshold.Tier2, BuffResonanceTierTable.ResolveHighestThreshold(3));
+            Assert.AreEqual(ResonanceTierThreshold.None, BuffResonanceTierTable.ResolveHighestThreshold(3));
             Assert.AreEqual(ResonanceTierThreshold.Tier4, BuffResonanceTierTable.ResolveHighestThreshold(4));
-            Assert.AreEqual(ResonanceTierThreshold.Tier4, BuffResonanceTierTable.ResolveHighestThreshold(5));
-            Assert.AreEqual(ResonanceTierThreshold.Tier6, BuffResonanceTierTable.ResolveHighestThreshold(6));
-            Assert.AreEqual(ResonanceTierThreshold.Tier6, BuffResonanceTierTable.ResolveHighestThreshold(7));
-            Assert.AreEqual(ResonanceTierThreshold.Tier6, BuffResonanceTierTable.ResolveHighestThreshold(12));
+            Assert.AreEqual(ResonanceTierThreshold.Tier4, BuffResonanceTierTable.ResolveHighestThreshold(7));
+            Assert.AreEqual(ResonanceTierThreshold.Tier8, BuffResonanceTierTable.ResolveHighestThreshold(8));
+            Assert.AreEqual(ResonanceTierThreshold.Tier8, BuffResonanceTierTable.ResolveHighestThreshold(11));
+            Assert.AreEqual(ResonanceTierThreshold.Tier12, BuffResonanceTierTable.ResolveHighestThreshold(12));
+            Assert.AreEqual(ResonanceTierThreshold.Tier12, BuffResonanceTierTable.ResolveHighestThreshold(16));
 
             IReadOnlyList<BuffSeries> allSeries = BuffSeriesHelper.AllValidSeries;
             for (int i = 0; i < allSeries.Count; i++)
             {
                 BuffSeries series = allSeries[i];
-                BuffResonanceStageDefinition tier2 = BuffResonanceTierTable.GetStage(series, 2);
                 BuffResonanceStageDefinition tier4 = BuffResonanceTierTable.GetStage(series, 4);
-                BuffResonanceStageDefinition tier6 = BuffResonanceTierTable.GetStage(series, 6);
+                BuffResonanceStageDefinition tier8 = BuffResonanceTierTable.GetStage(series, 8);
+                BuffResonanceStageDefinition tier12 = BuffResonanceTierTable.GetStage(series, 12);
 
-                // 负数、0、1：未激活
-                int[] inactivePoints = { -2, 0, 1 };
+                // 负数、0、1、2、3：未激活
+                int[] inactivePoints = { -2, 0, 1, 2, 3 };
                 for (int p = 0; p < inactivePoints.Length; p++)
                 {
                     int pts = inactivePoints[p];
@@ -150,78 +162,78 @@ namespace StarGrid.Tests.EditMode
                     Assert.AreEqual(ResonanceTierThreshold.None, act.HighestThreshold);
                     Assert.IsNull(act.HighestStage);
                     Assert.AreEqual(0, act.ActivatedStages.Count);
-                    Assert.AreSame(tier2, act.NextStage);
-                    Assert.AreEqual(2 - Math.Max(0, pts), act.PointsToNextStage);
-                }
-
-                // 2、3：仅激活 2 档
-                int[] tier2Points = { 2, 3 };
-                for (int p = 0; p < tier2Points.Length; p++)
-                {
-                    int pts = tier2Points[p];
-                    Assert.AreSame(tier2, BuffResonanceTierTable.GetHighestActivatedStage(series, pts));
-
-                    IReadOnlyList<BuffResonanceStageDefinition> stages = BuffResonanceTierTable.GetActivatedStages(series, pts);
-                    Assert.AreEqual(1, stages.Count);
-                    Assert.AreSame(tier2, stages[0]);
-
-                    SeriesResonanceActivation act = BuffResonanceTierTable.EvaluateSeries(series, pts);
-                    Assert.IsTrue(act.IsActivated);
-                    Assert.AreEqual(pts, act.Points);
-                    Assert.AreEqual(ResonanceTierThreshold.Tier2, act.HighestThreshold);
-                    Assert.AreSame(tier2, act.HighestStage);
-                    Assert.AreEqual(1, act.ActivatedStages.Count);
-                    Assert.AreSame(tier2, act.ActivatedStages[0]);
                     Assert.AreSame(tier4, act.NextStage);
-                    Assert.AreEqual(4 - pts, act.PointsToNextStage);
+                    Assert.AreEqual(4 - Math.Max(0, pts), act.PointsToNextStage);
                 }
 
-                // 4、5：激活 2 + 4 档
-                int[] tier4Points = { 4, 5 };
+                // 4..7：仅激活 4 档
+                int[] tier4Points = { 4, 5, 7 };
                 for (int p = 0; p < tier4Points.Length; p++)
                 {
                     int pts = tier4Points[p];
                     Assert.AreSame(tier4, BuffResonanceTierTable.GetHighestActivatedStage(series, pts));
 
                     IReadOnlyList<BuffResonanceStageDefinition> stages = BuffResonanceTierTable.GetActivatedStages(series, pts);
-                    Assert.AreEqual(2, stages.Count);
-                    Assert.AreSame(tier2, stages[0]);
-                    Assert.AreSame(tier4, stages[1]);
+                    Assert.AreEqual(1, stages.Count);
+                    Assert.AreSame(tier4, stages[0]);
 
                     SeriesResonanceActivation act = BuffResonanceTierTable.EvaluateSeries(series, pts);
                     Assert.IsTrue(act.IsActivated);
                     Assert.AreEqual(pts, act.Points);
                     Assert.AreEqual(ResonanceTierThreshold.Tier4, act.HighestThreshold);
                     Assert.AreSame(tier4, act.HighestStage);
-                    Assert.AreEqual(2, act.ActivatedStages.Count);
-                    Assert.AreSame(tier2, act.ActivatedStages[0]);
-                    Assert.AreSame(tier4, act.ActivatedStages[1]);
-                    Assert.AreSame(tier6, act.NextStage);
-                    Assert.AreEqual(6 - pts, act.PointsToNextStage);
+                    Assert.AreEqual(1, act.ActivatedStages.Count);
+                    Assert.AreSame(tier4, act.ActivatedStages[0]);
+                    Assert.AreSame(tier8, act.NextStage);
+                    Assert.AreEqual(8 - pts, act.PointsToNextStage);
                 }
 
-                // 6、7、10：激活 2 + 4 + 6 档
-                int[] tier6Points = { 6, 7, 10 };
-                for (int p = 0; p < tier6Points.Length; p++)
+                // 8..11：激活 4 + 8 档
+                int[] tier8Points = { 8, 9, 11 };
+                for (int p = 0; p < tier8Points.Length; p++)
                 {
-                    int pts = tier6Points[p];
-                    Assert.AreSame(tier6, BuffResonanceTierTable.GetHighestActivatedStage(series, pts));
+                    int pts = tier8Points[p];
+                    Assert.AreSame(tier8, BuffResonanceTierTable.GetHighestActivatedStage(series, pts));
 
                     IReadOnlyList<BuffResonanceStageDefinition> stages = BuffResonanceTierTable.GetActivatedStages(series, pts);
-                    Assert.AreEqual(3, stages.Count);
-                    Assert.AreSame(tier2, stages[0]);
-                    Assert.AreSame(tier4, stages[1]);
-                    Assert.AreSame(tier6, stages[2]);
+                    Assert.AreEqual(2, stages.Count);
+                    Assert.AreSame(tier4, stages[0]);
+                    Assert.AreSame(tier8, stages[1]);
 
                     SeriesResonanceActivation act = BuffResonanceTierTable.EvaluateSeries(series, pts);
                     Assert.IsTrue(act.IsActivated);
                     Assert.AreEqual(pts, act.Points);
-                    Assert.AreEqual(ResonanceTierThreshold.Tier6, act.HighestThreshold);
-                    Assert.AreSame(tier6, act.HighestStage);
+                    Assert.AreEqual(ResonanceTierThreshold.Tier8, act.HighestThreshold);
+                    Assert.AreSame(tier8, act.HighestStage);
+                    Assert.AreEqual(2, act.ActivatedStages.Count);
+                    Assert.AreSame(tier4, act.ActivatedStages[0]);
+                    Assert.AreSame(tier8, act.ActivatedStages[1]);
+                    Assert.AreSame(tier12, act.NextStage);
+                    Assert.AreEqual(12 - pts, act.PointsToNextStage);
+                }
+
+                // 12、13、18：激活 4 + 8 + 12 档
+                int[] tier12Points = { 12, 13, 18 };
+                for (int p = 0; p < tier12Points.Length; p++)
+                {
+                    int pts = tier12Points[p];
+                    Assert.AreSame(tier12, BuffResonanceTierTable.GetHighestActivatedStage(series, pts));
+
+                    IReadOnlyList<BuffResonanceStageDefinition> stages = BuffResonanceTierTable.GetActivatedStages(series, pts);
+                    Assert.AreEqual(3, stages.Count);
+                    Assert.AreSame(tier4, stages[0]);
+                    Assert.AreSame(tier8, stages[1]);
+                    Assert.AreSame(tier12, stages[2]);
+
+                    SeriesResonanceActivation act = BuffResonanceTierTable.EvaluateSeries(series, pts);
+                    Assert.IsTrue(act.IsActivated);
+                    Assert.AreEqual(pts, act.Points);
+                    Assert.AreEqual(ResonanceTierThreshold.Tier12, act.HighestThreshold);
+                    Assert.AreSame(tier12, act.HighestStage);
                     Assert.AreEqual(3, act.ActivatedStages.Count);
-                    Assert.AreSame(tier2, act.ActivatedStages[0]);
-                    Assert.AreSame(tier4, act.ActivatedStages[1]);
-                    Assert.AreSame(tier6, act.ActivatedStages[2]);
+                    Assert.AreSame(tier4, act.ActivatedStages[0]);
+                    Assert.AreSame(tier8, act.ActivatedStages[1]);
+                    Assert.AreSame(tier12, act.ActivatedStages[2]);
                     Assert.IsNull(act.NextStage);
                     Assert.AreEqual(0, act.PointsToNextStage);
                 }
@@ -233,13 +245,13 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void T70_04_MultiSeriesActivation_Collapse4AndOrbitShift2_ReturnsHighestAndAllActivatedStages()
+        public void T70_04_MultiSeriesActivation_Collapse8AndOrbitShift4_ReturnsHighestAndAllActivatedStages()
         {
             var points = new Dictionary<BuffSeries, int>
             {
-                [BuffSeries.Collapse] = 4,
-                [BuffSeries.OrbitShift] = 2,
-                [BuffSeries.Bastion] = 1,
+                [BuffSeries.Collapse] = 8,
+                [BuffSeries.OrbitShift] = 4,
+                [BuffSeries.Bastion] = 3,
                 [BuffSeries.None] = 99
             };
 
@@ -249,9 +261,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(8, eval.SeriesPoints.Count);
             Assert.AreEqual(8, eval.AllSeriesActivations.Count);
             Assert.IsFalse(eval.SeriesPoints.ContainsKey(BuffSeries.None));
-            Assert.AreEqual(4, eval.SeriesPoints[BuffSeries.Collapse]);
-            Assert.AreEqual(2, eval.SeriesPoints[BuffSeries.OrbitShift]);
-            Assert.AreEqual(1, eval.SeriesPoints[BuffSeries.Bastion]);
+            Assert.AreEqual(8, eval.SeriesPoints[BuffSeries.Collapse]);
+            Assert.AreEqual(4, eval.SeriesPoints[BuffSeries.OrbitShift]);
+            Assert.AreEqual(3, eval.SeriesPoints[BuffSeries.Bastion]);
             Assert.AreEqual(0, eval.SeriesPoints[BuffSeries.Starfall]);
 
             // 仅 Collapse 与 OrbitShift 激活
@@ -260,8 +272,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(BuffSeries.OrbitShift, eval.ActiveSeries[1].Series);
 
             // 最高档位查询
-            Assert.AreEqual(ResonanceTierThreshold.Tier4, eval.GetHighestThreshold(BuffSeries.Collapse));
-            Assert.AreEqual(ResonanceTierThreshold.Tier2, eval.GetHighestThreshold(BuffSeries.OrbitShift));
+            Assert.AreEqual(ResonanceTierThreshold.Tier8, eval.GetHighestThreshold(BuffSeries.Collapse));
+            Assert.AreEqual(ResonanceTierThreshold.Tier4, eval.GetHighestThreshold(BuffSeries.OrbitShift));
             Assert.AreEqual(ResonanceTierThreshold.None, eval.GetHighestThreshold(BuffSeries.Bastion));
             Assert.AreEqual(ResonanceTierThreshold.None, eval.GetHighestThreshold(BuffSeries.None));
 
@@ -271,14 +283,14 @@ namespace StarGrid.Tests.EditMode
             Assert.IsNull(eval.GetHighestStage(BuffSeries.None));
 
             Assert.AreEqual(2, eval.HighestActivatedStages.Count);
-            Assert.AreEqual("collapse_tier4", eval.HighestActivatedStages[0].StageKey);
-            Assert.AreEqual("orbit_shift_tier2", eval.HighestActivatedStages[1].StageKey);
+            Assert.AreEqual("collapse_tier8", eval.HighestActivatedStages[0].StageKey);
+            Assert.AreEqual("orbit_shift_tier4", eval.HighestActivatedStages[1].StageKey);
 
-            // 全部已激活阶梯（Collapse 2+4 + OrbitShift 2 = 3 条）
+            // 全部已激活阶梯（Collapse 4+8 + OrbitShift 4 = 3 条）
             Assert.AreEqual(3, eval.AllActivatedStages.Count);
-            Assert.AreEqual("collapse_tier2", eval.AllActivatedStages[0].StageKey);
-            Assert.AreEqual("collapse_tier4", eval.AllActivatedStages[1].StageKey);
-            Assert.AreEqual("orbit_shift_tier2", eval.AllActivatedStages[2].StageKey);
+            Assert.AreEqual("collapse_tier4", eval.AllActivatedStages[0].StageKey);
+            Assert.AreEqual("collapse_tier8", eval.AllActivatedStages[1].StageKey);
+            Assert.AreEqual("orbit_shift_tier4", eval.AllActivatedStages[2].StageKey);
 
             // 便捷查询方法与 Evaluate 一致
             IReadOnlyDictionary<BuffSeries, BuffResonanceStageDefinition> highestMap =
@@ -298,10 +310,10 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T70_05_IntegrationWithBuffResonanceCalculator_HandlesSeriesBuffsFusionMergedAndLegacyV1()
         {
-            BuffDefinition collapse1 = BuffDefinition.CreateSeriesBuff(
-                id: "t70_col_1",
-                seriesPoints: new[] { new BuffSeriesPoint(BuffSeries.Collapse, 1) },
-                tier: BuffTier.Star1,
+            BuffDefinition collapse2 = BuffDefinition.CreateSeriesBuff(
+                id: "t70_col_2",
+                seriesPoints: new[] { new BuffSeriesPoint(BuffSeries.Collapse, 2) },
+                tier: BuffTier.Star2,
                 sourceChannel: BuffSourceChannel.StandardPool);
 
             BuffDefinition collapseEvent2 = BuffDefinition.CreateSeriesBuff(
@@ -310,10 +322,10 @@ namespace StarGrid.Tests.EditMode
                 tier: BuffTier.Star3Event,
                 sourceChannel: BuffSourceChannel.Event);
 
-            // 商店融合无损继承：Collapse+2 与 OrbitShift+1 合并，以及双系组合
+            // 商店融合无损继承：Collapse+8 与 OrbitShift+4 合并
             IReadOnlyList<BuffSeriesPoint> mergedCollapseAndOrbit = BuffResonanceCalculator.MergeSeriesPoints(
-                new[] { new BuffSeriesPoint(BuffSeries.Collapse, 2), new BuffSeriesPoint(BuffSeries.Collapse, 1) },
-                new[] { new BuffSeriesPoint(BuffSeries.OrbitShift, 2) });
+                new[] { new BuffSeriesPoint(BuffSeries.Collapse, 5), new BuffSeriesPoint(BuffSeries.Collapse, 3) },
+                new[] { new BuffSeriesPoint(BuffSeries.OrbitShift, 4) });
 
             BuffDefinition fusionEx = BuffDefinition.CreateSeriesBuff(
                 id: "t70_fusion_ex",
@@ -326,8 +338,8 @@ namespace StarGrid.Tests.EditMode
                 id: "t70_dual_starfall_twinstar",
                 seriesPoints: new[]
                 {
-                    new BuffSeriesPoint(BuffSeries.Starfall, 2),
-                    new BuffSeriesPoint(BuffSeries.TwinStar, 1)
+                    new BuffSeriesPoint(BuffSeries.Starfall, 4),
+                    new BuffSeriesPoint(BuffSeries.TwinStar, 3)
                 },
                 tier: BuffTier.Star2,
                 sourceChannel: BuffSourceChannel.StandardPool);
@@ -337,10 +349,10 @@ namespace StarGrid.Tests.EditMode
 
             BuffDefinition[] ownedBuffs =
             {
-                collapse1,        // Collapse +1
+                collapse2,        // Collapse +2
                 collapseEvent2,   // Collapse +2
-                fusionEx,         // Collapse +3, OrbitShift +2  -> Collapse 总 6, OrbitShift 总 2
-                starfallDual,     // Starfall +2, TwinStar +1
+                fusionEx,         // Collapse +8, OrbitShift +4  -> Collapse 总 12, OrbitShift 总 4
+                starfallDual,     // Starfall +4, TwinStar +3
                 legacyV1,
                 null
             };
@@ -349,15 +361,15 @@ namespace StarGrid.Tests.EditMode
             BuffResonanceEvaluation fromTotals = BuffResonanceTierTable.Evaluate(totals);
             BuffResonanceEvaluation fromBuffs = BuffResonanceTierTable.Evaluate(ownedBuffs);
 
-            Assert.AreEqual(6, totals[BuffSeries.Collapse]);
-            Assert.AreEqual(2, totals[BuffSeries.OrbitShift]);
-            Assert.AreEqual(2, totals[BuffSeries.Starfall]);
-            Assert.AreEqual(1, totals[BuffSeries.TwinStar]);
+            Assert.AreEqual(12, totals[BuffSeries.Collapse]);
+            Assert.AreEqual(4, totals[BuffSeries.OrbitShift]);
+            Assert.AreEqual(4, totals[BuffSeries.Starfall]);
+            Assert.AreEqual(3, totals[BuffSeries.TwinStar]);
 
             // 两种入口结果完全一致
             Assert.AreEqual(3, fromTotals.ActiveSeries.Count);
             Assert.AreEqual(fromTotals.ActiveSeries.Count, fromBuffs.ActiveSeries.Count);
-            Assert.AreEqual(5, fromTotals.AllActivatedStages.Count); // Collapse(2,4,6) + OrbitShift(2) + Starfall(2)
+            Assert.AreEqual(5, fromTotals.AllActivatedStages.Count); // Collapse(4,8,12) + OrbitShift(4) + Starfall(4)
             Assert.AreEqual(fromTotals.AllActivatedStages.Count, fromBuffs.AllActivatedStages.Count);
 
             for (int i = 0; i < fromTotals.AllActivatedStages.Count; i++)
@@ -373,8 +385,8 @@ namespace StarGrid.Tests.EditMode
             // 直接通过 BuffSeriesPoint 列表查询
             BuffResonanceEvaluation fromPoints = BuffResonanceTierTable.Evaluate(new[]
             {
-                new BuffSeriesPoint(BuffSeries.Resonance, 4),
-                new BuffSeriesPoint(BuffSeries.FrostMirror, 2)
+                new BuffSeriesPoint(BuffSeries.Resonance, 8),
+                new BuffSeriesPoint(BuffSeries.FrostMirror, 4)
             });
 
             Assert.AreEqual(2, fromPoints.ActiveSeries.Count);
@@ -402,34 +414,38 @@ namespace StarGrid.Tests.EditMode
         public void T70_06_InvalidInputsAndForbiddenChars_AreRejectedCleanly()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStagesForSeries(BuffSeries.None));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.None, ResonanceTierThreshold.Tier2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.None, ResonanceTierThreshold.Tier4));
             Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.Collapse, ResonanceTierThreshold.None));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.Collapse, 3));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.Collapse, 2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.GetStage(BuffSeries.Collapse, 6));
             Assert.Throws<ArgumentOutOfRangeException>(() => BuffResonanceTierTable.EvaluateSeries(BuffSeries.None, 4));
 
-            Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.None, ResonanceTierThreshold.Tier2, out _));
+            Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.None, ResonanceTierThreshold.Tier4, out _));
             Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.Collapse, ResonanceTierThreshold.None, out _));
-            Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.Collapse, 5, out _));
+            Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.Collapse, 2, out _));
+            Assert.IsFalse(BuffResonanceTierTable.TryGetStage(BuffSeries.Collapse, 6, out _));
             Assert.IsFalse(BuffResonanceTierTable.TryGetStageByKey(null, out _));
             Assert.IsFalse(BuffResonanceTierTable.TryGetStageByKey("   ", out _));
             Assert.IsFalse(BuffResonanceTierTable.TryGetStageByKey("unknown_stage", out _));
+            Assert.IsFalse(BuffResonanceTierTable.TryGetStageByBuffId(null, out _));
+            Assert.IsFalse(BuffResonanceTierTable.TryGetStageByBuffId("unknown_buff", out _));
 
-            Assert.IsNull(BuffResonanceTierTable.GetHighestActivatedStage(BuffSeries.None, 6));
-            Assert.AreEqual(0, BuffResonanceTierTable.GetActivatedStages(BuffSeries.None, 6).Count);
+            Assert.IsNull(BuffResonanceTierTable.GetHighestActivatedStage(BuffSeries.None, 12));
+            Assert.AreEqual(0, BuffResonanceTierTable.GetActivatedStages(BuffSeries.None, 12).Count);
 
             // StageDefinition 构造非法校验
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new BuffResonanceStageDefinition(BuffSeries.None, ResonanceTierThreshold.Tier2, "k", "n", "s", "【词】"));
+                new BuffResonanceStageDefinition(BuffSeries.None, ResonanceTierThreshold.Tier4, "k", "n", "s", "【词】"));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new BuffResonanceStageDefinition(BuffSeries.Collapse, ResonanceTierThreshold.None, "k", "n", "s", "【词】"));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new BuffResonanceStageDefinition(BuffSeries.Collapse, 3, "k", "n", "s", "【词】"));
+                new BuffResonanceStageDefinition(BuffSeries.Collapse, 2, "k", "n", "s", "【词】"));
             Assert.Throws<ArgumentException>(() =>
-                new BuffResonanceStageDefinition(BuffSeries.Collapse, 2, " ", "n", "s", "【词】"));
+                new BuffResonanceStageDefinition(BuffSeries.Collapse, 4, " ", "n", "s", "【词】"));
             Assert.Throws<ArgumentException>(() =>
-                new BuffResonanceStageDefinition(BuffSeries.Collapse, 2, "k", "坏名" + ForbiddenTriangleChar, "s", "【词】"));
+                new BuffResonanceStageDefinition(BuffSeries.Collapse, 4, "k", "坏名" + ForbiddenTriangleChar, "s", "【词】"));
             Assert.Throws<ArgumentException>(() =>
-                new BuffResonanceStageDefinition(BuffSeries.Collapse, 2, "k", "n", "含禁用符" + ForbiddenTriangleChar, "【词】"));
+                new BuffResonanceStageDefinition(BuffSeries.Collapse, 4, "k", "n", "含禁用符" + ForbiddenTriangleChar, "【词】"));
         }
 
         // ==================================================================
@@ -465,29 +481,29 @@ namespace StarGrid.Tests.EditMode
         private static void AssertSeriesSpec(
             BuffSeries series,
             string expectedKeyword,
-            string expectedTier2Name,
             string expectedTier4Name,
-            string expectedTier6Name)
+            string expectedTier8Name,
+            string expectedTier12Name)
         {
             IReadOnlyList<BuffResonanceStageDefinition> stages = BuffResonanceTierTable.GetStagesForSeries(series);
             Assert.AreEqual(3, stages.Count, $"Series '{series}' must define 3 stages.");
 
             Assert.AreEqual(series, stages[0].Series);
-            Assert.AreEqual(ResonanceTierThreshold.Tier2, stages[0].Threshold);
-            Assert.AreEqual(2, stages[0].RequiredPoints);
-            Assert.AreEqual(expectedTier2Name, stages[0].DisplayName);
+            Assert.AreEqual(ResonanceTierThreshold.Tier4, stages[0].Threshold);
+            Assert.AreEqual(4, stages[0].RequiredPoints);
+            Assert.AreEqual(expectedTier4Name, stages[0].DisplayName);
             Assert.AreEqual(expectedKeyword, stages[0].SignatureKeyword);
 
             Assert.AreEqual(series, stages[1].Series);
-            Assert.AreEqual(ResonanceTierThreshold.Tier4, stages[1].Threshold);
-            Assert.AreEqual(4, stages[1].RequiredPoints);
-            Assert.AreEqual(expectedTier4Name, stages[1].DisplayName);
+            Assert.AreEqual(ResonanceTierThreshold.Tier8, stages[1].Threshold);
+            Assert.AreEqual(8, stages[1].RequiredPoints);
+            Assert.AreEqual(expectedTier8Name, stages[1].DisplayName);
             Assert.AreEqual(expectedKeyword, stages[1].SignatureKeyword);
 
             Assert.AreEqual(series, stages[2].Series);
-            Assert.AreEqual(ResonanceTierThreshold.Tier6, stages[2].Threshold);
-            Assert.AreEqual(6, stages[2].RequiredPoints);
-            Assert.AreEqual(expectedTier6Name, stages[2].DisplayName);
+            Assert.AreEqual(ResonanceTierThreshold.Tier12, stages[2].Threshold);
+            Assert.AreEqual(12, stages[2].RequiredPoints);
+            Assert.AreEqual(expectedTier12Name, stages[2].DisplayName);
             Assert.AreEqual(expectedKeyword, stages[2].SignatureKeyword);
         }
 

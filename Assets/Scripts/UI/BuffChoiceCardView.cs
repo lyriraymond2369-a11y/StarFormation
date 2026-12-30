@@ -142,18 +142,21 @@ namespace StarGrid.UI
         [SerializeField] private Image cardBackgroundImage;
         [SerializeField] private Outline cardOutline;
         [SerializeField] private TMP_Text selectStateText;
+        [SerializeField] private Image seriesIconImage;
 
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
         private KeywordCatalog _boundKeywordCatalog;
         private ScrollRect _descriptionScrollRect;
         private GameObject _descriptionScrollRoot;
+        private Image _runtimeSeriesIconImage;
         private BuffDefinition _boundBuff;
         private string _boundBuffId;
         private RarityTier _boundRarity = RarityTier.OneStar;
 
         public string BoundBuffId => _boundBuffId;
         public RarityTier BoundRarity => _boundRarity;
+        public Image SeriesIconImage => seriesIconImage != null ? seriesIconImage : _runtimeSeriesIconImage;
         public string DisplayedCategoryBadge => categoryBadgeText != null ? categoryBadgeText.text : string.Empty;
         public string DisplayedRarityBadge => rarityBadgeText != null
             ? rarityBadgeText.text
@@ -169,16 +172,16 @@ namespace StarGrid.UI
             return TacticalUiTheme.GetBuffSeriesDisplayName(series);
         }
 
-        /// <summary>T76 集中转发：格式化选 Buff 卡片顶部系列/星级富文本。</summary>
-        public static string FormatBuffBadgeRichText(BuffDefinition buff)
+        /// <summary>T76/T77 集中转发：格式化选 Buff 卡片顶部系列/星级富文本（支持可选 X/20 进度与共鸣标签）。</summary>
+        public static string FormatBuffBadgeRichText(BuffDefinition buff, Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
-            return TacticalUiTheme.FormatBuffBadgeRichText(buff);
+            return TacticalUiTheme.FormatBuffBadgeRichText(buff, seriesOwnedCountProvider);
         }
 
-        /// <summary>T76 集中转发：格式化选 Buff 卡片顶部系列/星级纯文本。</summary>
-        public static string FormatBuffBadgePlainText(BuffDefinition buff)
+        /// <summary>T76/T77 集中转发：格式化选 Buff 卡片顶部系列/星级纯文本（支持可选 X/20 进度与共鸣标签）。</summary>
+        public static string FormatBuffBadgePlainText(BuffDefinition buff, Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
-            return TacticalUiTheme.FormatBuffBadgePlainText(buff);
+            return TacticalUiTheme.FormatBuffBadgePlainText(buff, seriesOwnedCountProvider);
         }
 
         internal void ResetKeywordHoverStateSilent()
@@ -221,8 +224,13 @@ namespace StarGrid.UI
 
         /// <summary>
         /// 绑定 Buff 定义元数据与当前已叠加层数，并高亮描述中的 【效果名-数值】 令牌。
+        /// 支持可选 <paramref name="seriesOwnedCountProvider"/> 在系列名旁展示 <c>(X/20)</c> 进度及系列图标。
         /// </summary>
-        public void Bind(BuffDefinition buff, int currentStacks, KeywordTextParser keywordParser = null)
+        public void Bind(
+            BuffDefinition buff,
+            int currentStacks,
+            KeywordTextParser keywordParser = null,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             EnsureDescriptionScrollWrapper();
             EnsureDescriptionLinkRelay();
@@ -233,6 +241,7 @@ namespace StarGrid.UI
                 _boundBuff = null;
                 _boundBuffId = null;
                 _boundRarity = RarityTier.OneStar;
+                UpdateSeriesIconVisual(BuffSeries.None);
                 gameObject.SetActive(false);
                 return;
             }
@@ -247,8 +256,10 @@ namespace StarGrid.UI
                 nameText.text = buff.DisplayName;
             }
 
-            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff);
+            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
             string tierRichLabel = TacticalUiTheme.FormatBuffTierRichText(buff);
+            bool hasSeriesTag = buff.IsResonanceBuff
+                || (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0);
 
             if (rarityBadgeText != null)
             {
@@ -258,7 +269,7 @@ namespace StarGrid.UI
                 if (categoryBadgeText != null)
                 {
                     categoryBadgeText.richText = true;
-                    categoryBadgeText.text = buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0
+                    categoryBadgeText.text = hasSeriesTag
                         ? $"<color={TacticalUiTheme.BuffSeriesLabelColorHex}>{seriesOrCategoryName}</color>"
                         : seriesOrCategoryName;
                 }
@@ -266,8 +277,10 @@ namespace StarGrid.UI
             else if (categoryBadgeText != null)
             {
                 categoryBadgeText.richText = true;
-                categoryBadgeText.text = TacticalUiTheme.FormatBuffBadgeRichText(buff);
+                categoryBadgeText.text = TacticalUiTheme.FormatBuffBadgeRichText(buff, seriesOwnedCountProvider);
             }
+
+            UpdateSeriesIconVisual(TacticalUiTheme.ResolvePrimaryBuffSeries(buff));
 
             if (scopeText != null)
             {
@@ -307,6 +320,70 @@ namespace StarGrid.UI
         public void SetSelectedVisual(bool selected)
         {
             ApplyTacticalVisualStyle(selected);
+        }
+
+        private void UpdateSeriesIconVisual(BuffSeries series)
+        {
+            Sprite iconSprite = TacticalUiTheme.LoadBuffSeriesIconSprite(series);
+            Image targetIcon = seriesIconImage != null ? seriesIconImage : EnsureRuntimeSeriesIconImage();
+            if (targetIcon == null)
+            {
+                return;
+            }
+
+            if (iconSprite != null)
+            {
+                targetIcon.sprite = iconSprite;
+                targetIcon.preserveAspect = true;
+                targetIcon.color = Color.white;
+                targetIcon.raycastTarget = false;
+                targetIcon.gameObject.SetActive(true);
+            }
+            else
+            {
+                targetIcon.sprite = null;
+                targetIcon.gameObject.SetActive(false);
+            }
+        }
+
+        private Image EnsureRuntimeSeriesIconImage()
+        {
+            if (_runtimeSeriesIconImage != null || categoryBadgeText == null)
+            {
+                return _runtimeSeriesIconImage;
+            }
+
+            RectTransform badgeRect = categoryBadgeText.rectTransform;
+            Transform parent = badgeRect != null && badgeRect.parent != null ? badgeRect.parent : transform;
+
+            var iconGo = new GameObject("SeriesIcon_Runtime", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(parent, false);
+            RectTransform iconRect = iconGo.GetComponent<RectTransform>();
+            if (badgeRect != null)
+            {
+                iconRect.anchorMin = new Vector2(0f, badgeRect.anchorMax.y);
+                iconRect.anchorMax = new Vector2(0f, badgeRect.anchorMax.y);
+                iconRect.pivot = new Vector2(0f, 0.5f);
+                iconRect.anchoredPosition = new Vector2(14f, badgeRect.anchoredPosition.y);
+            }
+            else
+            {
+                iconRect.anchorMin = new Vector2(0f, 1f);
+                iconRect.anchorMax = new Vector2(0f, 1f);
+                iconRect.pivot = new Vector2(0f, 1f);
+                iconRect.anchoredPosition = new Vector2(14f, -14f);
+            }
+
+            iconRect.sizeDelta = new Vector2(30f, 30f);
+            iconRect.localScale = Vector3.one;
+
+            Image img = iconGo.GetComponent<Image>();
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            iconGo.SetActive(false);
+
+            _runtimeSeriesIconImage = img;
+            return _runtimeSeriesIconImage;
         }
 
         private void ApplyTacticalVisualStyle(bool selected)

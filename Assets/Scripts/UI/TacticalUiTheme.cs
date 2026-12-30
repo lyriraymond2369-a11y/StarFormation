@@ -69,9 +69,13 @@ namespace StarGrid.UI
         public const string BuffTierTwoStarColorHex = "#EAB308";
         public const string BuffTierThreeStarEventColorHex = "#F59E0B";
         public const string BuffTierFusionExColorHex = "#FBBF24";
+        public const string BuffResonanceBadgeColorHex = "#FBBF24";
+        public const int BuffSeriesTotalCount = 20;
 
         private static Texture2D _cachedGridTexture;
         private static TMP_FontAsset _cachedFallbackChineseFont;
+        private static readonly System.Collections.Generic.Dictionary<BuffSeries, Sprite> CachedBuffSeriesSprites =
+            new System.Collections.Generic.Dictionary<BuffSeries, Sprite>(8);
 
         /// <summary>
         /// 获取缓存的程序化 64x64 细网格线纹理（深蓝黑底 + 细网格线 + 节点交叉十字微光）。
@@ -944,13 +948,102 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 格式化 Buff 的系列中文名（支持单系与双系，无系列的老数据回退原分类名）。
+        /// T77：获取 Buff 系列图标在 Resources 下的相对路径（如 <c>Art/BuffSeries/icon_series_collapse</c>）。
         /// </summary>
-        public static string FormatBuffSeriesOrCategoryLabel(BuffDefinition buff)
+        public static string GetBuffSeriesIconResourcePath(BuffSeries series)
+        {
+            if (!BuffSeriesHelper.IsValidSeries(series))
+            {
+                return string.Empty;
+            }
+
+            return $"Art/BuffSeries/icon_series_{series.ToString().ToLowerInvariant()}";
+        }
+
+        /// <summary>
+        /// T77：安全加载 Buff 系列图标 Sprite（带缓存与 Texture2D 兜底，资源缺失时静默返回 null 不报错）。
+        /// </summary>
+        public static Sprite LoadBuffSeriesIconSprite(BuffSeries series)
+        {
+            if (!BuffSeriesHelper.IsValidSeries(series))
+            {
+                return null;
+            }
+
+            if (CachedBuffSeriesSprites.TryGetValue(series, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string path = GetBuffSeriesIconResourcePath(series);
+            if (string.IsNullOrEmpty(path))
+            {
+                return null;
+            }
+
+            Sprite loaded = Resources.Load<Sprite>(path);
+            if (loaded == null)
+            {
+                Texture2D tex = Resources.Load<Texture2D>(path);
+                if (tex != null)
+                {
+                    loaded = Sprite.Create(
+                        tex,
+                        new Rect(0f, 0f, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f),
+                        100f);
+                    loaded.name = $"{tex.name}_RuntimeSprite";
+                }
+            }
+
+            if (loaded != null)
+            {
+                CachedBuffSeriesSprites[series] = loaded;
+            }
+
+            return loaded;
+        }
+
+        /// <summary>
+        /// T77：提取 Buff 的主系列枚举（支持共鸣单选项 Buff 与普通系列 Buff，无系列时返回 None）。
+        /// </summary>
+        public static BuffSeries ResolvePrimaryBuffSeries(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return BuffSeries.None;
+            }
+
+            if (buff.IsResonanceBuff && BuffSeriesHelper.IsValidSeries(buff.ResonanceSeries))
+            {
+                return buff.ResonanceSeries;
+            }
+
+            if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
+            {
+                return buff.SeriesPoints[0].Series;
+            }
+
+            return BuffSeries.None;
+        }
+
+        /// <summary>
+        /// 格式化 Buff 的系列中文名（支持单系与双系，无系列的老数据回退原分类名）。
+        /// 若传入 <paramref name="seriesOwnedCountProvider"/>，则在每个系列名旁附加 <c>(X/20)</c> 进度。
+        /// </summary>
+        public static string FormatBuffSeriesOrCategoryLabel(
+            BuffDefinition buff,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             if (buff == null)
             {
                 return string.Empty;
+            }
+
+            if (buff.IsResonanceBuff)
+            {
+                string resonanceSeriesName = GetBuffSeriesDisplayName(buff.ResonanceSeries);
+                return !string.IsNullOrEmpty(resonanceSeriesName) ? resonanceSeriesName : "共鸣";
             }
 
             if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
@@ -958,10 +1051,19 @@ namespace StarGrid.UI
                 var names = new System.Collections.Generic.List<string>(buff.SeriesPoints.Count);
                 for (int i = 0; i < buff.SeriesPoints.Count; i++)
                 {
-                    string name = GetBuffSeriesDisplayName(buff.SeriesPoints[i].Series);
+                    BuffSeries series = buff.SeriesPoints[i].Series;
+                    string name = GetBuffSeriesDisplayName(series);
                     if (!string.IsNullOrEmpty(name))
                     {
-                        names.Add(name);
+                        if (seriesOwnedCountProvider != null)
+                        {
+                            int ownedCount = Mathf.Max(0, seriesOwnedCountProvider(series));
+                            names.Add($"{name} ({ownedCount}/{BuffSeriesTotalCount})");
+                        }
+                        else
+                        {
+                            names.Add(name);
+                        }
                     }
                 }
 
@@ -975,13 +1077,18 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 格式化 Buff 阶位/星级纯文本（v2：1星 / 2星 / 事件 3星 / 融合 EX；v1 回退 RarityTier 中文标签）。
+        /// 格式化 Buff 阶位/星级纯文本（共鸣：共鸣 · 4点/8点/12点；v2：1星 / 2星 / 事件 3星 / 融合 EX；v1 回退 RarityTier 中文标签）。
         /// </summary>
         public static string FormatBuffTierLabel(BuffDefinition buff)
         {
             if (buff == null)
             {
                 return string.Empty;
+            }
+
+            if (buff.IsResonanceBuff)
+            {
+                return $"共鸣 · {buff.ResonanceRequiredPoints}点";
             }
 
             if (buff.IsSeriesBuff)
@@ -1012,6 +1119,11 @@ namespace StarGrid.UI
                 return string.Empty;
             }
 
+            if (buff.IsResonanceBuff)
+            {
+                return $"<color={BuffResonanceBadgeColorHex}><b>共鸣 · {buff.ResonanceRequiredPoints}点</b></color>";
+            }
+
             if (buff.IsSeriesBuff)
             {
                 switch (buff.Tier)
@@ -1032,21 +1144,34 @@ namespace StarGrid.UI
 
         /// <summary>
         /// 格式化选 Buff 卡片顶部合并标签富文本：
-        /// v2 系列 Buff 显示低对比青蓝系列名 + 柔和琥珀金/星级阶位（如「坍缩 · 1星」「蚀变 · 2星」「坍缩 · 事件 3星」「坍缩 / 蚀变 · 融合 EX」）；
-        /// v1 无系列老数据保留原「分类 | 星级」兜底格式。
+        /// - 共鸣单选项 Buff：显示「系列名 | 共鸣 · 4点/8点/12点」；
+        /// - v2 系列 Buff：传入 seriesOwnedCountProvider 时显示「坍缩 (X/20) | 1星」（双系各自显示进度），未传入时保持「坍缩 · 1星」兼容格式；
+        /// - v1 无系列老数据：保留原「分类 | 星级」兜底格式。
         /// </summary>
-        public static string FormatBuffBadgeRichText(BuffDefinition buff)
+        public static string FormatBuffBadgeRichText(
+            BuffDefinition buff,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             if (buff == null)
             {
                 return string.Empty;
             }
 
+            if (buff.IsResonanceBuff)
+            {
+                string resonanceSeriesName = GetBuffSeriesDisplayName(buff.ResonanceSeries);
+                string resonanceTierRich = FormatBuffTierRichText(buff);
+                return !string.IsNullOrEmpty(resonanceSeriesName)
+                    ? $"<color={BuffSeriesLabelColorHex}>{resonanceSeriesName}</color> <color={BuffMetaSeparatorColorHex}>|</color> {resonanceTierRich}"
+                    : resonanceTierRich;
+            }
+
             if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
             {
-                string seriesName = FormatBuffSeriesOrCategoryLabel(buff);
+                string seriesName = FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
                 string tierRich = FormatBuffTierRichText(buff);
-                return $"<color={BuffSeriesLabelColorHex}>{seriesName}</color> <color={BuffMetaSeparatorColorHex}>·</color> {tierRich}";
+                string sep = seriesOwnedCountProvider != null ? "|" : "·";
+                return $"<color={BuffSeriesLabelColorHex}>{seriesName}</color> <color={BuffMetaSeparatorColorHex}>{sep}</color> {tierRich}";
             }
 
             string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
@@ -1057,28 +1182,45 @@ namespace StarGrid.UI
         /// <summary>
         /// 格式化选 Buff 卡片顶部合并标签纯文本（用于旧版纯文本/按钮兜底）。
         /// </summary>
-        public static string FormatBuffBadgePlainText(BuffDefinition buff)
+        public static string FormatBuffBadgePlainText(
+            BuffDefinition buff,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             if (buff == null)
             {
                 return string.Empty;
             }
 
+            if (buff.IsResonanceBuff)
+            {
+                string resonanceSeriesName = GetBuffSeriesDisplayName(buff.ResonanceSeries);
+                string resonanceTierLabel = FormatBuffTierLabel(buff);
+                return !string.IsNullOrEmpty(resonanceSeriesName)
+                    ? $"{resonanceSeriesName} | {resonanceTierLabel}"
+                    : resonanceTierLabel;
+            }
+
             if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
             {
-                string seriesName = FormatBuffSeriesOrCategoryLabel(buff);
+                string seriesName = FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
                 string tierLabel = FormatBuffTierLabel(buff);
-                return $"{seriesName} · {tierLabel}";
+                string sep = seriesOwnedCountProvider != null ? "|" : "·";
+                return $"{seriesName} {sep} {tierLabel}";
             }
 
             return $"{BuffCatalog.FormatCategoryName(buff.Category)} | {RarityTierUtility.FormatLabel(buff.Rarity)}";
         }
 
         /// <summary>
-        /// 获取 Buff 卡片边框/高亮主色（融合 EX 与事件 3星使用琥珀金，2星使用青蓝，1星使用灰蓝）。
+        /// 获取 Buff 卡片边框/高亮主色（共鸣、融合 EX 与事件 3星使用琥珀金，2星使用青蓝，1星使用灰蓝）。
         /// </summary>
         public static Color GetBuffAccentColor(BuffDefinition buff)
         {
+            if (buff != null && buff.IsResonanceBuff)
+            {
+                return AmberBright;
+            }
+
             if (buff != null && buff.IsSeriesBuff)
             {
                 switch (buff.Tier)

@@ -200,7 +200,8 @@ namespace StarGrid.UI
             Func<string, int> stackCountProvider = null,
             RelicDefinition grantedRelic = null,
             string bannerOverride = null,
-            string introDialogue = null)
+            string introDialogue = null,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             InitializeIfNeeded();
             DismissIntroDialogueImmediate();
@@ -275,7 +276,7 @@ namespace StarGrid.UI
 
                 int stacks = stackCountProvider != null ? stackCountProvider(buff.BuffId) : 0;
                 float x = startX + (i * (cardWidth + cardSpacing));
-                SpawnBuffCard(buff, stacks, new Vector2(x, 0f), new Vector2(cardWidth, cardHeight));
+                SpawnBuffCard(buff, stacks, new Vector2(x, 0f), new Vector2(cardWidth, cardHeight), seriesOwnedCountProvider);
             }
 
             if (_renderedCards.Count > 0)
@@ -728,10 +729,15 @@ namespace StarGrid.UI
             return txt;
         }
 
-        private void SpawnBuffCard(BuffDefinition buff, int currentStacks, Vector2 anchoredPos, Vector2 size)
+        private void SpawnBuffCard(
+            BuffDefinition buff,
+            int currentStacks,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             Color rarityAccent = TacticalUiTheme.GetBuffAccentColor(buff);
-            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff);
+            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
             string stackInfo = buff.MaxStacks > 0
                 ? $"{currentStacks}/{buff.MaxStacks}"
                 : $"{currentStacks}/不限";
@@ -768,7 +774,7 @@ namespace StarGrid.UI
             stripImg.color = rarityAccent;
             stripImg.raycastTarget = false;
 
-            // 1) 顶部系列与星级标签（T76 统一复用 TacticalUiTheme.FormatBuffBadgeRichText）
+            // 1) 顶部系列与星级标签（T76/T77 统一复用 TacticalUiTheme.FormatBuffBadgeRichText，含 X/20 进度与共鸣标签）
             TextMeshProUGUI topMeta = TacticalUiTheme.CreateText(
                 "TopMetaText",
                 cardGo.transform,
@@ -784,9 +790,9 @@ namespace StarGrid.UI
             tmRect.pivot = new Vector2(0.5f, 1f);
             tmRect.anchoredPosition = new Vector2(0f, -22f);
             tmRect.sizeDelta = new Vector2(-36f, 26f);
-            topMeta.text = TacticalUiTheme.FormatBuffBadgeRichText(buff);
+            topMeta.text = TacticalUiTheme.FormatBuffBadgeRichText(buff, seriesOwnedCountProvider);
 
-            // 2) 居中几何徽章图标框
+            // 2) 居中几何徽章图标框（T77 优先展示 256x256 系列透明 PNG 图标，缺失时安全回退中文单字）
             Image badgeFrame = TacticalUiTheme.CreatePanel(
                 "BadgeIconFrame",
                 cardGo.transform,
@@ -800,22 +806,42 @@ namespace StarGrid.UI
             bfRect.anchoredPosition = new Vector2(0f, -64f);
             bfRect.sizeDelta = new Vector2(96f, 96f);
 
-            string badgeChar = !string.IsNullOrEmpty(seriesOrCategoryName) ? seriesOrCategoryName.Substring(0, 1) : "祝";
-            TextMeshProUGUI badgeGlyph = TacticalUiTheme.CreateText(
-                "BadgeGlyph",
-                badgeFrame.transform,
-                fontSourceText,
-                40f,
-                rarityAccent,
-                TextAlignmentOptions.Center,
-                false,
-                false);
-            RectTransform bgRect = badgeGlyph.rectTransform;
-            bgRect.anchorMin = Vector2.zero;
-            bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = Vector2.zero;
-            bgRect.offsetMax = Vector2.zero;
-            badgeGlyph.text = badgeChar;
+            Sprite seriesSprite = TacticalUiTheme.LoadBuffSeriesIconSprite(TacticalUiTheme.ResolvePrimaryBuffSeries(buff));
+            if (seriesSprite != null)
+            {
+                var iconGo = new GameObject("BadgeSeriesIcon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(badgeFrame.transform, false);
+                RectTransform iconRect = iconGo.GetComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRect.pivot = new Vector2(0.5f, 0.5f);
+                iconRect.anchoredPosition = Vector2.zero;
+                iconRect.sizeDelta = new Vector2(82f, 82f);
+                Image iconImg = iconGo.GetComponent<Image>();
+                iconImg.sprite = seriesSprite;
+                iconImg.preserveAspect = true;
+                iconImg.color = Color.white;
+                iconImg.raycastTarget = false;
+            }
+            else
+            {
+                string badgeChar = !string.IsNullOrEmpty(seriesOrCategoryName) ? seriesOrCategoryName.Substring(0, 1) : "祝";
+                TextMeshProUGUI badgeGlyph = TacticalUiTheme.CreateText(
+                    "BadgeGlyph",
+                    badgeFrame.transform,
+                    fontSourceText,
+                    40f,
+                    rarityAccent,
+                    TextAlignmentOptions.Center,
+                    false,
+                    false);
+                RectTransform bgRect = badgeGlyph.rectTransform;
+                bgRect.anchorMin = Vector2.zero;
+                bgRect.anchorMax = Vector2.one;
+                bgRect.offsetMin = Vector2.zero;
+                bgRect.offsetMax = Vector2.zero;
+                badgeGlyph.text = badgeChar;
+            }
 
             // 3) 标题文本
             TextMeshProUGUI titleTmp = TacticalUiTheme.CreateText(

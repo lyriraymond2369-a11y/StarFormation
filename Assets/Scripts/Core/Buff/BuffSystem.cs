@@ -115,6 +115,18 @@ namespace StarGrid.Core.Buff
         /// <summary>事件 3★ 可选结构化代价效果占位列表（默认空）。</summary>
         public IReadOnlyList<RelicEffectEntry> CostEffects { get; }
 
+        /// <summary>是否为 T77 系列共鸣单选项 Buff（不计入常规池，也不额外叠加系列共鸣点数）。</summary>
+        public bool IsResonanceBuff { get; }
+
+        /// <summary>若为共鸣 Buff，记录其所属系列（否则为 <see cref="BuffSeries.None"/>）。</summary>
+        public BuffSeries ResonanceSeries { get; }
+
+        /// <summary>若为共鸣 Buff，记录其触发阈值点数（4 / 8 / 12；否则为 0）。</summary>
+        public int ResonanceRequiredPoints { get; }
+
+        /// <summary>若为共鸣 Buff，记录其对应的唯一 <see cref="BuffResonanceStageDefinition.StageKey"/>（否则为空串）。</summary>
+        public string ResonanceStageKey { get; }
+
         /// <summary>
         /// T06 向后兼容构造函数（不设叠层上限，自动推断分类与生效范围文本，默认 1星）。
         /// </summary>
@@ -203,6 +215,10 @@ namespace StarGrid.Core.Buff
             DrawbackDescription = string.Empty;
             TriggerEffects = Array.Empty<RelicEffectEntry>();
             CostEffects = Array.Empty<RelicEffectEntry>();
+            IsResonanceBuff = false;
+            ResonanceSeries = BuffSeries.None;
+            ResonanceRequiredPoints = 0;
+            ResonanceStageKey = string.Empty;
         }
 
         private BuffDefinition(
@@ -218,7 +234,14 @@ namespace StarGrid.Core.Buff
             string drawbackDescription,
             IReadOnlyList<RelicEffectEntry> triggerEffects,
             IReadOnlyList<RelicEffectEntry> costEffects,
-            int maxStacks)
+            int maxStacks,
+            bool isResonanceBuff = false,
+            BuffSeries resonanceSeries = BuffSeries.None,
+            int resonanceRequiredPoints = 0,
+            string resonanceStageKey = "",
+            string triggerTag = "",
+            string scopeText = "全队",
+            RarityTier? rarityOverride = null)
         {
             BuffId = id;
             DisplayName = displayName;
@@ -226,11 +249,11 @@ namespace StarGrid.Core.Buff
             Value = 0.0;
             Description = description;
             Category = BuffCategory.BaseStat;
-            ScopeText = "全队";
+            ScopeText = string.IsNullOrWhiteSpace(scopeText) ? "全队" : scopeText;
             MaxStacks = maxStacks;
-            TriggerTag = string.Empty;
+            TriggerTag = triggerTag ?? string.Empty;
             ParameterCap = 0;
-            Rarity = MapTierToRarity(tier);
+            Rarity = rarityOverride ?? MapTierToRarity(tier);
             SchemaVersion = 2;
             SeriesPoints = seriesPoints;
             TotalSeriesPoints = totalSeriesPoints;
@@ -241,6 +264,44 @@ namespace StarGrid.Core.Buff
             DrawbackDescription = drawbackDescription;
             TriggerEffects = triggerEffects;
             CostEffects = costEffects;
+            IsResonanceBuff = isResonanceBuff;
+            ResonanceSeries = resonanceSeries;
+            ResonanceRequiredPoints = resonanceRequiredPoints;
+            ResonanceStageKey = resonanceStageKey ?? string.Empty;
+        }
+
+        /// <summary>
+        /// T77 共鸣阶梯独立 Buff 工厂：将 4 / 8 / 12 点共鸣定义转为独立 <see cref="BuffDefinition"/>。
+        /// 保证 <c>AllowInStandardPool = false</c> 且不附加额外 <c>SeriesPoints</c>（避免递归涨点或污染 X/20 统计）。
+        /// </summary>
+        public static BuffDefinition CreateResonanceBuff(BuffResonanceStageDefinition stage)
+        {
+            if (stage == null)
+            {
+                throw new ArgumentNullException(nameof(stage));
+            }
+
+            return new BuffDefinition(
+                id: stage.BuffId,
+                displayName: stage.DisplayName,
+                description: stage.Summary,
+                seriesPoints: Array.Empty<BuffSeriesPoint>(),
+                totalSeriesPoints: 0,
+                tier: BuffTier.None,
+                sourceChannel: BuffSourceChannel.None,
+                allowInStandardPool: false,
+                sourceBuffIds: Array.Empty<string>(),
+                drawbackDescription: string.Empty,
+                triggerEffects: Array.Empty<RelicEffectEntry>(),
+                costEffects: Array.Empty<RelicEffectEntry>(),
+                maxStacks: 1,
+                isResonanceBuff: true,
+                resonanceSeries: stage.Series,
+                resonanceRequiredPoints: stage.RequiredPoints,
+                resonanceStageKey: stage.StageKey,
+                triggerTag: stage.SignatureKeyword,
+                scopeText: "全队共鸣",
+                rarityOverride: RarityTier.ThreeStar);
         }
 
         /// <summary>
@@ -643,11 +704,17 @@ namespace StarGrid.Core.Buff
         private readonly List<BuffDefinition> _activeBuffs;
         private readonly List<BuffDefinition> _currentChoices;
         private readonly Dictionary<string, int> _stackCounts;
+        private readonly HashSet<string> _claimedResonanceStageKeys;
+        private readonly HashSet<string> _enqueuedResonanceStageKeys;
+        private readonly Queue<BuffResonanceStageDefinition> _pendingResonanceStages;
         private readonly IRandomSource _random;
 
         public IReadOnlyList<BuffDefinition> Pool => Array.AsReadOnly(_pool.ToArray());
         public IReadOnlyList<BuffDefinition> ActiveBuffs => Array.AsReadOnly(_activeBuffs.ToArray());
         public IReadOnlyList<BuffDefinition> CurrentChoices => Array.AsReadOnly(_currentChoices.ToArray());
+        public bool HasPendingResonanceChoices => _pendingResonanceStages.Count > 0;
+        public int PendingResonanceCount => _pendingResonanceStages.Count;
+        public int ClaimedResonanceCount => _claimedResonanceStageKeys.Count;
 
         /// <summary>返回当前 Buff 池中允许进入常规随机池的只读子集（剔除 Star3Event / FusionEx 等不可进常规池项）。</summary>
         public IReadOnlyList<BuffDefinition> GetStandardPool()
@@ -687,6 +754,140 @@ namespace StarGrid.Core.Buff
             _activeBuffs = new List<BuffDefinition>();
             _currentChoices = new List<BuffDefinition>();
             _stackCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            _claimedResonanceStageKeys = new HashSet<string>(StringComparer.Ordinal);
+            _enqueuedResonanceStageKeys = new HashSet<string>(StringComparer.Ordinal);
+            _pendingResonanceStages = new Queue<BuffResonanceStageDefinition>();
+        }
+
+        /// <summary>查询指定共鸣阶梯 StageKey 在本局是否已领取。</summary>
+        public bool IsResonanceStageClaimed(string stageKey)
+        {
+            return !string.IsNullOrWhiteSpace(stageKey) && _claimedResonanceStageKeys.Contains(stageKey.Trim());
+        }
+
+        /// <summary>查看待领取队列队首的共鸣阶梯定义（队列为空时返回 null）。</summary>
+        public BuffResonanceStageDefinition PeekPendingResonanceStage()
+        {
+            return _pendingResonanceStages.Count > 0 ? _pendingResonanceStages.Peek() : null;
+        }
+
+        /// <summary>
+        /// 依据当前 <see cref="ActiveBuffs"/> 重算全部 8 个系列的共鸣点数，将新达到 4 / 8 / 12 点且尚未领取/入队的共鸣阶梯
+        /// 按系列枚举顺序与阈值升序加入待领取队列，并返回本次新入队的阶梯列表。
+        /// </summary>
+        public IReadOnlyList<BuffResonanceStageDefinition> EvaluateAndEnqueueNewResonances()
+        {
+            BuffResonanceEvaluation evaluation = BuffResonanceTierTable.Evaluate(_activeBuffs);
+            IReadOnlyList<BuffResonanceStageDefinition> activated = evaluation.AllActivatedStages;
+            if (activated.Count == 0)
+            {
+                return Array.Empty<BuffResonanceStageDefinition>();
+            }
+
+            List<BuffResonanceStageDefinition> newlyEnqueued = null;
+            for (int i = 0; i < activated.Count; i++)
+            {
+                BuffResonanceStageDefinition stage = activated[i];
+                if (_claimedResonanceStageKeys.Contains(stage.StageKey))
+                {
+                    continue;
+                }
+
+                if (_enqueuedResonanceStageKeys.Add(stage.StageKey))
+                {
+                    _pendingResonanceStages.Enqueue(stage);
+                    if (newlyEnqueued == null)
+                    {
+                        newlyEnqueued = new List<BuffResonanceStageDefinition>(2);
+                    }
+
+                    newlyEnqueued.Add(stage);
+                }
+            }
+
+            return newlyEnqueued == null
+                ? Array.Empty<BuffResonanceStageDefinition>()
+                : Array.AsReadOnly(newlyEnqueued.ToArray());
+        }
+
+        /// <summary>
+        /// 领取待领取队列队首的共鸣单选项 Buff：若传入 <paramref name="expectedBuffId"/>，则校验其与队首共鸣 Buff ID 一致；
+        /// 领取成功后写入 <see cref="ActiveBuffs"/> 并记录已领取的 <see cref="BuffResonanceStageDefinition.StageKey"/>（防止重复弹出）。
+        /// </summary>
+        public bool TryClaimPendingResonance(
+            string expectedBuffId,
+            out BuffResonanceStageDefinition claimedStage,
+            out BuffDefinition grantedBuff)
+        {
+            claimedStage = null;
+            grantedBuff = null;
+
+            if (_pendingResonanceStages.Count == 0)
+            {
+                return false;
+            }
+
+            BuffResonanceStageDefinition head = _pendingResonanceStages.Peek();
+            BuffDefinition resonanceBuff = head.ToBuffDefinition();
+
+            if (!string.IsNullOrWhiteSpace(expectedBuffId)
+                && !StringComparer.Ordinal.Equals(resonanceBuff.BuffId, expectedBuffId.Trim()))
+            {
+                return false;
+            }
+
+            _pendingResonanceStages.Dequeue();
+            _enqueuedResonanceStageKeys.Remove(head.StageKey);
+
+            if (!_claimedResonanceStageKeys.Add(head.StageKey))
+            {
+                return false;
+            }
+
+            int currentStacks = GetStackCount(resonanceBuff.BuffId);
+            _activeBuffs.Add(resonanceBuff);
+            _stackCounts[resonanceBuff.BuffId] = currentStacks + 1;
+
+            claimedStage = head;
+            grantedBuff = resonanceBuff;
+            return true;
+        }
+
+        /// <summary>
+        /// 统计指定系列在给定已拥有 Buff 集合中的去重数量（按 BuffId 去重，忽略无该系列点数的老数据与共鸣 Buff）。
+        /// </summary>
+        public static int CountOwnedUniqueSeriesBuffs(IEnumerable<BuffDefinition> ownedBuffs, BuffSeries series)
+        {
+            if (ownedBuffs == null || !BuffSeriesHelper.IsValidSeries(series))
+            {
+                return 0;
+            }
+
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BuffDefinition buff in ownedBuffs)
+            {
+                if (buff == null || buff.IsResonanceBuff || buff.SeriesPoints == null || buff.SeriesPoints.Count == 0)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < buff.SeriesPoints.Count; i++)
+                {
+                    if (buff.SeriesPoints[i].Series == series)
+                    {
+                        seenIds.Add(buff.BuffId);
+                        break;
+                    }
+                }
+            }
+
+            return seenIds.Count;
+        }
+
+        /// <summary>统计当前局已拥有 Buff 中属于指定系列的去重数量。</summary>
+        public int CountOwnedUniqueSeriesBuffs(BuffSeries series)
+        {
+            return CountOwnedUniqueSeriesBuffs(_activeBuffs, series);
         }
 
         /// <summary>
@@ -1067,6 +1268,7 @@ namespace StarGrid.Core.Buff
             _activeBuffs.Add(matched);
             _stackCounts[matched.BuffId] = currentStacks + 1;
             _currentChoices.Clear();
+            EvaluateAndEnqueueNewResonances();
             return true;
         }
 
@@ -1106,6 +1308,7 @@ namespace StarGrid.Core.Buff
             _activeBuffs.Add(matched);
             _stackCounts[matched.BuffId] = currentStacks + 1;
             granted = matched;
+            EvaluateAndEnqueueNewResonances();
             return true;
         }
 

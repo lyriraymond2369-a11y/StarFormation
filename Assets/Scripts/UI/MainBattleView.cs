@@ -260,6 +260,10 @@ namespace StarGrid.UI
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
         private readonly Dictionary<BuffChoiceCardView, Action<string, Vector2>> _buffCardHoverHandlers =
             new Dictionary<BuffChoiceCardView, Action<string, Vector2>>();
+        private readonly Dictionary<RectTransform, Vector2> _buffChoiceInitialPositions =
+            new Dictionary<RectTransform, Vector2>();
+        private bool _buffChoiceAlignmentCaptured;
+        private TextAnchor _buffChoiceDefaultAlignment = TextAnchor.MiddleCenter;
 
         private static bool _pointerReflectionResolved;
         private static PropertyInfo _inputSystemPointerCurrentProperty;
@@ -1359,12 +1363,15 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 显示战后 3 选 1 永久 Buff 弹窗（choosebuffpage，支持 BuffChoiceCardView 或旧版按钮标签，以及可选拒绝/跳过按钮）。
+        /// 显示战后 3 选 1 永久 Buff 弹窗或 T77 单选项共鸣弹窗（choosebuffpage，支持 BuffChoiceCardView 或旧版按钮标签，以及可选拒绝/跳过按钮）。
         /// </summary>
         public void ShowBuffDraftModal(
             int clearedStageIndex,
             IReadOnlyList<BuffDefinition> choices,
-            Func<string, int> stackCountProvider = null)
+            Func<string, int> stackCountProvider = null,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null,
+            bool allowSkip = true,
+            string titleOverride = null)
         {
             InitializeIfNeeded();
             _buffChoiceIds.Clear();
@@ -1372,19 +1379,19 @@ namespace StarGrid.UI
 
             if (buffDraftTitleText != null)
             {
-                buffDraftTitleText.text = "选择Buff";
+                buffDraftTitleText.text = !string.IsNullOrWhiteSpace(titleOverride) ? titleOverride.Trim() : "选择Buff";
             }
 
             if (buffDraftCloseButton != null)
             {
-                buffDraftCloseButton.gameObject.SetActive(allowSkipBuffChoice);
+                buffDraftCloseButton.gameObject.SetActive(allowSkip && allowSkipBuffChoice);
             }
 
             Button effectiveSkipButton = EnsureSkipBuffButton();
             if (effectiveSkipButton != null)
             {
-                effectiveSkipButton.gameObject.SetActive(true);
-                effectiveSkipButton.interactable = true;
+                effectiveSkipButton.gameObject.SetActive(allowSkip);
+                effectiveSkipButton.interactable = allowSkip;
             }
 
             int choiceCount = choices != null ? choices.Count : 0;
@@ -1408,11 +1415,11 @@ namespace StarGrid.UI
                     {
                         BuffDefinition buff = choices[i];
                         int currentStacks = stackCountProvider != null ? stackCountProvider(buff.Id) : 0;
-                        card.Bind(buff, currentStacks, _keywordParser);
+                        card.Bind(buff, currentStacks, _keywordParser, seriesOwnedCountProvider);
                     }
                     else
                     {
-                        card.Bind(null, 0, _keywordParser);
+                        card.Bind(null, 0, _keywordParser, seriesOwnedCountProvider);
                     }
                 }
             }
@@ -1445,7 +1452,7 @@ namespace StarGrid.UI
                             string stackInfo = buff.MaxStacks > 0
                                 ? $"{currentStacks}/{buff.MaxStacks}"
                                 : $"{currentStacks}/不限";
-                            string badgeMeta = TacticalUiTheme.FormatBuffBadgePlainText(buff);
+                            string badgeMeta = TacticalUiTheme.FormatBuffBadgePlainText(buff, seriesOwnedCountProvider);
                             string formattedDesc = KeywordTooltipCardView.FormatRichText(
                                 _keywordParser.Parse(buff.Description, 0),
                                 includeLinks: false);
@@ -1461,9 +1468,96 @@ namespace StarGrid.UI
                 }
             }
 
+            ApplyBuffDraftCardLayout(choiceCount, useChoiceCards);
+
             if (panelBuffDraft != null)
             {
                 panelBuffDraft.SetActive(true);
+            }
+        }
+
+        private void ApplyBuffDraftCardLayout(int choiceCount, bool useChoiceCards)
+        {
+            if (useChoiceCards && buffChoiceCards != null)
+            {
+                HorizontalLayoutGroup hlg = buffChoiceCardsRoot != null
+                    ? buffChoiceCardsRoot.GetComponent<HorizontalLayoutGroup>()
+                    : null;
+
+                if (hlg != null)
+                {
+                    if (!_buffChoiceAlignmentCaptured)
+                    {
+                        _buffChoiceDefaultAlignment = hlg.childAlignment;
+                        _buffChoiceAlignmentCaptured = true;
+                    }
+
+                    hlg.childAlignment = choiceCount == 1 ? TextAnchor.MiddleCenter : _buffChoiceDefaultAlignment;
+                    RectTransform rootRect = buffChoiceCardsRoot.GetComponent<RectTransform>();
+                    if (rootRect != null)
+                    {
+                        LayoutRebuilder.ForceRebuildLayoutImmediate(rootRect);
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < buffChoiceCards.Length; i++)
+                    {
+                        BuffChoiceCardView card = buffChoiceCards[i];
+                        if (card == null)
+                        {
+                            continue;
+                        }
+
+                        RectTransform rect = card.GetComponent<RectTransform>();
+                        if (rect == null)
+                        {
+                            continue;
+                        }
+
+                        if (!_buffChoiceInitialPositions.TryGetValue(rect, out Vector2 initialPos))
+                        {
+                            initialPos = rect.anchoredPosition;
+                            _buffChoiceInitialPositions[rect] = initialPos;
+                        }
+
+                        rect.anchoredPosition = choiceCount == 1 && i == 0
+                            ? new Vector2(0f, initialPos.y)
+                            : initialPos;
+                    }
+                }
+            }
+            else if (!useChoiceCards && buffChoiceButtons != null)
+            {
+                for (int i = 0; i < buffChoiceButtons.Length; i++)
+                {
+                    Button btn = buffChoiceButtons[i];
+                    if (btn == null)
+                    {
+                        continue;
+                    }
+
+                    RectTransform rect = btn.GetComponent<RectTransform>();
+                    if (rect == null)
+                    {
+                        continue;
+                    }
+
+                    if (rect.parent != null && rect.parent.GetComponent<HorizontalLayoutGroup>() != null)
+                    {
+                        continue;
+                    }
+
+                    if (!_buffChoiceInitialPositions.TryGetValue(rect, out Vector2 initialPos))
+                    {
+                        initialPos = rect.anchoredPosition;
+                        _buffChoiceInitialPositions[rect] = initialPos;
+                    }
+
+                    rect.anchoredPosition = choiceCount == 1 && i == 0
+                        ? new Vector2(0f, initialPos.y)
+                        : initialPos;
+                }
             }
         }
 

@@ -142,6 +142,9 @@ namespace StarGrid.UI
         private bool _characterDraftEventsBound;
         private bool _useInteractiveCharacterDraft;
         private Action _pendingAfterCharacterDraftAction;
+        private BuffResonanceStageDefinition _activeResonanceModalStage;
+        private Action _pendingAfterResonanceAction;
+        private SessionPageType? _resonanceReturnPage;
         private int _shopPlaceholderCurrency = 120;
         private bool _combatFeedbackEnabled = true;
         private RoomUiRouter _roomUiRouter;
@@ -203,6 +206,12 @@ namespace StarGrid.UI
 
         /// <summary>T29.3 事件结算产出的重定向目标房间 ID（无重定向时为 null）。</summary>
         public string PendingRedirectRoomId => _pendingRedirectRoomId;
+
+        /// <summary>T77 当前是否正处于单选项系列共鸣弹窗待领取状态。</summary>
+        public bool IsResonanceChoiceActive => _activeResonanceModalStage != null;
+
+        /// <summary>T77 当前展示中的单选项共鸣阶梯定义（未激活共鸣弹窗时为 null）。</summary>
+        public BuffResonanceStageDefinition ActiveResonanceModalStage => _activeResonanceModalStage;
 
         /// <summary>T29.3 当前战斗房间的环境规则透传列表（T31.2 由 SimulateCurrentStageBattle 挂载至 RoomRuleDispatcher 执行）。</summary>
         public IReadOnlyList<CombatRoomRuleDefinition> ActiveCombatRoomRules =>
@@ -940,6 +949,9 @@ namespace StarGrid.UI
                     StarterTeamSize);
             _draftService = new SpriteDraftService(starterRoster, _random, _config);
             _buffSystem = new BuffSystem(BuildSessionBuffPool(), _random);
+            _activeResonanceModalStage = null;
+            _pendingAfterResonanceAction = null;
+            _resonanceReturnPage = null;
             _battleBuffRuntime = new BattleBuffRuntime(_buffSystem);
             _effectResolver = new EffectResolver();
 

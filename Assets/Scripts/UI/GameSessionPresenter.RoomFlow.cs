@@ -554,6 +554,47 @@ namespace StarGrid.UI
 
         private void HandleBuffChoiceSelected(string buffId)
         {
+            if (_activeResonanceModalStage != null)
+            {
+                if (_buffSystem == null
+                    || !_buffSystem.TryClaimPendingResonance(
+                        buffId,
+                        out BuffResonanceStageDefinition claimedStage,
+                        out _))
+                {
+                    return;
+                }
+
+                _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+                mainBattleView?.SetBattleToast(
+                    $"> 已激活系列共鸣【{claimedStage.DisplayName}】（{TacticalUiTheme.GetBuffSeriesDisplayName(claimedStage.Series)} · {claimedStage.RequiredPoints}点）");
+                _activeResonanceModalStage = null;
+
+                if (_buffSystem.HasPendingResonanceChoices)
+                {
+                    TryShowNextPendingResonanceModal(onAllClaimed: null);
+                    return;
+                }
+
+                mainBattleView?.HideBuffDraftModal();
+                Action continuation = _pendingAfterResonanceAction;
+                SessionPageType? returnPage = _resonanceReturnPage;
+                _pendingAfterResonanceAction = null;
+                _resonanceReturnPage = null;
+
+                if (continuation != null)
+                {
+                    continuation.Invoke();
+                }
+                else if (returnPage.HasValue && returnPage.Value != _activePage)
+                {
+                    SwitchActivePage(returnPage.Value);
+                }
+
+                return;
+            }
+
             if (_buffSystem == null || !_buffSystem.ApplyChoice(buffId))
             {
                 return;
@@ -568,7 +609,68 @@ namespace StarGrid.UI
             mainBattleView?.HideBuffDraftModal();
             mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
 
+            if (TryShowNextPendingResonanceModal(FinalizeRewardStepAndMaybeLaunchPostBattleDraft))
+            {
+                return;
+            }
+
             FinalizeRewardStepAndMaybeLaunchPostBattleDraft();
+        }
+
+        /// <summary>
+        /// T77：检查 <see cref="BuffSystem"/> 是否有待领取的 4 / 8 / 12 点系列共鸣。
+        /// 若存在，复用现有「选择Buff」弹窗弹出单选项共鸣卡片（隐藏跳过），队列清空后再执行 <paramref name="onAllClaimed"/>。
+        /// </summary>
+        private bool TryShowNextPendingResonanceModal(Action onAllClaimed)
+        {
+            if (_buffSystem == null || !_buffSystem.HasPendingResonanceChoices)
+            {
+                return false;
+            }
+
+            BuffResonanceStageDefinition nextStage = _buffSystem.PeekPendingResonanceStage();
+            if (nextStage == null)
+            {
+                return false;
+            }
+
+            _activeResonanceModalStage = nextStage;
+            if (onAllClaimed != null)
+            {
+                _pendingAfterResonanceAction = onAllClaimed;
+            }
+
+            if (!_resonanceReturnPage.HasValue)
+            {
+                _resonanceReturnPage = _activePage;
+            }
+
+            BuffDefinition resonanceBuff = nextStage.ToBuffDefinition();
+            string seriesName = TacticalUiTheme.GetBuffSeriesDisplayName(nextStage.Series);
+            string modalTitle = $"系列共鸣 · {seriesName} ({nextStage.RequiredPoints}点)";
+
+            if (mainBattleView != null)
+            {
+                if (_activePage != SessionPageType.Battle)
+                {
+                    HideAllIndependentPages();
+                    if (mainPageRoot != null && !mainPageRoot.activeSelf)
+                    {
+                        mainPageRoot.SetActive(true);
+                    }
+                }
+
+                mainBattleView.SetBattleToast($"> 触发系列共鸣【{nextStage.DisplayName}】，请确认领取");
+                mainBattleView.ShowBuffDraftModal(
+                    GetCurrentEncounterStageIndex(),
+                    new[] { resonanceBuff },
+                    _buffSystem.GetStackCount,
+                    _buffSystem.CountOwnedUniqueSeriesBuffs,
+                    allowSkip: false,
+                    titleOverride: modalTitle);
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -600,6 +702,11 @@ namespace StarGrid.UI
 
         private void HandleSkipBuffRequested(bool applyDefaultFallback)
         {
+            if (_activeResonanceModalStage != null)
+            {
+                return;
+            }
+
             if (_stageManager == null || _isBattlePlaying)
             {
                 return;
@@ -885,6 +992,9 @@ namespace StarGrid.UI
             Func<string, int> stackCountProvider = _buffSystem != null
                 ? (Func<string, int>)_buffSystem.GetStackCount
                 : _ => 0;
+            Func<BuffSeries, int> seriesOwnedCountProvider = _buffSystem != null
+                ? (Func<BuffSeries, int>)_buffSystem.CountOwnedUniqueSeriesBuffs
+                : _ => 0;
 
             if (!hasBuffChoices)
             {
@@ -908,7 +1018,8 @@ namespace StarGrid.UI
                     stackCountProvider,
                     addedRelic ? grantedRelic : null,
                     bannerOverride: emptyBuffBanner,
-                    introDialogue: null);
+                    introDialogue: null,
+                    seriesOwnedCountProvider: seriesOwnedCountProvider);
 
                 if (roomIntroLines.Count > 0)
                 {
@@ -929,7 +1040,8 @@ namespace StarGrid.UI
                     stackCountProvider,
                     addedRelic ? grantedRelic : null,
                     bannerOverride: emptyBuffBanner,
-                    introDialogue: introDialogue);
+                    introDialogue: introDialogue,
+                    seriesOwnedCountProvider: seriesOwnedCountProvider);
             }
 
             SwitchActivePage(SessionPageType.Reward);
@@ -1131,6 +1243,14 @@ namespace StarGrid.UI
                 }
 
                 PresentEventChoiceResolution(resolution);
+
+                if (execReport.GrantedBuffIds.Count > 0
+                    && _buffSystem != null
+                    && _buffSystem.HasPendingResonanceChoices)
+                {
+                    TryShowNextPendingResonanceModal(onAllClaimed: () => SwitchActivePage(SessionPageType.Event));
+                }
+
                 return;
             }
 
@@ -1264,6 +1384,16 @@ namespace StarGrid.UI
 
                     shopPageView?.MarkItemPurchased(slotIndex, $"> {result.Message}");
                     SyncActiveShopViewStates();
+
+                    if (_buffSystem != null && _buffSystem.HasPendingResonanceChoices)
+                    {
+                        TryShowNextPendingResonanceModal(onAllClaimed: () =>
+                        {
+                            SwitchActivePage(SessionPageType.Shop);
+                            SyncActiveShopViewStates();
+                        });
+                    }
+
                     return;
                 }
             }
@@ -1569,7 +1699,8 @@ namespace StarGrid.UI
             mainBattleView?.ShowBuffDraftModal(
                 node.LayerIndex + 1,
                 _pendingRewardBundle.BuffChoices,
-                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0);
+                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0,
+                _buffSystem != null ? (Func<BuffSeries, int>)_buffSystem.CountOwnedUniqueSeriesBuffs : _ => 0);
             MapRewardNodeEntered?.Invoke(node, _pendingRewardBundle);
         }
 
@@ -1935,7 +2066,8 @@ namespace StarGrid.UI
             mainBattleView?.ShowBuffDraftModal(
                 clearedStageIndex,
                 _pendingRewardBundle.BuffChoices,
-                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0);
+                _buffSystem != null ? (Func<string, int>)_buffSystem.GetStackCount : _ => 0,
+                _buffSystem != null ? (Func<BuffSeries, int>)_buffSystem.CountOwnedUniqueSeriesBuffs : _ => 0);
         }
 
         private void TryRecruitNewRosterUnit(int clearedStageIndex)
