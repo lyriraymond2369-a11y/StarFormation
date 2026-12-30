@@ -28,6 +28,9 @@ namespace StarGrid.Core.Combat
         /// <summary>单大回合末尾【回合获取】额外小回合的最大执行次数上限（防无限循环）。</summary>
         public const int MaxExtraTurnsPerRound = 16;
 
+        /// <summary>单大回合内【插队】独立小回合的最大执行次数上限（防双单位互拉等无限循环）。</summary>
+        public const int MaxCutInsPerRound = 16;
+
         private readonly IGameConfig _config;
         private readonly ITargetSelector _targetSelector;
         private readonly IDamageCalculator _damageCalculator;
@@ -67,6 +70,10 @@ namespace StarGrid.Core.Combat
         private int _activeTurnSequenceInRound;
         private int _nextActionBatchId;
         private int _activeActionBatchId;
+        private string _activeCutInActorId;
+        private BattleActionSource _activeActionSource = BattleActionSource.Normal;
+        private int _cutInsExecutedInCurrentRound;
+        private int _totalCutInTurnsExecuted;
 
         /// <summary>当前战斗结果状态。</summary>
         public BattleOutcome Outcome => _outcome;
@@ -82,6 +89,12 @@ namespace StarGrid.Core.Combat
 
         /// <summary>敌方累计实际出手次数（小回合数）。</summary>
         public int EnemyTurnCount => _enemyTurnCount;
+
+        /// <summary>当前正在执行的小回合行动来源（常规 / 插队 / 回合获取）。</summary>
+        public BattleActionSource ActiveActionSource => _activeActionSource;
+
+        /// <summary>本场战斗累计实际执行的【插队】独立小回合次数。</summary>
+        public int CutInTurnCount => _totalCutInTurnsExecuted;
 
         /// <summary>本场战斗的只读出手日志视图。</summary>
         public IReadOnlyList<BattleActionRecord> ActionLog => _readOnlyActionLog;
@@ -227,6 +240,85 @@ namespace StarGrid.Core.Combat
             }
 
             return triggered;
+        }
+
+        /// <summary>
+        /// 为指定存活单位施加【插队】标记（不可叠层，单单位上限 1 层）：
+        /// 1) 死亡单位、重复施加或正处于自身【插队】小回合内的单位（防自重入）安全忽略并返回 false；
+        /// 2) 达到单大回合 MaxCutInsPerRound 安全上限时安全忽略并返回 false；
+        /// 3) 施加成功后将在当前行动结算完毕、下一个待行动角色开始前立刻置顶获得独立完整小回合。
+        /// </summary>
+        public bool ApplyCutIn(ICharacterBase target, ICharacterBase source = null)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (!IsUnitAlive(target))
+            {
+                return false;
+            }
+
+            if (_isInitialized && _outcome != BattleOutcome.Ongoing)
+            {
+                return false;
+            }
+
+            // 防自重入：单位在自身【插队】小回合内禁止再次给自己施加【插队】
+            if (!string.IsNullOrEmpty(_activeCutInActorId)
+                && StringComparer.Ordinal.Equals(_activeCutInActorId, target.InstanceId))
+            {
+                return false;
+            }
+
+            // 单大回合安全上限保护
+            if (_cutInsExecutedInCurrentRound >= MaxCutInsPerRound)
+            {
+                return false;
+            }
+
+            if (!target.ApplyCutIn())
+            {
+                return false;
+            }
+
+            if (_isInitialized)
+            {
+                TeamSide sourceSide = source != null ? source.TeamSide : target.TeamSide;
+                string sourceId = source != null ? source.InstanceId : target.InstanceId;
+                int sourceSlot = source != null ? source.SlotIndex : target.SlotIndex;
+
+                EmitCombatEvent(new BattleCombatEvent(
+                    roundIndex: _currentRound,
+                    turnIndex: _activeTurnSequenceInRound,
+                    firstMover: _firstMover,
+                    eventKind: CombatEventKind.BuffTriggered,
+                    attackerSide: sourceSide,
+                    attackerId: sourceId,
+                    attackerSlot: sourceSlot,
+                    targetSide: target.TeamSide,
+                    targetId: target.InstanceId,
+                    targetSlot: target.SlotIndex,
+                    rawAmount: 1,
+                    finalAmount: 1,
+                    remainingHp: target.CurrentHp,
+                    maxHp: target.MaxHp,
+                    triggerTags: new[] { CombatEffectExecutor.CutInKeywordDisplayName },
+                    detailText: "获得插队",
+                    shieldAmount: target.CurrentShield,
+                    shieldAbsorbed: 0,
+                    shieldMax: target.MaxShield,
+                    hasElementStateSnapshot: true,
+                    targetAttachedElement: target.AttachedElement,
+                    targetIsFrozen: target.IsFrozen,
+                    targetIsStealthed: target.IsStealthed,
+                    targetIsFocused: target.HasFocus,
+                    targetIsShackled: target.IsSpiritShackled,
+                    targetIsBurning: target.IsBurning));
+            }
+
+            return true;
         }
 
         /// <summary>每次单位完成攻击结算并记录战报后触发。</summary>
@@ -390,6 +482,10 @@ namespace StarGrid.Core.Combat
             _activeTurnSequenceInRound = 0;
             _nextActionBatchId = 0;
             _activeActionBatchId = 0;
+            _activeCutInActorId = null;
+            _activeActionSource = BattleActionSource.Normal;
+            _cutInsExecutedInCurrentRound = 0;
+            _totalCutInTurnsExecuted = 0;
             _battleEndedRaised = false;
             _isInitialized = true;
 
@@ -453,6 +549,7 @@ namespace StarGrid.Core.Combat
             }
 
             _currentRound++;
+            _cutInsExecutedInCurrentRound = 0;
 
             // T44 新的完整大回合开始时自动解除所有存活单位的【燃烧】状态
             ProcessFullRoundStartClearBurning();
@@ -481,21 +578,34 @@ namespace StarGrid.Core.Combat
                 if (i < firstQueue.Count)
                 {
                     roundOrder.Add(firstQueue[i]);
-                    ExecuteActorTurn(firstQueue[i], ref turnSequenceInRound);
-                    if (_outcome != BattleOutcome.Ongoing)
-                    {
-                        return true;
-                    }
                 }
 
                 if (i < secondQueue.Count)
                 {
                     roundOrder.Add(secondQueue[i]);
-                    ExecuteActorTurn(secondQueue[i], ref turnSequenceInRound);
-                    if (_outcome != BattleOutcome.Ongoing)
-                    {
-                        return true;
-                    }
+                }
+            }
+
+            // T74【插队】：若战前/OnBattleStart/OnFullRoundStart 已有单位持有【插队】，在首位常规行动者前立即置顶处理
+            DrainPendingCutIns(ref turnSequenceInRound);
+            if (_outcome != BattleOutcome.Ongoing)
+            {
+                return true;
+            }
+
+            for (int i = 0; i < roundOrder.Count; i++)
+            {
+                ExecuteActorTurn(roundOrder[i], ref turnSequenceInRound, BattleActionSource.Normal);
+                if (_outcome != BattleOutcome.Ongoing)
+                {
+                    return true;
+                }
+
+                // T74【插队】：当前行动结算完毕、下一个待行动角色开始前，立即置顶处理全部待插队单位
+                DrainPendingCutIns(ref turnSequenceInRound);
+                if (_outcome != BattleOutcome.Ongoing)
+                {
+                    return true;
                 }
             }
 
@@ -524,7 +634,13 @@ namespace StarGrid.Core.Combat
 
                     anyExecutedInPass = true;
                     extraTurnsExecuted++;
-                    ExecuteActorTurn(candidate, ref turnSequenceInRound);
+                    ExecuteActorTurn(candidate, ref turnSequenceInRound, BattleActionSource.ExtraTurn);
+                    if (_outcome != BattleOutcome.Ongoing)
+                    {
+                        return true;
+                    }
+
+                    DrainPendingCutIns(ref turnSequenceInRound);
                     if (_outcome != BattleOutcome.Ongoing)
                     {
                         return true;
@@ -644,7 +760,193 @@ namespace StarGrid.Core.Combat
             return result;
         }
 
-        private void ExecuteActorTurn(ICharacterBase actor, ref int turnSequenceInRound)
+        private void DrainPendingCutIns(ref int turnSequenceInRound)
+        {
+            int skippedGuard = 0;
+            int maxSkipIterations = Math.Max(16, (_playerUnits.Count + _enemyUnits.Count) * 4);
+
+            while (_outcome == BattleOutcome.Ongoing)
+            {
+                ICharacterBase nextCutIn = SelectNextPendingCutInUnit();
+                if (nextCutIn == null)
+                {
+                    break;
+                }
+
+                if (_cutInsExecutedInCurrentRound >= MaxCutInsPerRound)
+                {
+                    ClearAllPendingCutIns();
+                    break;
+                }
+
+                if (!IsUnitAlive(nextCutIn))
+                {
+                    nextCutIn.ClearCutIn();
+                    if (++skippedGuard >= maxSkipIterations)
+                    {
+                        ClearAllPendingCutIns();
+                        break;
+                    }
+
+                    continue;
+                }
+
+                if (!nextCutIn.ConsumeCutIn())
+                {
+                    if (++skippedGuard >= maxSkipIterations)
+                    {
+                        ClearAllPendingCutIns();
+                        break;
+                    }
+
+                    continue;
+                }
+
+                // 冻结 / 灵力枷锁等无法行动单位：消耗【插队】标记后安全跳过（不卡行动队列、不提前解除控制）
+                if (nextCutIn.IsFrozen || nextCutIn.IsSpiritShackled)
+                {
+                    string controlTag = nextCutIn.IsFrozen ? "冻结" : "灵力枷锁";
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: turnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: nextCutIn.TeamSide,
+                        attackerId: nextCutIn.InstanceId,
+                        attackerSlot: nextCutIn.SlotIndex,
+                        targetSide: nextCutIn.TeamSide,
+                        targetId: nextCutIn.InstanceId,
+                        targetSlot: nextCutIn.SlotIndex,
+                        rawAmount: 0,
+                        finalAmount: 0,
+                        remainingHp: nextCutIn.CurrentHp,
+                        maxHp: nextCutIn.MaxHp,
+                        triggerTags: new[] { CombatEffectExecutor.CutInKeywordDisplayName, controlTag, "无法行动跳过" },
+                        detailText: $"插队跳过（{controlTag}无法行动）",
+                        shieldAmount: nextCutIn.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: nextCutIn.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: nextCutIn.AttachedElement,
+                        targetIsFrozen: nextCutIn.IsFrozen,
+                        targetIsStealthed: nextCutIn.IsStealthed,
+                        targetIsFocused: nextCutIn.HasFocus,
+                        targetIsShackled: nextCutIn.IsSpiritShackled,
+                        targetIsBurning: nextCutIn.IsBurning));
+
+                    if (++skippedGuard >= maxSkipIterations)
+                    {
+                        ClearAllPendingCutIns();
+                        break;
+                    }
+
+                    continue;
+                }
+
+                _cutInsExecutedInCurrentRound++;
+                _totalCutInTurnsExecuted++;
+
+                string previousCutInActorId = _activeCutInActorId;
+                _activeCutInActorId = nextCutIn.InstanceId;
+                try
+                {
+                    ExecuteActorTurn(nextCutIn, ref turnSequenceInRound, BattleActionSource.ActionAdvanceCutIn);
+                }
+                finally
+                {
+                    _activeCutInActorId = previousCutInActorId;
+
+                    // 防自重入兜底：即使外部绕过 pipeline.ApplyCutIn 直接调用 nextCutIn.ApplyCutIn()，
+                    // 也严禁在自身【插队】小回合内无限连续触发自身【插队】
+                    if (nextCutIn.HasCutIn)
+                    {
+                        nextCutIn.ClearCutIn();
+                    }
+                }
+            }
+        }
+
+        private ICharacterBase SelectNextPendingCutInUnit()
+        {
+            ICharacterBase best = null;
+            ConsiderCutInCandidates(_playerUnits, ref best);
+            ConsiderCutInCandidates(_enemyUnits, ref best);
+            return best;
+        }
+
+        private void ConsiderCutInCandidates(List<ICharacterBase> units, ref ICharacterBase best)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                ICharacterBase candidate = units[i];
+                if (candidate == null || !candidate.HasCutIn)
+                {
+                    continue;
+                }
+
+                if (!IsUnitAlive(candidate))
+                {
+                    candidate.ClearCutIn();
+                    continue;
+                }
+
+                if (best == null || CompareCutInPriority(candidate, best) < 0)
+                {
+                    best = candidate;
+                }
+            }
+        }
+
+        private int CompareCutInPriority(ICharacterBase a, ICharacterBase b)
+        {
+            // 1) 速度降序（高速单位优先出队）
+            int speedCmp = b.Speed.CompareTo(a.Speed);
+            if (speedCmp != 0)
+            {
+                return speedCmp;
+            }
+
+            // 2) 速度相同时，当前先手阵营（_firstMover）优先
+            bool aFirst = a.TeamSide == _firstMover;
+            bool bFirst = b.TeamSide == _firstMover;
+            if (aFirst != bFirst)
+            {
+                return aFirst ? -1 : 1;
+            }
+
+            // 3) 同阵营同速度按槽位升序
+            int slotCmp = a.SlotIndex.CompareTo(b.SlotIndex);
+            if (slotCmp != 0)
+            {
+                return slotCmp;
+            }
+
+            return StringComparer.Ordinal.Compare(a.InstanceId, b.InstanceId);
+        }
+
+        private void ClearAllPendingCutIns()
+        {
+            for (int i = 0; i < _playerUnits.Count; i++)
+            {
+                if (_playerUnits[i] != null && _playerUnits[i].HasCutIn)
+                {
+                    _playerUnits[i].ClearCutIn();
+                }
+            }
+
+            for (int i = 0; i < _enemyUnits.Count; i++)
+            {
+                if (_enemyUnits[i] != null && _enemyUnits[i].HasCutIn)
+                {
+                    _enemyUnits[i].ClearCutIn();
+                }
+            }
+        }
+
+        private void ExecuteActorTurn(
+            ICharacterBase actor,
+            ref int turnSequenceInRound,
+            BattleActionSource actionSource = BattleActionSource.Normal)
         {
             if (!IsUnitAlive(actor))
             {
@@ -752,113 +1054,158 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            actor.OnTurnStart();
-
-            if (actor.TeamSide == TeamSide.Player)
+            BattleActionSource previousActionSource = _activeActionSource;
+            _activeActionSource = actionSource;
+            try
             {
-                _playerTurnCount++;
-            }
-            else
-            {
-                _enemyTurnCount++;
-            }
+                actor.OnTurnStart();
 
-            turnSequenceInRound++;
-            _activeTurnSequenceInRound = turnSequenceInRound;
-            _currentTurnAssistCount = 0;
-
-            DispatchEffectHook(
-                CombatTriggerTiming.OnBeforeAction,
-                sourceUnit: actor,
-                attacker: actor,
-                targetUnit: primaryTarget,
-                primaryTarget: primaryTarget);
-
-            // T23 点数储备：出手前消耗 1 层并将大招点数充满至上限
-            int pointsBeforeReserve = actor.CurrentUltimatePoints;
-            if (actor.ConsumePointReserveOnTurnStart())
-            {
-                EmitCombatEvent(new BattleCombatEvent(
-                    roundIndex: _currentRound,
-                    turnIndex: turnSequenceInRound,
-                    firstMover: _firstMover,
-                    eventKind: CombatEventKind.BuffTriggered,
-                    attackerSide: actor.TeamSide,
-                    attackerId: actor.InstanceId,
-                    attackerSlot: actor.SlotIndex,
-                    targetSide: actor.TeamSide,
-                    targetId: actor.InstanceId,
-                    targetSlot: actor.SlotIndex,
-                    rawAmount: actor.MaxUltimatePoints,
-                    finalAmount: actor.CurrentUltimatePoints,
-                    remainingHp: actor.CurrentHp,
-                    maxHp: actor.MaxHp,
-                    triggerTags: new[] { "点数储备" },
-                    detailText: "点数储备充满大招点数",
-                    shieldAmount: actor.CurrentShield,
-                    shieldAbsorbed: 0,
-                    shieldMax: actor.MaxShield));
-
-                if (actor.CurrentUltimatePoints > pointsBeforeReserve
-                    && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
+                if (actor.TeamSide == TeamSide.Player)
                 {
-                    TryTriggerSpacetimeTrace(actor, turnSequenceInRound);
+                    _playerTurnCount++;
                 }
-            }
-
-            ExecutePrimaryAction(
-                actor,
-                primaryTarget,
-                opponents,
-                turnSequenceInRound,
-                out bool wasUltimate);
-
-            // T23【连击-N】：额外对当前主目标追加攻击 N 次
-            int multiHitCount = ResolveUnitMultiHitCount(actor, wasUltimate);
-            for (int hit = 0; hit < multiHitCount; hit++)
-            {
-                if (_outcome != BattleOutcome.Ongoing
-                    || !IsUnitAlive(actor)
-                    || !IsUnitAlive(primaryTarget)
-                    || !HasAliveUnit(opponents))
+                else
                 {
-                    break;
+                    _enemyTurnCount++;
                 }
 
-                ExecuteAttackStrike(
+                turnSequenceInRound++;
+                _activeTurnSequenceInRound = turnSequenceInRound;
+                _currentTurnAssistCount = 0;
+
+                if (actionSource == BattleActionSource.ActionAdvanceCutIn)
+                {
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: turnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: actor.TeamSide,
+                        targetId: actor.InstanceId,
+                        targetSlot: actor.SlotIndex,
+                        rawAmount: 1,
+                        finalAmount: 1,
+                        remainingHp: actor.CurrentHp,
+                        maxHp: actor.MaxHp,
+                        triggerTags: new[] { CombatEffectExecutor.CutInKeywordDisplayName },
+                        detailText: "插队立即行动",
+                        shieldAmount: actor.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: actor.MaxShield,
+                        hasElementStateSnapshot: true,
+                        targetAttachedElement: actor.AttachedElement,
+                        targetIsFrozen: actor.IsFrozen,
+                        targetIsStealthed: actor.IsStealthed,
+                        targetIsFocused: actor.HasFocus,
+                        targetIsShackled: actor.IsSpiritShackled,
+                        targetIsBurning: actor.IsBurning));
+                }
+
+                DispatchEffectHook(
+                    CombatTriggerTiming.OnBeforeAction,
+                    sourceUnit: actor,
+                    attacker: actor,
+                    targetUnit: primaryTarget,
+                    primaryTarget: primaryTarget);
+
+                // T23 点数储备：出手前消耗 1 层并将大招点数充满至上限
+                int pointsBeforeReserve = actor.CurrentUltimatePoints;
+                if (actor.ConsumePointReserveOnTurnStart())
+                {
+                    EmitCombatEvent(new BattleCombatEvent(
+                        roundIndex: _currentRound,
+                        turnIndex: turnSequenceInRound,
+                        firstMover: _firstMover,
+                        eventKind: CombatEventKind.BuffTriggered,
+                        attackerSide: actor.TeamSide,
+                        attackerId: actor.InstanceId,
+                        attackerSlot: actor.SlotIndex,
+                        targetSide: actor.TeamSide,
+                        targetId: actor.InstanceId,
+                        targetSlot: actor.SlotIndex,
+                        rawAmount: actor.MaxUltimatePoints,
+                        finalAmount: actor.CurrentUltimatePoints,
+                        remainingHp: actor.CurrentHp,
+                        maxHp: actor.MaxHp,
+                        triggerTags: new[] { "点数储备" },
+                        detailText: "点数储备充满大招点数",
+                        shieldAmount: actor.CurrentShield,
+                        shieldAbsorbed: 0,
+                        shieldMax: actor.MaxShield));
+
+                    if (actor.CurrentUltimatePoints > pointsBeforeReserve
+                        && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
+                    {
+                        TryTriggerSpacetimeTrace(actor, turnSequenceInRound);
+                    }
+                }
+
+                IReadOnlyList<string> primaryActionExtraTags = actionSource == BattleActionSource.ActionAdvanceCutIn
+                    ? (IReadOnlyList<string>)new[] { CombatEffectExecutor.CutInKeywordDisplayName }
+                    : null;
+
+                ExecutePrimaryAction(
                     actor,
                     primaryTarget,
+                    opponents,
                     turnSequenceInRound,
-                    allowUltimate: false,
-                    extraTags: new[] { "连击" },
-                    out _);
-            }
+                    out bool wasUltimate,
+                    primaryActionExtraTags);
 
-            // T23【连携储备】：自己出手后若持有连携储备，消耗 1 层立即触发 1 次【连携】
-            if (_outcome == BattleOutcome.Ongoing
-                && IsUnitAlive(actor)
-                && HasAliveUnit(opponents)
-                && actor.AssistReserveStacks > 0
-                && _currentTurnAssistCount < MaxAssistDepth
-                && actor.ConsumeAssistReserve())
+                // T23【连击-N】：额外对当前主目标追加攻击 N 次
+                int multiHitCount = ResolveUnitMultiHitCount(actor, wasUltimate);
+                for (int hit = 0; hit < multiHitCount; hit++)
+                {
+                    if (_outcome != BattleOutcome.Ongoing
+                        || !IsUnitAlive(actor)
+                        || !IsUnitAlive(primaryTarget)
+                        || !HasAliveUnit(opponents))
+                    {
+                        break;
+                    }
+
+                    ExecuteAttackStrike(
+                        actor,
+                        primaryTarget,
+                        turnSequenceInRound,
+                        allowUltimate: false,
+                        extraTags: new[] { "连击" },
+                        out _);
+                }
+
+                // T23【连携储备】：自己出手后若持有连携储备，消耗 1 层立即触发 1 次【连携】
+                if (_outcome == BattleOutcome.Ongoing
+                    && IsUnitAlive(actor)
+                    && HasAliveUnit(opponents)
+                    && actor.AssistReserveStacks > 0
+                    && _currentTurnAssistCount < MaxAssistDepth
+                    && actor.ConsumeAssistReserve())
+                {
+                    ExecuteAssistAttack(actor, preferredTarget: null, turnSequenceInRound, fromReserve: true);
+                }
+
+                actor.OnTurnEnd();
+
+                DispatchEffectHook(
+                    CombatTriggerTiming.OnAfterAction,
+                    sourceUnit: actor,
+                    attacker: actor,
+                    targetUnit: primaryTarget,
+                    primaryTarget: primaryTarget);
+
+                // T44 完整小回合结束结算：所有存活【燃烧】单位扣除最大生命值 5%（向下取整，最低 1 点）
+                ProcessFullMinorTurnEndBurning(turnSequenceInRound);
+
+                // 终局判定统一放在 TurnEnded 之后，保持既有事件顺序（ActionExecuted → TurnEnded → BattleEnded）
+                EvaluateWipeoutOutcome();
+            }
+            finally
             {
-                ExecuteAssistAttack(actor, preferredTarget: null, turnSequenceInRound, fromReserve: true);
+                _activeActionSource = previousActionSource;
             }
-
-            actor.OnTurnEnd();
-
-            DispatchEffectHook(
-                CombatTriggerTiming.OnAfterAction,
-                sourceUnit: actor,
-                attacker: actor,
-                targetUnit: primaryTarget,
-                primaryTarget: primaryTarget);
-
-            // T44 完整小回合结束结算：所有存活【燃烧】单位扣除最大生命值 5%（向下取整，最低 1 点）
-            ProcessFullMinorTurnEndBurning(turnSequenceInRound);
-
-            // 终局判定统一放在 TurnEnded 之后，保持既有事件顺序（ActionExecuted → TurnEnded → BattleEnded）
-            EvaluateWipeoutOutcome();
         }
 
         private void EmitDeathReviveEvent(

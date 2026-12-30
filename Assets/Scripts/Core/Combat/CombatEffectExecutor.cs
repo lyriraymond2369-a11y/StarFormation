@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using StarGrid.Core.Keywords;
 
 namespace StarGrid.Core.Combat
 {
@@ -12,6 +13,25 @@ namespace StarGrid.Core.Combat
     /// </summary>
     public static class CombatEffectExecutor
     {
+        /// <summary>T74 预留【插队】词条唯一 ID（待批量词条落盘时注册至 KeywordCatalog / kw_cut_in.json）。</summary>
+        public const string CutInKeywordId = "kw_cut_in";
+
+        /// <summary>T74 预留【插队】词条展示名。</summary>
+        public const string CutInKeywordDisplayName = "插队";
+
+        /// <summary>
+        /// 构造【插队】标准词条定义（预留注册接口，不改变当前磁盘 70 份 Keywords/ 数量，供后续统一合入 KeywordCatalog）。
+        /// </summary>
+        public static KeywordDefinition CreateCutInKeywordDefinition()
+        {
+            return new KeywordDefinition(
+                id: CutInKeywordId,
+                displayName: CutInKeywordDisplayName,
+                category: KeywordCategory.Special,
+                shortDescription: "不可叠层（上限 1 层）：获得后在当前行动结算完毕、下一待行动角色开始前立刻置顶获得 1 个独立完整小回合，触发后立即消耗并正常结算自身回合类状态衰减。",
+                isStackable: false,
+                relatedKeywordIds: new[] { "kw_assist_attack", "kw_extra_turn" });
+        }
         /// <summary>
         /// 解析【词条-数值】或“词条-数值”/纯词条令牌。
         /// 若令牌不含有效数值后缀，则回退到 fallbackValue（四舍五入取整，无回退时为 0）。
@@ -704,6 +724,27 @@ namespace StarGrid.Core.Combat
                 return true;
             }
 
+            if (StringComparer.Ordinal.Equals(keywordName, CutInKeywordDisplayName)
+                || StringComparer.Ordinal.Equals(keywordName, CutInKeywordId))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive)
+                    {
+                        bool applied = context?.ApplyCutIn != null
+                            ? context.ApplyCutIn(target)
+                            : target.ApplyCutIn();
+                        if (applied)
+                        {
+                            onApplied?.Invoke(target, CutInKeywordDisplayName, 1, 1);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
             if (StringComparer.Ordinal.Equals(keywordName, "隐身"))
             {
                 for (int i = 0; i < targets.Count; i++)
@@ -1076,6 +1117,8 @@ namespace StarGrid.Core.Combat
                 case "连携储备":
                 case "枷锁抵抗":
                 case "回合获取":
+                case CutInKeywordDisplayName:
+                case CutInKeywordId:
                 case "隐身":
                 case "死亡复生":
                     return true;

@@ -79,6 +79,12 @@ namespace StarGrid.Core.Combat
         /// <summary>可选统一战斗事件写入回调（由 BattlePipeline 注入，供房间规则同步 HP 上限/护盾/动态增伤快照）。</summary>
         public Action<BattleCombatEvent> EmitCombatEvent { get; }
 
+        /// <summary>可选【插队】施加回调（由 BattlePipeline 注入，带防自重入、每回合安全上限与事件记录）。</summary>
+        public Func<ICharacterBase, bool> ApplyCutIn { get; }
+
+        /// <summary>当前小回合的行动来源（Normal / ActionAdvanceCutIn / ExtraTurn）。</summary>
+        public BattleActionSource ActionSource { get; }
+
         public CombatEffectContext(
             CombatTriggerTiming timing,
             int roundIndex = 0,
@@ -95,7 +101,9 @@ namespace StarGrid.Core.Combat
             Action<string> diagnosticSink = null,
             Func<ICharacterBase, ICharacterBase, bool> triggerAssistAttack = null,
             TeamSide firstMover = TeamSide.Player,
-            Action<BattleCombatEvent> emitCombatEvent = null)
+            Action<BattleCombatEvent> emitCombatEvent = null,
+            Func<ICharacterBase, bool> applyCutIn = null,
+            BattleActionSource actionSource = BattleActionSource.Normal)
         {
             Timing = timing;
             RoundIndex = roundIndex;
@@ -113,6 +121,8 @@ namespace StarGrid.Core.Combat
             TriggerAssistAttack = triggerAssistAttack;
             FirstMover = firstMover;
             EmitCombatEvent = emitCombatEvent;
+            ApplyCutIn = applyCutIn;
+            ActionSource = actionSource;
         }
 
         /// <summary>若配置了诊断回调，则写入一条可读告警或日志。</summary>

@@ -205,7 +205,8 @@ namespace StarGrid.Core.Combat
             ICharacterBase fallbackPrimaryTarget,
             List<ICharacterBase> opponents,
             int turnSequenceInRound,
-            out bool isUltimate)
+            out bool isUltimate,
+            IReadOnlyList<string> extraTags = null)
         {
             isUltimate = false;
             if (!IsUnitAlive(actor))
@@ -317,9 +318,23 @@ namespace StarGrid.Core.Combat
                     }
 
                     List<string> shareTags = null;
+                    if (extraTags != null && extraTags.Count > 0)
+                    {
+                        shareTags = new List<string>(extraTags.Count + 2);
+                        for (int t = 0; t < extraTags.Count; t++)
+                        {
+                            AddUniqueTag(shareTags, extraTags[t]);
+                        }
+                    }
+
                     if (isUltimate)
                     {
-                        shareTags = new List<string>(3) { "大招" };
+                        if (shareTags == null)
+                        {
+                            shareTags = new List<string>(3);
+                        }
+
+                        AddUniqueTag(shareTags, "大招");
                     }
 
                     if (share.IsAoeExtra || share.HasAoeOverflow)

@@ -113,6 +113,27 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
+            if (StringComparer.Ordinal.Equals(keyword, CombatEffectExecutor.CutInKeywordDisplayName)
+                || StringComparer.Ordinal.Equals(keyword, CombatEffectExecutor.CutInKeywordId))
+            {
+                CombatEffectExecutor.ApplyParsedKeywordStatus(
+                    new[] { effectTarget },
+                    CombatEffectExecutor.CutInKeywordDisplayName,
+                    1,
+                    onApplied: (target, _, raw, final) => EmitStructuredBuffEvent(
+                        roundIndex,
+                        turnIndex,
+                        firstMover,
+                        actor,
+                        target,
+                        raw,
+                        final,
+                        BuildStructuredTags(sourceSkillTag, CombatEffectExecutor.CutInKeywordDisplayName),
+                        BuildStructuredDetail(sourceSkillTag, CombatEffectExecutor.CutInKeywordDisplayName),
+                        emitEvent));
+                return;
+            }
+
             if (StringComparer.Ordinal.Equals(keyword, "连携储备"))
             {
                 int stacks = value.HasValue

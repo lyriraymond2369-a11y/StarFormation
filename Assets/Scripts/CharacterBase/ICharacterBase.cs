@@ -339,6 +339,21 @@ namespace StarGrid.Core
         /// <summary>清空【回合获取】层数。</summary>
         void ClearExtraTurns() { }
 
+        /// <summary>当前是否持有【插队】标记（不可叠层，单单位上限 1 层；触发后立即消耗，阵亡时清零）。</summary>
+        bool HasCutIn => false;
+
+        /// <summary>当前持有的【插队】层数（不可叠层，上限 1：0 表示未持有，1 表示已持有）。</summary>
+        int CutInStacks => HasCutIn ? 1 : 0;
+
+        /// <summary>施加【插队】标记（不可叠层，仅存活单位生效；已持有或已阵亡时忽略并返回 false）。</summary>
+        bool ApplyCutIn() => false;
+
+        /// <summary>消耗【插队】标记；若当前存活且持有标记则清除并返回 true，否则安全清零并返回 false。</summary>
+        bool ConsumeCutIn() => false;
+
+        /// <summary>显式清除【插队】标记。</summary>
+        void ClearCutIn() { }
+
         /// <summary>是否具有【boss特性】（可被 AllyWithBossTrait 目标规则锁定，开战获得伤害提升-15/连击-1/群攻-1）。</summary>
         bool HasBossTrait => false;
 

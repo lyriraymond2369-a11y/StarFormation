@@ -311,7 +311,9 @@ namespace StarGrid.Core.Combat
                     _activeTurnSequenceInRound,
                     fromReserve: false),
                 firstMover: _firstMover,
-                emitCombatEvent: EmitCombatEvent);
+                emitCombatEvent: EmitCombatEvent,
+                applyCutIn: target => ApplyCutIn(target, sourceUnit),
+                actionSource: _activeActionSource);
 
             _hookBus.Dispatch(timing, context);
         }

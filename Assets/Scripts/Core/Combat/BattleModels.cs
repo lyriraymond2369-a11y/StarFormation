@@ -16,6 +16,16 @@ namespace StarGrid.Core.Combat
     }
 
     /// <summary>
+    /// 单位独立小回合的行动来源分类（区分常规行动、【插队】置顶独立小回合与【回合获取】大回合末额外小回合）。
+    /// </summary>
+    public enum BattleActionSource
+    {
+        Normal = 0,
+        ActionAdvanceCutIn = 1,
+        ExtraTurn = 2
+    }
+
+    /// <summary>
     /// 战斗可读性事件分类枚举（T08 统一事件契约）。
     /// </summary>
     public enum CombatEventKind
