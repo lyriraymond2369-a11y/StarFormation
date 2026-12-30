@@ -4,6 +4,7 @@ using System.Text;
 using StarGrid.Core;
 using StarGrid.Core.Character;
 using StarGrid.Core.Keywords;
+using StarGrid.Core.Relic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -219,6 +220,11 @@ namespace StarGrid.UI
         private RectTransform _activeKeywordLinkViewport;
         private Action _activeKeywordLinkResetSilent;
         private string _activeHoveredKeywordTokenText = string.Empty;
+        private RelicDefinition _activeRelic;
+        private string _displayedRelicLore = string.Empty;
+        private bool _hasSavedOutlineStyle;
+        private Color _savedOutlineColor;
+        private Vector2 _savedOutlineDistance;
         private bool _hasVisibleKeywordCards;
         private bool _sideCardsPlacedOnRight = true;
         private float _sideCardsBottomY;
@@ -289,6 +295,15 @@ namespace StarGrid.UI
                 return card != null && card.IsVisible ? card.DisplayedDescription : string.Empty;
             }
         }
+
+        /// <summary>当前浮窗正在展示的遗物定义（非遗物模式时为 null）。</summary>
+        public RelicDefinition ActiveRelic => _activeRelic;
+
+        /// <summary>当前主标题文本（用于外部/测试读取展示内容）。</summary>
+        public string DisplayedTitle => titleText != null ? titleText.text : string.Empty;
+
+        /// <summary>当前遗物浮窗底部展示的碎片化叙事文本。</summary>
+        public string DisplayedRelicLore => _displayedRelicLore;
 
         private float EffectiveHoverRetentionMargin => Mathf.Max(hoverRetentionMargin, DefaultHoverRetentionMargin);
         private float EffectiveKeywordCardGap => Mathf.Max(keywordCardGap, MinKeywordCardGap);
@@ -711,6 +726,9 @@ namespace StarGrid.UI
 
             _isShowing = true;
             _isPointerInTrigger = true;
+            _activeRelic = null;
+            _displayedRelicLore = string.Empty;
+            RestoreTooltipOutlineStyle();
             CancelPendingHide();
             HideHoveredKeywordToken();
             ResetLinkHoverRelays();
@@ -1016,6 +1034,9 @@ namespace StarGrid.UI
 
             _isShowing = true;
             _isPointerInTrigger = true;
+            _activeRelic = null;
+            _displayedRelicLore = string.Empty;
+            RestoreTooltipOutlineStyle();
             CancelPendingHide();
             HideHoveredKeywordToken();
             ResetLinkHoverRelays();
@@ -1127,6 +1148,329 @@ namespace StarGrid.UI
         }
 
         /// <summary>
+        /// T52 遗物悬停浮窗显示入口：
+        /// 直观渲染星级角标（1★ / 2★ / 3★，3★ 采用高对比色突出“特殊机制”定位）、
+        /// 3★ 专属 SpecialMechanismTag（如 【时间赊欠】）、常驻属性/关键词高亮效果描述
+        /// 及底部斜体弱化色 LoreText 碎片化叙事；支持描述内嵌 【词条-数值】 二级悬停解释卡。
+        /// </summary>
+        public void ShowRelic(
+            RelicDefinition relic,
+            Vector2 screenPosition,
+            KeywordTextParser keywordParser = null)
+        {
+            EnsureInitialized();
+            if (relic == null)
+            {
+                Hide();
+                return;
+            }
+
+            if (IsHoverLocked(screenPosition))
+            {
+                CancelPendingHide();
+                return;
+            }
+
+            _isShowing = true;
+            _isPointerInTrigger = true;
+            _activeRelic = relic;
+            CancelPendingHide();
+            HideHoveredKeywordToken();
+            ResetLinkHoverRelays();
+
+            KeywordTextParser parser = keywordParser ?? _defaultKeywordParser;
+            _activeKeywordParser = parser;
+
+            bool isThreeStar = relic.Rarity == RarityTier.ThreeStar;
+            string starRich = TacticalUiTheme.FormatRelicStarBadgeRichText(relic.Rarity, includeMechanismHint: isThreeStar);
+            string mechanismTag = TacticalUiTheme.NormalizeSpecialMechanismTag(relic.SpecialMechanismTag);
+            bool hasMechanismTag = !string.IsNullOrEmpty(mechanismTag);
+            string mechanismRich = TacticalUiTheme.FormatSpecialMechanismRichText(mechanismTag);
+
+            if (titleText != null)
+            {
+                titleText.gameObject.SetActive(true);
+                titleText.text = hasMechanismTag
+                    ? $"{starRich}  <b>{relic.DisplayName}</b>  {mechanismRich}"
+                    : $"{starRich}  <b>{relic.DisplayName}</b>";
+            }
+
+            string passiveSummary = TacticalUiTheme.FormatRelicPassiveBonusSummary(relic.PassiveStatBonus);
+            string formattedEffectTag = FormatTextWithKeywordLinks(relic.EffectTag, parser);
+            var metaSb = new StringBuilder(128);
+            metaSb.Append("定位：")
+                .Append(TacticalUiTheme.FormatRelicStarBadgeRichText(relic.Rarity, includeMechanismHint: false))
+                .Append(' ')
+                .Append(TacticalUiTheme.FormatRelicTierRoleLabel(relic.Rarity));
+            if (hasMechanismTag)
+            {
+                metaSb.Append("  |  特殊机制：").Append(mechanismRich);
+            }
+            else if (!string.IsNullOrWhiteSpace(formattedEffectTag))
+            {
+                metaSb.Append("  |  核心标签：").Append(formattedEffectTag);
+            }
+
+            if (!string.IsNullOrEmpty(passiveSummary))
+            {
+                metaSb.AppendLine().Append("常驻加成：").Append(passiveSummary);
+            }
+
+            string effectSource = hasMechanismTag && skillNameText != null
+                ? TacticalUiTheme.StripLeadingMechanismTag(relic.Description, mechanismTag)
+                : relic.Description;
+            KeywordParseResult descParseResult = !string.IsNullOrWhiteSpace(effectSource)
+                ? parser.Parse(effectSource, 0)
+                : null;
+            string formattedDescription = descParseResult != null
+                ? KeywordTooltipCardView.FormatRichText(descParseResult, includeLinks: true)
+                : (effectSource ?? string.Empty);
+            formattedDescription = TacticalUiTheme.HighlightSpecialMechanismInText(formattedDescription, mechanismTag);
+
+            string formattedLore = !string.IsNullOrWhiteSpace(relic.LoreText)
+                ? $"<size=19>{TacticalUiTheme.FormatRelicLoreRichText(relic.LoreText, quote: true)}</size>"
+                : string.Empty;
+            _displayedRelicLore = formattedLore;
+
+            if (passiveNameText != null)
+            {
+                passiveNameText.gameObject.SetActive(false);
+                passiveNameText.text = string.Empty;
+            }
+
+            if (passiveDescriptionText != null)
+            {
+                passiveDescriptionText.gameObject.SetActive(false);
+                passiveDescriptionText.text = string.Empty;
+            }
+
+            if (ultimateNameText != null)
+            {
+                ultimateNameText.gameObject.SetActive(false);
+                ultimateNameText.text = string.Empty;
+            }
+
+            if (ultimateDescriptionText != null)
+            {
+                ultimateDescriptionText.gameObject.SetActive(false);
+                ultimateDescriptionText.text = string.Empty;
+            }
+
+            bool hasDedicatedEffectArea = skillDescriptionText != null;
+            if (skillNameText != null)
+            {
+                skillNameText.gameObject.SetActive(true);
+                skillNameText.text = hasMechanismTag
+                    ? $"<color={TacticalUiTheme.RelicThreeStarColorHex}><b>{TacticalUiTheme.ActionArrow} 特殊机制</b></color>  {mechanismRich}"
+                    : $"<color={TacticalUiTheme.GetRelicStarColorHex(relic.Rarity)}><b>{TacticalUiTheme.ActionArrow} 遗物效果</b></color>";
+            }
+
+            if (hasDedicatedEffectArea)
+            {
+                if (statsText != null)
+                {
+                    statsText.gameObject.SetActive(true);
+                    statsText.text = metaSb.ToString();
+                }
+
+                skillDescriptionText.gameObject.SetActive(true);
+                skillDescriptionText.text = (buffListText == null && !string.IsNullOrEmpty(formattedLore))
+                    ? $"{formattedDescription}\n\n{formattedLore}"
+                    : formattedDescription;
+            }
+            else if (statsText != null)
+            {
+                statsText.gameObject.SetActive(true);
+                var merged = new StringBuilder(metaSb.ToString());
+                if (!string.IsNullOrWhiteSpace(formattedDescription))
+                {
+                    merged.AppendLine().Append(formattedDescription);
+                }
+
+                if (buffListText == null && !string.IsNullOrEmpty(formattedLore))
+                {
+                    merged.AppendLine().AppendLine().Append(formattedLore);
+                }
+
+                statsText.text = merged.ToString();
+            }
+
+            if (buffListText != null)
+            {
+                bool hasLore = !string.IsNullOrEmpty(formattedLore);
+                buffListText.gameObject.SetActive(hasLore);
+                buffListText.text = hasLore ? formattedLore : string.Empty;
+            }
+
+            ApplyRelicTooltipOutlineStyle(relic.Rarity);
+
+            var collected = new List<KeywordDefinition>(MaxVisibleKeywordCards);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            AppendExclusiveKeywords(descParseResult, seen, collected);
+
+            if (tooltipRoot != null)
+            {
+                tooltipRoot.SetActive(true);
+            }
+
+            EnsureInteractiveCanvasGroups(tooltipRect);
+            BringToFront();
+            BindSideCards(collected, Array.Empty<CharacterCustomKeyword>(), parser);
+            ForceRebuildTooltipLayout();
+            UpdatePosition(screenPosition);
+        }
+
+        /// <summary>
+        /// 为独立全屏页面（如商店页、奖励页）动态创建与 TacticalUiTheme 一致的运行时遗物/角色悬停浮窗。
+        /// </summary>
+        public static UnitHoverTooltipView CreateRuntimeFallbackTooltip(
+            Transform parent,
+            TMP_Text fontSource,
+            string objectName = "RuntimeRelicHoverTooltip")
+        {
+            var rootGo = new GameObject(
+                objectName,
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(Outline),
+                typeof(CanvasGroup),
+                typeof(UnitHoverTooltipView));
+            rootGo.transform.SetParent(parent, false);
+
+            RectTransform rootRect = rootGo.GetComponent<RectTransform>();
+            rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRect.anchorMax = new Vector2(0.5f, 0.5f);
+            rootRect.pivot = new Vector2(0f, 1f);
+            rootRect.sizeDelta = new Vector2(DefaultTooltipWidth, DefaultMinTooltipHeight);
+
+            Image bg = rootGo.GetComponent<Image>();
+            bg.color = TacticalUiTheme.PanelBg;
+            bg.raycastTarget = true;
+
+            Outline outline = rootGo.GetComponent<Outline>();
+            outline.effectColor = TacticalUiTheme.CyanSoft;
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            TextMeshProUGUI titleTmp = TacticalUiTheme.CreateText(
+                "TooltipTitle",
+                rootGo.transform,
+                fontSource,
+                DefaultTitleFontSize,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.TopLeft,
+                richText: true,
+                wrap: true);
+            TextMeshProUGUI statsTmp = TacticalUiTheme.CreateText(
+                "TooltipStats",
+                rootGo.transform,
+                fontSource,
+                20f,
+                TacticalUiTheme.TextSecondary,
+                TextAlignmentOptions.TopLeft,
+                richText: true,
+                wrap: true);
+            TextMeshProUGUI skillNameTmp = TacticalUiTheme.CreateText(
+                "TooltipSectionHeader",
+                rootGo.transform,
+                fontSource,
+                DefaultSectionHeaderFontSize,
+                TacticalUiTheme.CyanGlow,
+                TextAlignmentOptions.TopLeft,
+                richText: true,
+                wrap: true);
+            TextMeshProUGUI skillDescTmp = TacticalUiTheme.CreateText(
+                "TooltipEffectBody",
+                rootGo.transform,
+                fontSource,
+                DefaultBodyFontSize,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.TopLeft,
+                richText: true,
+                wrap: true);
+            TextMeshProUGUI loreTmp = TacticalUiTheme.CreateText(
+                "TooltipLoreFooter",
+                rootGo.transform,
+                fontSource,
+                DefaultBodyFontSize,
+                TacticalUiTheme.RelicLoreColor,
+                TextAlignmentOptions.TopLeft,
+                richText: true,
+                wrap: true);
+
+            UnitHoverTooltipView view = rootGo.GetComponent<UnitHoverTooltipView>();
+            view.ConfigureRuntimeReferences(rootGo, rootRect, titleTmp, statsTmp, skillNameTmp, skillDescTmp, loreTmp);
+            view.Hide();
+            return view;
+        }
+
+        /// <summary>同步运行时兜底浮窗的中文字体源。</summary>
+        public void SetFontSource(TMP_Text fontSource)
+        {
+            GameObject root = tooltipRoot != null ? tooltipRoot : gameObject;
+            TacticalUiTheme.ApplyFontToHierarchy(root, fontSource);
+        }
+
+        internal void ConfigureRuntimeReferences(
+            GameObject root,
+            RectTransform rect,
+            TMP_Text title,
+            TMP_Text stats,
+            TMP_Text skillName,
+            TMP_Text skillDesc,
+            TMP_Text buffOrLore)
+        {
+            tooltipRoot = root != null ? root : gameObject;
+            tooltipRect = rect != null ? rect : tooltipRoot.GetComponent<RectTransform>();
+            titleText = title;
+            statsText = stats;
+            skillNameText = skillName;
+            skillDescriptionText = skillDesc;
+            buffListText = buffOrLore;
+            _initialized = false;
+            EnsureInitialized();
+        }
+
+        private void ApplyRelicTooltipOutlineStyle(RarityTier rarity)
+        {
+            if (tooltipRect == null)
+            {
+                return;
+            }
+
+            Outline outline = tooltipRect.GetComponent<Outline>();
+            if (outline == null)
+            {
+                return;
+            }
+
+            if (!_hasSavedOutlineStyle)
+            {
+                _savedOutlineColor = outline.effectColor;
+                _savedOutlineDistance = outline.effectDistance;
+                _hasSavedOutlineStyle = true;
+            }
+
+            outline.effectColor = TacticalUiTheme.GetRelicStarAccentColor(rarity);
+            float thickness = rarity == RarityTier.ThreeStar ? 2.5f : 1.8f;
+            outline.effectDistance = new Vector2(thickness, -thickness);
+        }
+
+        private void RestoreTooltipOutlineStyle()
+        {
+            if (!_hasSavedOutlineStyle || tooltipRect == null)
+            {
+                return;
+            }
+
+            Outline outline = tooltipRect.GetComponent<Outline>();
+            if (outline != null)
+            {
+                outline.effectColor = _savedOutlineColor;
+                outline.effectDistance = _savedOutlineDistance;
+            }
+        }
+
+        /// <summary>
         /// 悬停或点击文本中的已收录词条令牌（含 【坦克被动】/【主攻被动】/【速攻被动】/【均衡被动】、回合概念及 【效果名-数值】 等）时，
         /// 在主弹窗右侧（空间不足时左侧）并列弹出对应的 KeywordTooltipCardView 解释卡片。
         /// </summary>
@@ -1203,6 +1547,9 @@ namespace StarGrid.UI
         {
             EnsureInitialized();
             _isShowing = false;
+            _activeRelic = null;
+            _displayedRelicLore = string.Empty;
+            RestoreTooltipOutlineStyle();
             ResetPointerStates();
             ResetLinkHoverRelays();
             _activeSideKeywords.Clear();

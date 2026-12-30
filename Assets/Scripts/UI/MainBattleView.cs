@@ -135,22 +135,31 @@ namespace StarGrid.UI
 
         private sealed class StageRulesLinkHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
         {
+            public const string RelicLinkPrefix = "relic:";
+
             private TMP_Text _targetText;
             private Func<KeywordCatalog> _catalogProvider;
             private Action<string, Vector2> _onLinkHovered;
             private Action _onLinkExited;
+            private Action<string, Vector2> _onRelicLinkHovered;
+            private Action _onRelicLinkExited;
             private string _activeTokenText;
+            private string _activeRelicId;
 
             public void Bind(
                 TMP_Text targetText,
                 Func<KeywordCatalog> catalogProvider,
                 Action<string, Vector2> onLinkHovered,
-                Action onLinkExited)
+                Action onLinkExited,
+                Action<string, Vector2> onRelicLinkHovered = null,
+                Action onRelicLinkExited = null)
             {
                 _targetText = targetText;
                 _catalogProvider = catalogProvider;
                 _onLinkHovered = onLinkHovered;
                 _onLinkExited = onLinkExited;
+                _onRelicLinkHovered = onRelicLinkHovered;
+                _onRelicLinkExited = onRelicLinkExited;
             }
 
             public void ResetState()
@@ -160,11 +169,18 @@ namespace StarGrid.UI
                     _activeTokenText = null;
                     _onLinkExited?.Invoke();
                 }
+
+                if (_activeRelicId != null)
+                {
+                    _activeRelicId = null;
+                    _onRelicLinkExited?.Invoke();
+                }
             }
 
             public void ResetStateSilent()
             {
                 _activeTokenText = null;
+                _activeRelicId = null;
             }
 
             private void OnDisable()
@@ -174,7 +190,8 @@ namespace StarGrid.UI
 
             private void Update()
             {
-                if (_activeTokenText != null && (_targetText == null || !_targetText.gameObject.activeInHierarchy))
+                if ((_activeTokenText != null || _activeRelicId != null)
+                    && (_targetText == null || !_targetText.gameObject.activeInHierarchy))
                 {
                     ResetState();
                 }
@@ -233,9 +250,36 @@ namespace StarGrid.UI
                 if (linkIndex >= 0 && linkIndex < _targetText.textInfo.linkCount)
                 {
                     TMP_LinkInfo linkInfo = _targetText.textInfo.linkInfo[linkIndex];
-                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
-                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
+                    string linkId = linkInfo.GetLinkID();
+                    if (_onRelicLinkHovered != null
+                        && !string.IsNullOrEmpty(linkId)
+                        && linkId.StartsWith(RelicLinkPrefix, StringComparison.Ordinal))
                     {
+                        string relicId = linkId.Substring(RelicLinkPrefix.Length);
+                        if (_activeTokenText != null)
+                        {
+                            _activeTokenText = null;
+                            _onLinkExited?.Invoke();
+                        }
+
+                        if (!StringComparer.Ordinal.Equals(_activeRelicId, relicId))
+                        {
+                            _activeRelicId = relicId;
+                            _onRelicLinkHovered.Invoke(relicId, eventData.position);
+                        }
+
+                        return;
+                    }
+
+                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
+                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkId, catalog, out string tokenText))
+                    {
+                        if (_activeRelicId != null)
+                        {
+                            _activeRelicId = null;
+                            _onRelicLinkExited?.Invoke();
+                        }
+
                         if (!StringComparer.Ordinal.Equals(_activeTokenText, tokenText))
                         {
                             _activeTokenText = tokenText;
@@ -257,6 +301,7 @@ namespace StarGrid.UI
         private readonly List<DeployRosterCardView> _resolvedRosterCards = new List<DeployRosterCardView>();
         private readonly List<string> _buffChoiceIds = new List<string>();
         private readonly Dictionary<string, Sprite> _portraitLookup = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+        private readonly Dictionary<string, RelicDefinition> _ownedRelicsById = new Dictionary<string, RelicDefinition>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser();
         private readonly Dictionary<BuffChoiceCardView, Action<string, Vector2>> _buffCardHoverHandlers =
             new Dictionary<BuffChoiceCardView, Action<string, Vector2>>();
@@ -277,6 +322,7 @@ namespace StarGrid.UI
         private Button _runtimeSkipBuffButton;
         private Button _runtimeEnemyDetailButton;
         private KeywordTooltipCardView _runtimeBuffKeywordPopup;
+        private UnitHoverTooltipView _runtimeRelicHoverTooltip;
         private StageRulesLinkHoverRelay _stageRulesLinkRelay;
         private StageRulesLinkHoverRelay _playerBuffLinkRelay;
         private StageRulesLinkHoverRelay _playerRelicLinkRelay;
@@ -379,6 +425,7 @@ namespace StarGrid.UI
         private void OnDisable()
         {
             HideBuffKeywordPopup();
+            HideRelicHoverTooltip();
             ResetAllCombatFeedback();
         }
 
@@ -465,6 +512,20 @@ namespace StarGrid.UI
                 }
 
                 _runtimeBuffKeywordPopup = null;
+            }
+
+            if (_runtimeRelicHoverTooltip != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_runtimeRelicHoverTooltip.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(_runtimeRelicHoverTooltip.gameObject);
+                }
+
+                _runtimeRelicHoverTooltip = null;
             }
         }
 
@@ -554,6 +615,7 @@ namespace StarGrid.UI
             {
                 _combatHudVisible = false;
                 HideUnitHoverTooltip();
+                HideRelicHoverTooltip();
                 HideBuffKeywordPopup();
                 ClearAllActingHighlights();
                 if (combatHudRoot != null)
@@ -999,6 +1061,7 @@ namespace StarGrid.UI
         {
             EnsureSideBuffScrollWrappers();
             EnsureSideBuffLinkHoverRelays();
+            CacheOwnedRelicsLookup(ownedRelics);
 
             string formattedBuffs = FormatPlayerBuffText(activeBuffs);
             UpdatePlayerRelicBar(ownedRelics);
@@ -1006,7 +1069,7 @@ namespace StarGrid.UI
             string combinedText = formattedBuffs;
             if (playerRelicListText == null && ownedRelics != null && ownedRelics.Count > 0)
             {
-                combinedText = $"{formattedBuffs}\n\n{FormatKeywordRichText(FormatPlayerRelicText(ownedRelics))}";
+                combinedText = $"{formattedBuffs}\n\n{FormatPlayerRelicRichText(ownedRelics)}";
             }
 
             if (playerBuffListText != null)
@@ -1026,6 +1089,7 @@ namespace StarGrid.UI
         /// </summary>
         public void UpdatePlayerRelicBar(IReadOnlyList<RelicDefinition> ownedRelics)
         {
+            CacheOwnedRelicsLookup(ownedRelics);
             if (playerRelicListText == null)
             {
                 return;
@@ -1035,7 +1099,7 @@ namespace StarGrid.UI
             EnsureKeywordLinkHoverRelay(playerRelicListText, ref _playerRelicLinkRelay);
             playerRelicListText.richText = true;
             playerRelicListText.raycastTarget = true;
-            playerRelicListText.text = FormatKeywordRichText(FormatPlayerRelicText(ownedRelics));
+            playerRelicListText.text = FormatPlayerRelicRichText(ownedRelics);
             RefreshScrollableTextLayout(_playerRelicScrollRect, playerRelicListText);
         }
 
@@ -1059,16 +1123,77 @@ namespace StarGrid.UI
                     continue;
                 }
 
+                string mechanismTag = TacticalUiTheme.NormalizeSpecialMechanismTag(relic.SpecialMechanismTag);
+                string tagText = !string.IsNullOrEmpty(mechanismTag) ? mechanismTag : relic.EffectTag;
                 sb.AppendLine();
                 sb.Append("- ")
                     .Append(relic.DisplayName)
                     .Append(' ')
                     .Append(RarityTierUtility.FormatBracketTag(relic.Rarity))
                     .Append(' ')
-                    .Append(relic.EffectTag);
+                    .Append(tagText);
             }
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// T52 格式化已持有遗物富文本列表（带 1★/2★/3★ 高对比色角标、3★ SpecialMechanismTag 及遗物悬停链接）。
+        /// </summary>
+        private string FormatPlayerRelicRichText(IReadOnlyList<RelicDefinition> ownedRelics)
+        {
+            if (ownedRelics == null || ownedRelics.Count == 0)
+            {
+                return "> 遗物：暂无";
+            }
+
+            var sb = new StringBuilder();
+            sb.Append("> 遗物（").Append(ownedRelics.Count).Append("）：");
+            for (int i = 0; i < ownedRelics.Count; i++)
+            {
+                RelicDefinition relic = ownedRelics[i];
+                if (relic == null)
+                {
+                    continue;
+                }
+
+                string starRich = TacticalUiTheme.FormatRelicStarBadgeRichText(relic.Rarity, includeMechanismHint: false);
+                string mechanismTag = TacticalUiTheme.NormalizeSpecialMechanismTag(relic.SpecialMechanismTag);
+                string tagRich = !string.IsNullOrEmpty(mechanismTag)
+                    ? TacticalUiTheme.FormatSpecialMechanismRichText(mechanismTag)
+                    : FormatKeywordRichText(relic.EffectTag);
+
+                sb.AppendLine();
+                sb.Append("- <link=\"")
+                    .Append(StageRulesLinkHoverRelay.RelicLinkPrefix)
+                    .Append(relic.RelicId)
+                    .Append("\">")
+                    .Append(starRich)
+                    .Append(" <b>")
+                    .Append(relic.DisplayName)
+                    .Append("</b></link> ")
+                    .Append(tagRich);
+            }
+
+            return sb.ToString();
+        }
+
+        private void CacheOwnedRelicsLookup(IReadOnlyList<RelicDefinition> ownedRelics)
+        {
+            _ownedRelicsById.Clear();
+            if (ownedRelics == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < ownedRelics.Count; i++)
+            {
+                RelicDefinition relic = ownedRelics[i];
+                if (relic != null && !string.IsNullOrWhiteSpace(relic.RelicId))
+                {
+                    _ownedRelicsById[relic.RelicId] = relic;
+                }
+            }
         }
 
         /// <summary>
@@ -2416,7 +2541,89 @@ namespace StarGrid.UI
                     _keywordParser.Catalog,
                     tokenText,
                     screenPosition),
-                HandleBuffCardKeywordHoverExited);
+                HandleBuffCardKeywordHoverExited,
+                HandleRelicLinkHovered,
+                HandleRelicLinkHoverExited);
+        }
+
+        private void HandleRelicLinkHovered(string relicId, Vector2 screenPosition)
+        {
+            if (string.IsNullOrWhiteSpace(relicId))
+            {
+                return;
+            }
+
+            if (!_ownedRelicsById.TryGetValue(relicId, out RelicDefinition relic)
+                && !RelicCatalog.Default.TryGetById(relicId, out relic))
+            {
+                return;
+            }
+
+            HideBuffKeywordPopup();
+            ShowRelicHoverTooltip(relic, screenPosition);
+        }
+
+        private void HandleRelicLinkHoverExited()
+        {
+            if (hoverTooltipView != null && hoverTooltipView.ActiveRelic != null)
+            {
+                hoverTooltipView.RequestHideFromTrigger();
+            }
+
+            if (_runtimeRelicHoverTooltip != null && _runtimeRelicHoverTooltip.ActiveRelic != null)
+            {
+                _runtimeRelicHoverTooltip.RequestHideFromTrigger();
+            }
+        }
+
+        /// <summary>显示遗物悬停详情浮窗（优先复用已连线且活跃父级下的 UnitHoverTooltipView，否则创建运行时兜底浮窗）。</summary>
+        public void ShowRelicHoverTooltip(RelicDefinition relic, Vector2 screenPosition)
+        {
+            if (relic == null)
+            {
+                return;
+            }
+
+            UnitHoverTooltipView targetTooltip = ResolveOrCreateRelicHoverTooltip();
+            targetTooltip?.ShowRelic(relic, screenPosition, _keywordParser);
+        }
+
+        private UnitHoverTooltipView ResolveOrCreateRelicHoverTooltip()
+        {
+            if (hoverTooltipView != null
+                && (hoverTooltipView.transform.parent == null || hoverTooltipView.transform.parent.gameObject.activeInHierarchy))
+            {
+                return hoverTooltipView;
+            }
+
+            if (_runtimeRelicHoverTooltip == null)
+            {
+                if (_rootCanvas == null)
+                {
+                    _rootCanvas = GetComponentInParent<Canvas>();
+                }
+
+                Transform parent = _rootCanvas != null ? _rootCanvas.transform : transform;
+                _runtimeRelicHoverTooltip = UnitHoverTooltipView.CreateRuntimeFallbackTooltip(
+                    parent,
+                    FontSourceText,
+                    "MainBattleRelicHoverTooltip_Runtime");
+            }
+
+            return _runtimeRelicHoverTooltip;
+        }
+
+        private void HideRelicHoverTooltip()
+        {
+            if (hoverTooltipView != null && hoverTooltipView.ActiveRelic != null)
+            {
+                hoverTooltipView.Hide();
+            }
+
+            if (_runtimeRelicHoverTooltip != null)
+            {
+                _runtimeRelicHoverTooltip.Hide();
+            }
         }
 
         private void HandleBuffCardKeywordHovered(string tokenText, Vector2 screenPosition)

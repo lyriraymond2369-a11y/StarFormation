@@ -2,6 +2,7 @@ using System;
 using StarGrid.Core;
 using StarGrid.Core.Buff;
 using StarGrid.Core.Map;
+using StarGrid.Core.Relic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -61,6 +62,23 @@ namespace StarGrid.UI
         public static readonly Color TextPrimary = new Color(0.945f, 0.969f, 0.992f, 1.0f);
         public static readonly Color TextSecondary = new Color(0.710f, 0.808f, 0.910f, 1.0f);
         public static readonly Color TextMuted = new Color(0.490f, 0.592f, 0.710f, 1.0f);
+
+        // T52 遗物星级与特殊机制 / 碎片化叙事配色（深空高对比度，突出 3★ 特殊机制定位）
+        public static readonly Color RelicOneStarAccent = new Color(0.682f, 0.761f, 0.855f, 1.0f);
+        public static readonly Color RelicOneStarFill = new Color(0.114f, 0.161f, 0.243f, 0.96f);
+        public static readonly Color RelicTwoStarAccent = CyanGlow;
+        public static readonly Color RelicTwoStarFill = CyanFill;
+        public static readonly Color RelicThreeStarAccent = new Color(1.000f, 0.745f, 0.180f, 1.0f);
+        public static readonly Color RelicThreeStarFill = new Color(0.325f, 0.141f, 0.055f, 0.98f);
+        public static readonly Color RelicMechanismAccent = new Color(1.000f, 0.541f, 0.298f, 1.0f);
+        public static readonly Color RelicMechanismFill = new Color(0.353f, 0.114f, 0.165f, 0.96f);
+        public static readonly Color RelicLoreColor = new Color(0.569f, 0.659f, 0.769f, 0.92f);
+
+        public const string RelicOneStarColorHex = "#CBD5E1";
+        public const string RelicTwoStarColorHex = "#38BDF8";
+        public const string RelicThreeStarColorHex = "#FFBE2E";
+        public const string RelicMechanismColorHex = "#FF8A4C";
+        public const string RelicLoreColorHex = "#91A8C4";
 
         // T76 系列 Buff 顶部标签低对比青蓝 / 琥珀金配色（深海蓝黑底协调）
         public const string BuffSeriesLabelColorHex = "#7DD3FC";
@@ -1237,6 +1255,191 @@ namespace StarGrid.UI
             }
 
             return GetRarityAccentColor(buff != null ? buff.Rarity : RarityTier.OneStar);
+        }
+
+        /// <summary>获取遗物星级高对比度主色（3★ 特殊机制使用亮金高对比色，2★ 使用战术青，1★ 使用冷银灰）。</summary>
+        public static Color GetRelicStarAccentColor(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.ThreeStar:
+                    return RelicThreeStarAccent;
+                case RarityTier.TwoStar:
+                    return RelicTwoStarAccent;
+                default:
+                    return RelicOneStarAccent;
+            }
+        }
+
+        /// <summary>获取遗物星级徽章底色。</summary>
+        public static Color GetRelicStarFillColor(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.ThreeStar:
+                    return RelicThreeStarFill;
+                case RarityTier.TwoStar:
+                    return RelicTwoStarFill;
+                default:
+                    return RelicOneStarFill;
+            }
+        }
+
+        /// <summary>获取遗物星级富文本十六进制色码。</summary>
+        public static string GetRelicStarColorHex(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.ThreeStar:
+                    return RelicThreeStarColorHex;
+                case RarityTier.TwoStar:
+                    return RelicTwoStarColorHex;
+                default:
+                    return RelicOneStarColorHex;
+            }
+        }
+
+        /// <summary>格式化遗物星级角标纯文本（1★ / 2★ / 3★）。</summary>
+        public static string FormatRelicStarBadge(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.OneStar:
+                    return "1★";
+                case RarityTier.TwoStar:
+                    return "2★";
+                case RarityTier.ThreeStar:
+                    return "3★";
+                default:
+                    return $"{(int)rarity}★";
+            }
+        }
+
+        /// <summary>获取遗物星级中文定位副标（1★ 基础遗物 / 2★ 进阶遗物 / 3★ 特殊机制）。</summary>
+        public static string FormatRelicTierRoleLabel(RarityTier rarity)
+        {
+            switch (rarity)
+            {
+                case RarityTier.ThreeStar:
+                    return "特殊机制";
+                case RarityTier.TwoStar:
+                    return "进阶遗物";
+                default:
+                    return "基础遗物";
+            }
+        }
+
+        /// <summary>格式化带色标的遗物星级角标富文本。</summary>
+        public static string FormatRelicStarBadgeRichText(RarityTier rarity, bool includeMechanismHint = false)
+        {
+            string hex = GetRelicStarColorHex(rarity);
+            string star = FormatRelicStarBadge(rarity);
+            if (includeMechanismHint && rarity == RarityTier.ThreeStar)
+            {
+                return $"<color={hex}><b>{star} · 特殊机制</b></color>";
+            }
+
+            return $"<color={hex}><b>{star}</b></color>";
+        }
+
+        /// <summary>规范化 3★ 特殊机制标签（若非空且未带【】，自动补齐【】）。</summary>
+        public static string NormalizeSpecialMechanismTag(string specialMechanismTag)
+        {
+            if (string.IsNullOrWhiteSpace(specialMechanismTag))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = specialMechanismTag.Trim();
+            if (trimmed.StartsWith("【", StringComparison.Ordinal) && trimmed.EndsWith("】", StringComparison.Ordinal))
+            {
+                return trimmed;
+            }
+
+            return $"【{trimmed}】";
+        }
+
+        /// <summary>格式化高对比度的 3★ 特殊机制标签富文本。</summary>
+        public static string FormatSpecialMechanismRichText(string specialMechanismTag)
+        {
+            string normalized = NormalizeSpecialMechanismTag(specialMechanismTag);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                return string.Empty;
+            }
+
+            return $"<color={RelicMechanismColorHex}><b>{normalized}</b></color>";
+        }
+
+        /// <summary>格式化底部碎片化叙事文本（斜体 + 弱化冷星灰色）。</summary>
+        public static string FormatRelicLoreRichText(string loreText, bool quote = false)
+        {
+            if (string.IsNullOrWhiteSpace(loreText))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = loreText.Trim();
+            string body = quote ? $"“{trimmed}”" : trimmed;
+            return $"<i><color={RelicLoreColorHex}>{body}</color></i>";
+        }
+
+        /// <summary>当卡片/弹窗已单独展示 SpecialMechanismTag 徽章时，移除描述开头重复的同名机制标签前缀。</summary>
+        public static string StripLeadingMechanismTag(string description, string specialMechanismTag)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                return string.Empty;
+            }
+
+            string trimmedDesc = description.Trim();
+            string normalizedTag = NormalizeSpecialMechanismTag(specialMechanismTag);
+            if (!string.IsNullOrEmpty(normalizedTag)
+                && trimmedDesc.StartsWith(normalizedTag, StringComparison.Ordinal))
+            {
+                string remainder = trimmedDesc.Substring(normalizedTag.Length).TrimStart(' ', '：', ':');
+                if (!string.IsNullOrEmpty(remainder))
+                {
+                    return remainder;
+                }
+            }
+
+            return trimmedDesc;
+        }
+
+        /// <summary>将遗物描述中的 SpecialMechanismTag 以高对比色高亮（用于富文本展示）。</summary>
+        public static string HighlightSpecialMechanismInText(string formattedText, string specialMechanismTag)
+        {
+            if (string.IsNullOrEmpty(formattedText))
+            {
+                return string.Empty;
+            }
+
+            string normalizedTag = NormalizeSpecialMechanismTag(specialMechanismTag);
+            if (string.IsNullOrEmpty(normalizedTag))
+            {
+                return formattedText;
+            }
+
+            string styledTag = FormatSpecialMechanismRichText(normalizedTag);
+            return formattedText.Replace(normalizedTag, styledTag);
+        }
+
+        /// <summary>格式化遗物常驻基础属性加成摘要（无常驻加成时返回空字符串）。</summary>
+        public static string FormatRelicPassiveBonusSummary(StatBonus bonus)
+        {
+            var parts = new System.Collections.Generic.List<string>(6);
+            if (bonus.AttackFlat != 0) parts.Add($"ATK +{bonus.AttackFlat}");
+            if (bonus.AttackPercent > 0.0001) parts.Add($"ATK +{Mathf.RoundToInt((float)(bonus.AttackPercent * 100.0))}%");
+            if (bonus.DefenseFlat != 0) parts.Add($"DEF +{bonus.DefenseFlat}");
+            if (bonus.MaxHpFlat != 0) parts.Add($"HP +{bonus.MaxHpFlat}");
+            if (bonus.MaxHpPercent > 0.0001) parts.Add($"HP +{Mathf.RoundToInt((float)(bonus.MaxHpPercent * 100.0))}%");
+            if (bonus.SpeedFlat != 0) parts.Add($"SPD +{bonus.SpeedFlat}");
+            if (bonus.SpeedPercent > 0.0001) parts.Add($"SPD +{Mathf.RoundToInt((float)(bonus.SpeedPercent * 100.0))}%");
+            if (bonus.DamageReductionFlat != 0) parts.Add($"减伤 +{bonus.DamageReductionFlat}");
+            if (bonus.ArmorPierceFlat != 0) parts.Add($"破防 +{bonus.ArmorPierceFlat}");
+
+            return parts.Count > 0 ? string.Join("  |  ", parts) : string.Empty;
         }
 
         public static string FormatNodeShortGlyph(MapNodeType nodeType)

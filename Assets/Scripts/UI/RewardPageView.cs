@@ -34,6 +34,133 @@ namespace StarGrid.UI
             }
         }
 
+        private sealed class RelicCardHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            private Action<Vector2> _onEnter;
+            private Action _onExit;
+
+            public void Bind(Action<Vector2> onEnter, Action onExit)
+            {
+                _onEnter = onEnter;
+                _onExit = onExit;
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                Vector2 pos = eventData != null ? eventData.position : Vector2.zero;
+                _onEnter?.Invoke(pos);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                _onExit?.Invoke();
+            }
+        }
+
+        private sealed class BuffDescKeywordLinkRelay : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+        {
+            private TMP_Text _targetText;
+            private Func<KeywordCatalog> _catalogProvider;
+            private Action<string, Vector2> _onLinkHovered;
+            private Action _onLinkExited;
+            private string _activeTokenText;
+
+            public void Bind(
+                TMP_Text targetText,
+                Func<KeywordCatalog> catalogProvider,
+                Action<string, Vector2> onLinkHovered,
+                Action onLinkExited)
+            {
+                _targetText = targetText;
+                _catalogProvider = catalogProvider;
+                _onLinkHovered = onLinkHovered;
+                _onLinkExited = onLinkExited;
+            }
+
+            public void ResetState()
+            {
+                if (_activeTokenText != null)
+                {
+                    _activeTokenText = null;
+                    _onLinkExited?.Invoke();
+                }
+            }
+
+            private void OnDisable()
+            {
+                ResetState();
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerMove(PointerEventData eventData)
+            {
+                EvaluatePointer(eventData);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                ResetState();
+            }
+
+            private void EvaluatePointer(PointerEventData eventData)
+            {
+                if (_targetText == null || eventData == null || !_targetText.gameObject.activeInHierarchy)
+                {
+                    ResetState();
+                    return;
+                }
+
+                string rawText = _targetText.text;
+                if (string.IsNullOrEmpty(rawText) || rawText.IndexOf("<link=", StringComparison.Ordinal) < 0)
+                {
+                    ResetState();
+                    return;
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    _targetText.ForceMeshUpdate();
+                }
+
+                if (_targetText.textInfo == null || _targetText.textInfo.linkCount == 0)
+                {
+                    ResetState();
+                    return;
+                }
+
+                Canvas canvas = _targetText.canvas;
+                Canvas rootCanvas = canvas != null ? canvas.rootCanvas : null;
+                Camera cam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? (eventData.enterEventCamera != null
+                        ? eventData.enterEventCamera
+                        : (eventData.pressEventCamera != null ? eventData.pressEventCamera : rootCanvas.worldCamera))
+                    : null;
+
+                int linkIndex = TMP_TextUtilities.FindIntersectingLink(_targetText, eventData.position, cam);
+                if (linkIndex >= 0 && linkIndex < _targetText.textInfo.linkCount)
+                {
+                    TMP_LinkInfo linkInfo = _targetText.textInfo.linkInfo[linkIndex];
+                    KeywordCatalog catalog = _catalogProvider != null ? _catalogProvider() : KeywordCatalog.Default;
+                    if (KeywordTooltipCardView.TryParseKeywordLinkId(linkInfo.GetLinkID(), catalog, out string tokenText))
+                    {
+                        if (!StringComparer.Ordinal.Equals(_activeTokenText, tokenText))
+                        {
+                            _activeTokenText = tokenText;
+                            _onLinkHovered?.Invoke(tokenText, eventData.position);
+                        }
+
+                        return;
+                    }
+                }
+
+                ResetState();
+            }
+        }
+
         private sealed class BuffCardEntry
         {
             public string BuffId;
@@ -57,6 +184,7 @@ namespace StarGrid.UI
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private TMP_Text fontSourceText;
+        [SerializeField] private UnitHoverTooltipView hoverTooltipView;
 
         private readonly List<BuffCardEntry> _renderedCards = new List<BuffCardEntry>(3);
         private readonly List<string> _introDialogueLines = new List<string>(4);
@@ -64,6 +192,7 @@ namespace StarGrid.UI
         private bool _initialized;
 
         private GameObject _rewardListPanelRoot;
+        private RectTransform _rewardListPanelRect;
         private GameObject _bottomActionBarRoot;
         private GameObject _introDialogueRoot;
         private TMP_Text _introDialogueTitleText;
@@ -76,6 +205,20 @@ namespace StarGrid.UI
         private TMP_Text _goldRewardRowText;
         private TMP_Text _recruitRewardRowText;
         private GameObject _relicRowRoot;
+        private RectTransform _relicRowRect;
+        private Outline _relicRowBorder;
+        private Image _relicLeftBar;
+        private GameObject _relicStarBadgeRoot;
+        private Image _relicStarBadgeBg;
+        private Outline _relicStarBadgeBorder;
+        private TMP_Text _relicStarBadgeText;
+        private TMP_Text _relicStarRoleText;
+        private GameObject _relicMechanismPillRoot;
+        private TMP_Text _relicMechanismPillText;
+        private TMP_Text _relicEffectText;
+        private TMP_Text _relicLoreText;
+        private RelicDefinition _displayedRelic;
+        private UnitHoverTooltipView _runtimeRelicTooltip;
         private Button _confirmButton;
         private Button _refreshButton;
         private TMP_Text _footerHintText;
@@ -94,10 +237,20 @@ namespace StarGrid.UI
         public bool IsIntroDialogueActive => _isIntroDialogueActive;
         public string IntroDialogueText => _introDialogueBodyText != null ? _introDialogueBodyText.text : string.Empty;
         public Button IntroContinueButton => _introContinueButton;
+        public RelicDefinition DisplayedRelic => _displayedRelic;
+        public string RelicStarBadgeText => _relicStarBadgeText != null && _relicStarBadgeRoot != null && _relicStarBadgeRoot.activeSelf ? _relicStarBadgeText.text : string.Empty;
+        public string RelicMechanismTagText => _relicMechanismPillText != null && _relicMechanismPillRoot != null && _relicMechanismPillRoot.activeSelf ? _relicMechanismPillText.text : string.Empty;
+        public string RelicEffectText => _relicEffectText != null && _relicEffectText.gameObject.activeSelf ? _relicEffectText.text : string.Empty;
+        public string RelicLoreText => _relicLoreText != null && _relicLoreText.gameObject.activeSelf ? _relicLoreText.text : string.Empty;
 
         private void Awake()
         {
             InitializeIfNeeded();
+        }
+
+        private void OnDisable()
+        {
+            HideRelicTooltipImmediate();
         }
 
         private void OnDestroy()
@@ -130,6 +283,13 @@ namespace StarGrid.UI
             if (_introContinueButton != null)
             {
                 _introContinueButton.onClick.RemoveListener(HandleIntroContinueClicked);
+            }
+
+            HideRelicTooltipImmediate();
+            if (_runtimeRelicTooltip != null)
+            {
+                IndependentPageUiHelper.DestroyChildSafe(_runtimeRelicTooltip.gameObject);
+                _runtimeRelicTooltip = null;
             }
 
             ClearCards();
@@ -180,11 +340,26 @@ namespace StarGrid.UI
         {
             fontSourceText = source;
             TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
+            _runtimeRelicTooltip?.SetFontSource(fontSourceText);
+        }
+
+        /// <summary>注入外部悬停浮窗视图（仅在未预连线且父级兼容时生效，否则自动使用页内运行时兜底浮窗）。</summary>
+        public void SetHoverTooltipViewIfMissing(UnitHoverTooltipView fallbackTooltipView)
+        {
+            if (hoverTooltipView == null && fallbackTooltipView != null)
+            {
+                hoverTooltipView = fallbackTooltipView;
+            }
         }
 
         public void SetVisible(bool visible)
         {
             InitializeIfNeeded();
+            if (!visible)
+            {
+                HideRelicTooltipImmediate();
+            }
+
             ResolveRoot().SetActive(visible);
         }
 
@@ -232,25 +407,7 @@ namespace StarGrid.UI
 
             if (relicBannerText != null)
             {
-                if (!string.IsNullOrWhiteSpace(bannerOverride))
-                {
-                    relicBannerText.text = bannerOverride;
-                    relicBannerText.gameObject.SetActive(true);
-                    if (_relicRowRoot != null) _relicRowRoot.SetActive(true);
-                }
-                else if (grantedRelic != null)
-                {
-                    relicBannerText.text =
-                        $"> 获得遗物：【{grantedRelic.DisplayName} {RarityTierUtility.FormatBracketTag(grantedRelic.Rarity)}】 {grantedRelic.EffectTag}";
-                    relicBannerText.gameObject.SetActive(true);
-                    if (_relicRowRoot != null) _relicRowRoot.SetActive(true);
-                }
-                else
-                {
-                    relicBannerText.text = string.Empty;
-                    relicBannerText.gameObject.SetActive(false);
-                    if (_relicRowRoot != null) _relicRowRoot.SetActive(false);
-                }
+                BindRelicShowcaseRow(grantedRelic, bannerOverride);
             }
 
             int count = choices != null ? choices.Count : 0;
@@ -351,6 +508,11 @@ namespace StarGrid.UI
 
         private void SetRewardsContentVisible(bool visible)
         {
+            if (!visible)
+            {
+                HideRelicTooltipImmediate();
+            }
+
             if (_rewardListPanelRoot != null)
             {
                 _rewardListPanelRoot.SetActive(visible);
@@ -426,7 +588,7 @@ namespace StarGrid.UI
                     out _);
             }
 
-            // 上方：纵向战后奖励列表条（金币 / 抽卡 / 遗物）
+            // 上方：纵向战后奖励列表条（金币 / 抽卡 / 遗物星级与叙事展示卡）
             if (relicBannerText == null)
             {
                 Image listPanel = TacticalUiTheme.CreatePanel(
@@ -436,12 +598,12 @@ namespace StarGrid.UI
                     TacticalUiTheme.SlateBorder,
                     1.5f);
                 _rewardListPanelRoot = listPanel.gameObject;
-                RectTransform lpRect = listPanel.rectTransform;
-                lpRect.anchorMin = new Vector2(0.5f, 1f);
-                lpRect.anchorMax = new Vector2(0.5f, 1f);
-                lpRect.pivot = new Vector2(0.5f, 1f);
-                lpRect.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 18f));
-                lpRect.sizeDelta = new Vector2(1426f, 174f);
+                _rewardListPanelRect = listPanel.rectTransform;
+                _rewardListPanelRect.anchorMin = new Vector2(0.5f, 1f);
+                _rewardListPanelRect.anchorMax = new Vector2(0.5f, 1f);
+                _rewardListPanelRect.pivot = new Vector2(0.5f, 1f);
+                _rewardListPanelRect.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 14f));
+                _rewardListPanelRect.sizeDelta = new Vector2(1426f, 250f);
 
                 TextMeshProUGUI listTag = TacticalUiTheme.CreateText(
                     "RewardListTag",
@@ -463,28 +625,23 @@ namespace StarGrid.UI
                 _goldRewardRowText = CreateRewardRow(
                     "RewardRow_Gold",
                     listPanel.transform,
-                    new Vector2(0f, -38f),
+                    new Vector2(0f, -36f),
                     TacticalUiTheme.AmberGlow,
-                    "[星尘补给]  获得 +50 星尘");
+                    "[星尘补给]  获得 +50 星尘",
+                    rowHeight: 34f);
 
                 _recruitRewardRowText = CreateRewardRow(
                     "RewardRow_Recruit",
                     listPanel.transform,
-                    new Vector2(0f, -82f),
+                    new Vector2(0f, -74f),
                     TacticalUiTheme.CyanGlow,
-                    "[援军抽卡]  备战池新星灵招募已就绪");
+                    "[援军抽卡]  备战池新星灵招募已就绪",
+                    rowHeight: 34f);
 
-                TextMeshProUGUI relicRowText = CreateRewardRow(
-                    "RelicBannerText",
-                    listPanel.transform,
-                    new Vector2(0f, -126f),
-                    TacticalUiTheme.AmberBright,
-                    string.Empty);
-                _relicRowRoot = relicRowText.transform.parent.gameObject;
-                relicBannerText = relicRowText;
+                BuildRelicShowcaseRow(listPanel.transform, new Vector2(0f, -114f));
             }
 
-            // 下方：3 张等宽祝福大卡容器
+            // 下方：3 张等宽祝福大卡容器（1920x1200 下与上方遗物展示卡保持充足安全间距，绝不重叠溢出）
             if (cardsContainer == null)
             {
                 var containerGo = new GameObject("RewardCardsContainer", typeof(RectTransform));
@@ -493,8 +650,8 @@ namespace StarGrid.UI
                 cardsContainer.anchorMin = new Vector2(0.5f, 0.5f);
                 cardsContainer.anchorMax = new Vector2(0.5f, 0.5f);
                 cardsContainer.pivot = new Vector2(0.5f, 0.5f);
-                cardsContainer.anchoredPosition = new Vector2(0f, -54f);
-                cardsContainer.sizeDelta = new Vector2(1500f, 540f);
+                cardsContainer.anchoredPosition = new Vector2(0f, -76f);
+                cardsContainer.sizeDelta = new Vector2(1500f, 524f);
             }
 
             // 底部三键操作栏：刷新 / 确认选择 / SKIP ALL >
@@ -684,7 +841,8 @@ namespace StarGrid.UI
             Transform parent,
             Vector2 anchoredPos,
             Color accentColor,
-            string initialText)
+            string initialText,
+            float rowHeight = 38f)
         {
             Image rowBg = TacticalUiTheme.CreatePanel(
                 $"{name}_Row",
@@ -697,7 +855,7 @@ namespace StarGrid.UI
             rRect.anchorMax = new Vector2(1f, 1f);
             rRect.pivot = new Vector2(0.5f, 1f);
             rRect.anchoredPosition = anchoredPos;
-            rRect.sizeDelta = new Vector2(-40f, 38f);
+            rRect.sizeDelta = new Vector2(-40f, rowHeight);
 
             var barGo = new GameObject("LeftBar", typeof(RectTransform), typeof(Image));
             barGo.transform.SetParent(rowBg.transform, false);
@@ -715,7 +873,7 @@ namespace StarGrid.UI
                 name,
                 rowBg.transform,
                 fontSourceText,
-                19f,
+                18f,
                 accentColor == TacticalUiTheme.AmberBright ? TacticalUiTheme.AmberBright : TacticalUiTheme.TextPrimary,
                 TextAlignmentOptions.Left,
                 true,
@@ -725,8 +883,422 @@ namespace StarGrid.UI
             tRect.anchorMax = Vector2.one;
             tRect.offsetMin = new Vector2(18f, 2f);
             tRect.offsetMax = new Vector2(-18f, -2f);
+            txt.overflowMode = TextOverflowModes.Ellipsis;
             txt.text = initialText;
             return txt;
+        }
+
+        private void BuildRelicShowcaseRow(Transform parent, Vector2 anchoredPos)
+        {
+            Image rowBg = TacticalUiTheme.CreatePanel(
+                "RelicBannerText_Row",
+                parent,
+                TacticalUiTheme.InsetBg,
+                TacticalUiTheme.RelicTwoStarAccent,
+                1.8f,
+                raycastTarget: true);
+            _relicRowRoot = rowBg.gameObject;
+            _relicRowRect = rowBg.rectTransform;
+            _relicRowRect.anchorMin = new Vector2(0f, 1f);
+            _relicRowRect.anchorMax = new Vector2(1f, 1f);
+            _relicRowRect.pivot = new Vector2(0.5f, 1f);
+            _relicRowRect.anchoredPosition = anchoredPos;
+            _relicRowRect.sizeDelta = new Vector2(-40f, 124f);
+            _relicRowBorder = rowBg.GetComponent<Outline>();
+
+            var barGo = new GameObject("LeftBar", typeof(RectTransform), typeof(Image));
+            barGo.transform.SetParent(rowBg.transform, false);
+            RectTransform bRect = barGo.GetComponent<RectTransform>();
+            bRect.anchorMin = new Vector2(0f, 0f);
+            bRect.anchorMax = new Vector2(0f, 1f);
+            bRect.pivot = new Vector2(0f, 0.5f);
+            bRect.anchoredPosition = Vector2.zero;
+            bRect.sizeDelta = new Vector2(6f, 0f);
+            _relicLeftBar = barGo.GetComponent<Image>();
+            _relicLeftBar.color = TacticalUiTheme.RelicTwoStarAccent;
+            _relicLeftBar.raycastTarget = false;
+
+            // 左侧星级角标块（1★ / 2★ / 3★ + 定位副标，3★ 高对比金色突出“特殊机制”）
+            Image starBadge = TacticalUiTheme.CreatePanel(
+                "RelicStarBadge",
+                rowBg.transform,
+                TacticalUiTheme.RelicTwoStarFill,
+                TacticalUiTheme.RelicTwoStarAccent,
+                1.8f);
+            _relicStarBadgeRoot = starBadge.gameObject;
+            _relicStarBadgeBg = starBadge;
+            _relicStarBadgeBorder = starBadge.GetComponent<Outline>();
+            RectTransform sbRect = starBadge.rectTransform;
+            sbRect.anchorMin = new Vector2(0f, 0.5f);
+            sbRect.anchorMax = new Vector2(0f, 0.5f);
+            sbRect.pivot = new Vector2(0f, 0.5f);
+            sbRect.anchoredPosition = new Vector2(18f, 0f);
+            sbRect.sizeDelta = new Vector2(110f, 92f);
+
+            TextMeshProUGUI starTmp = TacticalUiTheme.CreateText(
+                "RelicStarBadgeText",
+                starBadge.transform,
+                fontSourceText,
+                28f,
+                TacticalUiTheme.RelicTwoStarAccent,
+                TextAlignmentOptions.Center,
+                true,
+                false);
+            RectTransform stRect = starTmp.rectTransform;
+            stRect.anchorMin = new Vector2(0f, 0.42f);
+            stRect.anchorMax = new Vector2(1f, 1f);
+            stRect.offsetMin = new Vector2(4f, 0f);
+            stRect.offsetMax = new Vector2(-4f, -6f);
+            _relicStarBadgeText = starTmp;
+
+            TextMeshProUGUI roleTmp = TacticalUiTheme.CreateText(
+                "RelicStarRoleText",
+                starBadge.transform,
+                fontSourceText,
+                14f,
+                TacticalUiTheme.TextSecondary,
+                TextAlignmentOptions.Center,
+                true,
+                false);
+            RectTransform rlRect = roleTmp.rectTransform;
+            rlRect.anchorMin = new Vector2(0f, 0f);
+            rlRect.anchorMax = new Vector2(1f, 0.44f);
+            rlRect.offsetMin = new Vector2(4f, 6f);
+            rlRect.offsetMax = new Vector2(-4f, 0f);
+            _relicStarRoleText = roleTmp;
+
+            // 右上 3★ SpecialMechanismTag 高对比徽章
+            Image mechPill = TacticalUiTheme.CreatePanel(
+                "RelicSpecialMechanismPill",
+                rowBg.transform,
+                TacticalUiTheme.RelicMechanismFill,
+                TacticalUiTheme.RelicThreeStarAccent,
+                1.8f);
+            _relicMechanismPillRoot = mechPill.gameObject;
+            RectTransform mpRect = mechPill.rectTransform;
+            mpRect.anchorMin = new Vector2(1f, 1f);
+            mpRect.anchorMax = new Vector2(1f, 1f);
+            mpRect.pivot = new Vector2(1f, 1f);
+            mpRect.anchoredPosition = new Vector2(-18f, -10f);
+            mpRect.sizeDelta = new Vector2(236f, 30f);
+
+            TextMeshProUGUI mechTmp = TacticalUiTheme.CreateText(
+                "RelicSpecialMechanismText",
+                mechPill.transform,
+                fontSourceText,
+                15f,
+                TacticalUiTheme.RelicThreeStarAccent,
+                TextAlignmentOptions.Center,
+                true,
+                false);
+            RectTransform mtRect = mechTmp.rectTransform;
+            mtRect.anchorMin = Vector2.zero;
+            mtRect.anchorMax = Vector2.one;
+            mtRect.offsetMin = new Vector2(8f, 2f);
+            mtRect.offsetMax = new Vector2(-8f, -2f);
+            mechTmp.enableAutoSizing = true;
+            mechTmp.fontSizeMin = 12f;
+            mechTmp.fontSizeMax = 15f;
+            mechTmp.overflowMode = TextOverflowModes.Ellipsis;
+            _relicMechanismPillText = mechTmp;
+            _relicMechanismPillRoot.SetActive(false);
+
+            // 标题横幅行
+            TextMeshProUGUI bannerTmp = TacticalUiTheme.CreateText(
+                "RelicBannerText",
+                rowBg.transform,
+                fontSourceText,
+                20f,
+                TacticalUiTheme.TextPrimary,
+                TextAlignmentOptions.Left,
+                true,
+                false);
+            RectTransform bnRect = bannerTmp.rectTransform;
+            bnRect.anchorMin = new Vector2(0f, 1f);
+            bnRect.anchorMax = new Vector2(1f, 1f);
+            bnRect.pivot = new Vector2(0f, 1f);
+            bnRect.offsetMin = new Vector2(142f, -40f);
+            bnRect.offsetMax = new Vector2(-264f, -8f);
+            bannerTmp.enableAutoSizing = true;
+            bannerTmp.fontSizeMin = 15f;
+            bannerTmp.fontSizeMax = 20f;
+            bannerTmp.overflowMode = TextOverflowModes.Ellipsis;
+            relicBannerText = bannerTmp;
+
+            // 效果说明行
+            TextMeshProUGUI effectTmp = TacticalUiTheme.CreateText(
+                "RelicEffectText",
+                rowBg.transform,
+                fontSourceText,
+                16.5f,
+                TacticalUiTheme.TextSecondary,
+                TextAlignmentOptions.TopLeft,
+                true,
+                true);
+            RectTransform efRect = effectTmp.rectTransform;
+            efRect.anchorMin = new Vector2(0f, 1f);
+            efRect.anchorMax = new Vector2(1f, 1f);
+            efRect.pivot = new Vector2(0f, 1f);
+            efRect.offsetMin = new Vector2(142f, -84f);
+            efRect.offsetMax = new Vector2(-20f, -42f);
+            effectTmp.lineSpacing = 2f;
+            effectTmp.overflowMode = TextOverflowModes.Ellipsis;
+            _relicEffectText = effectTmp;
+
+            // 底部碎片化叙事行（斜体 + 弱化冷星灰色）
+            TextMeshProUGUI loreTmp = TacticalUiTheme.CreateText(
+                "RelicLoreText",
+                rowBg.transform,
+                fontSourceText,
+                14.5f,
+                TacticalUiTheme.RelicLoreColor,
+                TextAlignmentOptions.TopLeft,
+                true,
+                true);
+            RectTransform lrRect = loreTmp.rectTransform;
+            lrRect.anchorMin = new Vector2(0f, 0f);
+            lrRect.anchorMax = new Vector2(1f, 0f);
+            lrRect.pivot = new Vector2(0f, 0f);
+            lrRect.offsetMin = new Vector2(142f, 6f);
+            lrRect.offsetMax = new Vector2(-20f, 38f);
+            loreTmp.overflowMode = TextOverflowModes.Ellipsis;
+            _relicLoreText = loreTmp;
+
+            RelicCardHoverRelay hoverRelay = rowBg.gameObject.AddComponent<RelicCardHoverRelay>();
+            hoverRelay.Bind(HandleRelicRowPointerEnter, HandleRelicRowPointerExit);
+            _relicRowRoot.SetActive(false);
+        }
+
+        private void BindRelicShowcaseRow(RelicDefinition grantedRelic, string bannerOverride)
+        {
+            HideRelicTooltipImmediate();
+            _displayedRelic = null;
+
+            if (!string.IsNullOrWhiteSpace(bannerOverride))
+            {
+                relicBannerText.text = bannerOverride;
+                relicBannerText.gameObject.SetActive(true);
+                if (_relicRowRoot != null) _relicRowRoot.SetActive(true);
+                if (_relicStarBadgeRoot != null) _relicStarBadgeRoot.SetActive(false);
+                if (_relicMechanismPillRoot != null) _relicMechanismPillRoot.SetActive(false);
+                if (_relicEffectText != null) _relicEffectText.gameObject.SetActive(false);
+                if (_relicLoreText != null) _relicLoreText.gameObject.SetActive(false);
+
+                if (_relicRowRect != null)
+                {
+                    _relicRowRect.sizeDelta = new Vector2(-40f, 38f);
+                    RectTransform bnRect = relicBannerText.rectTransform;
+                    bnRect.anchorMin = Vector2.zero;
+                    bnRect.anchorMax = Vector2.one;
+                    bnRect.offsetMin = new Vector2(18f, 2f);
+                    bnRect.offsetMax = new Vector2(-18f, -2f);
+                }
+
+                if (_rewardListPanelRect != null)
+                {
+                    _rewardListPanelRect.sizeDelta = new Vector2(1426f, 168f);
+                }
+
+                return;
+            }
+
+            if (grantedRelic == null)
+            {
+                relicBannerText.text = string.Empty;
+                relicBannerText.gameObject.SetActive(false);
+                if (_relicRowRoot != null) _relicRowRoot.SetActive(false);
+                if (_relicStarBadgeRoot != null) _relicStarBadgeRoot.SetActive(false);
+                if (_relicMechanismPillRoot != null) _relicMechanismPillRoot.SetActive(false);
+                if (_relicEffectText != null) _relicEffectText.gameObject.SetActive(false);
+                if (_relicLoreText != null) _relicLoreText.gameObject.SetActive(false);
+
+                if (_rewardListPanelRect != null)
+                {
+                    _rewardListPanelRect.sizeDelta = new Vector2(1426f, 120f);
+                }
+
+                return;
+            }
+
+            _displayedRelic = grantedRelic;
+            bool isThreeStar = grantedRelic.Rarity == RarityTier.ThreeStar;
+            Color starAccent = TacticalUiTheme.GetRelicStarAccentColor(grantedRelic.Rarity);
+            Color starFill = TacticalUiTheme.GetRelicStarFillColor(grantedRelic.Rarity);
+            string starBadge = TacticalUiTheme.FormatRelicStarBadge(grantedRelic.Rarity);
+            string starRich = TacticalUiTheme.FormatRelicStarBadgeRichText(grantedRelic.Rarity, includeMechanismHint: false);
+            string mechanismTag = TacticalUiTheme.NormalizeSpecialMechanismTag(grantedRelic.SpecialMechanismTag);
+            bool hasMechanismTag = !string.IsNullOrEmpty(mechanismTag);
+            bool hasLore = !string.IsNullOrWhiteSpace(grantedRelic.LoreText);
+
+            if (_relicRowRoot != null)
+            {
+                _relicRowRoot.SetActive(true);
+            }
+
+            if (_relicRowRect != null)
+            {
+                _relicRowRect.sizeDelta = new Vector2(-40f, 124f);
+            }
+
+            if (_rewardListPanelRect != null)
+            {
+                _rewardListPanelRect.sizeDelta = new Vector2(1426f, 250f);
+            }
+
+            if (_relicRowBorder != null)
+            {
+                _relicRowBorder.effectColor = starAccent;
+                float thickness = isThreeStar ? 2.5f : 1.6f;
+                _relicRowBorder.effectDistance = new Vector2(thickness, -thickness);
+            }
+
+            if (_relicLeftBar != null)
+            {
+                _relicLeftBar.color = starAccent;
+            }
+
+            if (_relicStarBadgeRoot != null)
+            {
+                _relicStarBadgeRoot.SetActive(true);
+                if (_relicStarBadgeBg != null) _relicStarBadgeBg.color = starFill;
+                if (_relicStarBadgeBorder != null) _relicStarBadgeBorder.effectColor = starAccent;
+                if (_relicStarBadgeText != null)
+                {
+                    _relicStarBadgeText.text = $"<b>{starBadge}</b>";
+                    _relicStarBadgeText.color = starAccent;
+                }
+
+                if (_relicStarRoleText != null)
+                {
+                    _relicStarRoleText.text = TacticalUiTheme.FormatRelicTierRoleLabel(grantedRelic.Rarity);
+                    _relicStarRoleText.color = isThreeStar ? TacticalUiTheme.RelicMechanismAccent : TacticalUiTheme.TextSecondary;
+                }
+            }
+
+            if (_relicMechanismPillRoot != null)
+            {
+                _relicMechanismPillRoot.SetActive(hasMechanismTag);
+                if (hasMechanismTag && _relicMechanismPillText != null)
+                {
+                    _relicMechanismPillText.text = $"特殊机制  {mechanismTag}";
+                }
+            }
+
+            if (relicBannerText != null)
+            {
+                relicBannerText.gameObject.SetActive(true);
+                if (_relicRowRect != null)
+                {
+                    RectTransform bnRect = relicBannerText.rectTransform;
+                    bnRect.anchorMin = new Vector2(0f, 1f);
+                    bnRect.anchorMax = new Vector2(1f, 1f);
+                    bnRect.pivot = new Vector2(0f, 1f);
+                    bnRect.offsetMin = new Vector2(142f, -40f);
+                    bnRect.offsetMax = new Vector2(hasMechanismTag ? -264f : -20f, -8f);
+                }
+
+                string mechanismSuffix = hasMechanismTag
+                    ? $"  {TacticalUiTheme.FormatSpecialMechanismRichText(mechanismTag)}"
+                    : $"  <color={TacticalUiTheme.GetRelicStarColorHex(grantedRelic.Rarity)}>{grantedRelic.EffectTag}</color>";
+                relicBannerText.text = $"> 获得遗物：{starRich} <b>【{grantedRelic.DisplayName}】</b>{mechanismSuffix}";
+            }
+
+            if (_relicEffectText != null)
+            {
+                _relicEffectText.gameObject.SetActive(true);
+                RectTransform efRect = _relicEffectText.rectTransform;
+                efRect.offsetMin = new Vector2(142f, hasLore ? -84f : -114f);
+                efRect.offsetMax = new Vector2(-20f, -42f);
+
+                string rawDesc = hasMechanismTag
+                    ? TacticalUiTheme.StripLeadingMechanismTag(grantedRelic.Description, mechanismTag)
+                    : grantedRelic.Description;
+                string richDesc = KeywordTooltipCardView.FormatRichText(
+                    _keywordParser.Parse(rawDesc, 0),
+                    includeLinks: false);
+                _relicEffectText.text = TacticalUiTheme.HighlightSpecialMechanismInText(richDesc, mechanismTag);
+            }
+
+            if (_relicLoreText != null)
+            {
+                _relicLoreText.gameObject.SetActive(hasLore);
+                _relicLoreText.text = hasLore
+                    ? TacticalUiTheme.FormatRelicLoreRichText(grantedRelic.LoreText, quote: true)
+                    : string.Empty;
+            }
+        }
+
+        private void HandleRelicRowPointerEnter(Vector2 screenPosition)
+        {
+            if (_displayedRelic == null)
+            {
+                return;
+            }
+
+            UnitHoverTooltipView tooltip = ResolveOrCreateRelicTooltip();
+            tooltip?.ShowRelic(_displayedRelic, screenPosition, _keywordParser);
+        }
+
+        private void HandleRelicRowPointerExit()
+        {
+            UnitHoverTooltipView tooltip = ResolveExistingRelicTooltip();
+            tooltip?.RequestHideFromTrigger();
+        }
+
+        private UnitHoverTooltipView ResolveExistingRelicTooltip()
+        {
+            if (hoverTooltipView != null
+                && (hoverTooltipView.transform.parent == null || hoverTooltipView.transform.parent.gameObject.activeInHierarchy))
+            {
+                return hoverTooltipView;
+            }
+
+            return _runtimeRelicTooltip;
+        }
+
+        private UnitHoverTooltipView ResolveOrCreateRelicTooltip()
+        {
+            UnitHoverTooltipView existing = ResolveExistingRelicTooltip();
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            _runtimeRelicTooltip = UnitHoverTooltipView.CreateRuntimeFallbackTooltip(
+                ResolveRoot().transform,
+                fontSourceText,
+                "RewardRelicHoverTooltip_Runtime");
+            return _runtimeRelicTooltip;
+        }
+
+        private void HideRelicTooltipImmediate()
+        {
+            if (hoverTooltipView != null)
+            {
+                hoverTooltipView.HideHoveredKeywordToken();
+                if (hoverTooltipView.ActiveRelic != null)
+                {
+                    hoverTooltipView.Hide();
+                }
+            }
+
+            if (_runtimeRelicTooltip != null)
+            {
+                _runtimeRelicTooltip.HideHoveredKeywordToken();
+                _runtimeRelicTooltip.Hide();
+            }
+        }
+
+        private void HandleBuffKeywordLinkHovered(string tokenText, Vector2 screenPosition)
+        {
+            UnitHoverTooltipView tooltip = ResolveOrCreateRelicTooltip();
+            tooltip?.ShowHoveredKeywordToken(tokenText, screenPosition, _keywordParser);
+        }
+
+        private void HandleBuffKeywordLinkExited()
+        {
+            UnitHoverTooltipView tooltip = ResolveExistingRelicTooltip();
+            tooltip?.HideHoveredKeywordToken();
         }
 
         private void SpawnBuffCard(
@@ -737,13 +1309,12 @@ namespace StarGrid.UI
             Func<BuffSeries, int> seriesOwnedCountProvider = null)
         {
             Color rarityAccent = TacticalUiTheme.GetBuffAccentColor(buff);
-            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
             string stackInfo = buff.MaxStacks > 0
                 ? $"{currentStacks}/{buff.MaxStacks}"
                 : $"{currentStacks}/不限";
             string formattedDesc = KeywordTooltipCardView.FormatRichText(
                 _keywordParser.Parse(buff.Description, 0),
-                includeLinks: false);
+                includeLinks: true);
 
             var cardGo = new GameObject($"RewardCard_{buff.BuffId}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
             cardGo.transform.SetParent(cardsContainer, false);
@@ -761,6 +1332,35 @@ namespace StarGrid.UI
             border.effectColor = rarityAccent;
             border.effectDistance = new Vector2(2f, -2f);
 
+            // T79：系列图标改为卡片底层背景水印（位于底板之上、全部文字/滚动区/按钮之下，RectMask2D 防越界，不拦截射线）
+            Sprite seriesSprite = TacticalUiTheme.LoadBuffSeriesIconSprite(TacticalUiTheme.ResolvePrimaryBuffSeries(buff));
+            if (seriesSprite != null)
+            {
+                var watermarkMaskGo = new GameObject("SeriesWatermarkMask", typeof(RectTransform), typeof(RectMask2D));
+                watermarkMaskGo.transform.SetParent(cardGo.transform, false);
+                watermarkMaskGo.transform.SetSiblingIndex(0);
+                RectTransform wmMaskRect = watermarkMaskGo.GetComponent<RectTransform>();
+                wmMaskRect.anchorMin = Vector2.zero;
+                wmMaskRect.anchorMax = Vector2.one;
+                wmMaskRect.pivot = new Vector2(0.5f, 0.5f);
+                wmMaskRect.offsetMin = new Vector2(2f, 2f);
+                wmMaskRect.offsetMax = new Vector2(-2f, -2f);
+
+                var watermarkGo = new GameObject("SeriesWatermarkIcon", typeof(RectTransform), typeof(Image));
+                watermarkGo.transform.SetParent(watermarkMaskGo.transform, false);
+                RectTransform wmRect = watermarkGo.GetComponent<RectTransform>();
+                wmRect.anchorMin = new Vector2(0.5f, 0.38f);
+                wmRect.anchorMax = new Vector2(0.5f, 0.38f);
+                wmRect.pivot = new Vector2(0.5f, 0.5f);
+                wmRect.anchoredPosition = Vector2.zero;
+                wmRect.sizeDelta = new Vector2(240f, 240f);
+                Image wmImg = watermarkGo.GetComponent<Image>();
+                wmImg.sprite = seriesSprite;
+                wmImg.preserveAspect = true;
+                wmImg.color = new Color(1f, 1f, 1f, 0.15f);
+                wmImg.raycastTarget = false;
+            }
+
             // 顶部色带
             var stripGo = new GameObject("TopAccentStrip", typeof(RectTransform), typeof(Image));
             stripGo.transform.SetParent(cardGo.transform, false);
@@ -774,7 +1374,7 @@ namespace StarGrid.UI
             stripImg.color = rarityAccent;
             stripImg.raycastTarget = false;
 
-            // 1) 顶部系列与星级标签（T76/T77 统一复用 TacticalUiTheme.FormatBuffBadgeRichText，含 X/20 进度与共鸣标签）
+            // 1) 顶部系列与星级纯文本标签（T76/T77/T79 统一复用 TacticalUiTheme.FormatBuffBadgeRichText，无左侧挤占小图标）
             TextMeshProUGUI topMeta = TacticalUiTheme.CreateText(
                 "TopMetaText",
                 cardGo.transform,
@@ -792,58 +1392,7 @@ namespace StarGrid.UI
             tmRect.sizeDelta = new Vector2(-36f, 26f);
             topMeta.text = TacticalUiTheme.FormatBuffBadgeRichText(buff, seriesOwnedCountProvider);
 
-            // 2) 居中几何徽章图标框（T77 优先展示 256x256 系列透明 PNG 图标，缺失时安全回退中文单字）
-            Image badgeFrame = TacticalUiTheme.CreatePanel(
-                "BadgeIconFrame",
-                cardGo.transform,
-                TacticalUiTheme.InsetBg,
-                rarityAccent,
-                2f);
-            RectTransform bfRect = badgeFrame.rectTransform;
-            bfRect.anchorMin = new Vector2(0.5f, 1f);
-            bfRect.anchorMax = new Vector2(0.5f, 1f);
-            bfRect.pivot = new Vector2(0.5f, 1f);
-            bfRect.anchoredPosition = new Vector2(0f, -64f);
-            bfRect.sizeDelta = new Vector2(96f, 96f);
-
-            Sprite seriesSprite = TacticalUiTheme.LoadBuffSeriesIconSprite(TacticalUiTheme.ResolvePrimaryBuffSeries(buff));
-            if (seriesSprite != null)
-            {
-                var iconGo = new GameObject("BadgeSeriesIcon", typeof(RectTransform), typeof(Image));
-                iconGo.transform.SetParent(badgeFrame.transform, false);
-                RectTransform iconRect = iconGo.GetComponent<RectTransform>();
-                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
-                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
-                iconRect.pivot = new Vector2(0.5f, 0.5f);
-                iconRect.anchoredPosition = Vector2.zero;
-                iconRect.sizeDelta = new Vector2(82f, 82f);
-                Image iconImg = iconGo.GetComponent<Image>();
-                iconImg.sprite = seriesSprite;
-                iconImg.preserveAspect = true;
-                iconImg.color = Color.white;
-                iconImg.raycastTarget = false;
-            }
-            else
-            {
-                string badgeChar = !string.IsNullOrEmpty(seriesOrCategoryName) ? seriesOrCategoryName.Substring(0, 1) : "祝";
-                TextMeshProUGUI badgeGlyph = TacticalUiTheme.CreateText(
-                    "BadgeGlyph",
-                    badgeFrame.transform,
-                    fontSourceText,
-                    40f,
-                    rarityAccent,
-                    TextAlignmentOptions.Center,
-                    false,
-                    false);
-                RectTransform bgRect = badgeGlyph.rectTransform;
-                bgRect.anchorMin = Vector2.zero;
-                bgRect.anchorMax = Vector2.one;
-                bgRect.offsetMin = Vector2.zero;
-                bgRect.offsetMax = Vector2.zero;
-                badgeGlyph.text = badgeChar;
-            }
-
-            // 3) 标题文本
+            // 2) 标题文本
             TextMeshProUGUI titleTmp = TacticalUiTheme.CreateText(
                 "CardTitle",
                 cardGo.transform,
@@ -857,19 +1406,19 @@ namespace StarGrid.UI
             titleRect.anchorMin = new Vector2(0f, 1f);
             titleRect.anchorMax = new Vector2(1f, 1f);
             titleRect.pivot = new Vector2(0.5f, 1f);
-            titleRect.anchoredPosition = new Vector2(0f, -176f);
+            titleRect.anchoredPosition = new Vector2(0f, -66f);
             titleRect.sizeDelta = new Vector2(-40f, 40f);
             titleTmp.text = $"<b>{buff.DisplayName}</b>";
 
-            // 4) 富文本描述（T76 纵向 ScrollRect + RectMask2D + ContentSizeFitter，防长文案截断且不挡卡片点击）
+            // 3) 富文本描述（T76 纵向 ScrollRect + RectMask2D + ContentSizeFitter，防长文案截断且不挡卡片点击）
             var descScrollGo = new GameObject("CardDescScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             descScrollGo.transform.SetParent(cardGo.transform, false);
             RectTransform dsRect = descScrollGo.GetComponent<RectTransform>();
             dsRect.anchorMin = new Vector2(0f, 1f);
             dsRect.anchorMax = new Vector2(1f, 1f);
             dsRect.pivot = new Vector2(0.5f, 1f);
-            dsRect.anchoredPosition = new Vector2(0f, -228f);
-            dsRect.sizeDelta = new Vector2(-48f, 140f);
+            dsRect.anchoredPosition = new Vector2(0f, -118f);
+            dsRect.sizeDelta = new Vector2(-48f, 250f);
             Image descHitArea = descScrollGo.GetComponent<Image>();
             descHitArea.color = new Color(0f, 0f, 0f, 0f);
             descHitArea.raycastTarget = true;
@@ -903,6 +1452,13 @@ namespace StarGrid.UI
             descTmp.overflowMode = TextOverflowModes.Overflow;
             descTmp.raycastTarget = true;
             descTmp.text = formattedDesc;
+
+            BuffDescKeywordLinkRelay descLinkRelay = descTmp.gameObject.AddComponent<BuffDescKeywordLinkRelay>();
+            descLinkRelay.Bind(
+                descTmp,
+                () => _keywordParser.Catalog ?? KeywordCatalog.Default,
+                HandleBuffKeywordLinkHovered,
+                HandleBuffKeywordLinkExited);
 
             ContentSizeFitter descFitter = descTmp.gameObject.AddComponent<ContentSizeFitter>();
             descFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -1054,12 +1610,19 @@ namespace StarGrid.UI
 
         private void ClearCards()
         {
+            HideBuffKeywordTooltipImmediate();
             for (int i = 0; i < _renderedCards.Count; i++)
             {
                 IndependentPageUiHelper.DestroyChildSafe(_renderedCards[i].Root);
             }
 
             _renderedCards.Clear();
+        }
+
+        private void HideBuffKeywordTooltipImmediate()
+        {
+            UnitHoverTooltipView tooltip = ResolveExistingRelicTooltip();
+            tooltip?.HideHoveredKeywordToken();
         }
 
         private void HandleIntroContinueClicked()
