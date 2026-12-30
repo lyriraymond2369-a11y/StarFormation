@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_2_06",
+  "displayName": "殉爆余灰",
+  "description": "元素反应伤害提升 12%；携带【爆裂】的敌人阵亡时，将自身 1~2 层【爆裂】转移至九宫格相邻敌人。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_2_06_reaction_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "All",
+        "bonusPercent": "12"
+      }
+    },
+    {
+      "effectId": "collapse_2_06_burst_transfer",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【爆裂】",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "TransferStatusStacksOnDefeat",
+        "statusKey": "burst",
+        "transferMinStacks": "1",
+        "transferMaxStacks": "2",
+        "gridAdjacency": "Orthogonal"
+      }
+    }
+  ]
+}

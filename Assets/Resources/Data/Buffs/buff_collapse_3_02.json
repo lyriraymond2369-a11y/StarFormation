@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_3_02",
+  "displayName": "逆熵焚天",
+  "description": "【爆裂】在触发蒸发或融化后不再衰减，且蒸发与融化反应伤害必定按暴击区间结算。",
+  "drawbackDescription": "战斗开始时，非火、水、冰属性友军获得【攻击降低-20】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_3_02_no_burst_decay",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "PreventStatusDecayOnReaction",
+        "statusKey": "burst",
+        "reactions": "Vaporize,Melt"
+      }
+    },
+    {
+      "effectId": "collapse_3_02_guaranteed_reaction_crit",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 100,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ForceReactionCritical",
+        "reactions": "Vaporize,Melt",
+        "guaranteedCrit": "true"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "collapse_3_02_cost_non_tri_atk_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-20】",
+      "value": 20,
+      "extraParams": {
+        "excludeElements": "Pyro,Hydro,Cryo"
+      }
+    }
+  ]
+}

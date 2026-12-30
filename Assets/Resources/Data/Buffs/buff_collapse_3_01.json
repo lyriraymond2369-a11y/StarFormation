@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_3_01",
+  "displayName": "永潮裂变",
+  "description": "携带【爆裂】的敌人永久获得水属性【元素附着】（不因反应消耗而消失）。",
+  "drawbackDescription": "战斗开始时，敌方全体获得【伤害提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_3_01_perm_hydro",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【元素附着】",
+      "value": 1,
+      "extraParams": {
+        "mechanic": "PermanentElementAttachmentWhileStatusActive",
+        "requiresStatus": "burst",
+        "element": "Hydro",
+        "consumeOnReaction": "false"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "collapse_3_01_cost_enemy_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-12】",
+      "value": 12
+    }
+  ]
+}

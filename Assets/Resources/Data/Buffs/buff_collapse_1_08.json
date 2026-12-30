@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_1_08",
+  "displayName": "炽波初频",
+  "description": "战斗开始时，火、水、冰属性角色获得【速度提升-6】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_1_08_opening_spd",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-6】",
+      "value": 6,
+      "extraParams": {
+        "elementFilter": "Pyro,Hydro,Cryo",
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

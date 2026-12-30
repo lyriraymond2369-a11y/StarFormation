@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_1_05",
+  "displayName": "霜核淬炼",
+  "description": "冰属性角色获得【攻击提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_1_05_cryo_atk",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-12】",
+      "value": 12,
+      "extraParams": {
+        "elementFilter": "Cryo"
+      }
+    }
+  ]
+}

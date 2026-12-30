@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_1_02",
+  "displayName": "热相微调",
+  "description": "蒸发与融化反应伤害系数提升 15%。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_1_02_reaction_mult",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "Vaporize,Melt",
+        "bonusPercent": "15"
+      }
+    }
+  ]
+}

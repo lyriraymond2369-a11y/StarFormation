@@ -969,7 +969,9 @@ namespace StarGrid.Core.Rooms
             for (int i = 0; i < pool.Count; i++)
             {
                 BuffDefinition def = pool[i];
-                if (def != null && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
+                if (def != null
+                    && def.AllowInStandardPool
+                    && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
                 {
                     return true;
                 }
@@ -990,7 +992,9 @@ namespace StarGrid.Core.Rooms
             for (int i = 0; i < pool.Count; i++)
             {
                 BuffDefinition def = pool[i];
-                if (def != null && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
+                if (def != null
+                    && def.AllowInStandardPool
+                    && (def.MaxStacks <= 0 || buffSystem.GetStackCount(def.BuffId) < def.MaxStacks))
                 {
                     eligible.Add(def);
                 }

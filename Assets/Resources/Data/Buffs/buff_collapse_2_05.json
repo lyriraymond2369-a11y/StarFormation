@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_2_05",
+  "displayName": "沸点回响",
+  "description": "蒸发反应伤害提升 15%；触发蒸发或融化命中携带【爆裂】的目标时，额外造成攻击力 40% 的同属性追伤。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_2_05_vaporize_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "Vaporize",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "collapse_2_05_burst_echo_dmg",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 40,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "SameElementFollowUpAttackPercent",
+        "reactions": "Vaporize,Melt",
+        "targetRequiresStatus": "burst",
+        "attackRatioPercent": "40"
+      }
+    }
+  ]
+}

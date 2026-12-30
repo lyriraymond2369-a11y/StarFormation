@@ -259,26 +259,51 @@ namespace StarGrid.Tests.EditMode
         public void T62_03_ClearedBuffsDirectory_LoadsAndInstallsEmptyPoolSafelyWithoutThrowing()
         {
             Assert.IsTrue(Directory.Exists(BuffsDirectory), $"Buffs directory should be retained: {BuffsDirectory}");
-            Assert.AreEqual(0, Directory.GetFiles(BuffsDirectory, "*.json", SearchOption.TopDirectoryOnly).Length);
 
-            IReadOnlyList<BuffDefinition> diskLoaded = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
-                BuffsDirectory,
-                out IReadOnlyList<string> warnings);
-            Assert.AreEqual(0, warnings.Count);
-            Assert.AreEqual(0, diskLoaded.Count);
+            // 确认 18 份已删除的旧版 v1 Buff 文件零残留
+            for (int i = 0; i < DeletedLegacyV1BuffIds.Length; i++)
+            {
+                string legacyPath = Path.Combine(BuffsDirectory, DeletedLegacyV1BuffIds[i] + ".json");
+                Assert.IsFalse(File.Exists(legacyPath), $"Deleted legacy v1 buff file must not exist: {legacyPath}");
+            }
 
-            // UnityJsonBuffCatalogProvider 从清空后的 Resources/Data/Buffs 加载不抛异常且返回空列表
-            IReadOnlyList<BuffDefinition> resLoaded = UnityJsonBuffCatalogProvider.LoadFromResources();
+            // 隔离空目录验证：空目录加载与空 Resources 目录加载不抛异常且返回空列表
+            string tempEmptyDir = Path.Combine(Path.GetTempPath(), "StarFormation_T62_EmptyBuffs_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempEmptyDir);
+            try
+            {
+                IReadOnlyList<BuffDefinition> diskLoaded = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
+                    tempEmptyDir,
+                    out IReadOnlyList<string> warnings);
+                Assert.AreEqual(0, warnings.Count);
+                Assert.AreEqual(0, diskLoaded.Count);
+            }
+            finally
+            {
+                if (Directory.Exists(tempEmptyDir))
+                {
+                    Directory.Delete(tempEmptyDir, recursive: true);
+                }
+            }
+
+            const string emptyResourcesFolder = "Data/Buffs_Empty_T62_NonExistent";
+            IReadOnlyList<BuffDefinition> resLoaded = UnityJsonBuffCatalogProvider.LoadFromResources(emptyResourcesFolder);
             Assert.IsNotNull(resLoaded);
             Assert.AreEqual(0, resLoaded.Count);
 
-            Assert.IsTrue(UnityJsonBuffCatalogProvider.TryLoadFromResources(out IReadOnlyList<BuffDefinition> tryPool, out string loadErr));
+            Assert.IsTrue(UnityJsonBuffCatalogProvider.TryLoadFromResources(
+                out IReadOnlyList<BuffDefinition> tryPool,
+                out string loadErr,
+                emptyResourcesFolder));
             Assert.AreEqual(string.Empty, loadErr);
             Assert.IsNotNull(tryPool);
             Assert.AreEqual(0, tryPool.Count);
 
             // 注入空池后 BuffCatalog 与 GameSessionPresenter.BuildSessionBuffPool 均安全返回空集合
-            Assert.IsTrue(UnityJsonBuffCatalogProvider.TryInstallFromResources(out IReadOnlyList<BuffDefinition> installed, out string installErr));
+            Assert.IsTrue(UnityJsonBuffCatalogProvider.TryInstallFromResources(
+                out IReadOnlyList<BuffDefinition> installed,
+                out string installErr,
+                emptyResourcesFolder));
             Assert.AreEqual(string.Empty, installErr);
             Assert.AreEqual(0, installed.Count);
             Assert.IsTrue(BuffCatalog.HasInjectedDefault);

@@ -90,6 +90,39 @@ namespace StarGrid.Core.Buff
             return CreateBuiltInDefaultPool();
         }
 
+        /// <summary>
+        /// 返回当前生效默认 Buff 池中允许进入常规随机池的条目（严格剔除 Star3Event / FusionEx 等 allowInStandardPool == false 条目）。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> CreateStandardPool()
+        {
+            return FilterStandardPool(CreateDefaultPool());
+        }
+
+        /// <summary>
+        /// 从指定 Buff 集合中筛选允许进入常规随机池的只读子集（allowInStandardPool == true）。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> FilterStandardPool(IReadOnlyList<BuffDefinition> pool)
+        {
+            if (pool == null || pool.Count == 0)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            var filtered = new List<BuffDefinition>(pool.Count);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                BuffDefinition buff = pool[i];
+                if (buff != null && buff.AllowInStandardPool)
+                {
+                    filtered.Add(buff);
+                }
+            }
+
+            return filtered.Count == 0
+                ? Array.Empty<BuffDefinition>()
+                : Array.AsReadOnly(filtered.ToArray());
+        }
+
         /// <summary>创建内置 18 个默认 Buff 的只读快照（不受外部注入影响）。</summary>
         public static IReadOnlyList<BuffDefinition> CreateBuiltInDefaultPool()
         {

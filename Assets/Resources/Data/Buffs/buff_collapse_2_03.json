@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_2_03",
+  "displayName": "预热序列",
+  "description": "战斗开始时我方全体获得【伤害提升-10】，并随机使 1~2 名敌人预置 1 层【爆裂】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_2_03_start_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10
+    },
+    {
+      "effectId": "collapse_2_03_preseed_burst",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【爆裂】",
+      "value": 1,
+      "extraParams": {
+        "statusKey": "burst",
+        "randomTargetMin": "1",
+        "randomTargetMax": "2",
+        "stacks": "1",
+        "burstVulnPerStack": "100"
+      }
+    }
+  ]
+}

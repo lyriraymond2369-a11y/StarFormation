@@ -649,6 +649,12 @@ namespace StarGrid.Core.Buff
         public IReadOnlyList<BuffDefinition> ActiveBuffs => Array.AsReadOnly(_activeBuffs.ToArray());
         public IReadOnlyList<BuffDefinition> CurrentChoices => Array.AsReadOnly(_currentChoices.ToArray());
 
+        /// <summary>返回当前 Buff 池中允许进入常规随机池的只读子集（剔除 Star3Event / FusionEx 等不可进常规池项）。</summary>
+        public IReadOnlyList<BuffDefinition> GetStandardPool()
+        {
+            return BuffCatalog.FilterStandardPool(_pool);
+        }
+
         public BuffSystem(IReadOnlyList<BuffDefinition> pool, IRandomSource random = null)
         {
             if (pool == null)
@@ -759,6 +765,11 @@ namespace StarGrid.Core.Buff
             for (int i = 0; i < _pool.Count; i++)
             {
                 BuffDefinition candidate = _pool[i];
+                if (!candidate.AllowInStandardPool)
+                {
+                    continue;
+                }
+
                 if (candidate.MaxStacks > 0 && GetStackCount(candidate.BuffId) >= candidate.MaxStacks)
                 {
                     continue;
@@ -855,6 +866,11 @@ namespace StarGrid.Core.Buff
             for (int i = 0; i < _pool.Count; i++)
             {
                 BuffDefinition candidate = _pool[i];
+                if (!candidate.AllowInStandardPool)
+                {
+                    continue;
+                }
+
                 if (candidate.MaxStacks > 0 && GetStackCount(candidate.BuffId) >= candidate.MaxStacks)
                 {
                     continue;

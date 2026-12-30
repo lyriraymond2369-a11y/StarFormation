@@ -94,7 +94,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 2. Buffs/ 目录空池安全加载与内存 v1 JSON 解析一致性校验（T62 清理旧版 v1 Buff 资产）
+        // 2. Buffs/ 目录新版 v2 系列 Buff 加载、空目录安全加载与内存 v1 JSON 解析一致性校验
         // ==================================================================
 
         [Test]
@@ -106,8 +106,30 @@ namespace StarGrid.Tests.EditMode
                 BuffsDirectory,
                 out IReadOnlyList<string> warnings);
 
-            Assert.AreEqual(0, warnings.Count, "Expected zero warnings when loading cleared Buffs directory.");
-            Assert.AreEqual(0, loaded.Count, "Legacy v1 Buff JSON files under Assets/Resources/Data/Buffs/ should be cleared.");
+            Assert.AreEqual(0, warnings.Count, "Expected zero warnings when loading Buffs directory.");
+            Assert.GreaterOrEqual(loaded.Count, 20, "T63 populated Collapse v2 Buff JSON files under Assets/Resources/Data/Buffs/.");
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Assert.IsTrue(loaded[i].IsSeriesBuff, $"Legacy v1 Buff should not exist in disk Buffs/: {loaded[i].BuffId}");
+            }
+
+            string tempEmptyDir = Path.Combine(Path.GetTempPath(), "StarFormation_T301_EmptyBuffs_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempEmptyDir);
+            try
+            {
+                IReadOnlyList<BuffDefinition> emptyLoaded = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
+                    tempEmptyDir,
+                    out IReadOnlyList<string> emptyWarnings);
+                Assert.AreEqual(0, emptyWarnings.Count);
+                Assert.AreEqual(0, emptyLoaded.Count);
+            }
+            finally
+            {
+                if (Directory.Exists(tempEmptyDir))
+                {
+                    Directory.Delete(tempEmptyDir, recursive: true);
+                }
+            }
 
             const string inMemoryV1Json = @"{
                 ""schemaVersion"": 1,

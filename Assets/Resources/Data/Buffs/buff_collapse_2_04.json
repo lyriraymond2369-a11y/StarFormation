@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_2_04",
+  "displayName": "碎星爆燃",
+  "description": "战斗开始时我方全体获得【暴击提升-10】；暴击命中带有【元素附着】的敌人时，额外施加 1 层【爆裂】（每名角色每回合限 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_2_04_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-10】",
+      "value": 10
+    },
+    {
+      "effectId": "collapse_2_04_crit_burst",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【爆裂】",
+      "value": 1,
+      "maxTriggersPerRound": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "statusKey": "burst",
+        "requiresCritical": "true",
+        "targetRequiresElementAttachment": "true",
+        "perActorLimitPerRound": "1",
+        "stacks": "1",
+        "burstVulnPerStack": "100"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_3_03",
+  "displayName": "奇点过载",
+  "description": "携带 >= 3 层【爆裂】的敌人受到蒸发或融化伤害时，清空其全部层数并对十字相邻格造成高倍率 AoE 爆发。",
+  "drawbackDescription": "战斗开始时，我方全体获得 1 层【受伤提升-15】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_3_03_singularity_detonate",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "Custom",
+      "value": 180,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ConsumeAllBurstAndCrossAoeDetonate",
+        "statusKey": "burst",
+        "minStatusStacks": "3",
+        "reactions": "Vaporize,Melt",
+        "consumeAllStacks": "true",
+        "aoeShape": "CrossAdjacent",
+        "damageRatioPercent": "180"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "collapse_3_03_cost_ally_vuln",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-15】",
+      "value": 15
+    }
+  ]
+}

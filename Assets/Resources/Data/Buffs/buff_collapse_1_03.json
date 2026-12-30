@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_1_03",
+  "displayName": "焦灼棱镜",
+  "description": "火属性角色获得【攻击提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_1_03_pyro_atk",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-12】",
+      "value": 12,
+      "extraParams": {
+        "elementFilter": "Pyro"
+      }
+    }
+  ]
+}

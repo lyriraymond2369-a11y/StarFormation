@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_2_07",
+  "displayName": "骤冷裂解",
+  "description": "我方攻击获得 12% 防御穿透；攻击拥有 >= 2 层【爆裂】的敌人时，额外附带目标最大生命值 8% 的爆发伤害（带上限）。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_2_07_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "12"
+      }
+    },
+    {
+      "effectId": "collapse_2_07_max_hp_burst",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "DealDamagePercent",
+      "value": 8,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "MaxHpPercentBurstDamage",
+        "targetRequiresStatus": "burst",
+        "minStatusStacks": "2",
+        "damageCapFormula": "AttackerAttack*2.5"
+      }
+    }
+  ]
+}

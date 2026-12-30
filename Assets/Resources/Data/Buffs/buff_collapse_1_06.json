@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "collapse_1_06",
+  "displayName": "临界准星",
+  "description": "攻击带有【元素附着】的敌人时，获得【暴击提升-8】。",
+  "seriesPoints": [
+    {
+      "series": "Collapse",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "collapse_1_06_attached_crit",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-8】",
+      "value": 8,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetRequiresElementAttachment": "true",
+        "scope": "CurrentHit"
+      }
+    }
+  ]
+}

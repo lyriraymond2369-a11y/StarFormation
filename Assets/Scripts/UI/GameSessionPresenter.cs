@@ -1341,8 +1341,10 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 构建实战关间 Buff 池：当默认 Buff 池为空（如 Resources/Data/Buffs 已清空）时安全返回空池；
-        /// 否则保留默认 Buff 池并追加关键词驱动的 EffectResolver 专属 Buff（含伤害乘区、暴击/破击/格挡与 T16 点数词条）。
+        /// 构建实战关间 Buff 池：
+        /// 1) 当默认 Buff 池为空时安全返回空池；
+        /// 2) 当默认 Buff 池为新版 Schema v2 系列 Buff 池（含 IsSeriesBuff 条目）时直接返回该池（不混入旧版 v1 关键词垫片）；
+        /// 3) 当回退至内置旧版 v1 Buff 池时保留并追加关键词驱动的 EffectResolver 专属 Buff（保持既有 v1 回归单测兼容）。
         /// </summary>
         public static IReadOnlyList<BuffDefinition> BuildSessionBuffPool()
         {
@@ -1350,6 +1352,14 @@ namespace StarGrid.UI
             if (basePool == null || basePool.Count == 0)
             {
                 return Array.Empty<BuffDefinition>();
+            }
+
+            for (int i = 0; i < basePool.Count; i++)
+            {
+                if (basePool[i] != null && basePool[i].IsSeriesBuff)
+                {
+                    return basePool;
+                }
             }
 
             var combined = new List<BuffDefinition>(basePool.Count + 7);
@@ -1466,7 +1476,7 @@ namespace StarGrid.UI
             for (int i = 0; i < activeBuffs.Count; i++)
             {
                 BuffDefinition buff = activeBuffs[i];
-                if (buff == null || string.IsNullOrWhiteSpace(buff.Description))
+                if (buff == null || buff.IsSeriesBuff || string.IsNullOrWhiteSpace(buff.Description))
                 {
                     continue;
                 }

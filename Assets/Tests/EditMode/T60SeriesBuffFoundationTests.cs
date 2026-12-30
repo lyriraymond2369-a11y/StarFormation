@@ -174,12 +174,16 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(2, parsedSingle2Pt.TotalSeriesPoints);
             Assert.IsFalse(parsedSingle2Pt.AllowInStandardPool);
 
-            // T62 已清空旧版 Buffs 目录：空目录安全返回 0 且无告警；内存 v1 JSON 解析仍向下兼容
-            IReadOnlyList<BuffDefinition> legacy = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
+            // Buffs/ 目录仅包含新版 Schema v2 系列 Buff（无旧版 v1 残留）且零告警加载；内存 v1 JSON 解析仍向下兼容
+            IReadOnlyList<BuffDefinition> diskBuffs = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 LegacyBuffsDirectory,
-                out IReadOnlyList<string> legacyWarnings);
-            Assert.AreEqual(0, legacyWarnings.Count);
-            Assert.AreEqual(0, legacy.Count);
+                out IReadOnlyList<string> diskBuffWarnings);
+            Assert.AreEqual(0, diskBuffWarnings.Count);
+            Assert.GreaterOrEqual(diskBuffs.Count, 20);
+            for (int i = 0; i < diskBuffs.Count; i++)
+            {
+                Assert.IsTrue(diskBuffs[i].IsSeriesBuff, $"Unexpected legacy v1 buff in Data/Buffs: {diskBuffs[i].BuffId}");
+            }
 
             const string inMemoryLegacyV1Json = @"{
                 ""schemaVersion"": 1,
