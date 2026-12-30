@@ -68,6 +68,7 @@ namespace StarGrid.Core.Rooms
         public int RemainingCurrency { get; }
         public int CompletedFusionsCount { get; }
         public int NextFusionCost { get; }
+        public bool IsFreeFusion { get; }
 
         public ShopBuffFusionResult(
             bool success,
@@ -81,7 +82,8 @@ namespace StarGrid.Core.Rooms
             int currencySpent,
             int remainingCurrency,
             int completedFusionsCount,
-            int nextFusionCost)
+            int nextFusionCost,
+            bool isFreeFusion = false)
         {
             Success = success;
             FailureKind = failureKind;
@@ -95,6 +97,7 @@ namespace StarGrid.Core.Rooms
             RemainingCurrency = remainingCurrency;
             CompletedFusionsCount = Math.Max(0, completedFusionsCount);
             NextFusionCost = Math.Max(0, nextFusionCost);
+            IsFreeFusion = isFreeFusion;
         }
     }
 
@@ -308,14 +311,16 @@ namespace StarGrid.Core.Rooms
 
         /// <summary>
         /// 只读评估指定目标融合配方在当前星尘与持有 Buff 状态下的可执行性与原因（不修改任何状态，不抛异常）。
+        /// 当 <paramref name="isFree"/> 为 true 时（休整区免费融合），费用视为 0 且跳过星尘校验。
         /// </summary>
         public ShopBuffFusionRecipeEvaluation EvaluateRecipe(
             string targetFusionBuffId,
             int currency,
             IEnumerable<BuffDefinition> activeBuffs,
-            IEnumerable<BuffDefinition> allBuffs)
+            IEnumerable<BuffDefinition> allBuffs,
+            bool isFree = false)
         {
-            int requiredCost = CurrentFusionCost;
+            int requiredCost = isFree ? 0 : CurrentFusionCost;
 
             try
             {
@@ -367,7 +372,7 @@ namespace StarGrid.Core.Rooms
                     activeSnapshot.Add(item);
                 }
 
-                return EvaluateRecipeCore(recipe, currency, activeSnapshot, requiredCost, out _, out _);
+                return EvaluateRecipeCore(recipe, currency, activeSnapshot, requiredCost, isFree, out _, out _);
             }
             catch (Exception ex)
             {
@@ -381,17 +386,29 @@ namespace StarGrid.Core.Rooms
         }
 
         /// <summary>
-        /// 按目标融合 EX Buff ID 执行商店付费融合：
-        /// 校验未重复拥有、持有全部前置 2★、共鸣继承点数一致与星尘充足后，
-        /// 原子化扣减星尘、移除 2 张前置 2★、加入目标 FusionEx 并递增本局已完成融合次数（不抛未捕获异常）。
+        /// T78 休整区免费融合只读评估便捷入口（费用固定为 0，不校验星尘）。
+        /// </summary>
+        public ShopBuffFusionRecipeEvaluation EvaluateRecipeFree(
+            string targetFusionBuffId,
+            IEnumerable<BuffDefinition> activeBuffs,
+            IEnumerable<BuffDefinition> allBuffs)
+        {
+            return EvaluateRecipe(targetFusionBuffId, currency: 0, activeBuffs, allBuffs, isFree: true);
+        }
+
+        /// <summary>
+        /// 按目标融合 EX Buff ID 执行 Buff 融合：
+        /// - <paramref name="isFree"/> == false（商店付费融合）：校验并扣减星尘、移除 2 张前置 2★、加入目标 FusionEx 并递增本局已完成融合次数；
+        /// - <paramref name="isFree"/> == true（休整区免费融合）：免扣星尘、不递增已完成融合次数，同样移除 2 张前置 2★、校验点数无损继承并加入目标 FusionEx。
         /// </summary>
         public ShopBuffFusionResult TryFuse(
             string targetFusionBuffId,
             ref int currency,
             IList<BuffDefinition> activeBuffs,
-            IEnumerable<BuffDefinition> allBuffs)
+            IEnumerable<BuffDefinition> allBuffs,
+            bool isFree = false)
         {
-            int requiredCost = CurrentFusionCost;
+            int requiredCost = isFree ? 0 : CurrentFusionCost;
 
             try
             {
@@ -402,7 +419,8 @@ namespace StarGrid.Core.Rooms
                         "融合目标 Buff ID 不能为空。",
                         recipe: null,
                         requiredCost: requiredCost,
-                        currency: currency);
+                        currency: currency,
+                        isFreeFusion: isFree);
                 }
 
                 if (allBuffs == null)
@@ -412,7 +430,8 @@ namespace StarGrid.Core.Rooms
                         "Buff 总池不能为空。",
                         recipe: null,
                         requiredCost: requiredCost,
-                        currency: currency);
+                        currency: currency,
+                        isFreeFusion: isFree);
                 }
 
                 string trimmedId = targetFusionBuffId.Trim();
@@ -424,10 +443,11 @@ namespace StarGrid.Core.Rooms
                         $"未在 Buff 池中找到融合配方：{trimmedId}",
                         recipe: null,
                         requiredCost: requiredCost,
-                        currency: currency);
+                        currency: currency,
+                        isFreeFusion: isFree);
                 }
 
-                return ExecuteFuseCore(recipe, ref currency, activeBuffs, requiredCost);
+                return ExecuteFuseCore(recipe, ref currency, activeBuffs, requiredCost, isFree);
             }
             catch (Exception ex)
             {
@@ -436,20 +456,22 @@ namespace StarGrid.Core.Rooms
                     $"融合执行失败：{ex.Message}",
                     recipe: null,
                     requiredCost: requiredCost,
-                    currency: currency);
+                    currency: currency,
+                    isFreeFusion: isFree);
             }
         }
 
         /// <summary>
-        /// 便捷重载：直接传入目标 <see cref="BuffDefinition"/> 执行商店付费融合（若提供 <paramref name="allBuffs"/> 则额外校验其存在于总池中）。
+        /// 便捷重载：直接传入目标 <see cref="BuffDefinition"/> 执行 Buff 融合（支持付费/免费模式）。
         /// </summary>
         public ShopBuffFusionResult TryFuse(
             BuffDefinition targetRecipe,
             ref int currency,
             IList<BuffDefinition> activeBuffs,
-            IEnumerable<BuffDefinition> allBuffs = null)
+            IEnumerable<BuffDefinition> allBuffs = null,
+            bool isFree = false)
         {
-            int requiredCost = CurrentFusionCost;
+            int requiredCost = isFree ? 0 : CurrentFusionCost;
 
             try
             {
@@ -460,7 +482,8 @@ namespace StarGrid.Core.Rooms
                         "目标融合配方不能为空。",
                         recipe: null,
                         requiredCost: requiredCost,
-                        currency: currency);
+                        currency: currency,
+                        isFreeFusion: isFree);
                 }
 
                 BuffDefinition resolvedRecipe = targetRecipe;
@@ -474,11 +497,12 @@ namespace StarGrid.Core.Rooms
                             $"未在 Buff 池中找到融合配方：{targetRecipe.BuffId}",
                             recipe: null,
                             requiredCost: requiredCost,
-                            currency: currency);
+                            currency: currency,
+                            isFreeFusion: isFree);
                     }
                 }
 
-                return ExecuteFuseCore(resolvedRecipe, ref currency, activeBuffs, requiredCost);
+                return ExecuteFuseCore(resolvedRecipe, ref currency, activeBuffs, requiredCost, isFree);
             }
             catch (Exception ex)
             {
@@ -487,15 +511,42 @@ namespace StarGrid.Core.Rooms
                     $"融合执行失败：{ex.Message}",
                     recipe: targetRecipe,
                     requiredCost: requiredCost,
-                    currency: currency);
+                    currency: currency,
+                    isFreeFusion: isFree);
             }
+        }
+
+        /// <summary>
+        /// T78 休整区免费融合入口（按目标配方 ID）：免扣星尘、不递增商店融合次数，
+        /// 仍严格执行前置 2★ 消耗、目标 FusionEx 入池与 <see cref="BuffResonanceCalculator.MergeSeriesPoints"/> 无损点数校验。
+        /// </summary>
+        public ShopBuffFusionResult TryFuseFree(
+            string targetFusionBuffId,
+            IList<BuffDefinition> activeBuffs,
+            IEnumerable<BuffDefinition> allBuffs)
+        {
+            int unusedCurrency = 0;
+            return TryFuse(targetFusionBuffId, ref unusedCurrency, activeBuffs, allBuffs, isFree: true);
+        }
+
+        /// <summary>
+        /// T78 休整区免费融合入口（按目标 <see cref="BuffDefinition"/>）：免扣星尘、不递增商店融合次数。
+        /// </summary>
+        public ShopBuffFusionResult TryFuseFree(
+            BuffDefinition targetRecipe,
+            IList<BuffDefinition> activeBuffs,
+            IEnumerable<BuffDefinition> allBuffs = null)
+        {
+            int unusedCurrency = 0;
+            return TryFuse(targetRecipe, ref unusedCurrency, activeBuffs, allBuffs, isFree: true);
         }
 
         private ShopBuffFusionResult ExecuteFuseCore(
             BuffDefinition recipe,
             ref int currency,
             IList<BuffDefinition> activeBuffs,
-            int requiredCost)
+            int requiredCost,
+            bool isFree)
         {
             if (activeBuffs == null)
             {
@@ -504,7 +555,8 @@ namespace StarGrid.Core.Rooms
                     "当前持有 Buff 列表不能为空。",
                     recipe: recipe,
                     requiredCost: requiredCost,
-                    currency: currency);
+                    currency: currency,
+                    isFreeFusion: isFree);
             }
 
             if (activeBuffs.IsReadOnly)
@@ -514,7 +566,8 @@ namespace StarGrid.Core.Rooms
                     "当前持有 Buff 列表为只读，无法执行融合替换。",
                     recipe: recipe,
                     requiredCost: requiredCost,
-                    currency: currency);
+                    currency: currency,
+                    isFreeFusion: isFree);
             }
 
             ShopBuffFusionRecipeEvaluation evaluation = EvaluateRecipeCore(
@@ -522,6 +575,7 @@ namespace StarGrid.Core.Rooms
                 currency,
                 activeBuffs,
                 requiredCost,
+                isFree,
                 out List<int> matchedIndices,
                 out List<BuffDefinition> matchedSources);
 
@@ -534,10 +588,11 @@ namespace StarGrid.Core.Rooms
                     requiredCost: evaluation.Cost,
                     currency: currency,
                     missingSourceBuffIds: evaluation.MissingSourceBuffIds,
-                    inheritedSeriesPoints: evaluation.InheritedSeriesPoints);
+                    inheritedSeriesPoints: evaluation.InheritedSeriesPoints,
+                    isFreeFusion: isFree);
             }
 
-            // 全部校验通过后再执行原子化扣款、移除前置与加入融合 EX
+            // 全部校验通过后再执行原子化移除前置与加入融合 EX
             matchedIndices.Sort();
             for (int i = matchedIndices.Count - 1; i >= 0; i--)
             {
@@ -545,25 +600,35 @@ namespace StarGrid.Core.Rooms
             }
 
             activeBuffs.Add(recipe);
-            currency -= requiredCost;
-            _completedFusionsCount++;
+
+            int spent = 0;
+            if (!isFree)
+            {
+                spent = requiredCost;
+                currency -= requiredCost;
+                _completedFusionsCount++;
+            }
 
             int nextCost = CalculateFusionCost(_completedFusionsCount);
             string recipeLabel = FormatBuffLabel(recipe);
+            string successMessage = isFree
+                ? $"免费融合获得 EX Buff【{recipeLabel}】（不消耗星尘，商店融合次数保持 {_completedFusionsCount} 次）。"
+                : $"成功融合获得 EX Buff【{recipeLabel}】（消耗 {requiredCost} 星尘，剩余 {currency} 星尘，下次融合费用 {nextCost} 星尘）。";
 
             return new ShopBuffFusionResult(
                 success: true,
                 failureKind: ShopBuffFusionFailureKind.None,
-                message: $"成功融合获得 EX Buff【{recipeLabel}】（消耗 {requiredCost} 星尘，剩余 {currency} 星尘，下次融合费用 {nextCost} 星尘）。",
+                message: successMessage,
                 targetRecipe: recipe,
                 consumedSourceBuffs: Array.AsReadOnly(matchedSources.ToArray()),
                 inheritedSeriesPoints: evaluation.InheritedSeriesPoints,
                 missingSourceBuffIds: Array.Empty<string>(),
-                requiredCost: requiredCost,
-                currencySpent: requiredCost,
+                requiredCost: isFree ? 0 : requiredCost,
+                currencySpent: spent,
                 remainingCurrency: currency,
                 completedFusionsCount: _completedFusionsCount,
-                nextFusionCost: nextCost);
+                nextFusionCost: nextCost,
+                isFreeFusion: isFree);
         }
 
         private ShopBuffFusionRecipeEvaluation EvaluateRecipeCore(
@@ -571,12 +636,14 @@ namespace StarGrid.Core.Rooms
             int currency,
             IList<BuffDefinition> activeBuffs,
             int requiredCost,
+            bool isFree,
             out List<int> matchedIndices,
             out List<BuffDefinition> matchedSources)
         {
             matchedIndices = null;
             matchedSources = null;
 
+            int effectiveCost = isFree ? 0 : requiredCost;
             string recipeLabel = FormatBuffLabel(recipe);
             if (!IsShopFusionRecipe(recipe))
             {
@@ -585,7 +652,7 @@ namespace StarGrid.Core.Rooms
                     canFuse: false,
                     failureKind: ShopBuffFusionFailureKind.InvalidRecipe,
                     reason: $"目标 Buff【{recipeLabel}】不是合法的商店融合 EX 配方。",
-                    cost: requiredCost);
+                    cost: effectiveCost);
             }
 
             // 1. 禁止重复拥有目标 FusionEx
@@ -599,7 +666,7 @@ namespace StarGrid.Core.Rooms
                         canFuse: false,
                         failureKind: ShopBuffFusionFailureKind.AlreadyOwned,
                         reason: $"已持有融合 EX【{recipeLabel}】，不可重复融合。",
-                        cost: requiredCost);
+                        cost: effectiveCost);
                 }
             }
 
@@ -631,7 +698,7 @@ namespace StarGrid.Core.Rooms
                     canFuse: false,
                     failureKind: ShopBuffFusionFailureKind.MissingPrerequisites,
                     reason: $"缺少融合前置 Buff：{string.Join("、", missingIds)}，无法融合【{recipeLabel}】。",
-                    cost: requiredCost,
+                    cost: effectiveCost,
                     missingSourceBuffIds: Array.AsReadOnly(missingIds.ToArray()));
             }
 
@@ -644,19 +711,19 @@ namespace StarGrid.Core.Rooms
                     canFuse: false,
                     failureKind: ShopBuffFusionFailureKind.SeriesPointsMismatch,
                     reason: $"融合目标【{recipeLabel}】的系列共鸣点数与前置 Buff 合并点数不一致，拒绝融合以防止共鸣点数丢失。",
-                    cost: requiredCost,
+                    cost: effectiveCost,
                     inheritedSeriesPoints: mergedPoints);
             }
 
-            // 4. 校验玩家星尘充足
-            if (currency < requiredCost)
+            // 4. 商店付费融合时校验玩家星尘充足；休整区免费融合跳过星尘校验
+            if (!isFree && currency < effectiveCost)
             {
                 return new ShopBuffFusionRecipeEvaluation(
                     recipe: recipe,
                     canFuse: false,
                     failureKind: ShopBuffFusionFailureKind.InsufficientCurrency,
-                    reason: $"星尘不足（融合【{recipeLabel}】需要 {requiredCost} 星尘，当前 {currency} 星尘）。",
-                    cost: requiredCost,
+                    reason: $"星尘不足（融合【{recipeLabel}】需要 {effectiveCost} 星尘，当前 {currency} 星尘）。",
+                    cost: effectiveCost,
                     inheritedSeriesPoints: mergedPoints);
             }
 
@@ -668,7 +735,7 @@ namespace StarGrid.Core.Rooms
                 canFuse: true,
                 failureKind: ShopBuffFusionFailureKind.None,
                 reason: string.Empty,
-                cost: requiredCost,
+                cost: effectiveCost,
                 inheritedSeriesPoints: mergedPoints);
         }
 
@@ -679,7 +746,8 @@ namespace StarGrid.Core.Rooms
             int requiredCost,
             int currency,
             IReadOnlyList<string> missingSourceBuffIds = null,
-            IReadOnlyList<BuffSeriesPoint> inheritedSeriesPoints = null)
+            IReadOnlyList<BuffSeriesPoint> inheritedSeriesPoints = null,
+            bool isFreeFusion = false)
         {
             return new ShopBuffFusionResult(
                 success: false,
@@ -689,11 +757,12 @@ namespace StarGrid.Core.Rooms
                 consumedSourceBuffs: Array.Empty<BuffDefinition>(),
                 inheritedSeriesPoints: inheritedSeriesPoints ?? Array.Empty<BuffSeriesPoint>(),
                 missingSourceBuffIds: missingSourceBuffIds ?? Array.Empty<string>(),
-                requiredCost: requiredCost,
+                requiredCost: isFreeFusion ? 0 : requiredCost,
                 currencySpent: 0,
                 remainingCurrency: currency,
                 completedFusionsCount: _completedFusionsCount,
-                nextFusionCost: CurrentFusionCost);
+                nextFusionCost: CurrentFusionCost,
+                isFreeFusion: isFreeFusion);
         }
 
         private static BuffDefinition FindBuffById(IEnumerable<BuffDefinition> allBuffs, string buffId)

@@ -910,6 +910,8 @@ namespace StarGrid.UI
 
             shopPageView.ItemPurchaseRequested += HandleShopItemPurchaseRequested;
             shopPageView.FeaturedRelicPurchaseRequested += HandleShopFeaturedRelicPurchaseRequested;
+            shopPageView.FusionPanelOpenRequested += HandleShopFusionPanelOpenRequested;
+            shopPageView.FusionConfirmed += HandleShopFusionConfirmed;
             shopPageView.RefreshRequested += HandleShopRefreshRequested;
             shopPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
             shopPageView.SettingsRequested += HandleSettingsRequested;
@@ -926,6 +928,8 @@ namespace StarGrid.UI
 
             shopPageView.ItemPurchaseRequested -= HandleShopItemPurchaseRequested;
             shopPageView.FeaturedRelicPurchaseRequested -= HandleShopFeaturedRelicPurchaseRequested;
+            shopPageView.FusionPanelOpenRequested -= HandleShopFusionPanelOpenRequested;
+            shopPageView.FusionConfirmed -= HandleShopFusionConfirmed;
             shopPageView.RefreshRequested -= HandleShopRefreshRequested;
             shopPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
             shopPageView.SettingsRequested -= HandleSettingsRequested;
@@ -941,6 +945,7 @@ namespace StarGrid.UI
             }
 
             restPageView.OptionSelected += HandleRestOptionSelected;
+            restPageView.FusionConfirmed += HandleRestFusionConfirmed;
             restPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
             restPageView.SettingsRequested += HandleSettingsRequested;
             restPageView.ReturnToStartRequested += HandleReturnToStartRequested;
@@ -955,6 +960,7 @@ namespace StarGrid.UI
             }
 
             restPageView.OptionSelected -= HandleRestOptionSelected;
+            restPageView.FusionConfirmed -= HandleRestFusionConfirmed;
             restPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
             restPageView.SettingsRequested -= HandleSettingsRequested;
             restPageView.ReturnToStartRequested -= HandleReturnToStartRequested;

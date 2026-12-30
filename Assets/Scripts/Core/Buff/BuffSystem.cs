@@ -1313,6 +1313,87 @@ namespace StarGrid.Core.Buff
         }
 
         /// <summary>
+        /// T78 原子化执行 Buff 融合替换：移除 <paramref name="consumedSourceBuffIds"/> 中各 1 层前置 Buff，
+        /// 写入目标融合 Buff <paramref name="fusedBuff"/>，同步维护层数计数并触发系列共鸣重算。
+        /// 任意前置 Buff 缺失或目标已满层时保持原状返回 false。
+        /// </summary>
+        public bool TryApplyFusionResult(
+            IReadOnlyList<string> consumedSourceBuffIds,
+            BuffDefinition fusedBuff)
+        {
+            if (consumedSourceBuffIds == null || consumedSourceBuffIds.Count == 0 || fusedBuff == null)
+            {
+                return false;
+            }
+
+            int targetStacks = GetStackCount(fusedBuff.BuffId);
+            if (fusedBuff.MaxStacks > 0 && targetStacks >= fusedBuff.MaxStacks)
+            {
+                return false;
+            }
+
+            var matchedIndices = new List<int>(consumedSourceBuffIds.Count);
+            var usedIndices = new HashSet<int>();
+            for (int i = 0; i < consumedSourceBuffIds.Count; i++)
+            {
+                string sourceId = consumedSourceBuffIds[i];
+                if (string.IsNullOrWhiteSpace(sourceId))
+                {
+                    return false;
+                }
+
+                string trimmedId = sourceId.Trim();
+                int foundIndex = -1;
+                for (int a = 0; a < _activeBuffs.Count; a++)
+                {
+                    if (usedIndices.Contains(a))
+                    {
+                        continue;
+                    }
+
+                    if (StringComparer.Ordinal.Equals(_activeBuffs[a].BuffId, trimmedId))
+                    {
+                        foundIndex = a;
+                        break;
+                    }
+                }
+
+                if (foundIndex < 0)
+                {
+                    return false;
+                }
+
+                usedIndices.Add(foundIndex);
+                matchedIndices.Add(foundIndex);
+            }
+
+            matchedIndices.Sort();
+            for (int i = matchedIndices.Count - 1; i >= 0; i--)
+            {
+                int removeIdx = matchedIndices[i];
+                string removedId = _activeBuffs[removeIdx].BuffId;
+                _activeBuffs.RemoveAt(removeIdx);
+
+                if (_stackCounts.TryGetValue(removedId, out int count))
+                {
+                    if (count <= 1)
+                    {
+                        _stackCounts.Remove(removedId);
+                    }
+                    else
+                    {
+                        _stackCounts[removedId] = count - 1;
+                    }
+                }
+            }
+
+            _activeBuffs.Add(fusedBuff);
+            _stackCounts[fusedBuff.BuffId] = targetStacks + 1;
+            EvaluateAndEnqueueNewResonances();
+            return true;
+        }
+
+        /// <summary>
         /// 按 buffId 查找池中的 Buff 定义（未找到返回 false）。
         /// </summary>
         public bool TryGetPoolBuff(string buffId, out BuffDefinition definition)

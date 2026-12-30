@@ -132,6 +132,7 @@ namespace StarGrid.Core.Rooms
         private readonly RoomDefinition _room;
         private readonly ShopRoomPayload _payload;
         private readonly int _refreshCostIncrement;
+        private readonly ShopBuffFusionService _fusionService;
         private readonly List<ShopItemOfferDefinition> _activeOffers = new List<ShopItemOfferDefinition>();
         private readonly Dictionary<string, int> _remainingStock = new Dictionary<string, int>(StringComparer.Ordinal);
         private int _refreshCount;
@@ -143,8 +144,14 @@ namespace StarGrid.Core.Rooms
         public int RefreshCostIncrement => _refreshCostIncrement;
         public int RefreshCount => _refreshCount;
         public int CurrentRefreshCost => BaseRefreshCost + (_refreshCount * _refreshCostIncrement);
+        public ShopBuffFusionService FusionService => _fusionService;
+        public int CurrentFusionCost => _fusionService.CurrentFusionCost;
+        public int CompletedFusionsCount => _fusionService.CompletedFusionsCount;
 
-        public ShopRoomController(RoomDefinition room, int refreshCostIncrement = DefaultRefreshCostIncrement)
+        public ShopRoomController(
+            RoomDefinition room,
+            int refreshCostIncrement = DefaultRefreshCostIncrement,
+            ShopBuffFusionService fusionService = null)
         {
             if (room == null)
             {
@@ -164,6 +171,7 @@ namespace StarGrid.Core.Rooms
             _room = room;
             _payload = room.ShopPayload;
             _refreshCostIncrement = refreshCostIncrement;
+            _fusionService = fusionService ?? new ShopBuffFusionService();
             _activeOffers.AddRange(_payload.Offers);
             ResetStocks();
         }
@@ -745,6 +753,118 @@ namespace StarGrid.Core.Rooms
                 remainingCurrency: currency,
                 totalHealed: 0,
                 grantedTargetId: relic.RelicId);
+        }
+
+        /// <summary>T78 返回当前商店中基于已持有 Buff 可融合的全部 FusionEx 配方列表。</summary>
+        public IReadOnlyList<BuffDefinition> GetAvailableFusionRecipes(BuffSystem buffSystem)
+        {
+            if (buffSystem == null)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            return _fusionService.GetAvailableFusionRecipes(buffSystem.ActiveBuffs, buffSystem.Pool);
+        }
+
+        /// <summary>T78 返回当前全部可融合配方的付费评估快照（含当前递增星尘定价与星尘是否充足判定）。</summary>
+        public IReadOnlyList<ShopBuffFusionRecipeEvaluation> GetAvailableFusionEvaluations(
+            int currency,
+            BuffSystem buffSystem)
+        {
+            if (buffSystem == null)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            IReadOnlyList<BuffDefinition> available = _fusionService.GetAvailableFusionRecipes(
+                buffSystem.ActiveBuffs,
+                buffSystem.Pool);
+            if (available.Count == 0)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            var evaluations = new ShopBuffFusionRecipeEvaluation[available.Count];
+            for (int i = 0; i < available.Count; i++)
+            {
+                evaluations[i] = _fusionService.EvaluateRecipe(
+                    available[i].BuffId,
+                    currency,
+                    buffSystem.ActiveBuffs,
+                    buffSystem.Pool,
+                    isFree: false);
+            }
+
+            return Array.AsReadOnly(evaluations);
+        }
+
+        /// <summary>
+        /// T78 在商店中执行付费 Buff 融合：校验星尘、扣减星尘、递增本局融合次数，
+        /// 并将前置 2★ 替换为目标 FusionEx 写入 <see cref="BuffSystem"/>（自动触发共鸣阈值检查）。
+        /// </summary>
+        public ShopBuffFusionResult TryFuseBuff(
+            string targetFusionBuffId,
+            ref int currency,
+            BuffSystem buffSystem)
+        {
+            if (buffSystem == null)
+            {
+                return new ShopBuffFusionResult(
+                    success: false,
+                    failureKind: ShopBuffFusionFailureKind.InvalidArguments,
+                    message: "当前 Buff 系统未初始化，无法执行融合。",
+                    targetRecipe: null,
+                    consumedSourceBuffs: Array.Empty<BuffDefinition>(),
+                    inheritedSeriesPoints: Array.Empty<BuffSeriesPoint>(),
+                    missingSourceBuffIds: Array.Empty<string>(),
+                    requiredCost: CurrentFusionCost,
+                    currencySpent: 0,
+                    remainingCurrency: currency,
+                    completedFusionsCount: CompletedFusionsCount,
+                    nextFusionCost: CurrentFusionCost,
+                    isFreeFusion: false);
+            }
+
+            var workingActive = new List<BuffDefinition>(buffSystem.ActiveBuffs);
+            int currencyBefore = currency;
+            ShopBuffFusionResult result = _fusionService.TryFuse(
+                targetFusionBuffId,
+                ref currency,
+                workingActive,
+                buffSystem.Pool,
+                isFree: false);
+
+            if (!result.Success)
+            {
+                return result;
+            }
+
+            var consumedIds = new string[result.ConsumedSourceBuffs.Count];
+            for (int i = 0; i < result.ConsumedSourceBuffs.Count; i++)
+            {
+                consumedIds[i] = result.ConsumedSourceBuffs[i].BuffId;
+            }
+
+            if (!buffSystem.TryApplyFusionResult(consumedIds, result.TargetRecipe))
+            {
+                currency = currencyBefore;
+                return new ShopBuffFusionResult(
+                    success: false,
+                    failureKind: ShopBuffFusionFailureKind.InvalidArguments,
+                    message: "融合状态回写 BuffSystem 失败，已取消扣款。",
+                    targetRecipe: result.TargetRecipe,
+                    consumedSourceBuffs: Array.Empty<BuffDefinition>(),
+                    inheritedSeriesPoints: result.InheritedSeriesPoints,
+                    missingSourceBuffIds: Array.Empty<string>(),
+                    requiredCost: result.RequiredCost,
+                    currencySpent: 0,
+                    remainingCurrency: currency,
+                    completedFusionsCount: CompletedFusionsCount,
+                    nextFusionCost: CurrentFusionCost,
+                    isFreeFusion: false);
+            }
+
+            return result;
         }
 
         /// <summary>判断商品类型是否属于被全渠道硬收口禁止的角色/招募类商品。</summary>

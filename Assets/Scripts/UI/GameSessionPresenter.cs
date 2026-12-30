@@ -159,6 +159,7 @@ namespace StarGrid.UI
         private int _activeShopTotalLayers;
         private MapNodeData _activeShopNode;
         private RestRoomController _activeRestRoomController;
+        private readonly ShopBuffFusionService _shopBuffFusionService = new ShopBuffFusionService();
         private readonly NextBattlePrepState _nextBattlePrepState = new NextBattlePrepState();
         private readonly HashSet<string> _seenNarrativeThreads = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _recentOfferedBuffIds = new HashSet<string>(StringComparer.Ordinal);
@@ -197,6 +198,9 @@ namespace StarGrid.UI
 
         /// <summary>T67 当前激活的休整房间控制器（非休整页时为 null）。</summary>
         public RestRoomController ActiveRestRoomController => _activeRestRoomController;
+
+        /// <summary>T69/T78 当前局共享的 Buff 融合服务（商店递增计次，休整区免扣星尘且不计次）。</summary>
+        public ShopBuffFusionService ShopBuffFusionService => _shopBuffFusionService;
 
         /// <summary>T67 待注入下一场战斗的临时战备增益容器（战后自动清除）。</summary>
         public NextBattlePrepState NextBattlePrepState => _nextBattlePrepState;
@@ -593,6 +597,7 @@ namespace StarGrid.UI
             _characterDraftService = null;
             _pendingAfterCharacterDraftAction = null;
             _nextBattlePrepState.Clear();
+            _shopBuffFusionService.ResetCompletedFusionsCount();
 
             startPageView?.HideGameRulesModal();
             SwitchActivePage(SessionPageType.Start);
@@ -917,6 +922,7 @@ namespace StarGrid.UI
             _pendingRewardBundle = null;
             _shopPlaceholderCurrency = 120;
             _nextBattlePrepState.Clear();
+            _shopBuffFusionService.ResetCompletedFusionsCount();
             _characterDraftService = null;
             _pendingAfterCharacterDraftAction = null;
             characterDraftView?.SetVisible(false);

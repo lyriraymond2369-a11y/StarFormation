@@ -21,7 +21,10 @@ namespace StarGrid.Core.Rooms
         NextBattlePrepBuff = 1,
 
         /// <summary>遗物淬炼 / 整备强化：淬炼已有 1★/2★ 遗物或免费抽取 1 项常规系列 Buff（无目标时自动降级为星尘补偿）。</summary>
-        RelicTemperOrBuffDraft = 2
+        RelicTemperOrBuffDraft = 2,
+
+        /// <summary>T78 免费 Buff 融合：存在可融合 FusionEx 配方时提供免费融合（免扣星尘、不递增商店融合次数）。</summary>
+        FreeBuffFusion = 3
     }
 
     /// <summary>
@@ -573,6 +576,8 @@ namespace StarGrid.Core.Rooms
         public RestEnhanceResolutionMode PreviewEnhanceMode { get; }
         public string TargetRelicId { get; }
         public string TargetRelicDisplayName { get; }
+        public string TargetFusionBuffId { get; }
+        public int AvailableFusionCount { get; }
         public bool UsesFallbackCompensation => PreviewEnhanceMode == RestEnhanceResolutionMode.FallbackStardustCompensation;
 
         public RestPreparationOption(
@@ -588,7 +593,9 @@ namespace StarGrid.Core.Rooms
             NextBattlePrepBuff prepBuff = null,
             RestEnhanceResolutionMode previewEnhanceMode = RestEnhanceResolutionMode.None,
             string targetRelicId = null,
-            string targetRelicDisplayName = null)
+            string targetRelicDisplayName = null,
+            string targetFusionBuffId = null,
+            int availableFusionCount = 0)
         {
             OptionId = RoomNarrativeValidationHelper.ValidateNoForbiddenTriangle(
                 string.IsNullOrWhiteSpace(optionId) ? $"RST_OPT_{slotIndex}" : optionId.Trim(),
@@ -606,6 +613,8 @@ namespace StarGrid.Core.Rooms
             PreviewEnhanceMode = previewEnhanceMode;
             TargetRelicId = string.IsNullOrWhiteSpace(targetRelicId) ? null : targetRelicId.Trim();
             TargetRelicDisplayName = string.IsNullOrWhiteSpace(targetRelicDisplayName) ? string.Empty : targetRelicDisplayName.Trim();
+            TargetFusionBuffId = string.IsNullOrWhiteSpace(targetFusionBuffId) ? null : targetFusionBuffId.Trim();
+            AvailableFusionCount = Math.Max(0, availableFusionCount);
         }
     }
 
@@ -626,6 +635,7 @@ namespace StarGrid.Core.Rooms
         public RelicDefinition TemperedRelic { get; }
         public BuffDefinition GrantedBuff { get; }
         public bool UsedFallbackCompensation { get; }
+        public ShopBuffFusionResult FusionResult { get; }
 
         public RestExecutionResult(
             bool success,
@@ -639,7 +649,8 @@ namespace StarGrid.Core.Rooms
             RelicDefinition originalRelic = null,
             RelicDefinition temperedRelic = null,
             BuffDefinition grantedBuff = null,
-            bool usedFallbackCompensation = false)
+            bool usedFallbackCompensation = false,
+            ShopBuffFusionResult fusionResult = null)
         {
             Success = success;
             ChosenKind = chosenKind;
@@ -653,6 +664,7 @@ namespace StarGrid.Core.Rooms
             TemperedRelic = temperedRelic;
             GrantedBuff = grantedBuff;
             UsedFallbackCompensation = usedFallbackCompensation;
+            FusionResult = fusionResult;
         }
     }
 
@@ -673,18 +685,20 @@ namespace StarGrid.Core.Rooms
 
         private readonly RoomDefinition _room;
         private readonly RestRoomPayload _payload;
+        private readonly ShopBuffFusionService _fusionService;
         private readonly List<RestPreparationOption> _generatedOptions = new List<RestPreparationOption>(OptionCount);
         private bool _isResolved;
         private RestExecutionResult _lastResult;
 
         public RoomDefinition Room => _room;
         public RestRoomPayload Payload => _payload;
+        public ShopBuffFusionService FusionService => _fusionService;
         public bool AllowSkip => _payload == null || _payload.AllowSkip;
         public bool IsResolved => _isResolved;
         public RestExecutionResult LastResult => _lastResult;
         public IReadOnlyList<RestPreparationOption> GeneratedOptions => Array.AsReadOnly(_generatedOptions.ToArray());
 
-        public RestRoomController(RoomDefinition room = null)
+        public RestRoomController(RoomDefinition room = null, ShopBuffFusionService fusionService = null)
         {
             if (room != null && room.RestPayload == null)
             {
@@ -693,6 +707,46 @@ namespace StarGrid.Core.Rooms
 
             _room = room;
             _payload = room?.RestPayload;
+            _fusionService = fusionService ?? new ShopBuffFusionService();
+        }
+
+        /// <summary>T78 返回当前在休整区可免费融合的全部 FusionEx 配方列表。</summary>
+        public IReadOnlyList<BuffDefinition> GetAvailableFusionRecipes(BuffSystem buffSystem)
+        {
+            if (buffSystem == null)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            return _fusionService.GetAvailableFusionRecipes(buffSystem.ActiveBuffs, buffSystem.Pool);
+        }
+
+        /// <summary>T78 返回当前在休整区可免费融合的全部配方评估快照（费用恒为 0）。</summary>
+        public IReadOnlyList<ShopBuffFusionRecipeEvaluation> GetAvailableFusionEvaluations(BuffSystem buffSystem)
+        {
+            if (buffSystem == null)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            IReadOnlyList<BuffDefinition> available = _fusionService.GetAvailableFusionRecipes(
+                buffSystem.ActiveBuffs,
+                buffSystem.Pool);
+            if (available.Count == 0)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            var evaluations = new ShopBuffFusionRecipeEvaluation[available.Count];
+            for (int i = 0; i < available.Count; i++)
+            {
+                evaluations[i] = _fusionService.EvaluateRecipeFree(
+                    available[i].BuffId,
+                    buffSystem.ActiveBuffs,
+                    buffSystem.Pool);
+            }
+
+            return Array.AsReadOnly(evaluations);
         }
 
         /// <summary>
@@ -742,9 +796,36 @@ namespace StarGrid.Core.Rooms
                 ctaText: "> 免费注入下场战备",
                 prepBuff: selectedPrepBuff));
 
-            // 3. 遗物淬炼 / 整备强化（1★/2★ 遗物淬炼 -> 免费系列 Buff 抽取 -> 备选星尘补偿）
+            // 3. T78 免费 Buff 融合（若存在可融合配方优先呈现）-> 无可用配方时安全降级回 遗物淬炼 / 免费系列 Buff 抽取 / 备选星尘补偿
             RestOptionDefinition enhanceDef = FindPayloadOption("RelicTemperOrBuffDraft") ?? FindPayloadOption("Upgrade");
             string enhanceOptionId = enhanceDef != null ? enhanceDef.OptionId : "RST_OPT_TEMPER";
+            IReadOnlyList<BuffDefinition> availableFusions = GetAvailableFusionRecipes(buffSystem);
+
+            if (availableFusions.Count > 0)
+            {
+                BuffDefinition primaryRecipe = availableFusions[0];
+                string fusionTitle = availableFusions.Count == 1
+                    ? $"免费融合·{primaryRecipe.DisplayName}"
+                    : $"免费 Buff 融合（{availableFusions.Count} 项可用）";
+                string fusionDesc = availableFusions.Count == 1
+                    ? $"消耗两张前置 2★ 免费融合 EX Buff【{primaryRecipe.DisplayName}】（免扣星尘，不增加商店融合费用）。"
+                    : $"当前共有 {availableFusions.Count} 项 EX Buff 配方就绪（含【{primaryRecipe.DisplayName}】等），可免费融合 1 项且不增加商店融合费用。";
+
+                _generatedOptions.Add(new RestPreparationOption(
+                    optionId: "RST_OPT_FREE_FUSION",
+                    slotIndex: 2,
+                    kind: RestPreparationOptionKind.FreeBuffFusion,
+                    topTag: "FUSION // 免费融合",
+                    emblemChar: "融",
+                    title: fusionTitle,
+                    description: fusionDesc,
+                    ctaText: "> 免费融合 EX Buff",
+                    targetFusionBuffId: primaryRecipe.BuffId,
+                    availableFusionCount: availableFusions.Count));
+
+                return GeneratedOptions;
+            }
+
             IReadOnlyList<RelicDefinition> temperableRelics = RestRelicTemperService.GetTemperableRelics(relicInventory);
 
             if (temperableRelics.Count > 0)
@@ -977,6 +1058,17 @@ namespace StarGrid.Core.Rooms
                         preferredBuffId);
                     break;
 
+                case RestPreparationOptionKind.FreeBuffFusion:
+                    result = ExecuteFreeFusionOrFallback(
+                        option,
+                        ref currency,
+                        relicInventory,
+                        buffSystem,
+                        random,
+                        preferredRelicId,
+                        preferredBuffId);
+                    break;
+
                 default:
                     return new RestExecutionResult(
                         success: false,
@@ -990,6 +1082,137 @@ namespace StarGrid.Core.Rooms
             _isResolved = result.Success;
             _lastResult = result;
             return result;
+        }
+
+        /// <summary>
+        /// T78 在休整区执行指定目标配方的免费 Buff 融合（免扣星尘、不递增商店融合次数，单次休整仅允许结算 1 项）。
+        /// </summary>
+        public RestExecutionResult TryExecuteFreeFusion(
+            string targetFusionBuffId,
+            ref int currency,
+            BuffSystem buffSystem)
+        {
+            if (currency < 0)
+            {
+                currency = 0;
+            }
+
+            if (_isResolved)
+            {
+                return new RestExecutionResult(
+                    success: false,
+                    chosenKind: RestPreparationOptionKind.FreeBuffFusion,
+                    enhanceMode: RestEnhanceResolutionMode.None,
+                    optionId: "RST_OPT_FREE_FUSION",
+                    summary: "本次休整整备已完成，无法重复领取，请点击离开继续前往下一层。",
+                    totalStardust: currency);
+            }
+
+            if (buffSystem == null)
+            {
+                return new RestExecutionResult(
+                    success: false,
+                    chosenKind: RestPreparationOptionKind.FreeBuffFusion,
+                    enhanceMode: RestEnhanceResolutionMode.None,
+                    optionId: "RST_OPT_FREE_FUSION",
+                    summary: "当前 Buff 系统未初始化，无法执行免费融合。",
+                    totalStardust: currency);
+            }
+
+            var workingActive = new List<BuffDefinition>(buffSystem.ActiveBuffs);
+            ShopBuffFusionResult fusionResult = _fusionService.TryFuseFree(
+                targetFusionBuffId,
+                workingActive,
+                buffSystem.Pool);
+
+            if (!fusionResult.Success)
+            {
+                return new RestExecutionResult(
+                    success: false,
+                    chosenKind: RestPreparationOptionKind.FreeBuffFusion,
+                    enhanceMode: RestEnhanceResolutionMode.None,
+                    optionId: "RST_OPT_FREE_FUSION",
+                    summary: fusionResult.Message,
+                    totalStardust: currency,
+                    fusionResult: fusionResult);
+            }
+
+            var consumedIds = new string[fusionResult.ConsumedSourceBuffs.Count];
+            for (int i = 0; i < fusionResult.ConsumedSourceBuffs.Count; i++)
+            {
+                consumedIds[i] = fusionResult.ConsumedSourceBuffs[i].BuffId;
+            }
+
+            if (!buffSystem.TryApplyFusionResult(consumedIds, fusionResult.TargetRecipe))
+            {
+                return new RestExecutionResult(
+                    success: false,
+                    chosenKind: RestPreparationOptionKind.FreeBuffFusion,
+                    enhanceMode: RestEnhanceResolutionMode.None,
+                    optionId: "RST_OPT_FREE_FUSION",
+                    summary: "免费融合状态回写 BuffSystem 失败。",
+                    totalStardust: currency,
+                    fusionResult: fusionResult);
+            }
+
+            var result = new RestExecutionResult(
+                success: true,
+                chosenKind: RestPreparationOptionKind.FreeBuffFusion,
+                enhanceMode: RestEnhanceResolutionMode.None,
+                optionId: "RST_OPT_FREE_FUSION",
+                summary: fusionResult.Message,
+                totalStardust: currency,
+                grantedBuff: fusionResult.TargetRecipe,
+                fusionResult: fusionResult);
+
+            _isResolved = true;
+            _lastResult = result;
+            return result;
+        }
+
+        private RestExecutionResult ExecuteFreeFusionOrFallback(
+            RestPreparationOption option,
+            ref int currency,
+            RelicInventory relicInventory,
+            BuffSystem buffSystem,
+            IRandomSource random,
+            string preferredRelicId,
+            string preferredBuffId)
+        {
+            string targetId = !string.IsNullOrWhiteSpace(preferredBuffId)
+                ? preferredBuffId
+                : option.TargetFusionBuffId;
+
+            if (buffSystem != null)
+            {
+                if (string.IsNullOrWhiteSpace(targetId))
+                {
+                    IReadOnlyList<BuffDefinition> available = GetAvailableFusionRecipes(buffSystem);
+                    if (available.Count > 0)
+                    {
+                        targetId = available[0].BuffId;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(targetId))
+                {
+                    RestExecutionResult fusionExec = TryExecuteFreeFusion(targetId, ref currency, buffSystem);
+                    if (fusionExec.Success)
+                    {
+                        return fusionExec;
+                    }
+                }
+            }
+
+            // 无可用配方或前置已变化时安全降级回既有整备选项（遗物淬炼 / 常规 Buff 抽取 / 星尘补偿），绝不报错或卡死
+            return ExecuteTemperOrBuffDraftOption(
+                option,
+                ref currency,
+                relicInventory,
+                buffSystem,
+                random,
+                preferredRelicId,
+                preferredBuffId: null);
         }
 
         private static RestExecutionResult ExecuteTemperOrBuffDraftOption(

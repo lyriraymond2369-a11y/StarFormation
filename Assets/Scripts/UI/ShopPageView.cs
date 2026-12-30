@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarGrid.Core;
+using StarGrid.Core.Buff;
 using StarGrid.Core.Keywords;
 using StarGrid.Core.Map;
 using StarGrid.Core.Relic;
@@ -174,15 +175,46 @@ namespace StarGrid.UI
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
         private RectTransform _relicsRowContainer;
         private UnitHoverTooltipView _runtimeRelicTooltip;
+        private BuffFusionPanelView _fusionPanelView;
+        private sealed class ServiceButtonHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            private Action _onEnter;
+            private Action _onExit;
+
+            public void Bind(Action onEnter, Action onExit)
+            {
+                _onEnter = onEnter;
+                _onExit = onExit;
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                _onEnter?.Invoke();
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                _onExit?.Invoke();
+            }
+        }
+
         private Button _deckEntryButton;
+        private Button _fusionServiceButton;
+        private Image _fusionServiceBg;
+        private Outline _fusionServiceOutline;
+        private TMP_Text _fusionServiceLabel;
         private Button _refreshServiceButton;
         private TMP_Text _refreshServiceLabel;
         private int _currentCurrency;
         private int _currentRefreshCost = 25;
+        private int _currentFusionCost = ShopBuffFusionService.DefaultBaseFusionCost;
+        private int _availableFusionCount;
         private bool _initialized;
 
         public event Action<int> ItemPurchaseRequested;
         public event Action<RelicDefinition> FeaturedRelicPurchaseRequested;
+        public event Action FusionPanelOpenRequested;
+        public event Action<string> FusionConfirmed;
         public event Action RefreshRequested;
         public event Action ContinueRequested;
         public event Action SettingsRequested;
@@ -195,6 +227,10 @@ namespace StarGrid.UI
         public int ItemSlotCount => _itemSlots.Count;
         public int FeaturedRelicCount => _featuredRelicSlots.Count;
         public Button ContinueButton => continueButton;
+        public Button FusionServiceButton => _fusionServiceButton;
+        public bool IsFusionServiceAvailable => _availableFusionCount > 0;
+        public string FusionServiceLabelText => _fusionServiceLabel != null ? _fusionServiceLabel.text : string.Empty;
+        public BuffFusionPanelView FusionPanelView => _fusionPanelView;
         public Button RefreshButton => _refreshServiceButton;
 
         private void Awake()
@@ -230,6 +266,13 @@ namespace StarGrid.UI
             }
 
             HideRelicTooltipImmediate();
+            if (_fusionPanelView != null)
+            {
+                _fusionPanelView.FuseRequested -= HandleFusionConfirmed;
+                IndependentPageUiHelper.DestroyChildSafe(_fusionPanelView.gameObject);
+                _fusionPanelView = null;
+            }
+
             if (_runtimeRelicTooltip != null)
             {
                 IndependentPageUiHelper.DestroyChildSafe(_runtimeRelicTooltip.gameObject);
@@ -276,6 +319,7 @@ namespace StarGrid.UI
             fontSourceText = source;
             TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
             _runtimeRelicTooltip?.SetFontSource(fontSourceText);
+            _fusionPanelView?.SetFontSource(fontSourceText);
         }
 
         /// <summary>注入外部悬停浮窗视图（仅在未预连线且父级兼容时生效，否则自动创建页内运行时兜底浮窗）。</summary>
@@ -293,6 +337,7 @@ namespace StarGrid.UI
             if (!visible)
             {
                 HideRelicTooltipImmediate();
+                HideFusionPanel();
             }
 
             ResolveRoot().SetActive(visible);
@@ -448,6 +493,42 @@ namespace StarGrid.UI
         {
             _currentRefreshCost = Mathf.Max(0, refreshCost);
             RefreshServiceAffordability();
+        }
+
+        /// <summary>T78 更新商店下排「Buff 融合」服务按钮的当前递增星尘定价与可用配方数。</summary>
+        public void UpdateFusionServiceSummary(int currentFusionCost, int availableRecipeCount)
+        {
+            _currentFusionCost = Mathf.Max(0, currentFusionCost);
+            _availableFusionCount = Mathf.Max(0, availableRecipeCount);
+            RefreshServiceAffordability();
+        }
+
+        /// <summary>T78 打开并渲染商店付费 Buff 融合共享面板（复用 <see cref="BuffFusionPanelView"/>）。</summary>
+        public void ShowFusionPanel(
+            IReadOnlyList<ShopBuffFusionRecipeEvaluation> evaluations,
+            int currentCurrency,
+            int currentFusionCost,
+            Func<string, BuffDefinition> buffLookup = null,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null,
+            string statusMessage = null)
+        {
+            InitializeIfNeeded();
+            BuffFusionPanelView panel = EnsureFusionPanelView();
+            panel.RenderRecipes(
+                evaluations,
+                isFreeMode: false,
+                currentCurrency: currentCurrency,
+                currentFusionCost: currentFusionCost,
+                buffLookup: buffLookup,
+                seriesOwnedCountProvider: seriesOwnedCountProvider,
+                statusMessage: statusMessage);
+            panel.SetVisible(true);
+        }
+
+        /// <summary>T78 关闭商店 Buff 融合共享面板。</summary>
+        public void HideFusionPanel()
+        {
+            _fusionPanelView?.Hide();
         }
 
         public void UpdateSlotPurchaseState(
@@ -768,6 +849,42 @@ namespace StarGrid.UI
 
         private void RefreshServiceAffordability()
         {
+            if (_fusionServiceButton != null)
+            {
+                _fusionServiceButton.gameObject.SetActive(true);
+                // 保持按钮可点击以打开空状态说明面板，无可用配方时通过配色置灰与清晰文案提示
+                _fusionServiceButton.interactable = true;
+            }
+
+            bool hasAvailableFusion = _availableFusionCount > 0;
+            if (_fusionServiceBg != null)
+            {
+                _fusionServiceBg.color = hasAvailableFusion
+                    ? TacticalUiTheme.SecondaryButtonBg
+                    : TacticalUiTheme.LockedBg;
+            }
+
+            if (_fusionServiceOutline != null)
+            {
+                _fusionServiceOutline.effectColor = hasAvailableFusion
+                    ? TacticalUiTheme.CyanGlow
+                    : TacticalUiTheme.SlateBorder;
+            }
+
+            if (_fusionServiceLabel != null)
+            {
+                _fusionServiceLabel.color = hasAvailableFusion
+                    ? TacticalUiTheme.TextPrimary
+                    : TacticalUiTheme.TextMuted;
+                string countTag = hasAvailableFusion
+                    ? $"<color=#FBBF24>[{_currentFusionCost} 星尘 · {_availableFusionCount} 项可用]</color>"
+                    : "<color=#94A3B8>[需同系列 2 张 2★ (0)]</color>";
+                string subLine = hasAvailableFusion
+                    ? "消耗两张前置 2★ 融合为强力 EX Buff"
+                    : "收集同系列 2 张前置 2★ 解锁 16 张 FusionEx 配方（点击查看说明）";
+                _fusionServiceLabel.text = $"<b>Buff 融合 // FUSION</b>   {countTag}\n<size=16>{subLine}</size>";
+            }
+
             if (_refreshServiceLabel != null)
             {
                 _refreshServiceLabel.text =
@@ -886,11 +1003,11 @@ namespace StarGrid.UI
 
                 BuildRelicsRow(rootObj.transform, -(TacticalUiTheme.TopBarHeight + 462f));
 
-                // 行 3：下排 3 项服务条（移除 / 升级 / 刷新）
+                // 行 3：下排 3 项服务条（移除 / Buff 融合 / 刷新）
                 CreateShelfSectionLabel(
                     rootObj.transform,
                     "ShelfLabel_Services",
-                    "OUTPOST SERVICES // 站点整备服务（移除 / 升级 / 刷新）",
+                    "OUTPOST SERVICES // 站点整备服务（移除 / Buff 融合 / 刷新）",
                     TacticalUiTheme.EmeraldGlow,
                     -(TacticalUiTheme.TopBarHeight + 732f));
 
@@ -1354,7 +1471,7 @@ namespace StarGrid.UI
             var services = new[]
             {
                 ("移除服务 // REMOVE", "75 星尘", "精简冗余词条或淘汰多余配置", TacticalUiTheme.BossRed),
-                ("升级服务 // UPGRADE", "80 星尘", "强化已有永久 Buff 或星灵属性", TacticalUiTheme.CyanGlow),
+                ("Buff 融合 // FUSION", $"{_currentFusionCost} 星尘", "集齐任意同配方两张前置 2★ 后可融合", TacticalUiTheme.CyanGlow),
                 ("刷新货架 // REFRESH", "30 星尘", "重新随机抽取当前商店补给品", TacticalUiTheme.AmberBright)
             };
 
@@ -1383,7 +1500,46 @@ namespace StarGrid.UI
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition = new Vector2(startX + (i * (cardW + gap)), 0f);
 
-                if (i == 2)
+                if (i == 1)
+                {
+                    _fusionServiceButton = btn;
+                    _fusionServiceBg = btn.GetComponent<Image>();
+                    _fusionServiceOutline = btn.GetComponent<Outline>();
+                    _fusionServiceLabel = serviceLabel;
+
+                    ServiceButtonHoverRelay fusionHover = btn.gameObject.AddComponent<ServiceButtonHoverRelay>();
+                    fusionHover.Bind(
+                        onEnter: () =>
+                        {
+                            if (statusText != null)
+                            {
+                                statusText.text = _availableFusionCount > 0
+                                    ? $"> Buff 融合：当前有 {_availableFusionCount} 项可用 FusionEx 配方（本次费用 {_currentFusionCost} 星尘），点击打开融合面板"
+                                    : "> Buff 融合说明：收集同系列 2 张前置 2★ Buff 后，可在此解锁 16 张强力 FusionEx 融合配方（当前可用：0，点击可查看说明）";
+                            }
+                        },
+                        onExit: null);
+
+                    btn.onClick.AddListener(() =>
+                    {
+                        if (_availableFusionCount <= 0 && statusText != null)
+                        {
+                            statusText.text = "> 当前暂无可融合配方（需同系列 2 张前置 2★ 解锁 16 张 FusionEx 配方）";
+                        }
+
+                        if (FusionPanelOpenRequested != null)
+                        {
+                            FusionPanelOpenRequested.Invoke();
+                            return;
+                        }
+
+                        ShowFusionPanel(
+                            Array.Empty<ShopBuffFusionRecipeEvaluation>(),
+                            _currentCurrency,
+                            _currentFusionCost);
+                    });
+                }
+                else if (i == 2)
                 {
                     _refreshServiceButton = btn;
                     _refreshServiceLabel = serviceLabel;
@@ -1841,6 +1997,25 @@ namespace StarGrid.UI
             }
 
             _decorativeShelfCards.Clear();
+        }
+
+        private BuffFusionPanelView EnsureFusionPanelView()
+        {
+            if (_fusionPanelView == null)
+            {
+                _fusionPanelView = BuffFusionPanelView.CreateRuntimePanel(
+                    ResolveRoot().transform,
+                    fontSourceText,
+                    "ShopBuffFusionPanel_Runtime");
+                _fusionPanelView.FuseRequested += HandleFusionConfirmed;
+            }
+
+            return _fusionPanelView;
+        }
+
+        private void HandleFusionConfirmed(string targetFusionBuffId)
+        {
+            FusionConfirmed?.Invoke(targetFusionBuffId);
         }
 
         private void HandleDeckEntryClicked()
