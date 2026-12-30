@@ -1,5 +1,6 @@
 using System;
 using StarGrid.Core;
+using StarGrid.Core.Buff;
 using StarGrid.Core.Map;
 using TMPro;
 using UnityEngine;
@@ -60,6 +61,14 @@ namespace StarGrid.UI
         public static readonly Color TextPrimary = new Color(0.945f, 0.969f, 0.992f, 1.0f);
         public static readonly Color TextSecondary = new Color(0.710f, 0.808f, 0.910f, 1.0f);
         public static readonly Color TextMuted = new Color(0.490f, 0.592f, 0.710f, 1.0f);
+
+        // T76 系列 Buff 顶部标签低对比青蓝 / 琥珀金配色（深海蓝黑底协调）
+        public const string BuffSeriesLabelColorHex = "#7DD3FC";
+        public const string BuffMetaSeparatorColorHex = "#64748B";
+        public const string BuffTierOneStarColorHex = "#CBD5E1";
+        public const string BuffTierTwoStarColorHex = "#EAB308";
+        public const string BuffTierThreeStarEventColorHex = "#F59E0B";
+        public const string BuffTierFusionExColorHex = "#FBBF24";
 
         private static Texture2D _cachedGridTexture;
         private static TMP_FontAsset _cachedFallbackChineseFont;
@@ -904,6 +913,188 @@ namespace StarGrid.UI
                 default:
                     return SlateBorder;
             }
+        }
+
+        /// <summary>
+        /// T76 集中定义：将 <see cref="BuffSeries"/> 纯枚举映射为 UI 层中文显示名（不污染 Core 层枚举）。
+        /// </summary>
+        public static string GetBuffSeriesDisplayName(BuffSeries series)
+        {
+            switch (series)
+            {
+                case BuffSeries.Collapse:
+                    return "坍缩";
+                case BuffSeries.Corrosion:
+                    return "蚀变";
+                case BuffSeries.FrostMirror:
+                    return "霜镜";
+                case BuffSeries.Bastion:
+                    return "壁垒";
+                case BuffSeries.OrbitShift:
+                    return "变轨";
+                case BuffSeries.Resonance:
+                    return "谐振";
+                case BuffSeries.TwinStar:
+                    return "连星";
+                case BuffSeries.Starfall:
+                    return "星雨";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// 格式化 Buff 的系列中文名（支持单系与双系，无系列的老数据回退原分类名）。
+        /// </summary>
+        public static string FormatBuffSeriesOrCategoryLabel(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return string.Empty;
+            }
+
+            if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
+            {
+                var names = new System.Collections.Generic.List<string>(buff.SeriesPoints.Count);
+                for (int i = 0; i < buff.SeriesPoints.Count; i++)
+                {
+                    string name = GetBuffSeriesDisplayName(buff.SeriesPoints[i].Series);
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        names.Add(name);
+                    }
+                }
+
+                if (names.Count > 0)
+                {
+                    return string.Join(" / ", names);
+                }
+            }
+
+            return BuffCatalog.FormatCategoryName(buff.Category);
+        }
+
+        /// <summary>
+        /// 格式化 Buff 阶位/星级纯文本（v2：1星 / 2星 / 事件 3星 / 融合 EX；v1 回退 RarityTier 中文标签）。
+        /// </summary>
+        public static string FormatBuffTierLabel(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return string.Empty;
+            }
+
+            if (buff.IsSeriesBuff)
+            {
+                switch (buff.Tier)
+                {
+                    case BuffTier.Star1:
+                        return "1星";
+                    case BuffTier.Star2:
+                        return "2星";
+                    case BuffTier.Star3Event:
+                        return "事件 3星";
+                    case BuffTier.FusionEx:
+                        return "融合 EX";
+                }
+            }
+
+            return RarityTierUtility.FormatLabel(buff.Rarity);
+        }
+
+        /// <summary>
+        /// 格式化 Buff 阶位/星级富文本（低对比冷银灰/琥珀金风格，v1 保留 RarityTierUtility 富文本）。
+        /// </summary>
+        public static string FormatBuffTierRichText(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return string.Empty;
+            }
+
+            if (buff.IsSeriesBuff)
+            {
+                switch (buff.Tier)
+                {
+                    case BuffTier.Star1:
+                        return $"<color={BuffTierOneStarColorHex}>1星</color>";
+                    case BuffTier.Star2:
+                        return $"<color={BuffTierTwoStarColorHex}>2星</color>";
+                    case BuffTier.Star3Event:
+                        return $"<color={BuffTierThreeStarEventColorHex}><b>事件 3星</b></color>";
+                    case BuffTier.FusionEx:
+                        return $"<color={BuffTierFusionExColorHex}><b>融合 EX</b></color>";
+                }
+            }
+
+            return RarityTierUtility.FormatRichTextLabel(buff.Rarity);
+        }
+
+        /// <summary>
+        /// 格式化选 Buff 卡片顶部合并标签富文本：
+        /// v2 系列 Buff 显示低对比青蓝系列名 + 柔和琥珀金/星级阶位（如「坍缩 · 1星」「蚀变 · 2星」「坍缩 · 事件 3星」「坍缩 / 蚀变 · 融合 EX」）；
+        /// v1 无系列老数据保留原「分类 | 星级」兜底格式。
+        /// </summary>
+        public static string FormatBuffBadgeRichText(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return string.Empty;
+            }
+
+            if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
+            {
+                string seriesName = FormatBuffSeriesOrCategoryLabel(buff);
+                string tierRich = FormatBuffTierRichText(buff);
+                return $"<color={BuffSeriesLabelColorHex}>{seriesName}</color> <color={BuffMetaSeparatorColorHex}>·</color> {tierRich}";
+            }
+
+            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
+            string rarityRich = RarityTierUtility.FormatRichTextLabel(buff.Rarity);
+            return $"{categoryName} | {rarityRich}";
+        }
+
+        /// <summary>
+        /// 格式化选 Buff 卡片顶部合并标签纯文本（用于旧版纯文本/按钮兜底）。
+        /// </summary>
+        public static string FormatBuffBadgePlainText(BuffDefinition buff)
+        {
+            if (buff == null)
+            {
+                return string.Empty;
+            }
+
+            if (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0)
+            {
+                string seriesName = FormatBuffSeriesOrCategoryLabel(buff);
+                string tierLabel = FormatBuffTierLabel(buff);
+                return $"{seriesName} · {tierLabel}";
+            }
+
+            return $"{BuffCatalog.FormatCategoryName(buff.Category)} | {RarityTierUtility.FormatLabel(buff.Rarity)}";
+        }
+
+        /// <summary>
+        /// 获取 Buff 卡片边框/高亮主色（融合 EX 与事件 3星使用琥珀金，2星使用青蓝，1星使用灰蓝）。
+        /// </summary>
+        public static Color GetBuffAccentColor(BuffDefinition buff)
+        {
+            if (buff != null && buff.IsSeriesBuff)
+            {
+                switch (buff.Tier)
+                {
+                    case BuffTier.FusionEx:
+                        return AmberBright;
+                    case BuffTier.Star3Event:
+                        return AmberGlow;
+                    case BuffTier.Star2:
+                        return CyanGlow;
+                    default:
+                        return SlateBorder;
+                }
+            }
+
+            return GetRarityAccentColor(buff != null ? buff.Rarity : RarityTier.OneStar);
         }
 
         public static string FormatNodeShortGlyph(MapNodeType nodeType)

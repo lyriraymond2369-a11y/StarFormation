@@ -146,6 +146,9 @@ namespace StarGrid.UI
         private readonly KeywordTextParser _defaultKeywordParser = new KeywordTextParser();
         private BuffDescriptionLinkRelay _descriptionLinkRelay;
         private KeywordCatalog _boundKeywordCatalog;
+        private ScrollRect _descriptionScrollRect;
+        private GameObject _descriptionScrollRoot;
+        private BuffDefinition _boundBuff;
         private string _boundBuffId;
         private RarityTier _boundRarity = RarityTier.OneStar;
 
@@ -154,10 +157,29 @@ namespace StarGrid.UI
         public string DisplayedCategoryBadge => categoryBadgeText != null ? categoryBadgeText.text : string.Empty;
         public string DisplayedRarityBadge => rarityBadgeText != null
             ? rarityBadgeText.text
-            : RarityTierUtility.FormatLabel(_boundRarity);
+            : (_boundBuff != null ? TacticalUiTheme.FormatBuffTierLabel(_boundBuff) : RarityTierUtility.FormatLabel(_boundRarity));
         public string DisplayedDescription => descriptionText != null ? descriptionText.text : string.Empty;
+        public ScrollRect DescriptionScrollRect => _descriptionScrollRect;
         internal TMP_Text DescriptionText => descriptionText;
         internal KeywordCatalog ActiveKeywordCatalog => _boundKeywordCatalog ?? _defaultKeywordParser.Catalog ?? KeywordCatalog.Default;
+
+        /// <summary>T76 集中转发：将 <see cref="BuffSeries"/> 映射为中文显示名（UI 层封装）。</summary>
+        public static string FormatSeriesDisplayName(BuffSeries series)
+        {
+            return TacticalUiTheme.GetBuffSeriesDisplayName(series);
+        }
+
+        /// <summary>T76 集中转发：格式化选 Buff 卡片顶部系列/星级富文本。</summary>
+        public static string FormatBuffBadgeRichText(BuffDefinition buff)
+        {
+            return TacticalUiTheme.FormatBuffBadgeRichText(buff);
+        }
+
+        /// <summary>T76 集中转发：格式化选 Buff 卡片顶部系列/星级纯文本。</summary>
+        public static string FormatBuffBadgePlainText(BuffDefinition buff)
+        {
+            return TacticalUiTheme.FormatBuffBadgePlainText(buff);
+        }
 
         internal void ResetKeywordHoverStateSilent()
         {
@@ -175,7 +197,13 @@ namespace StarGrid.UI
                 selectButton.onClick.AddListener(HandleClicked);
             }
 
+            EnsureDescriptionScrollWrapper();
             EnsureDescriptionLinkRelay();
+        }
+
+        private void OnEnable()
+        {
+            RefreshDescriptionScrollLayout();
         }
 
         private void OnDisable()
@@ -196,17 +224,20 @@ namespace StarGrid.UI
         /// </summary>
         public void Bind(BuffDefinition buff, int currentStacks, KeywordTextParser keywordParser = null)
         {
+            EnsureDescriptionScrollWrapper();
             EnsureDescriptionLinkRelay();
             _descriptionLinkRelay?.ResetState();
 
             if (buff == null)
             {
+                _boundBuff = null;
                 _boundBuffId = null;
                 _boundRarity = RarityTier.OneStar;
                 gameObject.SetActive(false);
                 return;
             }
 
+            _boundBuff = buff;
             _boundBuffId = buff.Id;
             _boundRarity = buff.Rarity;
             gameObject.SetActive(true);
@@ -216,23 +247,26 @@ namespace StarGrid.UI
                 nameText.text = buff.DisplayName;
             }
 
-            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
-            string rarityRichLabel = RarityTierUtility.FormatRichTextLabel(buff.Rarity);
+            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff);
+            string tierRichLabel = TacticalUiTheme.FormatBuffTierRichText(buff);
 
             if (rarityBadgeText != null)
             {
                 rarityBadgeText.richText = true;
-                rarityBadgeText.text = rarityRichLabel;
+                rarityBadgeText.text = tierRichLabel;
 
                 if (categoryBadgeText != null)
                 {
-                    categoryBadgeText.text = categoryName;
+                    categoryBadgeText.richText = true;
+                    categoryBadgeText.text = buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0
+                        ? $"<color={TacticalUiTheme.BuffSeriesLabelColorHex}>{seriesOrCategoryName}</color>"
+                        : seriesOrCategoryName;
                 }
             }
             else if (categoryBadgeText != null)
             {
                 categoryBadgeText.richText = true;
-                categoryBadgeText.text = $"{categoryName} | {rarityRichLabel}";
+                categoryBadgeText.text = TacticalUiTheme.FormatBuffBadgeRichText(buff);
             }
 
             if (scopeText != null)
@@ -246,8 +280,11 @@ namespace StarGrid.UI
                 _boundKeywordCatalog = parser.Catalog ?? KeywordCatalog.Default;
                 descriptionText.richText = true;
                 descriptionText.raycastTarget = true;
+                descriptionText.textWrappingMode = TextWrappingModes.Normal;
+                descriptionText.overflowMode = TextOverflowModes.Overflow;
                 KeywordParseResult parsed = parser.Parse(buff.Description, 0);
                 descriptionText.text = KeywordTooltipCardView.FormatRichText(parsed, includeLinks: true);
+                RefreshDescriptionScrollLayout();
             }
             else
             {
@@ -285,7 +322,9 @@ namespace StarGrid.UI
             {
                 outline.effectColor = selected
                     ? TacticalUiTheme.CyanGlow
-                    : TacticalUiTheme.GetRarityAccentColor(_boundRarity);
+                    : (_boundBuff != null
+                        ? TacticalUiTheme.GetBuffAccentColor(_boundBuff)
+                        : TacticalUiTheme.GetRarityAccentColor(_boundRarity));
                 outline.effectDistance = selected ? new Vector2(3.5f, -3.5f) : new Vector2(2f, -2f);
             }
 
@@ -293,6 +332,171 @@ namespace StarGrid.UI
             {
                 selectStateText.text = selected ? "SELECTED >" : "SELECT >";
                 selectStateText.color = selected ? TacticalUiTheme.CyanGlow : TacticalUiTheme.TextPrimary;
+            }
+        }
+
+        private void EnsureDescriptionScrollWrapper()
+        {
+            if (descriptionText == null || _descriptionScrollRect != null)
+            {
+                return;
+            }
+
+            RectTransform targetRect = descriptionText.rectTransform;
+            if (targetRect == null)
+            {
+                return;
+            }
+
+            ScrollRect existingScroll = descriptionText.GetComponentInParent<ScrollRect>();
+            if (existingScroll != null && existingScroll.content == targetRect)
+            {
+                ConfigureDescriptionScrollRect(existingScroll);
+                if (existingScroll.viewport != null && existingScroll.viewport.GetComponent<RectMask2D>() == null)
+                {
+                    existingScroll.viewport.gameObject.AddComponent<RectMask2D>();
+                }
+
+                ConfigureDescriptionScrollContent(descriptionText);
+                _descriptionScrollRect = existingScroll;
+                _descriptionScrollRoot = existingScroll.gameObject;
+                return;
+            }
+
+            Transform originalParent = targetRect.parent;
+            if (originalParent == null)
+            {
+                ConfigureDescriptionScrollContent(descriptionText);
+                return;
+            }
+
+            int originalSiblingIndex = targetRect.GetSiblingIndex();
+
+            var scrollGo = new GameObject(
+                "DescriptionScrollView_Runtime",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(ScrollRect));
+            scrollGo.transform.SetParent(originalParent, false);
+            scrollGo.transform.SetSiblingIndex(originalSiblingIndex);
+
+            RectTransform scrollRectTransform = scrollGo.GetComponent<RectTransform>();
+            scrollRectTransform.anchorMin = targetRect.anchorMin;
+            scrollRectTransform.anchorMax = targetRect.anchorMax;
+            scrollRectTransform.pivot = targetRect.pivot;
+            scrollRectTransform.anchoredPosition = targetRect.anchoredPosition;
+            scrollRectTransform.sizeDelta = targetRect.sizeDelta;
+            scrollRectTransform.offsetMin = targetRect.offsetMin;
+            scrollRectTransform.offsetMax = targetRect.offsetMax;
+            scrollRectTransform.localScale = Vector3.one;
+            scrollRectTransform.localRotation = Quaternion.identity;
+
+            LayoutElement existingLayout = descriptionText.GetComponent<LayoutElement>();
+            if (existingLayout != null)
+            {
+                LayoutElement copiedLayout = scrollGo.AddComponent<LayoutElement>();
+                copiedLayout.minWidth = existingLayout.minWidth;
+                copiedLayout.minHeight = existingLayout.minHeight;
+                copiedLayout.preferredWidth = existingLayout.preferredWidth;
+                copiedLayout.preferredHeight = existingLayout.preferredHeight;
+                copiedLayout.flexibleWidth = existingLayout.flexibleWidth;
+                copiedLayout.flexibleHeight = existingLayout.flexibleHeight;
+                copiedLayout.ignoreLayout = existingLayout.ignoreLayout;
+                existingLayout.enabled = false;
+            }
+
+            // 透明底图用于接收整块描述区的滚轮与垂直拖拽；ScrollRect 不实现 IPointerClickHandler，
+            // 因此单击仍会自然冒泡到卡片根节点 selectButton，不挡住「选择该卡」交互。
+            Image hitArea = scrollGo.GetComponent<Image>();
+            hitArea.color = new Color(0f, 0f, 0f, 0f);
+            hitArea.raycastTarget = true;
+
+            var viewportGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewportGo.transform.SetParent(scrollGo.transform, false);
+            RectTransform viewportRect = viewportGo.GetComponent<RectTransform>();
+            viewportRect.anchorMin = Vector2.zero;
+            viewportRect.anchorMax = Vector2.one;
+            viewportRect.pivot = new Vector2(0.5f, 1f);
+            viewportRect.offsetMin = Vector2.zero;
+            viewportRect.offsetMax = Vector2.zero;
+            viewportRect.localScale = Vector3.one;
+
+            descriptionText.transform.SetParent(viewportRect, false);
+            ConfigureDescriptionScrollContent(descriptionText);
+
+            ScrollRect scrollRect = scrollGo.GetComponent<ScrollRect>();
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = targetRect;
+            ConfigureDescriptionScrollRect(scrollRect);
+
+            _descriptionScrollRect = scrollRect;
+            _descriptionScrollRoot = scrollGo;
+        }
+
+        private static void ConfigureDescriptionScrollRect(ScrollRect scrollRect)
+        {
+            if (scrollRect == null)
+            {
+                return;
+            }
+
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.horizontalScrollbar = null;
+            scrollRect.verticalScrollbar = null;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.inertia = true;
+            scrollRect.decelerationRate = 0.135f;
+            scrollRect.scrollSensitivity = Mathf.Max(scrollRect.scrollSensitivity, 32f);
+        }
+
+        private static void ConfigureDescriptionScrollContent(TMP_Text targetText)
+        {
+            if (targetText == null)
+            {
+                return;
+            }
+
+            RectTransform rect = targetText.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.offsetMin = new Vector2(0f, rect.offsetMin.y);
+            rect.offsetMax = new Vector2(0f, 0f);
+            rect.localScale = Vector3.one;
+
+            targetText.textWrappingMode = TextWrappingModes.Normal;
+            targetText.overflowMode = TextOverflowModes.Overflow;
+            targetText.richText = true;
+            targetText.raycastTarget = true;
+
+            ContentSizeFitter fitter = targetText.GetComponent<ContentSizeFitter>();
+            if (fitter == null)
+            {
+                fitter = targetText.gameObject.AddComponent<ContentSizeFitter>();
+            }
+
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        private void RefreshDescriptionScrollLayout()
+        {
+            if (descriptionText == null)
+            {
+                return;
+            }
+
+            if (descriptionText.gameObject.activeInHierarchy)
+            {
+                descriptionText.ForceMeshUpdate();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(descriptionText.rectTransform);
+            }
+
+            if (_descriptionScrollRect != null)
+            {
+                _descriptionScrollRect.verticalNormalizedPosition = 1f;
             }
         }
 

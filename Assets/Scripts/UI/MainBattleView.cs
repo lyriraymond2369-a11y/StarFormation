@@ -484,6 +484,7 @@ namespace StarGrid.UI
             ResolveAndConfigureRosterCards();
             EnsureSideBuffScrollWrappers();
             EnsureSideBuffLinkHoverRelays();
+            HideDeployBuffBarIfPresent();
             EnsureSharedFloatingTextPool();
             AttachFeedbackStateToMainSlots();
             EnsureEnemyDetailButton();
@@ -1012,12 +1013,8 @@ namespace StarGrid.UI
                 RefreshScrollableTextLayout(_playerBuffScrollRect, playerBuffListText);
             }
 
-            if (deployBuffListText != null)
-            {
-                deployBuffListText.richText = true;
-                deployBuffListText.raycastTarget = true;
-                deployBuffListText.text = combinedText;
-            }
+            // T76：移除布阵页左侧 Buff 池 UI，防止长列表与九宫格/遗物重叠
+            HideDeployBuffBarIfPresent();
         }
 
         /// <summary>
@@ -1158,6 +1155,10 @@ namespace StarGrid.UI
             if (panelDeploy != null)
             {
                 panelDeploy.SetActive(visible);
+                if (visible)
+                {
+                    HideDeployBuffBarIfPresent();
+                }
             }
         }
 
@@ -1444,13 +1445,12 @@ namespace StarGrid.UI
                             string stackInfo = buff.MaxStacks > 0
                                 ? $"{currentStacks}/{buff.MaxStacks}"
                                 : $"{currentStacks}/不限";
-                            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
-                            string rarityLabel = RarityTierUtility.FormatLabel(buff.Rarity);
+                            string badgeMeta = TacticalUiTheme.FormatBuffBadgePlainText(buff);
                             string formattedDesc = KeywordTooltipCardView.FormatRichText(
                                 _keywordParser.Parse(buff.Description, 0),
                                 includeLinks: false);
                             buffChoiceLabels[i].text =
-                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{categoryName} | {rarityLabel} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{formattedDesc}";
+                                $"<size=30>{buff.DisplayName}</size>\n<size=18>[{badgeMeta} | {buff.ScopeText} | 层数 {stackInfo}]</size>\n\n{formattedDesc}";
                         }
                     }
                     else
@@ -2233,7 +2233,58 @@ namespace StarGrid.UI
             }
 
             EnsureKeywordLinkHoverRelay(enemyBuffListText, ref _enemyBuffLinkRelay);
-            EnsureKeywordLinkHoverRelay(deployBuffListText, ref _deployBuffLinkRelay);
+            // T76：布阵页左侧 Buff 池已移除，不再为 deployBuffListText 绑定悬停中继
+        }
+
+        /// <summary>
+        /// T76：隐藏布阵页（Panel_Deploy）左侧的「我方 Buff 及 Debuff」面板容器（含其内部文本与遗物拼接），
+        /// 避免与中间九宫格、角色立绘及右侧角色池产生文字重叠；主战斗界面左侧 Buff 栏保持不变。
+        /// </summary>
+        private void HideDeployBuffBarIfPresent()
+        {
+            GameObject barRoot = ResolveDeployBuffBarContainer();
+            if (barRoot != null && barRoot.activeSelf)
+            {
+                barRoot.SetActive(false);
+            }
+
+            if (deployBuffListText != null)
+            {
+                deployBuffListText.text = string.Empty;
+                deployBuffListText.raycastTarget = false;
+                if (barRoot == null && deployBuffListText.gameObject.activeSelf)
+                {
+                    deployBuffListText.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private GameObject ResolveDeployBuffBarContainer()
+        {
+            if (deployBuffListText != null && panelDeploy != null)
+            {
+                Transform cursor = deployBuffListText.transform;
+                while (cursor != null && cursor.parent != null)
+                {
+                    if (cursor.parent == panelDeploy.transform)
+                    {
+                        return cursor.gameObject;
+                    }
+
+                    cursor = cursor.parent;
+                }
+            }
+
+            if (panelDeploy != null)
+            {
+                Transform namedBar = panelDeploy.transform.Find("DeployBuffBar");
+                if (namedBar != null)
+                {
+                    return namedBar.gameObject;
+                }
+            }
+
+            return null;
         }
 
         private void EnsureStageRulesLinkHoverRelay()

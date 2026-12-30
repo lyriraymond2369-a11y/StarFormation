@@ -730,9 +730,8 @@ namespace StarGrid.UI
 
         private void SpawnBuffCard(BuffDefinition buff, int currentStacks, Vector2 anchoredPos, Vector2 size)
         {
-            Color rarityAccent = TacticalUiTheme.GetRarityAccentColor(buff.Rarity);
-            string categoryName = BuffCatalog.FormatCategoryName(buff.Category);
-            string rarityTag = RarityTierUtility.FormatBracketTag(buff.Rarity);
+            Color rarityAccent = TacticalUiTheme.GetBuffAccentColor(buff);
+            string seriesOrCategoryName = TacticalUiTheme.FormatBuffSeriesOrCategoryLabel(buff);
             string stackInfo = buff.MaxStacks > 0
                 ? $"{currentStacks}/{buff.MaxStacks}"
                 : $"{currentStacks}/不限";
@@ -769,7 +768,7 @@ namespace StarGrid.UI
             stripImg.color = rarityAccent;
             stripImg.raycastTarget = false;
 
-            // 1) 顶部稀有度与分类标签
+            // 1) 顶部系列与星级标签（T76 统一复用 TacticalUiTheme.FormatBuffBadgeRichText）
             TextMeshProUGUI topMeta = TacticalUiTheme.CreateText(
                 "TopMetaText",
                 cardGo.transform,
@@ -785,7 +784,7 @@ namespace StarGrid.UI
             tmRect.pivot = new Vector2(0.5f, 1f);
             tmRect.anchoredPosition = new Vector2(0f, -22f);
             tmRect.sizeDelta = new Vector2(-36f, 26f);
-            topMeta.text = $"{rarityTag}  |  {categoryName}";
+            topMeta.text = TacticalUiTheme.FormatBuffBadgeRichText(buff);
 
             // 2) 居中几何徽章图标框
             Image badgeFrame = TacticalUiTheme.CreatePanel(
@@ -801,7 +800,7 @@ namespace StarGrid.UI
             bfRect.anchoredPosition = new Vector2(0f, -64f);
             bfRect.sizeDelta = new Vector2(96f, 96f);
 
-            string badgeChar = !string.IsNullOrEmpty(categoryName) ? categoryName.Substring(0, 1) : "祝";
+            string badgeChar = !string.IsNullOrEmpty(seriesOrCategoryName) ? seriesOrCategoryName.Substring(0, 1) : "祝";
             TextMeshProUGUI badgeGlyph = TacticalUiTheme.CreateText(
                 "BadgeGlyph",
                 badgeFrame.transform,
@@ -836,10 +835,31 @@ namespace StarGrid.UI
             titleRect.sizeDelta = new Vector2(-40f, 40f);
             titleTmp.text = $"<b>{buff.DisplayName}</b>";
 
-            // 4) 富文本描述
+            // 4) 富文本描述（T76 纵向 ScrollRect + RectMask2D + ContentSizeFitter，防长文案截断且不挡卡片点击）
+            var descScrollGo = new GameObject("CardDescScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            descScrollGo.transform.SetParent(cardGo.transform, false);
+            RectTransform dsRect = descScrollGo.GetComponent<RectTransform>();
+            dsRect.anchorMin = new Vector2(0f, 1f);
+            dsRect.anchorMax = new Vector2(1f, 1f);
+            dsRect.pivot = new Vector2(0.5f, 1f);
+            dsRect.anchoredPosition = new Vector2(0f, -228f);
+            dsRect.sizeDelta = new Vector2(-48f, 140f);
+            Image descHitArea = descScrollGo.GetComponent<Image>();
+            descHitArea.color = new Color(0f, 0f, 0f, 0f);
+            descHitArea.raycastTarget = true;
+
+            var descViewportGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            descViewportGo.transform.SetParent(descScrollGo.transform, false);
+            RectTransform dvRect = descViewportGo.GetComponent<RectTransform>();
+            dvRect.anchorMin = Vector2.zero;
+            dvRect.anchorMax = Vector2.one;
+            dvRect.pivot = new Vector2(0.5f, 1f);
+            dvRect.offsetMin = Vector2.zero;
+            dvRect.offsetMax = Vector2.zero;
+
             TextMeshProUGUI descTmp = TacticalUiTheme.CreateText(
                 "CardDesc",
-                cardGo.transform,
+                descViewportGo.transform,
                 fontSourceText,
                 20f,
                 TacticalUiTheme.TextSecondary,
@@ -850,9 +870,34 @@ namespace StarGrid.UI
             dRect.anchorMin = new Vector2(0f, 1f);
             dRect.anchorMax = new Vector2(1f, 1f);
             dRect.pivot = new Vector2(0.5f, 1f);
-            dRect.anchoredPosition = new Vector2(0f, -228f);
-            dRect.sizeDelta = new Vector2(-48f, 140f);
+            dRect.anchoredPosition = Vector2.zero;
+            dRect.offsetMin = new Vector2(0f, 0f);
+            dRect.offsetMax = new Vector2(0f, 0f);
+            descTmp.textWrappingMode = TextWrappingModes.Normal;
+            descTmp.overflowMode = TextOverflowModes.Overflow;
+            descTmp.raycastTarget = true;
             descTmp.text = formattedDesc;
+
+            ContentSizeFitter descFitter = descTmp.gameObject.AddComponent<ContentSizeFitter>();
+            descFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            descFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect descScroll = descScrollGo.GetComponent<ScrollRect>();
+            descScroll.viewport = dvRect;
+            descScroll.content = dRect;
+            descScroll.horizontal = false;
+            descScroll.vertical = true;
+            descScroll.movementType = ScrollRect.MovementType.Clamped;
+            descScroll.inertia = true;
+            descScroll.decelerationRate = 0.135f;
+            descScroll.scrollSensitivity = 32f;
+            if (descTmp.gameObject.activeInHierarchy)
+            {
+                descTmp.ForceMeshUpdate();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(dRect);
+            }
+
+            descScroll.verticalNormalizedPosition = 1f;
 
             // 5) 底部词条小标签（生效范围 / 触发标签 / 层数）
             Image tagBar = TacticalUiTheme.CreatePanel(
