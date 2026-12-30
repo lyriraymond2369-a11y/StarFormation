@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_04",
+  "displayName": "晶碎冲击",
+  "description": "战斗开始时我方全体获得【攻击提升-8】；友方护盾被击破时，消耗剩余全部【晶甲】对攻击者造成高倍率晶爆伤害。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_04_start_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "bastion_2_04_shield_break_crystal_burst",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 80,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ConsumeCrystalArmorOnShieldBreakBurst",
+        "statusKey": "crystal_armor",
+        "requiresShieldBroken": "true",
+        "consumeAllStacks": "true",
+        "defenseRatioPercentPerStack": "80"
+      }
+    }
+  ]
+}

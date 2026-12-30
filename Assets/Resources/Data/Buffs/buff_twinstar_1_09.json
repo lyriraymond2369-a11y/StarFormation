@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_09",
+  "displayName": "重奏余韵",
+  "description": "我方攻击触发暴击时，下一段追加攻击伤害提升 12%。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_09_crit_next_followup",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "NextFollowUpDamageBonusPercent",
+        "requiresCritical": "true",
+        "bonusPercent": "12"
+      }
+    }
+  ]
+}

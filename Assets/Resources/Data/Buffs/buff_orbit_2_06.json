@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_06",
+  "displayName": "急奏强化",
+  "description": "战斗开始时我方全体获得【暴击提升-8】；消耗【跃频】触发额外行动时，本次攻击获得【伤害提升-20】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_06_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "orbit_2_06_leap_extra_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-20】",
+      "value": 20,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresConsumedStatus": "phase_leap",
+        "actionSource": "ExtraTurn",
+        "scope": "CurrentActionOnly"
+      }
+    }
+  ]
+}

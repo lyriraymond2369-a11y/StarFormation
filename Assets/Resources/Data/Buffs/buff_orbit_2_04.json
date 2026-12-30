@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_04",
+  "displayName": "破序脉冲",
+  "description": "战斗开始时我方全体获得【暴伤提升-15】；触发【插队】或【回合获取】时，随机使 1 名队友获得 1 层【跃频】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_04_crit_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-15】",
+      "value": 15
+    },
+    {
+      "effectId": "orbit_2_04_share_phase_leap",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "actionSources": "ActionAdvanceCutIn,ExtraTurn",
+        "targetFilter": "RandomAliveAlly",
+        "statusKey": "phase_leap",
+        "stacks": "1"
+      }
+    }
+  ]
+}

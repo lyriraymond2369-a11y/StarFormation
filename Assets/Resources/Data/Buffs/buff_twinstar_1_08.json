@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_08",
+  "displayName": "弦波透甲",
+  "description": "【连击】追加段与【连携】协同攻击额外无视目标 10% 防御。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_08_followup_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "attackTags": "MultiHit,AssistAttack",
+        "penetrationPercent": "10"
+      }
+    }
+  ]
+}

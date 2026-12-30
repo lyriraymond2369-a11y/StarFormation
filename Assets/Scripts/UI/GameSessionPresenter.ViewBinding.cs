@@ -940,8 +940,7 @@ namespace StarGrid.UI
                 return;
             }
 
-            restPageView.HealRequested += HandleRestHealRequested;
-            restPageView.EnhanceRequested += HandleRestEnhanceRequested;
+            restPageView.OptionSelected += HandleRestOptionSelected;
             restPageView.ContinueRequested += HandleIndependentNonCombatContinueRequested;
             restPageView.SettingsRequested += HandleSettingsRequested;
             restPageView.ReturnToStartRequested += HandleReturnToStartRequested;
@@ -955,8 +954,7 @@ namespace StarGrid.UI
                 return;
             }
 
-            restPageView.HealRequested -= HandleRestHealRequested;
-            restPageView.EnhanceRequested -= HandleRestEnhanceRequested;
+            restPageView.OptionSelected -= HandleRestOptionSelected;
             restPageView.ContinueRequested -= HandleIndependentNonCombatContinueRequested;
             restPageView.SettingsRequested -= HandleSettingsRequested;
             restPageView.ReturnToStartRequested -= HandleReturnToStartRequested;

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_3_02",
+  "displayName": "全域交响",
+  "description": "【余波】引爆可连续链式触发（上限 3 跳），并在命中时刷新目标身上的【元素附着】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "resonance_2_01",
+    "resonance_2_02"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_3_02_chain_detonate",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "Custom",
+      "value": 3,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ChainDetonateAfterwave",
+        "statusKey": "afterwave",
+        "maxChainHops": "3",
+        "gridAdjacency": "Orthogonal"
+      }
+    },
+    {
+      "effectId": "resonance_3_02_refresh_attachment",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【元素附着】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "RefreshElementAttachmentOnAfterwaveDetonate",
+        "statusKey": "afterwave",
+        "refreshAttachment": "true"
+      }
+    }
+  ]
+}

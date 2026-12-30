@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_01",
+  "displayName": "蚀流信标",
+  "description": "攻击携带负面状态的敌人时获得【伤害提升-10】；我方施加任意负面状态时，额外附带 1 层【蚀痕】（每名目标每回合限 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_01_debuff_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetMinDebuffCount": "1",
+        "scope": "CurrentHit"
+      }
+    },
+    {
+      "effectId": "corrosion_2_01_debuff_apply_erosion",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ApplyStatusOnDebuffInflicted",
+        "statusKey": "erosion_mark",
+        "perTargetLimitPerRound": "1",
+        "stacks": "1"
+      }
+    }
+  ]
+}

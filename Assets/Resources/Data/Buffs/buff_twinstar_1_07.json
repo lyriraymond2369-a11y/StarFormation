@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_07",
+  "displayName": "中继镀层",
+  "description": "每次触发【连携】后，被协助的队友本回合获得【伤害提升-8】。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_07_assisted_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-8】",
+      "value": 8,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresAssistTriggered": "true",
+        "applyToAssistedAlly": "true"
+      }
+    }
+  ]
+}

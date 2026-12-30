@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_07",
+  "displayName": "蚀骨增幅",
+  "description": "战斗开始时我方全体获得【暴伤提升-15】；目标每有 1 层【蚀痕】，受击时追加基于已损生命值比例的侵蚀伤害（带上限）。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_07_crit_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-15】",
+      "value": 15
+    },
+    {
+      "effectId": "corrosion_2_07_missing_hp_erosion",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "DealDamagePercent",
+      "value": 4,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "MissingHpPercentErosionDamagePerStack",
+        "statusKey": "erosion_mark",
+        "percentPerStack": "4",
+        "hpBasis": "MissingHp",
+        "damageCapFormula": "AttackerAttack*2.5"
+      }
+    }
+  ]
+}

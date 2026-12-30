@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_1_02",
+  "displayName": "广域增幅",
+  "description": "攻击同时命中 >= 2 名敌人时，本次伤害额外提升 10%。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_1_02_multi_target_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "MultiTargetHitDamageBonusPercent",
+        "minHitTargets": "2",
+        "bonusPercent": "10"
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_02",
+  "displayName": "霜核微调",
+  "description": "战斗开始时，敌方全体获得【速度降低-8】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_02_start_enemy_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-8】",
+      "value": 8,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

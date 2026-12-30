@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_01",
+  "displayName": "抢拍信标",
+  "description": "战斗开始时我方全体获得【速度提升-6】（仅参与开局先手计算）；友方触发击杀时，自身获得 1 层【跃频】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_01_opening_spd",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-6】",
+      "value": 6,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    },
+    {
+      "effectId": "orbit_2_01_kill_phase_leap",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "statusKey": "phase_leap",
+        "stacks": "1"
+      }
+    }
+  ]
+}

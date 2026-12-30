@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_07",
+  "displayName": "铁律回充",
+  "description": "战斗开始时我方全体获得【防御提升-12】；友方成功抵挡 1 次高额或致命打击时，自身与九宫格十字相邻友军各获得 1 层【晶甲】（每回合最多触发 2 次）。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_07_start_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-12】",
+      "value": 12
+    },
+    {
+      "effectId": "bastion_2_07_heavy_hit_grant_armor",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【晶甲】",
+      "value": 1,
+      "maxTriggersPerRound": 2,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "GrantCrystalArmorSelfAndAdjacentOnHeavyOrLethalBlocked",
+        "statusKey": "crystal_armor",
+        "stacks": "1",
+        "includePrimaryTarget": "true",
+        "heavyDamageMaxHpThresholdPercent": "25",
+        "triggerOnLethalBlocked": "true",
+        "gridAdjacency": "Orthogonal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_06",
+  "displayName": "棘刺微调",
+  "description": "我方单位造成的护盾反震与反击类伤害提升 18%。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_06_reflect_counter_bonus",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 18,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ReflectAndCounterDamagePercentBonus",
+        "damageSubtypes": "ShieldReflect,Counter",
+        "bonusPercent": "18"
+      }
+    }
+  ]
+}

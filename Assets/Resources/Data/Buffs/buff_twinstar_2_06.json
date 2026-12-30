@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_2_06",
+  "displayName": "双子共鸣",
+  "description": "【连击】与【连携】暴击伤害提升 15%；每层【连振】使本单位追加段伤害额外提升 8%（最高 40%）。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_2_06_followup_crit_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-15】",
+      "value": 15,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "attackTags": "MultiHit,AssistAttack",
+        "scope": "CurrentHitOnly"
+      }
+    },
+    {
+      "effectId": "twinstar_2_06_chain_pulse_scaling",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【连振】",
+      "value": 8,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "FollowUpDamageBonusPerStatusStack",
+        "statusKey": "chain_pulse",
+        "bonusPercentPerStack": "8",
+        "maxBonusPercent": "40"
+      }
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_06",
+  "displayName": "黑潮预置",
+  "description": "战斗开始时我方全体获得【伤害提升-8】，并随机为敌方施加 1 层【防御降低-10】且预置 1 层【蚀痕】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_06_start_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "corrosion_2_06_preseed_def_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御降低-10】",
+      "value": 10,
+      "extraParams": {
+        "randomTargetMin": "1",
+        "randomTargetMax": "2",
+        "stacks": "1"
+      }
+    },
+    {
+      "effectId": "corrosion_2_06_preseed_erosion",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 1,
+      "extraParams": {
+        "statusKey": "erosion_mark",
+        "sameTargetsAsEffectId": "corrosion_2_06_preseed_def_down",
+        "randomTargetMin": "1",
+        "randomTargetMax": "2",
+        "stacks": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_05",
+  "displayName": "堡垒基座",
+  "description": "战斗开始时，我方九宫格前排单位获得【生命提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_05_front_hp_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【生命提升-12】",
+      "value": 12
+    }
+  ]
+}

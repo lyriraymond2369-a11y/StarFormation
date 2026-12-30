@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_03",
+  "displayName": "绝对初霜",
+  "description": "战斗开始时，敌方全体获得【速度降低-6】（仅参与开局先手计算），并随机对 1 名敌方后排施加【冻结】（若免疫则转为行动延后）与 1 层【凝滞】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_03_start_enemy_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-6】",
+      "value": 6,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    },
+    {
+      "effectId": "frost_2_03_opening_backrow_freeze_stasis",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "BackRowEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 1,
+      "extraParams": {
+        "mechanic": "RandomBackRowOpeningFreezeAndStasis",
+        "randomTargetCount": "1",
+        "alsoApplyKeywordToken": "【冻结】",
+        "fallbackOnControlImmune": "ActionDelay",
+        "statusKey": "stasis",
+        "stacks": "1"
+      }
+    }
+  ]
+}

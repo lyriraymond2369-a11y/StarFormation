@@ -1015,6 +1015,29 @@ namespace StarGrid.Core.Relic
             return _ownedIds.Contains(relicId.Trim());
         }
 
+        /// <summary>按 RelicId 查询已持有遗物定义；未持有时返回 false。</summary>
+        public bool TryGetOwned(string relicId, out RelicDefinition relic)
+        {
+            if (string.IsNullOrWhiteSpace(relicId))
+            {
+                relic = null;
+                return false;
+            }
+
+            string trimmed = relicId.Trim();
+            for (int i = 0; i < _ownedRelics.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_ownedRelics[i].RelicId, trimmed))
+                {
+                    relic = _ownedRelics[i];
+                    return true;
+                }
+            }
+
+            relic = null;
+            return false;
+        }
+
         /// <summary>尝试追加遗物；若已持有相同 RelicId 则返回 false 且不重复添加。</summary>
         public bool TryAdd(RelicDefinition relic)
         {
@@ -1030,6 +1053,40 @@ namespace StarGrid.Core.Relic
 
             _ownedRelics.Add(relic);
             return true;
+        }
+
+        /// <summary>
+        /// 按原 RelicId 原地替换为强化后的遗物实例（保持获取顺序与防重复 ID 契约）；
+        /// 未持有目标或 replacement.RelicId 不一致时返回 false。
+        /// </summary>
+        public bool TryReplace(string relicId, RelicDefinition replacement)
+        {
+            if (replacement == null)
+            {
+                throw new ArgumentNullException(nameof(replacement));
+            }
+
+            if (string.IsNullOrWhiteSpace(relicId))
+            {
+                return false;
+            }
+
+            string trimmed = relicId.Trim();
+            if (!StringComparer.Ordinal.Equals(trimmed, replacement.RelicId))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _ownedRelics.Count; i++)
+            {
+                if (StringComparer.Ordinal.Equals(_ownedRelics[i].RelicId, trimmed))
+                {
+                    _ownedRelics[i] = replacement;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>聚合全部已持有遗物的常驻基础属性加成。</summary>

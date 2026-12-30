@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_06",
+  "displayName": "滞涩先兆",
+  "description": "战斗开始时，敌方全体获得【速度降低-6】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_06_enemy_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-6】",
+      "value": 6,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

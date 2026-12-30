@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_05",
+  "displayName": "同调放大",
+  "description": "扩散反应额外无视目标 12% 防御；敌人每携带 1 层【余波】，受到元素反应伤害额外提升 8%。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_05_swirl_def_ignore",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "IgnoreDefensePercent",
+        "reactions": "Swirl",
+        "ignoreDefensePercent": "12"
+      }
+    },
+    {
+      "effectId": "resonance_2_05_afterwave_reaction_amp",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 8,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionDamageTakenPercentPerStatusStack",
+        "reactions": "All",
+        "statusKey": "afterwave",
+        "bonusPercentPerStack": "8"
+      }
+    }
+  ]
+}

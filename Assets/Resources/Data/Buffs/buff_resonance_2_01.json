@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_01",
+  "displayName": "涟漪信标",
+  "description": "扩散反应伤害提升 15%；我方触发扩散时，向所有受波及敌人施加 1 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_01_swirl_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "Swirl",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "resonance_2_01_swirl_afterwave",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "reactions": "Swirl",
+        "statusKey": "afterwave",
+        "includePrimaryTarget": "true",
+        "stacks": "1"
+      }
+    }
+  ]
+}

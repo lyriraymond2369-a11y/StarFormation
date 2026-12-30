@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_3_01",
+  "displayName": "孤星重奏",
+  "description": "【连振】叠至 3 层时立即消耗层数，额外触发 1 次全队协同齐击（每回合限 1 次）。",
+  "drawbackDescription": "战斗开始时，我方全体单段基础攻击降低 10%（施加【攻击降低-10】）。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_3_01_team_sync_strike",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【连振】",
+      "value": 3,
+      "maxTriggersPerRound": 1,
+      "triggerSideFilter": "PlayerOnly",
+      "extraParams": {
+        "mechanic": "TeamCoordinatedStrikeAtStatusThreshold",
+        "statusKey": "chain_pulse",
+        "triggerStacks": "3",
+        "consumeStacks": "true"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "twinstar_3_01_cost_base_atk_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-10】",
+      "value": 10,
+      "extraParams": {
+        "mechanic": "SingleHitBaseAttackPenaltyPercent",
+        "penaltyPercent": "10"
+      }
+    }
+  ]
+}

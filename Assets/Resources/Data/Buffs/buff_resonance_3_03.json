@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_3_03",
+  "displayName": "永续回廊",
+  "description": "携带【余波】的敌人阵亡后原地保留 1 层强化【余波】残响，新进场或相邻单位移动至该格时自动引爆。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "resonance_2_05",
+    "resonance_2_06"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_3_03_lingering_afterwave_tile",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "LeaveEnhancedAfterwaveTileOnDefeat",
+        "requiresStatus": "afterwave",
+        "statusKey": "afterwave",
+        "tileStacks": "1",
+        "enhanced": "true",
+        "autoDetonateOnEnterOrMove": "true"
+      }
+    }
+  ]
+}

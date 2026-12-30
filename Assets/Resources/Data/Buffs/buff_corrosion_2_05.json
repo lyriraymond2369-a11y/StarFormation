@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_05",
+  "displayName": "破防枢机",
+  "description": "战斗开始时我方全体获得【攻击提升-8】；目标拥有 >= 2 种不同负面状态时，受击额外获得 1 层【受伤提升-10】与 1 层【蚀痕】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_05_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "corrosion_2_05_multi_debuff_vuln",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-10】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetMinDistinctDebuffTypes": "2",
+        "stacks": "1"
+      }
+    },
+    {
+      "effectId": "corrosion_2_05_multi_debuff_erosion",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "statusKey": "erosion_mark",
+        "targetMinDistinctDebuffTypes": "2",
+        "stacks": "1"
+      }
+    }
+  ]
+}

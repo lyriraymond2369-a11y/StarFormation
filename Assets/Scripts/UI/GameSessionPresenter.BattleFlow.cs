@@ -234,11 +234,14 @@ namespace StarGrid.UI
 
             try
             {
+                IReadOnlyList<RelicDefinition> effectiveRelics = _nextBattlePrepState.BuildEffectiveRelicsForNextBattle(OwnedRelics);
+                _nextBattlePrepState.RegisterAutoClearOnBattleEnded(pipeline);
+
                 pipeline.Initialize(
                     _playerUnits,
                     _enemyUnits,
                     clearResidualElementalStatuses: true,
-                    ownedRelics: OwnedRelics);
+                    ownedRelics: effectiveRelics);
 
                 while (pipeline.Outcome == BattleOutcome.Ongoing)
                 {
@@ -333,6 +336,7 @@ namespace StarGrid.UI
                 }
 
                 pipeline.SetEffectHookBus(null);
+                _nextBattlePrepState.ClearAfterBattle();
             }
         }
 

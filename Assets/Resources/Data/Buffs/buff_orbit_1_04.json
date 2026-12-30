@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_04",
+  "displayName": "续帧增幅",
+  "description": "通过【回合获取】获得的额外行动，本次伤害提升 15%。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_04_extra_turn_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【回合获取】",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ActionSourceDamageBonusPercent",
+        "actionSource": "ExtraTurn",
+        "bonusPercent": "15"
+      }
+    }
+  ]
+}

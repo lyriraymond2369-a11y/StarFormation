@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_08",
+  "displayName": "虚弱观测",
+  "description": "攻击携带负面状态的敌人时，攻击者获得【暴击提升-8】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_08_debuffed_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-8】",
+      "value": 8,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetMinDebuffCount": "1",
+        "scope": "CurrentHit"
+      }
+    }
+  ]
+}

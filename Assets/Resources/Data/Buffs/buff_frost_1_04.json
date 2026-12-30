@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_04",
+  "displayName": "脆晶准星",
+  "description": "攻击处于【冻结】状态的敌人时，本次攻击获得【暴击提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_04_frozen_target_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-12】",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetRequiresStatus": "Freeze",
+        "scope": "CurrentAttack"
+      }
+    }
+  ]
+}

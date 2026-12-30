@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_10",
+  "displayName": "连星护幕",
+  "description": "触发【连携】后，发起者与协同者本回合各获得最大生命值 6% 的临时护盾。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_10_assist_shield",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "SelfAdjacent",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【护盾】",
+      "value": 6,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresAssistTriggered": "true",
+        "includeInitiatorAndAssister": "true"
+      }
+    }
+  ]
+}

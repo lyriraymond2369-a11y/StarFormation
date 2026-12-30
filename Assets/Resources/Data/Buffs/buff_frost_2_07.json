@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_07",
+  "displayName": "停摆校准",
+  "description": "战斗开始时我方全体获得【攻击提升-8】；每次【凝滞】触发敌方行动延迟后，为我方全体叠加【伤害提升-6】（每回合最多触发 2 次）。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_07_start_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "frost_2_07_stasis_delay_team_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-6】",
+      "value": 6,
+      "maxTriggersPerRound": 2,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "GrantTeamBuffOnStasisDelay",
+        "statusKey": "stasis",
+        "triggerEvent": "ActionDelayed"
+      }
+    }
+  ]
+}

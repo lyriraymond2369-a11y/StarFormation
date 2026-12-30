@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_1_09",
+  "displayName": "残响透彻",
+  "description": "扩散与连锁元素反应伤害额外无视目标 10% 防御。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_1_09_chain_def_ignore",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "IgnoreDefensePercent",
+        "reactions": "Swirl",
+        "includeChainedReactions": "true",
+        "ignoreDefensePercent": "10"
+      }
+    }
+  ]
+}

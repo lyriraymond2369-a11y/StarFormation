@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_02",
+  "displayName": "复频回路",
+  "description": "元素反应伤害提升 12%；我方触发任意非扩散元素反应后，对目标九宫格相邻 1 格敌人施加 1 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_02_reaction_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "All",
+        "bonusPercent": "12"
+      }
+    },
+    {
+      "effectId": "resonance_2_02_nonswirl_afterwave",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "excludeReactions": "Swirl",
+        "statusKey": "afterwave",
+        "maxAffectedTargets": "1",
+        "gridAdjacency": "Orthogonal",
+        "stacks": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_3_03",
+  "displayName": "孤岛清扫",
+  "description": "目标越少，【齐射】提供的单体倍率越高（单目标翻倍），且无视目标 25% 防御。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "starfall_2_03",
+    "starfall_2_06"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_3_03_single_target_scale",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【齐射】",
+      "value": 100,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "InverseTargetCountVolleyMultiplier",
+        "statusKey": "volley",
+        "singleTargetMultiplier": "2.0"
+      }
+    },
+    {
+      "effectId": "starfall_3_03_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【齐射】",
+      "value": 25,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "requiresStatus": "volley",
+        "minStatusStacks": "1",
+        "penetrationPercent": "25"
+      }
+    }
+  ]
+}

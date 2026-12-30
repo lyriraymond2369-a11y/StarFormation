@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_3_03",
+  "displayName": "终末抢拍",
+  "description": "开局第 1 回合我方全员无视敌方先手强制抢拍行动一次，且首轮所有【跃频】额外行动附带 25% 防御穿透。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "orbit_2_03",
+    "orbit_2_06"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_3_03_round1_force_first_move",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【插队】",
+      "value": 1,
+      "roundEquals": 1,
+      "maxTriggersPerBattle": 1,
+      "extraParams": {
+        "mechanic": "ForceFullTeamFirstMoveRoundOne",
+        "ignoreEnemyInitiative": "true"
+      }
+    },
+    {
+      "effectId": "orbit_3_03_round1_leap_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【跃频】",
+      "value": 25,
+      "roundEquals": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "requiresConsumedStatus": "phase_leap",
+        "actionSource": "ExtraTurn",
+        "penetrationPercent": "25"
+      }
+    }
+  ]
+}

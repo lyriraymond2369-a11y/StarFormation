@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_05",
+  "displayName": "越界回环",
+  "description": "我方攻击获得 10% 防御穿透；触发元素反应时，自身获得 1 层【跃频】（每名角色每回合限 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_05_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "10"
+      }
+    },
+    {
+      "effectId": "orbit_2_05_reaction_phase_leap",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "maxTriggersPerRound": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "perActorLimitPerRound": "1",
+        "statusKey": "phase_leap",
+        "stacks": "1"
+      }
+    }
+  ]
+}

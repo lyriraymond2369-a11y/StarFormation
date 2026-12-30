@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_09",
+  "displayName": "破序压制",
+  "description": "战斗开始时，敌方行动顺位靠前的 1~2 名单位获得【速度降低-8】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_09_enemy_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-8】",
+      "value": 8,
+      "extraParams": {
+        "targetFilter": "TopSpeedEnemies",
+        "targetCountMin": "1",
+        "targetCountMax": "2",
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

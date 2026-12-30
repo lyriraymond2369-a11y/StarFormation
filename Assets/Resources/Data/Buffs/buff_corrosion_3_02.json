@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_3_02",
+  "displayName": "终末瘟疫",
+  "description": "携带【蚀痕】阵亡的敌人，将全部负面状态与全额【蚀痕】扩散至九宫格相邻 2 格内所有敌人。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "corrosion_2_01",
+    "corrosion_2_03"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_3_02_plague_spread",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 100,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "SpreadAllDebuffsAndFullStatusOnDefeat",
+        "requiresStatus": "erosion_mark",
+        "statusKey": "erosion_mark",
+        "transferRatioPercent": "100",
+        "transferAllDebuffs": "true",
+        "gridManhattanRange": "2"
+      }
+    }
+  ]
+}

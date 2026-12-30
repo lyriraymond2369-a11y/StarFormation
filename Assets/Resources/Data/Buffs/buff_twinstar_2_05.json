@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_2_05",
+  "displayName": "导引织网",
+  "description": "我方攻击获得 10% 防御穿透；施加【元素附着】后，同行另一名队友有概率触发 1 次属性【连携】并获得 1 层【连振】。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_2_05_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "10"
+      }
+    },
+    {
+      "effectId": "twinstar_2_05_attach_row_assist",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "SelfSameRow",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【连振】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ChanceSameRowElementAssistOnAttach",
+        "requiresElementAttachmentApplied": "true",
+        "triggerChancePercent": "50",
+        "grantAssistAttack": "true",
+        "statusKey": "chain_pulse",
+        "stacks": "1"
+      }
+    }
+  ]
+}

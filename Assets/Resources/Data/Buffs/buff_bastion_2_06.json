@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_06",
+  "displayName": "稳态蓄能",
+  "description": "我方护盾与【晶甲】反弹伤害提升 15%；携带【晶甲】的友方单位主动攻击时，附加相当于自身当前护盾值 30% 的额外伤害。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_06_reflect_bonus",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ReflectAndCounterDamagePercentBonus",
+        "statusKey": "crystal_armor",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "bastion_2_06_shield_bash_extra_dmg",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 30,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "BonusDamageFromAttackerShieldPercent",
+        "attackerRequiresStatus": "crystal_armor",
+        "shieldRatioPercent": "30"
+      }
+    }
+  ]
+}

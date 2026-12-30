@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_2_07",
+  "displayName": "接力星轨",
+  "description": "战斗开始时我方全体获得【伤害提升-8】；友方单位阵亡或跳过回合时，将自身【连振】完整传递给攻击力最高的存活队友。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_2_07_team_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "twinstar_2_07_relay_chain_pulse",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【连振】",
+      "value": 1,
+      "triggerSideFilter": "PlayerOnly",
+      "extraParams": {
+        "mechanic": "TransferStatusStacksToHighestAtkAlly",
+        "statusKey": "chain_pulse",
+        "alsoTriggerOnSkipTurn": "true",
+        "transferRatio": "1.0"
+      }
+    }
+  ]
+}

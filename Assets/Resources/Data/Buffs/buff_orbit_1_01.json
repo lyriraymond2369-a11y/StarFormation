@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_01",
+  "displayName": "初频校准",
+  "description": "战斗开始时，我方全体获得【速度提升-8】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_01_opening_spd",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-8】",
+      "value": 8,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

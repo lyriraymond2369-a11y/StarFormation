@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_02",
+  "displayName": "溃散回路",
+  "description": "我方造成的持续伤害提升 15%；敌人回合开始结算任意持续伤害时，叠加 1 层【蚀痕】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_02_dot_bonus",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "DotAndStatusDamagePercentBonus",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "corrosion_2_02_dot_tick_erosion",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 1,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "AddStatusOnDotTick",
+        "statusKey": "erosion_mark",
+        "requiresDotTickAtTurnStart": "true",
+        "stacks": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_02",
+  "displayName": "前哨壁垒",
+  "description": "战斗开始时，我方九宫格前排单位获得【防御提升-15】并直接获得 2 层【晶甲】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_02_front_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-15】",
+      "value": 15
+    },
+    {
+      "effectId": "bastion_2_02_front_crystal_armor",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【晶甲】",
+      "value": 2,
+      "extraParams": {
+        "statusKey": "crystal_armor",
+        "stacks": "2"
+      }
+    }
+  ]
+}

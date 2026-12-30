@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_3_03",
+  "displayName": "双星交响",
+  "description": "每次【连携】同步触发目标格元素的二次反应，并直接为发起者与协同者补满 2 层【连振】。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "twinstar_2_02",
+    "twinstar_2_05"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_3_03_secondary_reaction",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "keywordToken": "【连携】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "TriggerSecondaryElementReactionOnAssist",
+        "requiresAttackTag": "AssistAttack"
+      }
+    },
+    {
+      "effectId": "twinstar_3_03_refill_chain_pulse",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【连振】",
+      "value": 2,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "RefillStatusStacksForInitiatorAndAssister",
+        "requiresAttackTag": "AssistAttack",
+        "statusKey": "chain_pulse",
+        "targetStacks": "2"
+      }
+    }
+  ]
+}

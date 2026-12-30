@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_07",
+  "displayName": "慢帧压制",
+  "description": "处于【冻结】等控制状态的敌人，其反击与追加伤害降低 15%。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_07_controlled_enemy_counter_down",
+      "isEnabled": true,
+      "trigger": "OnBeforeDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ReduceCounterAndFollowUpDamagePercent",
+        "attackerRequiresControl": "true",
+        "damageSubtypes": "Counter,FollowUp",
+        "reductionPercent": "15"
+      }
+    }
+  ]
+}

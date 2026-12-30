@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_2_01",
+  "displayName": "齐射信标",
+  "description": "所有【群攻】伤害提升 10%；每次【群攻】命中 >= 2 名敌人时，自身获得 1 层【齐射】。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_2_01_aoe_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【群攻】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "AoeDamageMultiplierBonusPercent",
+        "attackTag": "Aoe",
+        "bonusPercent": "10"
+      }
+    },
+    {
+      "effectId": "starfall_2_01_gain_volley",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【齐射】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresAttackTag": "Aoe",
+        "minHitTargets": "2",
+        "statusKey": "volley",
+        "stacks": "1"
+      }
+    }
+  ]
+}

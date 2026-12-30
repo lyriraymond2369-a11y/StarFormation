@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_01",
+  "displayName": "霜纹锚定",
+  "description": "冰、水属性角色获得【伤害提升-10】；我方触发【冻结】反应时，使目标获得 1 层【凝滞】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_01_cryo_hydro_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "extraParams": {
+        "elementFilter": "Cryo,Hydro"
+      }
+    },
+    {
+      "effectId": "frost_2_01_freeze_apply_stasis",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "reactions": "Freeze",
+        "statusKey": "stasis",
+        "stacks": "1"
+      }
+    }
+  ]
+}

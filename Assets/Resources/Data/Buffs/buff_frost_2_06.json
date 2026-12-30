@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_06",
+  "displayName": "冻土蔓延",
+  "description": "我方攻击获得 10% 防御穿透；处于【冻结】状态的敌人阵亡时，对其九宫格十字相邻敌人施加 1 层【凝滞】与冰属性【元素附着】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_06_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "10"
+      }
+    },
+    {
+      "effectId": "frost_2_06_frozen_defeat_spread",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "SpreadStasisAndCryoOnFrozenDefeat",
+        "defeatedRequiresStatus": "Freeze",
+        "statusKey": "stasis",
+        "stacks": "1",
+        "alsoApplyElementAttachment": "Cryo",
+        "alsoApplyKeywordToken": "【元素附着】",
+        "gridAdjacency": "Orthogonal"
+      }
+    }
+  ]
+}

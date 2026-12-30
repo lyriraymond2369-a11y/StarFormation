@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_08",
+  "displayName": "借时护幕",
+  "description": "获得【回合获取】额外行动或【插队】时，自身获得最大生命值 6% 的临时护盾。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_08_extra_action_shield",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【护盾】",
+      "value": 6,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "actionSources": "ExtraTurn,ActionAdvanceCutIn"
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_05",
+  "displayName": "先验准星",
+  "description": "在敌方行动前出手的友方单位，本次暴击率提升 10%。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_05_pre_enemy_crit",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-10】",
+      "value": 10,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "condition": "ActBeforeAnyEnemyInRound",
+        "scope": "CurrentActionOnly"
+      }
+    }
+  ]
+}

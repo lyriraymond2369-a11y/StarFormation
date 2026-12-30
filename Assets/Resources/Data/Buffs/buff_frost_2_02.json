@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_02",
+  "displayName": "相位锁频",
+  "description": "打破【冻结】触发的碎冰伤害提升 15%；任意敌人的行动顺位被推迟时，对其施加 1 层【凝滞】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_02_shatter_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ShatterFreezeBonusDamagePercent",
+        "requiresBreakFreeze": "true",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "frost_2_02_delay_apply_stasis",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "ApplyStasisOnActionDelayed",
+        "statusKey": "stasis",
+        "stacks": "1"
+      }
+    }
+  ]
+}

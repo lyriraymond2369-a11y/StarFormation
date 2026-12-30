@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_3_01",
+  "displayName": "焦土天幕",
+  "description": "所有友方攻击（含单体）在拥有【齐射】时自动扩展为九宫格十字/同行【群攻】。",
+  "drawbackDescription": "战斗开始时，敌方全体获得【防御提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_3_01_expand_to_aoe",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "TargetAdjacent",
+      "effectType": "Custom",
+      "keywordToken": "【齐射】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ExpandSingleAttackToCrossOrRowAoe",
+        "requiresStatus": "volley",
+        "minStatusStacks": "1",
+        "expansionPattern": "CrossOrSameRow"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "starfall_3_01_cost_enemy_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-12】",
+      "value": 12
+    }
+  ]
+}

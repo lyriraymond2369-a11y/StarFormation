@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_04",
+  "displayName": "寒镜反照",
+  "description": "战斗开始时我方全体获得【受伤降低-8】；携带【凝滞】的敌人攻击我方后，额外再获得 1 层【凝滞】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_04_start_dmg_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-8】",
+      "value": 8
+    },
+    {
+      "effectId": "frost_2_04_reflect_stasis",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 1,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ReflectStasisToAttacker",
+        "attackerRequiresStatus": "stasis",
+        "statusKey": "stasis",
+        "stacks": "1"
+      }
+    }
+  ]
+}

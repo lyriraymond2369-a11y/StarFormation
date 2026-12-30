@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_02",
+  "displayName": "协奏校准",
+  "description": "所有【连携】协同补刀伤害提升 15%。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_02_assist_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【连携】",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "AssistAttackDamageBonusPercent",
+        "attackTag": "AssistAttack",
+        "bonusPercent": "15"
+      }
+    }
+  ]
+}

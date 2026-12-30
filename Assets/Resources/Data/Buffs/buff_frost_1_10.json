@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_10",
+  "displayName": "霜影护身",
+  "description": "场上存在处于【冻结】状态的敌人时，我方全体获得【受伤降低-8】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_10_frozen_enemy_team_dmg_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBeforeDamaged",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-8】",
+      "value": 8,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "requiresAnyEnemyStatus": "Freeze",
+        "scope": "WhileConditionActive"
+      }
+    }
+  ]
+}

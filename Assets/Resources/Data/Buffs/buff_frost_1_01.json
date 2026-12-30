@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_01",
+  "displayName": "冷寂测绘",
+  "description": "冰、水属性角色获得【伤害提升-10】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_01_cryo_hydro_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "extraParams": {
+        "elementFilter": "Cryo,Hydro"
+      }
+    }
+  ]
+}

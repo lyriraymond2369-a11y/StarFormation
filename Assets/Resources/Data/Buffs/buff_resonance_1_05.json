@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_1_05",
+  "displayName": "谐频初启",
+  "description": "战斗开始时，风属性角色获得【速度提升-6】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_1_05_anemo_opening_spd",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-6】",
+      "value": 6,
+      "extraParams": {
+        "elementFilter": "Anemo",
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

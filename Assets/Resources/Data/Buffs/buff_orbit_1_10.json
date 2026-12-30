@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_10",
+  "displayName": "终帧冲刺",
+  "description": "回合末最后行动的友方单位获得【伤害提升-12】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_10_last_actor_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-12】",
+      "value": 12,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "condition": "LastAllyActorInRound"
+      }
+    }
+  ]
+}

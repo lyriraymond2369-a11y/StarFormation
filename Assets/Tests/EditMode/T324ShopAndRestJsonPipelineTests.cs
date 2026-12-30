@@ -29,9 +29,11 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(db.TryGetRoom("ROOM_RST_星火营地", out RoomDefinition restRoom));
             Assert.AreEqual(MapNodeType.Rest, restRoom.NodeType);
             Assert.IsNotNull(restRoom.RestPayload);
-            Assert.AreEqual(2, restRoom.RestPayload.Options.Count);
-            Assert.AreEqual("HealPercent", restRoom.RestPayload.Options[0].ActionKind);
-            Assert.AreEqual(0.35, restRoom.RestPayload.Options[0].Value.Value, 0.0001);
+            Assert.AreEqual(3, restRoom.RestPayload.Options.Count);
+            Assert.AreEqual("StardustSupply", restRoom.RestPayload.Options[0].ActionKind);
+            Assert.AreEqual(60.0, restRoom.RestPayload.Options[0].Value.Value, 0.0001);
+            Assert.AreEqual("NextBattlePrepBuff", restRoom.RestPayload.Options[1].ActionKind);
+            Assert.AreEqual("RelicTemperOrBuffDraft", restRoom.RestPayload.Options[2].ActionKind);
             Assert.IsNotNull(restRoom.RestPayload.DialogueTree);
         }
 

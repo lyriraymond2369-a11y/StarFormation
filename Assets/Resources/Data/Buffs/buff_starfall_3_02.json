@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_3_02",
+  "displayName": "终末弹幕",
+  "description": "【齐射】叠满 3 层后发动【群攻】，立即追加一轮无消耗全屏同步齐射（每回合限 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "starfall_2_01",
+    "starfall_2_04"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_3_02_full_screen_volley",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "keywordToken": "【齐射】",
+      "value": 3,
+      "maxTriggersPerRound": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "FreeFullScreenSynchronizedVolley",
+        "requiresAttackTag": "Aoe",
+        "statusKey": "volley",
+        "requiredStacks": "3",
+        "consumeStacks": "false"
+      }
+    }
+  ]
+}

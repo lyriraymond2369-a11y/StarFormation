@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_02",
+  "displayName": "截断回路",
+  "description": "【插队】行动伤害提升 12%；任意友方受到高额伤害后，下回合前获得 1 层【跃频】（每回合限 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_02_cutin_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【插队】",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ActionSourceDamageBonusPercent",
+        "actionSource": "ActionAdvanceCutIn",
+        "bonusPercent": "12"
+      }
+    },
+    {
+      "effectId": "orbit_2_02_heavy_hit_phase_leap",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "maxTriggersPerRound": 1,
+      "triggerSideFilter": "PlayerTarget",
+      "extraParams": {
+        "mechanic": "GainPhaseLeapOnHeavyDamage",
+        "minDamageMaxHpPercent": "25",
+        "statusKey": "phase_leap",
+        "stacks": "1"
+      }
+    }
+  ]
+}

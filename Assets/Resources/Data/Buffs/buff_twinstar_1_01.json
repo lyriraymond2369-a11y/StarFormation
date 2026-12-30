@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_01",
+  "displayName": "倍频微调",
+  "description": "所有【连击】追加段伤害提升 15%。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_01_multihit_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【连击】",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "MultiHitDamageBonusPercent",
+        "attackTag": "MultiHit",
+        "bonusPercent": "15"
+      }
+    }
+  ]
+}

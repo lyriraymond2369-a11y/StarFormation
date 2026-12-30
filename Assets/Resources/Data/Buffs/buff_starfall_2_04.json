@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_2_04",
+  "displayName": "星雨连绵",
+  "description": "战斗开始时我方全体获得【攻击提升-8】；【群攻】每命中 1 个带有【元素附着】的敌人，额外叠加 1 层【齐射】（单次限 2 层）。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_2_04_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "starfall_2_04_attach_volley",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【齐射】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "GainStatusPerAttachedTargetHit",
+        "requiresAttackTag": "Aoe",
+        "targetRequiresElementAttachment": "true",
+        "statusKey": "volley",
+        "stacksPerTarget": "1",
+        "maxStacksPerAction": "2"
+      }
+    }
+  ]
+}

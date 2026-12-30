@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_05",
+  "displayName": "孢囊温床",
+  "description": "【寄生】与持续侵蚀类伤害系数提升 16%。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_05_parasite_dot_mult",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 16,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "StatusDotMultiplierPercentBonus",
+        "keywordFilter": "寄生",
+        "statusKey": "erosion_mark",
+        "bonusPercent": "16"
+      }
+    }
+  ]
+}

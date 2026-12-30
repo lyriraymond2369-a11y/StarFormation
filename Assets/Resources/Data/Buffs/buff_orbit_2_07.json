@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_2_07",
+  "displayName": "时差接力",
+  "description": "战斗开始时我方全体获得【受伤降低-8】；友方自然回合结束若未击杀目标，则积攒 1 层【跃频】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_2_07_dmg_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-8】",
+      "value": 8
+    },
+    {
+      "effectId": "orbit_2_07_nokill_phase_leap",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresNaturalTurn": "true",
+        "requiresNoKillInAction": "true",
+        "statusKey": "phase_leap",
+        "stacks": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_02",
+  "displayName": "锈蚀校准",
+  "description": "处于【防御降低】状态的敌人受到伤害时，额外承受 10% 伤害（等效【受伤提升-10】）。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_02_def_down_vuln",
+      "isEnabled": true,
+      "trigger": "OnBeforeDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-10】",
+      "value": 10,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "targetRequiresKeyword": "防御降低",
+        "scope": "CurrentHit"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_01",
+  "displayName": "稳态镀层",
+  "description": "战斗开始时，我方全体获得【灵盾-12】（基于最大生命值 12% 的基础护盾）。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_01_start_team_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【灵盾-12】",
+      "value": 12
+    }
+  ]
+}

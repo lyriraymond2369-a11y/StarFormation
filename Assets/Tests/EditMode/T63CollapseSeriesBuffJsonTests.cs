@@ -240,22 +240,39 @@ namespace StarGrid.Tests.EditMode
                 UnityJsonBuffCatalogProvider.TryInstallFromResources(out IReadOnlyList<BuffDefinition> installed, out string error),
                 $"Failed to install Buffs from Resources: {error}");
             Assert.AreEqual(string.Empty, error);
-            Assert.AreEqual(20, installed.Count);
+            Assert.GreaterOrEqual(installed.Count, 20);
             Assert.IsTrue(BuffCatalog.HasInjectedDefault);
 
+            static bool IsCollapseBuff(BuffDefinition buff)
+            {
+                return buff != null
+                    && buff.SeriesPoints != null
+                    && buff.SeriesPoints.Any(p => p.Series == BuffSeries.Collapse);
+            }
+
+            List<BuffDefinition> installedCollapse = installed.Where(IsCollapseBuff).ToList();
+            Assert.AreEqual(20, installedCollapse.Count, "Expected exactly 20 Collapse v2 buffs installed from Resources.");
+
             IReadOnlyList<BuffDefinition> defaultPool = BuffCatalog.CreateDefaultPool();
-            Assert.AreEqual(20, defaultPool.Count);
+            Assert.AreEqual(installed.Count, defaultPool.Count);
+            Assert.AreEqual(20, defaultPool.Count(IsCollapseBuff));
 
             IReadOnlyList<BuffDefinition> sessionPool = GameSessionPresenter.BuildSessionBuffPool();
-            Assert.AreEqual(20, sessionPool.Count, "Series buff pool must not append legacy v1 keyword shim buffs.");
+            Assert.AreEqual(installed.Count, sessionPool.Count, "Series buff pool must not append legacy v1 keyword shim buffs.");
+            List<BuffDefinition> sessionCollapse = sessionPool.Where(IsCollapseBuff).ToList();
+            Assert.AreEqual(20, sessionCollapse.Count);
 
-            // 常规随机池：严格为 10 份 1★ + 7 份 2★ = 17 份，零 Star3Event 且零 FusionEx
+            // 常规随机池：坍缩系列严格为 10 份 1★ + 7 份 2★ = 17 份，且全池零 Star3Event / FusionEx
             IReadOnlyList<BuffDefinition> standardPool = BuffCatalog.CreateStandardPool();
-            Assert.AreEqual(17, standardPool.Count);
-            Assert.AreEqual(10, standardPool.Count(b => b.Tier == BuffTier.Star1));
-            Assert.AreEqual(7, standardPool.Count(b => b.Tier == BuffTier.Star2));
             Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.Star3Event));
             Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.FusionEx));
+
+            List<BuffDefinition> standardCollapse = standardPool.Where(IsCollapseBuff).ToList();
+            Assert.AreEqual(17, standardCollapse.Count);
+            Assert.AreEqual(10, standardCollapse.Count(b => b.Tier == BuffTier.Star1));
+            Assert.AreEqual(7, standardCollapse.Count(b => b.Tier == BuffTier.Star2));
+            Assert.AreEqual(0, standardCollapse.Count(b => b.Tier == BuffTier.Star3Event));
+            Assert.AreEqual(0, standardCollapse.Count(b => b.Tier == BuffTier.FusionEx));
 
             var forbiddenThreeStarIds = new HashSet<string>(ExpectedAllThreeStarIds, StringComparer.Ordinal);
             foreach (BuffDefinition b in standardPool)
@@ -265,7 +282,7 @@ namespace StarGrid.Tests.EditMode
             }
 
             // BuffSystem.RollChoices / RollChoicesByWeights / RewardPoolResolver（含 Boss 保底 ThreeStar 档位）严禁抽出 3★（1 事件 + 2 融合）
-            var buffSystem = new BuffSystem(sessionPool, new SeededRandomSource(6303));
+            var buffSystem = new BuffSystem(sessionCollapse, new SeededRandomSource(6303));
             Assert.AreEqual(17, buffSystem.GetStandardPool().Count);
 
             IReadOnlyList<BuffDefinition> allRolled = buffSystem.RollChoices(20);

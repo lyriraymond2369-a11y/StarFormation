@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_1_07",
+  "displayName": "矩阵压制",
+  "description": "场上存活敌人数 >= 4 时，我方全体获得【伤害提升-10】。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_1_07_swarm_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "duration": 1,
+      "extraParams": {
+        "condition": "AliveEnemyCountAtLeast",
+        "minAliveEnemies": "4"
+      }
+    }
+  ]
+}

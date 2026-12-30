@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_2_01",
+  "displayName": "频率中继",
+  "description": "所有【连击】伤害提升 10%；每次触发【连击】后，自身获得 1 层【连振】。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_2_01_multihit_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【连击】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "MultiHitDamageBonusPercent",
+        "attackTag": "MultiHit",
+        "bonusPercent": "10"
+      }
+    },
+    {
+      "effectId": "twinstar_2_01_gain_chain_pulse",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【连振】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "requiresAttackTag": "MultiHit",
+        "statusKey": "chain_pulse",
+        "stacks": "1"
+      }
+    }
+  ]
+}

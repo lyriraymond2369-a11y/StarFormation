@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_1_10",
+  "displayName": "弱点扫射",
+  "description": "对生命值高于 70% 的敌人造成【群攻】伤害时，伤害提升 12%。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_1_10_high_hp_aoe_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "keywordToken": "【群攻】",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "AoeDamageBonusAboveTargetHpPercent",
+        "attackTag": "Aoe",
+        "minTargetHpPercent": "70",
+        "bonusPercent": "12"
+      }
+    }
+  ]
+}

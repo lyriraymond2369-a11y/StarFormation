@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_3_02",
+  "displayName": "镜渊永冻",
+  "description": "敌人身上的【凝滞】叠满 3 层时，立即强制触发 1 回合【冻结】（无视常规控制抗性，每名敌人每 2 个完整大回合最多触发 1 次）。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "frost_2_01",
+    "frost_2_03"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_3_02_max_stasis_force_freeze",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【冻结】",
+      "value": 1,
+      "duration": 1,
+      "extraParams": {
+        "mechanic": "ForceFreezeAtMaxStasisStacks",
+        "statusKey": "stasis",
+        "triggerAtStacks": "3",
+        "consumeStacks": "true",
+        "ignoreControlResist": "true",
+        "perTargetCooldownRounds": "2"
+      }
+    }
+  ]
+}

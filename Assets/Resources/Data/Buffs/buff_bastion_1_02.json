@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_02",
+  "displayName": "岩核淬炼",
+  "description": "我方岩属性角色与九宫格前排单位获得【防御提升-15】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_02_geo_or_front_def_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御提升-15】",
+      "value": 15,
+      "extraParams": {
+        "elementOrFormationFilter": "Geo|FrontRow",
+        "frontRowCol": "0"
+      }
+    }
+  ]
+}

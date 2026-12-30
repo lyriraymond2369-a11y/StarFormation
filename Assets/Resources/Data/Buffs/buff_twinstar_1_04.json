@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_1_04",
+  "displayName": "织网增幅",
+  "description": "触发任意【连携】协同或【连击】追加攻击时，本次暴击率提升 10%。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_1_04_followup_crit",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-10】",
+      "value": 10,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "attackTags": "MultiHit,AssistAttack",
+        "scope": "CurrentHitOnly"
+      }
+    }
+  ]
+}

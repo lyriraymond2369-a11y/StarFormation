@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_3_03",
+  "displayName": "晶核重炮",
+  "description": "【晶甲】反弹与盾击伤害可触发暴击并无视目标 30% 防御，且自身当前护盾占最大生命值比例越高，暴击伤害越高（每 10% 护盾比例提供 +12% 暴伤）。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "bastion_2_04",
+    "bastion_2_06"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_3_03_reflect_crit_and_pen",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 30,
+      "extraParams": {
+        "mechanic": "CrystalArmorReflectAndShieldBashCritAndPen",
+        "statusKey": "crystal_armor",
+        "damageSubtypes": "CrystalArmorReflect,ShieldBash",
+        "canCrit": "true",
+        "defensePenetrationPercent": "30"
+      }
+    },
+    {
+      "effectId": "bastion_3_03_shield_crit_dmg_scaling",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ScaleCritDamageByShieldRatio",
+        "statusKey": "crystal_armor",
+        "damageSubtypes": "CrystalArmorReflect,ShieldBash",
+        "critDmgPercentPer10PercentShield": "12"
+      }
+    }
+  ]
+}

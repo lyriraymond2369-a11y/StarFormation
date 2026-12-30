@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_03",
+  "displayName": "破损放大",
+  "description": "处于【受伤提升】状态的敌人出手前，额外承受【攻击降低-6】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_03_vuln_atk_down",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-6】",
+      "value": 6,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "selfRequiresKeyword": "受伤提升",
+        "scope": "CurrentAction"
+      }
+    }
+  ]
+}

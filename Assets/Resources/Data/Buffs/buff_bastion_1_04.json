@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_04",
+  "displayName": "晶化增幅",
+  "description": "我方生成的所有护盾量提升 15%。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_04_shield_gain_bonus",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "value": 15,
+      "extraParams": {
+        "mechanic": "ShieldGainPercentBonus",
+        "bonusPercent": "15"
+      }
+    }
+  ]
+}

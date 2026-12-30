@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_3_02",
+  "displayName": "无限重奏",
+  "description": "【连击】与【连携】不再限制相邻格，可跨全九宫格任意响应，且消耗【连振】时保留半数层数。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "twinstar_2_01",
+    "twinstar_2_04"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_3_02_global_followup_range",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【连携】",
+      "value": 1,
+      "extraParams": {
+        "mechanic": "RemoveGridAdjacencyConstraintForFollowUp",
+        "appliesToTags": "MultiHit,AssistAttack",
+        "globalFormationRange": "true"
+      }
+    },
+    {
+      "effectId": "twinstar_3_02_retain_half_chain_pulse",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【连振】",
+      "value": 50,
+      "triggerSideFilter": "PlayerOnly",
+      "extraParams": {
+        "mechanic": "RetainHalfStatusStacksOnConsume",
+        "statusKey": "chain_pulse",
+        "retainPercent": "50"
+      }
+    }
+  ]
+}

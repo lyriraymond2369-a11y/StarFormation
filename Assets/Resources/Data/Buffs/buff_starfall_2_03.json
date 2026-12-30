@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_2_03",
+  "displayName": "弹幕补盲",
+  "description": "我方攻击获得 10% 防御穿透；场上存活敌人 <= 2 名时，【群攻】额外对残存敌人追加 1 段集中打击并叠加 1 层【齐射】。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_2_03_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "10"
+      }
+    },
+    {
+      "effectId": "starfall_2_03_focused_followup",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【齐射】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "FocusedFollowUpWhenFewEnemiesRemain",
+        "requiresAttackTag": "Aoe",
+        "maxAliveEnemies": "2",
+        "extraFocusedHits": "1",
+        "statusKey": "volley",
+        "stacks": "1",
+        "grantStatusTo": "Attacker"
+      }
+    }
+  ]
+}

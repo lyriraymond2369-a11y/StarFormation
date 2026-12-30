@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_3_02",
+  "displayName": "时空改写",
+  "description": "触发【回合获取】时，同步为全体存活队友推进一次行动位并清空自身控制与负面状态。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "orbit_2_01",
+    "orbit_2_04"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_3_02_advance_all_allies",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【回合获取】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "AdvanceAllAlliesActionOrderOnExtraTurn",
+        "actionSource": "ExtraTurn",
+        "advanceSteps": "1"
+      }
+    },
+    {
+      "effectId": "orbit_3_02_cleanse_self",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【回合获取】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "CleanseControlAndDebuffsOnExtraTurn",
+        "actionSource": "ExtraTurn",
+        "cleanseControl": "true",
+        "cleanseDebuffs": "true"
+      }
+    }
+  ]
+}

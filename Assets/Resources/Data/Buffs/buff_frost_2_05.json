@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_2_05",
+  "displayName": "冰棱裂解",
+  "description": "战斗开始时我方全体获得【暴伤提升-18】；攻击携带 >= 2 层【凝滞】的敌人时，必定触发一次额外碎冰追伤。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_2_05_start_crit_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-18】",
+      "value": 18
+    },
+    {
+      "effectId": "frost_2_05_stasis_shatter_followup",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 35,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "GuaranteedShatterFollowUpOnStasis",
+        "statusKey": "stasis",
+        "minStatusStacks": "2",
+        "element": "Cryo",
+        "attackRatioPercent": "35"
+      }
+    }
+  ]
+}

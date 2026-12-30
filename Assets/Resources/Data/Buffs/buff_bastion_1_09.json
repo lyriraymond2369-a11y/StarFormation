@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_09",
+  "displayName": "结晶余温",
+  "description": "我方触发结晶反应（【结晶护盾】）时，额外为触发者提供【灵盾-6】的临时护盾。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_09_crystallize_extra_shield",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【灵盾-6】",
+      "value": 6,
+      "duration": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "reactions": "Crystallize",
+        "relatedKeywordToken": "【结晶护盾】"
+      }
+    }
+  ]
+}

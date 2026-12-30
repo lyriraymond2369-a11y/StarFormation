@@ -7,10 +7,11 @@
   "layerMax": 12,
   "weight": 100,
   "bgmKey": "bgm_rest_camp",
-  "introDialogue": "舷窗外的星云静默流转，临时信标在舱内投下温暖的琥珀色光环。",
+  "introDialogue": "舷窗外的星云静默流转，临时信标在舱内投下温暖的琥珀色光环。队形状态已自动回稳，可免费任选一项战备整备。",
   "tags": [
     "rest",
-    "camp"
+    "camp",
+    "tactical_prep"
   ],
   "loreTag": "LORE_STARFIRE_STATION",
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
@@ -19,19 +20,27 @@
     "allowSkip": true,
     "options": [
       {
-        "optionId": "RST_OPT_HEAL",
-        "displayName": "休整回复",
-        "actionKind": "HealPercent",
-        "value": 0.35,
-        "description": "整备队形，为全体存活单位恢复 35% 最大生命值。",
+        "optionId": "RST_OPT_STARDUST",
+        "displayName": "星尘补给",
+        "actionKind": "StardustSupply",
+        "value": 60,
+        "description": "回收营地信标残余能源，免费领取 +60 星尘（可用于商店采购与后续 Buff 融合）。",
         "isEnabled": true
       },
       {
-        "optionId": "RST_OPT_UPGRADE",
-        "displayName": "阵型强化",
-        "actionKind": "Upgrade",
+        "optionId": "RST_OPT_PREP_BUFF",
+        "displayName": "下场战备",
+        "actionKind": "NextBattlePrepBuff",
         "value": 1,
-        "description": "校准核心回路，强化一名已持有单位或战术模组。",
+        "description": "校准星阵先手频段，下场战斗开战时全队获得【速度提升-4】与【伤害提升-10】（战后自动清除）。",
+        "isEnabled": true
+      },
+      {
+        "optionId": "RST_OPT_TEMPER",
+        "displayName": "遗物淬炼 / 整备强化",
+        "actionKind": "RelicTemperOrBuffDraft",
+        "value": 1,
+        "description": "免费淬炼一件已持有的 1★/2★ 遗物，或抽取 1 项常规系列 Buff（无可用目标时安全替换为 +45 星尘补偿）。",
         "isEnabled": true
       }
     ],
@@ -42,7 +51,7 @@
           "nodeId": "rst_open",
           "speakerName": "营地信标",
           "portraitKey": null,
-          "text": "安全频段已建立。利用这段空隙回复状态或强化编队吧。",
+          "text": "安全频段已建立。无需额外休养，从星尘补给、下场战备或遗物淬炼中免费任选一项完成整备吧。",
           "nextNodeId": null,
           "choices": []
         }

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_3_01",
+  "displayName": "破序永动",
+  "description": "【跃频】触发阈值永久 -1（保留防死循环上限）。",
+  "drawbackDescription": "战斗开始时，我方全体获得 1 层【受伤提升-15】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_3_01_lower_phase_leap_threshold",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "keywordToken": "【跃频】",
+      "value": 1,
+      "extraParams": {
+        "mechanic": "ReducePhaseLeapThreshold",
+        "statusKey": "phase_leap",
+        "thresholdDelta": "-1",
+        "preserveLoopGuardCap": "true"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "orbit_3_01_cost_ally_vuln",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-15】",
+      "value": 15
+    }
+  ]
+}

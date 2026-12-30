@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_3_01",
+  "displayName": "逆熵黑潮",
+  "description": "敌方负面状态与【蚀痕】永不衰减，且在每个完整大回合开始时额外结算 1 次。",
+  "drawbackDescription": "战斗开始时，我方全体获得【防御降低-12】。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_3_01_no_decay",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "PreventDebuffAndStatusDecay",
+        "statusKey": "erosion_mark",
+        "preventAllDebuffDecay": "true"
+      }
+    },
+    {
+      "effectId": "corrosion_3_01_extra_round_start_tick",
+      "isEnabled": true,
+      "trigger": "OnFullRoundStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "ExtraDotAndStatusSettlement",
+        "statusKey": "erosion_mark",
+        "extraTicks": "1"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "corrosion_3_01_cost_ally_def_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御降低-12】",
+      "value": 12
+    }
+  ]
+}

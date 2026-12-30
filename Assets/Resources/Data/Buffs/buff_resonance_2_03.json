@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_03",
+  "displayName": "初鸣脉冲",
+  "description": "战斗开始时我方全体获得【伤害提升-10】，并随机使 2 名敌人预置 1 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_03_start_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10
+    },
+    {
+      "effectId": "resonance_2_03_preseed_afterwave",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "extraParams": {
+        "statusKey": "afterwave",
+        "randomTargetMin": "2",
+        "randomTargetMax": "2",
+        "stacks": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_3_03",
+  "displayName": "时钟碎裂",
+  "description": "我方攻击处于【冻结】状态或携带 >= 2 层【凝滞】的敌人时视为满暴击，且碎冰伤害以 65% 倍率溅射至目标同行全部敌人。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "frost_2_05",
+    "frost_2_06"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_3_03_guaranteed_crit_on_stasis",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 100,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ForceGuaranteedCritical",
+        "targetRequiresFreezeOrStasis": "true",
+        "statusKey": "stasis",
+        "minStatusStacks": "2",
+        "guaranteedCrit": "true"
+      }
+    },
+    {
+      "effectId": "frost_3_03_shatter_row_splash",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "TargetSameRow",
+      "effectType": "Custom",
+      "value": 65,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "SplashShatterDamageToSameRow",
+        "statusKey": "stasis",
+        "minStatusStacks": "2",
+        "includeFrozenTarget": "true",
+        "splashRatioPercent": "65"
+      }
+    }
+  ]
+}

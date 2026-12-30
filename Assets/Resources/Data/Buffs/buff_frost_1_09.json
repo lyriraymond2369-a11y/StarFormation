@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_09",
+  "displayName": "时差微偏",
+  "description": "战斗开始时，我方冰、水属性角色获得【速度提升-6】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_09_start_cryo_hydro_spd_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-6】",
+      "value": 6,
+      "extraParams": {
+        "elementFilter": "Cryo,Hydro",
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

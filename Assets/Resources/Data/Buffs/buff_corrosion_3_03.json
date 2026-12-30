@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_3_03",
+  "displayName": "畸变共振器",
+  "description": "敌人身上每种不同负面状态使【蚀痕】伤害倍增，且【蚀痕】伤害无视护盾直接扣除生命。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "corrosion_2_05",
+    "corrosion_2_07"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_3_03_erosion_multiplier_pierce",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 100,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "ScaleStatusDamageByDistinctDebuffsAndBypassShield",
+        "statusKey": "erosion_mark",
+        "multiplierMode": "DoublePerDistinctDebuff",
+        "bypassShield": "true"
+      }
+    }
+  ]
+}

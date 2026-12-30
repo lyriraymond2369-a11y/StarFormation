@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_3_01",
+  "displayName": "绝响天球",
+  "description": "【余波】引爆改为向敌方九宫格全图扩散，且波及伤害系数逐目标递增。",
+  "drawbackDescription": "战斗开始时，敌方全体获得【受伤降低-10】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_3_01_full_grid_afterwave_swirl",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ExpandAfterwaveDetonateToFullGridSwirl",
+        "statusKey": "afterwave",
+        "reaction": "Swirl",
+        "fullGrid": "true",
+        "escalationPercentPerStep": "15"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "resonance_3_01_cost_enemy_dmg_red",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-10】",
+      "value": 10
+    }
+  ]
+}

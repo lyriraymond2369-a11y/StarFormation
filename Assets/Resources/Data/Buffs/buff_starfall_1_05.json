@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_1_05",
+  "displayName": "横扫余威",
+  "description": "对九宫格后排目标造成的【群攻】群体伤害提升 12%。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_1_05_backrow_aoe_dmg",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "BackRowEnemies",
+      "effectType": "Custom",
+      "keywordToken": "【群攻】",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "AoeBackRowDamageBonusPercent",
+        "attackTag": "Aoe",
+        "targetRowFilter": "BackRow",
+        "bonusPercent": "12"
+      }
+    }
+  ]
+}

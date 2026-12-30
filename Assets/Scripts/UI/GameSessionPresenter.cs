@@ -155,6 +155,8 @@ namespace StarGrid.UI
         private int _activeShopLayerNumber;
         private int _activeShopTotalLayers;
         private MapNodeData _activeShopNode;
+        private RestRoomController _activeRestRoomController;
+        private readonly NextBattlePrepState _nextBattlePrepState = new NextBattlePrepState();
         private readonly HashSet<string> _seenNarrativeThreads = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _recentOfferedBuffIds = new HashSet<string>(StringComparer.Ordinal);
         private int _noRelicStreakCount;
@@ -189,6 +191,12 @@ namespace StarGrid.UI
 
         /// <summary>T49/T59 当前激活的商店房间控制器（非商店页时为 null）。</summary>
         public ShopRoomController ActiveShopRoomController => _activeShopRoomController;
+
+        /// <summary>T67 当前激活的休整房间控制器（非休整页时为 null）。</summary>
+        public RestRoomController ActiveRestRoomController => _activeRestRoomController;
+
+        /// <summary>T67 待注入下一场战斗的临时战备增益容器（战后自动清除）。</summary>
+        public NextBattlePrepState NextBattlePrepState => _nextBattlePrepState;
 
         /// <summary>T29.3 当前房间透传的 BGM 键名。</summary>
         public string ActiveRoomBgmKey => _activeRoomBgmKey;
@@ -575,6 +583,7 @@ namespace StarGrid.UI
             characterDraftView?.SetVisible(false);
             _characterDraftService = null;
             _pendingAfterCharacterDraftAction = null;
+            _nextBattlePrepState.Clear();
 
             startPageView?.HideGameRulesModal();
             SwitchActivePage(SessionPageType.Start);
@@ -898,6 +907,7 @@ namespace StarGrid.UI
             _lastSessionSeed = sessionSeed;
             _pendingRewardBundle = null;
             _shopPlaceholderCurrency = 120;
+            _nextBattlePrepState.Clear();
             _characterDraftService = null;
             _pendingAfterCharacterDraftAction = null;
             characterDraftView?.SetVisible(false);

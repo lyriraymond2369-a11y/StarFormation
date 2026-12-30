@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_07",
+  "displayName": "双频共振",
+  "description": "我方元素反应获得 15% 元素精通等效加成；同回合连续触发 2 次反应时，下次反应必施加 2 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_07_em_equiv",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ElementalMasteryEquivalentPercentBonus",
+        "reactions": "All",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "resonance_2_07_double_reaction_afterwave",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 2,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "GrantStatusAfterConsecutiveReactionsInRound",
+        "reactions": "All",
+        "requiredReactionsInRound": "2",
+        "statusKey": "afterwave",
+        "stacks": "2"
+      }
+    }
+  ]
+}

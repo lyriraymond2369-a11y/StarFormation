@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_3_01",
+  "displayName": "零度镜界",
+  "description": "敌方【冻结】状态被打破时不解除冰属性【元素附着】，而是自动转化为 2 层【凝滞】并保留冻伤增幅。",
+  "drawbackDescription": "战斗开始时，我方全体获得【速度降低-10】（仅参与开局先手计算）。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_3_01_break_freeze_to_stasis",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【凝滞】",
+      "value": 2,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ConvertBrokenFreezeToStasisAndRetainCryo",
+        "statusKey": "stasis",
+        "stacks": "2",
+        "retainElementAttachment": "Cryo",
+        "retainFrostbiteBonus": "true",
+        "requiresBreakFreeze": "true"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "frost_3_01_cost_ally_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-10】",
+      "value": 10,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_04",
+  "displayName": "碎浪传导",
+  "description": "战斗开始时我方全体获得【暴击提升-8】；引爆【余波】时，有 50% 概率向同行相邻敌人再传递 1 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_04_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "resonance_2_04_afterwave_row_spread",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "TargetSameRow",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "PropagateStatusOnDetonate",
+        "statusKey": "afterwave",
+        "triggerOnDetonateStatus": "afterwave",
+        "chancePercent": "50",
+        "adjacentOnly": "true",
+        "stacks": "1"
+      }
+    }
+  ]
+}

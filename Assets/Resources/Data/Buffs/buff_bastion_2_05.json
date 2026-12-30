@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_05",
+  "displayName": "联防棱柱",
+  "description": "战斗开始时我方全体获得【生命提升-10】；前排友方获得【晶甲】时，其后方同排中后排友方同步获得【灵盾-8】的基础护盾。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_05_start_hp_boost",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【生命提升-10】",
+      "value": 10
+    },
+    {
+      "effectId": "bastion_2_05_front_armor_share_shield",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "SelfSameRow",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【灵盾-8】",
+      "value": 8,
+      "triggerSideFilter": "PlayerOnly",
+      "extraParams": {
+        "mechanic": "ShareShieldBehindOnFrontRowCrystalArmor",
+        "sourceRequiresFrontRow": "true",
+        "requiresStatusGained": "crystal_armor",
+        "targetCols": "1,2",
+        "excludeSelf": "true"
+      }
+    }
+  ]
+}

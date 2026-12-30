@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "frost_1_03",
+  "displayName": "镜面折光",
+  "description": "攻击处于【冻结】或行动延后状态的敌人时，本次攻击获得【伤害提升-15】。",
+  "seriesPoints": [
+    {
+      "series": "FrostMirror",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "frost_1_03_frozen_or_delayed_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-15】",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "targetRequiresStates": "Freeze,ActionDelayed",
+        "scope": "CurrentAttack"
+      }
+    }
+  ]
+}

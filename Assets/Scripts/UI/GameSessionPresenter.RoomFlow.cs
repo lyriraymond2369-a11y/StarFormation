@@ -106,7 +106,7 @@ namespace StarGrid.UI
                     return true;
 
                 case MapNodeType.Rest:
-                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    OpenRestRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Rest);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -297,7 +297,7 @@ namespace StarGrid.UI
                     return true;
 
                 case MapNodeType.Rest:
-                    restPageView?.RenderRest(layerNumber, totalLayers, node);
+                    OpenRestRoomPage(layerNumber, totalLayers, node);
                     SwitchActivePage(SessionPageType.Rest);
                     MapPlaceholderNodeEntered?.Invoke(node);
                     return true;
@@ -1405,27 +1405,69 @@ namespace StarGrid.UI
             shopPageView?.SetStatusMessage($"> {message}");
         }
 
-        private void HandleRestHealRequested()
+        private void HandleRestOptionSelected(int optionIndex)
         {
-            for (int i = 0; i < _playerUnits.Count; i++)
+            if (_activeRestRoomController == null)
             {
-                ICharacterBase unit = _playerUnits[i];
-                if (unit != null && unit.IsAlive)
+                _activeRestRoomController = new RestRoomController();
+                _activeRestRoomController.GenerateOptions(_relicInventory, _buffSystem, _random);
+            }
+
+            RestExecutionResult result = _activeRestRoomController.ExecuteOption(
+                optionIndex,
+                ref _shopPlaceholderCurrency,
+                _nextBattlePrepState,
+                _relicInventory,
+                _buffSystem,
+                _random);
+
+            if (!result.Success)
+            {
+                restPageView?.SetRestFeedback($"> {result.Summary}", disableActionButtons: _activeRestRoomController.IsResolved);
+                return;
+            }
+
+            if (result.GrantedBuff != null || result.TemperedRelic != null)
+            {
+                if (_buffSystem != null)
                 {
-                    unit.Heal(unit.MaxHp);
+                    _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
                 }
+
+                mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
             }
 
             restPageView?.SetRestFeedback(
-                "> 全队已完成休整恢复（状态已整备完毕），请点击“离开并继续”前往下一层。",
+                $"> {result.Summary}（当前星尘：{_shopPlaceholderCurrency}）请点击“SKIP / LEAVE >”前往下一层。",
                 disableActionButtons: true);
         }
 
-        private void HandleRestEnhanceRequested()
+        private void OpenRestRoomPage(int layerNumber, int totalLayers, MapNodeData node)
         {
-            restPageView?.SetRestFeedback(
-                "> 战备强化已登记（强化基座占位生效），请点击“离开并继续”前往下一层。",
-                disableActionButtons: true);
+            _activeRestRoomController = null;
+            IRoomDatabase db = GetOrCreateRoomUiRouter().Database;
+            RoomDefinition restRoom = null;
+            if (db != null && db.TrySelectRoom(MapNodeType.Rest, layerNumber, node != null ? node.BattleSeed : 1, out RoomDefinition selected))
+            {
+                restRoom = selected;
+                if (!string.IsNullOrEmpty(restRoom.EventThreadId))
+                {
+                    _seenNarrativeThreads.Add(restRoom.EventThreadId);
+                }
+            }
+
+            _activeRestRoomController = new RestRoomController(restRoom);
+            IReadOnlyList<RestPreparationOption> options = _activeRestRoomController.GenerateOptions(
+                _relicInventory,
+                _buffSystem,
+                _random);
+            restPageView?.RenderRestOptions(
+                layerNumber,
+                totalLayers,
+                node,
+                options,
+                _shopPlaceholderCurrency,
+                restRoom?.DisplayName);
         }
 
         private void HandleIndependentNonCombatContinueRequested()
@@ -1554,6 +1596,7 @@ namespace StarGrid.UI
             _activeShopLayerNumber = 0;
             _activeShopTotalLayers = 0;
             _activeShopNode = null;
+            _activeRestRoomController = null;
             _activeRoomBgmKey = null;
             _pendingRedirectRoomId = null;
         }

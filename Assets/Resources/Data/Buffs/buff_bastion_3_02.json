@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_3_02",
+  "displayName": "穹顶折射",
+  "description": "携带【晶甲】的友方单位受击时，将 50% 过量伤害转化为全队护盾，且【晶甲】反弹伤害扩展为攻击者九宫格十字范围。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 2
+    }
+  ],
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
+  "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "bastion_2_01",
+    "bastion_2_05"
+  ],
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_3_02_overkill_to_team_shield",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "value": 50,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ConvertExcessDamageToTeamShield",
+        "defenderRequiresStatus": "crystal_armor",
+        "convertRatioPercent": "50"
+      }
+    },
+    {
+      "effectId": "bastion_3_02_cross_aoe_reflect",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 100,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ExpandCrystalArmorReflectToCrossAoe",
+        "statusKey": "crystal_armor",
+        "centerOn": "Attacker",
+        "aoeShape": "CrossAdjacent",
+        "includeCenterAttacker": "true"
+      }
+    }
+  ]
+}

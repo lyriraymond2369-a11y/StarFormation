@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_07",
+  "displayName": "折返锐度",
+  "description": "同一友方单位连续两次行动时，第 2 次行动无视目标 12% 防御。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_07_consecutive_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "condition": "ConsecutiveSameAllyAction",
+        "minConsecutiveIndex": "2",
+        "penetrationPercent": "12"
+      }
+    }
+  ]
+}

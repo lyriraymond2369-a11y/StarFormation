@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_08",
+  "displayName": "锚定抗性",
+  "description": "我方九宫格前排单位抵抗控制与负面状态的概率提升 12%。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_08_front_resist_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "FrontRowAllies",
+      "effectType": "Custom",
+      "value": 12,
+      "extraParams": {
+        "mechanic": "ControlAndDebuffResistPercentBonus",
+        "bonusPercent": "12"
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "starfall_1_04",
+  "displayName": "散射透甲",
+  "description": "【群攻】攻击无视目标 10% 防御。",
+  "seriesPoints": [
+    {
+      "series": "Starfall",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "starfall_1_04_aoe_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "keywordToken": "【群攻】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "attackTag": "Aoe",
+        "penetrationPercent": "10"
+      }
+    }
+  ]
+}

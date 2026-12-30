@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_2_03",
+  "displayName": "折射阵线",
+  "description": "战斗开始时我方全体获得【受伤降低-8】；携带【晶甲】的友方单位受击反弹时，对攻击者施加【攻击降低-10】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_2_03_start_dmg_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-8】",
+      "value": 8
+    },
+    {
+      "effectId": "bastion_2_03_reflect_atk_down",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-10】",
+      "value": 10,
+      "triggerSideFilter": "EnemyAttacker",
+      "extraParams": {
+        "mechanic": "ApplyDebuffOnCrystalArmorReflect",
+        "defenderRequiresStatus": "crystal_armor"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_03",
+  "displayName": "传染残响",
+  "description": "我方攻击获得 10% 防御穿透；携带【蚀痕】的敌人阵亡时，将半数【蚀痕】与 1 个负面状态转移给九宫格相邻敌人。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_03_def_pen",
+      "isEnabled": true,
+      "trigger": "OnBeforeAction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DefensePenetrationPercent",
+        "penetrationPercent": "10"
+      }
+    },
+    {
+      "effectId": "corrosion_2_03_defeat_transfer",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【蚀痕】",
+      "value": 50,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "TransferStatusAndDebuffOnDefeat",
+        "statusKey": "erosion_mark",
+        "transferRatioPercent": "50",
+        "transferDebuffCount": "1",
+        "gridAdjacency": "Orthogonal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "twinstar_2_03",
+  "displayName": "追击信标",
+  "description": "战斗开始时我方全体获得【暴击提升-8】；友方攻击使敌人生命值跌破 50% 时，相邻队友立即追加 1 次【连携】并叠加 1 层【连振】。",
+  "seriesPoints": [
+    {
+      "series": "TwinStar",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "twinstar_2_03_crit_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "twinstar_2_03_half_hp_assist",
+      "isEnabled": true,
+      "trigger": "OnAfterDamaged",
+      "targetScope": "SelfAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【连振】",
+      "value": 1,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "TriggerAdjacentAssistBelowHpThreshold",
+        "targetHpCrossedBelowPercent": "50",
+        "grantAssistAttack": "true",
+        "statusKey": "chain_pulse",
+        "stacks": "1"
+      }
+    }
+  ]
+}

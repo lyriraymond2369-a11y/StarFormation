@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_1_01",
+  "displayName": "频段微调",
+  "description": "风属性角色与触发扩散反应的单位获得【伤害提升-10】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_1_01_anemo_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "extraParams": {
+        "elementFilter": "Anemo"
+      }
+    },
+    {
+      "effectId": "resonance_1_01_swirl_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-10】",
+      "value": 10,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "reactions": "Swirl",
+        "scope": "CurrentReactionHit"
+      }
+    }
+  ]
+}

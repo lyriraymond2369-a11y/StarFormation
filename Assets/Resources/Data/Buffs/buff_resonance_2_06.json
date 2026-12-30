@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "resonance_2_06",
+  "displayName": "遗响坍移",
+  "description": "战斗开始时我方全体获得【攻击提升-8】；携带【余波】的敌人阵亡时，以该格为圆心触发扩散并留 1 层【余波】。",
+  "seriesPoints": [
+    {
+      "series": "Resonance",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "resonance_2_06_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-8】",
+      "value": 8
+    },
+    {
+      "effectId": "resonance_2_06_defeat_swirl_afterwave",
+      "isEnabled": true,
+      "trigger": "OnUnitDefeated",
+      "targetScope": "TargetAdjacent",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【余波】",
+      "value": 1,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "TriggerSwirlAndApplyStatusOnDefeat",
+        "requiresStatus": "afterwave",
+        "statusKey": "afterwave",
+        "reaction": "Swirl",
+        "gridAdjacency": "Orthogonal",
+        "stacks": "1"
+      }
+    }
+  ]
+}

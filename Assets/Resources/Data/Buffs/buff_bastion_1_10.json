@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_10",
+  "displayName": "穹顶稳压",
+  "description": "每个完整大回合结束时，仍保留护盾的我方单位回复【灵盾-5】的护盾值。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_10_round_end_shield_regen",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveAllies",
+      "effectType": "AddShieldPercent",
+      "keywordToken": "【灵盾-5】",
+      "value": 5,
+      "extraParams": {
+        "requiresActiveShield": "true",
+        "mechanic": "RegenerateShieldIfRetained"
+      }
+    }
+  ]
+}

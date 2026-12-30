@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_3_01",
+  "displayName": "永恒棱堡",
+  "description": "我方单位的【晶甲】与护盾在完整大回合结束时永久保留且可跨回合持续叠加。",
+  "drawbackDescription": "战斗开始时，我方全体获得【攻击降低-12】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 2
+    }
+  ],
+  "tier": "Star3Event",
+  "sourceChannel": "Event",
+  "allowInStandardPool": false,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_3_01_permanent_crystal_shield",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveAllies",
+      "effectType": "Custom",
+      "value": 1,
+      "extraParams": {
+        "mechanic": "PermanentRetainAndStackShieldAndCrystalArmor",
+        "statusKey": "crystal_armor",
+        "preventShieldDecay": "true",
+        "allowCrossRoundStacking": "true"
+      }
+    }
+  ],
+  "costEffects": [
+    {
+      "effectId": "bastion_3_01_cost_ally_atk_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-12】",
+      "value": 12
+    }
+  ]
+}

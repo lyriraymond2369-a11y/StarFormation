@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "id": "orbit_1_06",
+  "displayName": "轨距优化",
+  "description": "战斗开始时，我方全体获得【速度提升-5】（仅参与开局先手计算）且获得【攻击提升-6】。",
+  "seriesPoints": [
+    {
+      "series": "OrbitShift",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "orbit_1_06_opening_spd",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度提升-5】",
+      "value": 5,
+      "extraParams": {
+        "openingInitiativeOnly": "true"
+      }
+    },
+    {
+      "effectId": "orbit_1_06_atk_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击提升-6】",
+      "value": 6
+    }
+  ]
+}

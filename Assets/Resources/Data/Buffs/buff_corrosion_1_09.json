@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_1_09",
+  "displayName": "余毒留存",
+  "description": "我方施加的常规负面状态基础数值提升 12%。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_1_09_debuff_potency_up",
+      "isEnabled": true,
+      "trigger": "OnAfterAction",
+      "targetScope": "PrimaryTarget",
+      "effectType": "Custom",
+      "value": 12,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "DebuffBaseValuePercentBonus",
+        "bonusPercent": "12"
+      }
+    }
+  ]
+}

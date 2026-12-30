@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "id": "corrosion_2_04",
+  "displayName": "电流过载",
+  "description": "感电伤害提升 15%；目标同时携带【电流感应】或【寄生】时，【蚀痕】结算频率翻倍。",
+  "seriesPoints": [
+    {
+      "series": "Corrosion",
+      "points": 1
+    }
+  ],
+  "tier": "Star2",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "corrosion_2_04_electro_bonus",
+      "isEnabled": true,
+      "trigger": "OnElementReaction",
+      "targetScope": "Attacker",
+      "effectType": "Custom",
+      "value": 15,
+      "triggerSideFilter": "PlayerAttacker",
+      "extraParams": {
+        "mechanic": "ReactionMultiplierPercentBonus",
+        "reactions": "ElectroCharged",
+        "bonusPercent": "15"
+      }
+    },
+    {
+      "effectId": "corrosion_2_04_double_erosion_tick",
+      "isEnabled": true,
+      "trigger": "OnFullRoundEnd",
+      "targetScope": "AllAliveEnemies",
+      "effectType": "Custom",
+      "value": 2,
+      "triggerSideFilter": "EnemyOnly",
+      "extraParams": {
+        "mechanic": "MultiplyStatusTickFrequency",
+        "statusKey": "erosion_mark",
+        "requiresAnyKeyword": "电流感应,寄生",
+        "tickMultiplier": "2"
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using StarGrid.Core.Map;
+using StarGrid.Core.Rooms;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,14 +9,29 @@ using UnityEngine.UI;
 namespace StarGrid.UI
 {
     /// <summary>
-    /// T20/T24 独立全屏休整/营地页（RestPageView，1920x1200 Tactical Grid 风格）：
-    /// - 顶部状态栏（HP 进度条 + 标题 + 设置/返回主界面）；
-    /// - 中部营地插画占位框（深色描边容器，留待 T26 换图）；
-    /// - 下方 3 张等宽行动卡（Rest / Upgrade / 特殊锁定槽位）；
+    /// T20/T24/T67 独立全屏休整/营地页（RestPageView，1920x1200 Tactical Grid 风格）：
+    /// - 顶部状态栏（标题 + 星尘余额 + 设置/返回主界面）；
+    /// - 中部营地插画占位框（深色描边容器）；
+    /// - 下方 3 张等宽免费战术整备行动卡（1. 星尘补给 / 2. 下场战备 / 3. 遗物淬炼或免费系列强化）；
     /// - 底部状态提示 + 右下 SKIP / LEAVE &gt; 离开按钮。
     /// </summary>
     public sealed class RestPageView : MonoBehaviour
     {
+        private sealed class OptionCardRefs
+        {
+            public Button Button;
+            public Image Background;
+            public Outline Border;
+            public Image TopStrip;
+            public TextMeshProUGUI TopTag;
+            public Image EmblemPanel;
+            public TextMeshProUGUI EmblemGlyph;
+            public TextMeshProUGUI Title;
+            public TextMeshProUGUI Description;
+            public Image CtaBar;
+            public TextMeshProUGUI CtaLabel;
+        }
+
         [Header("Optional Pre-bound References")]
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private TMP_Text headerText;
@@ -22,13 +39,16 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private Button healButton;
         [SerializeField] private Button enhanceButton;
+        [SerializeField] private Button thirdOptionButton;
         [SerializeField] private Button continueButton;
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button returnToStartButton;
         [SerializeField] private TMP_Text fontSourceText;
 
+        private readonly OptionCardRefs[] _optionCards = new OptionCardRefs[RestRoomController.OptionCount];
         private bool _initialized;
 
+        public event Action<int> OptionSelected;
         public event Action HealRequested;
         public event Action EnhanceRequested;
         public event Action ContinueRequested;
@@ -40,7 +60,23 @@ namespace StarGrid.UI
         public string StatusText => statusText != null ? statusText.text : string.Empty;
         public Button HealButton => healButton;
         public Button EnhanceButton => enhanceButton;
+        public Button ThirdOptionButton => thirdOptionButton;
         public Button ContinueButton => continueButton;
+
+        public Button GetOptionButton(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return healButton;
+                case 1:
+                    return enhanceButton;
+                case 2:
+                    return thirdOptionButton;
+                default:
+                    return null;
+            }
+        }
 
         private void Awake()
         {
@@ -51,12 +87,17 @@ namespace StarGrid.UI
         {
             if (healButton != null)
             {
-                healButton.onClick.RemoveListener(HandleHealClicked);
+                healButton.onClick.RemoveListener(HandleOption0Clicked);
             }
 
             if (enhanceButton != null)
             {
-                enhanceButton.onClick.RemoveListener(HandleEnhanceClicked);
+                enhanceButton.onClick.RemoveListener(HandleOption1Clicked);
+            }
+
+            if (thirdOptionButton != null)
+            {
+                thirdOptionButton.onClick.RemoveListener(HandleOption2Clicked);
             }
 
             if (continueButton != null)
@@ -87,12 +128,17 @@ namespace StarGrid.UI
 
             if (healButton != null)
             {
-                healButton.onClick.AddListener(HandleHealClicked);
+                healButton.onClick.AddListener(HandleOption0Clicked);
             }
 
             if (enhanceButton != null)
             {
-                enhanceButton.onClick.AddListener(HandleEnhanceClicked);
+                enhanceButton.onClick.AddListener(HandleOption1Clicked);
+            }
+
+            if (thirdOptionButton != null)
+            {
+                thirdOptionButton.onClick.AddListener(HandleOption2Clicked);
             }
 
             if (continueButton != null)
@@ -124,27 +170,54 @@ namespace StarGrid.UI
         }
 
         /// <summary>
-        /// 渲染休整节点顶部进度与营地行动卡。
+        /// 兼容入口：以默认免费整备 3 选 1 方案渲染休整节点。
         /// </summary>
         public void RenderRest(int layerNumber, int totalLayers, MapNodeData node)
+        {
+            var fallbackController = new RestRoomController();
+            IReadOnlyList<RestPreparationOption> defaultOptions = fallbackController.GenerateOptions();
+            RenderRestOptions(layerNumber, totalLayers, node, defaultOptions, currentCurrency: 0, roomTitle: null);
+        }
+
+        /// <summary>
+        /// T67 渲染休整节点免费战术整备 3 选 1 行动卡。
+        /// </summary>
+        public void RenderRestOptions(
+            int layerNumber,
+            int totalLayers,
+            MapNodeData node,
+            IReadOnlyList<RestPreparationOption> options,
+            int currentCurrency,
+            string roomTitle = null)
         {
             InitializeIfNeeded();
 
             if (headerText != null)
             {
-                headerText.text = IndependentPageUiHelper.FormatLayerHeader(layerNumber, totalLayers, "休整节点");
+                string pageLabel = string.IsNullOrWhiteSpace(roomTitle) ? "休整节点" : $"休整节点 · {roomTitle.Trim()}";
+                headerText.text = IndependentPageUiHelper.FormatLayerHeader(layerNumber, totalLayers, pageLabel);
             }
 
             if (subtitleText != null)
             {
+                string currencyTag = $"当前星尘：{Math.Max(0, currentCurrency)}";
                 subtitleText.text = node != null
-                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  安全星港营地休整"
-                    : "> 安全星港营地休整";
+                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  免费战备整备 3 选 1  |  {currencyTag}"
+                    : $"> 免费战备整备 3 选 1  |  {currencyTag}";
+            }
+
+            if (options != null)
+            {
+                int count = Mathf.Min(options.Count, _optionCards.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    ApplyOptionToCard(_optionCards[i], options[i]);
+                }
             }
 
             if (statusText != null)
             {
-                statusText.text = "> 请选择休整行动：恢复全队生命、战备强化，或点击右下 SKIP / LEAVE > 直接离开";
+                statusText.text = "> 免费整备 3 选 1（零星尘消耗）：请选择星尘补给、下场战备增益或遗物淬炼/强化，或点击右下 SKIP / LEAVE > 直接离开";
             }
 
             SetActionButtonsInteractable(true);
@@ -174,6 +247,99 @@ namespace StarGrid.UI
             {
                 enhanceButton.interactable = interactable;
             }
+
+            if (thirdOptionButton != null)
+            {
+                thirdOptionButton.interactable = interactable;
+            }
+        }
+
+        private static void ApplyOptionToCard(OptionCardRefs card, RestPreparationOption option)
+        {
+            if (card == null || option == null)
+            {
+                return;
+            }
+
+            Color accent = ResolveOptionAccent(option);
+            if (card.Background != null)
+            {
+                card.Background.color = TacticalUiTheme.CardBg;
+            }
+
+            if (card.Border != null)
+            {
+                card.Border.effectColor = accent;
+            }
+
+            if (card.TopStrip != null)
+            {
+                card.TopStrip.color = accent;
+            }
+
+            if (card.TopTag != null)
+            {
+                card.TopTag.text = option.TopTag;
+                card.TopTag.color = accent;
+            }
+
+            if (card.EmblemPanel != null)
+            {
+                Outline emblemOutline = card.EmblemPanel.GetComponent<Outline>();
+                if (emblemOutline != null)
+                {
+                    emblemOutline.effectColor = accent;
+                }
+            }
+
+            if (card.EmblemGlyph != null)
+            {
+                card.EmblemGlyph.text = option.EmblemChar;
+                card.EmblemGlyph.color = accent;
+            }
+
+            if (card.Title != null)
+            {
+                card.Title.text = $"<b>{option.Title}</b>";
+                card.Title.color = TacticalUiTheme.TextPrimary;
+            }
+
+            if (card.Description != null)
+            {
+                card.Description.text = option.Description;
+                card.Description.color = TacticalUiTheme.TextSecondary;
+            }
+
+            if (card.CtaBar != null)
+            {
+                card.CtaBar.color = new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 0.92f);
+                Outline ctaOutline = card.CtaBar.GetComponent<Outline>();
+                if (ctaOutline != null)
+                {
+                    ctaOutline.effectColor = accent;
+                }
+            }
+
+            if (card.CtaLabel != null)
+            {
+                card.CtaLabel.text = option.CtaText;
+                card.CtaLabel.color = TacticalUiTheme.TextPrimary;
+            }
+        }
+
+        private static Color ResolveOptionAccent(RestPreparationOption option)
+        {
+            switch (option.Kind)
+            {
+                case RestPreparationOptionKind.StardustSupply:
+                    return TacticalUiTheme.EmeraldGlow;
+                case RestPreparationOptionKind.NextBattlePrepBuff:
+                    return TacticalUiTheme.CyanGlow;
+                case RestPreparationOptionKind.RelicTemperOrBuffDraft:
+                    return TacticalUiTheme.AmberGlow;
+                default:
+                    return TacticalUiTheme.CyanGlow;
+            }
         }
 
         private GameObject ResolveRoot()
@@ -196,20 +362,20 @@ namespace StarGrid.UI
                     ref settingsButton,
                     ref returnToStartButton,
                     IndependentPageUiHelper.FormatLayerHeader(1, 6, "休整节点"),
-                    "> 安全星港营地休整",
+                    "> 免费战备整备 3 选 1",
                     out _,
                     out _);
             }
 
-            if (healButton == null || enhanceButton == null || continueButton == null)
+            if (healButton == null || enhanceButton == null || thirdOptionButton == null || continueButton == null)
             {
-                // 中部：营地插画占位框（深色描边容器，留待 T26 换图）
+                // 中部：营地插画占位框（深色描边容器）
                 GameObject artwork = TacticalUiTheme.CreateArtworkPlaceholder(
                     "CampfireIllustrationSlot",
                     rootObj.transform,
                     fontSourceText,
-                    "STARPORT CAMPFIRE // 星港休整营地",
-                    "营地氛围插画占位容器（T26 正式美术替换口）",
+                    "STARPORT CAMPFIRE // 星港整备营地",
+                    "星火营地战术整备终端（免费 3 选 1，零星尘消耗）",
                     TacticalUiTheme.EmeraldGlow);
                 RectTransform artRect = artwork.GetComponent<RectTransform>();
                 artRect.anchorMin = new Vector2(0.5f, 1f);
@@ -218,7 +384,7 @@ namespace StarGrid.UI
                 artRect.anchoredPosition = new Vector2(0f, -(TacticalUiTheme.TopBarHeight + 28f));
                 artRect.sizeDelta = new Vector2(1380f, 360f);
 
-                // 下方：3 张等宽行动卡容器
+                // 下方：3 张等宽免费整备行动卡容器
                 var containerGo = new GameObject("RestActionCardsContainer", typeof(RectTransform));
                 containerGo.transform.SetParent(rootObj.transform, false);
                 RectTransform containerRect = containerGo.GetComponent<RectTransform>();
@@ -234,49 +400,54 @@ namespace StarGrid.UI
 
                 if (healButton == null)
                 {
-                    healButton = CreateActionCard(
-                        "Btn_RestHeal",
+                    _optionCards[0] = CreateActionCard(
+                        "Btn_RestStardustSupply",
                         containerGo.transform,
                         new Vector2(-(cardW + gap), 0f),
                         new Vector2(cardW, cardH),
-                        "REST // 营地休整",
-                        "休",
-                        "恢复全队状态",
-                        "回复我方全体星灵生命值与备战精力，为下一战做好准备。",
-                        "> 选择恢复",
+                        "SUPPLY // 资源补给",
+                        "尘",
+                        "星尘补给",
+                        $"回收营地信标残余能源，免费领取 +{RestRoomController.DefaultStardustSupplyAmount} 星尘（用于商店采购与后续 Buff 融合）。",
+                        $"> 免费领取 +{RestRoomController.DefaultStardustSupplyAmount} 星尘",
                         TacticalUiTheme.EmeraldGlow,
                         interactable: true);
+                    healButton = _optionCards[0].Button;
                 }
 
                 if (enhanceButton == null)
                 {
-                    enhanceButton = CreateActionCard(
-                        "Btn_RestEnhance",
+                    _optionCards[1] = CreateActionCard(
+                        "Btn_RestNextBattlePrep",
                         containerGo.transform,
                         Vector2.zero,
                         new Vector2(cardW, cardH),
-                        "UPGRADE // 战备强化",
-                        "强",
-                        "磨砺星灵战意",
-                        "整备当前阵型并强化核心战备参数（强化回调已就绪）。",
-                        "> 选择强化",
-                        TacticalUiTheme.AmberGlow,
+                        "PREP // 下场战备",
+                        "备",
+                        "下场战备·先手校频",
+                        "下场战斗开战时，我方全体获得【速度提升-4】与【伤害提升-10】，战后自动清除。",
+                        "> 免费注入下场战备",
+                        TacticalUiTheme.CyanGlow,
                         interactable: true);
+                    enhanceButton = _optionCards[1].Button;
                 }
 
-                // 第 3 张：特殊锁定槽位（与设计稿 3 卡布局一致）
-                CreateActionCard(
-                    "Card_RestSpecialLocked",
-                    containerGo.transform,
-                    new Vector2(cardW + gap, 0f),
-                    new Vector2(cardW, cardH),
-                    "SPECIAL // 特殊协议",
-                    "锁",
-                    "星阵秘仪 [未解锁]",
-                    "需持有特定遗物或解锁高阶星港权限后方可启用此行动槽位。",
-                    "[ LOCKED ]",
-                    TacticalUiTheme.SlateBorder,
-                    interactable: false);
+                if (thirdOptionButton == null)
+                {
+                    _optionCards[2] = CreateActionCard(
+                        "Btn_RestTemperOrDraft",
+                        containerGo.transform,
+                        new Vector2(cardW + gap, 0f),
+                        new Vector2(cardW, cardH),
+                        "TEMPER // 遗物淬炼",
+                        "淬",
+                        "遗物淬炼 / 整备强化",
+                        "免费淬炼已有 1★/2★ 遗物或免费抽取 1 项常规系列 Buff（无可用目标时安全切换为星尘补偿）。",
+                        "> 免费整备强化",
+                        TacticalUiTheme.AmberGlow,
+                        interactable: true);
+                    thirdOptionButton = _optionCards[2].Button;
+                }
 
                 // 底部状态与右下 SKIP / LEAVE > 栏
                 var bottomBar = new GameObject("RestBottomBar", typeof(RectTransform), typeof(Image));
@@ -331,7 +502,7 @@ namespace StarGrid.UI
             }
         }
 
-        private Button CreateActionCard(
+        private OptionCardRefs CreateActionCard(
             string name,
             Transform parent,
             Vector2 anchoredPos,
@@ -479,17 +650,38 @@ namespace StarGrid.UI
             Button btn = cardGo.GetComponent<Button>();
             btn.targetGraphic = bg;
             btn.interactable = interactable;
-            return btn;
+
+            return new OptionCardRefs
+            {
+                Button = btn,
+                Background = bg,
+                Border = border,
+                TopStrip = sImg,
+                TopTag = topTag,
+                EmblemPanel = emblem,
+                EmblemGlyph = eGlyph,
+                Title = titleTmp,
+                Description = descTmp,
+                CtaBar = ctaBar,
+                CtaLabel = ctaLbl
+            };
         }
 
-        private void HandleHealClicked()
+        private void HandleOption0Clicked()
         {
+            OptionSelected?.Invoke(0);
             HealRequested?.Invoke();
         }
 
-        private void HandleEnhanceClicked()
+        private void HandleOption1Clicked()
         {
+            OptionSelected?.Invoke(1);
             EnhanceRequested?.Invoke();
+        }
+
+        private void HandleOption2Clicked()
+        {
+            OptionSelected?.Invoke(2);
         }
 
         private void HandleContinueClicked()

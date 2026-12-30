@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "bastion_1_03",
+  "displayName": "棱镜减震",
+  "description": "拥有护盾的友方单位受击时获得【受伤降低-10】。",
+  "seriesPoints": [
+    {
+      "series": "Bastion",
+      "points": 1
+    }
+  ],
+  "tier": "Star1",
+  "sourceChannel": "StandardPool",
+  "allowInStandardPool": true,
+  "maxStacks": 1,
+  "triggerEffects": [
+    {
+      "effectId": "bastion_1_03_shielded_dmg_taken_down",
+      "isEnabled": true,
+      "trigger": "OnBeforeDamaged",
+      "targetScope": "PrimaryTarget",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-10】",
+      "value": 10,
+      "triggerSideFilter": "PlayerOnly",
+      "extraParams": {
+        "requiresActiveShield": "true",
+        "scope": "WhileShieldActive"
+      }
+    }
+  ]
+}
