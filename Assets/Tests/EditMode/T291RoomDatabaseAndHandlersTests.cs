@@ -73,8 +73,12 @@ namespace StarGrid.Tests.EditMode
             Assert.GreaterOrEqual(db.GetRoomsByType(MapNodeType.Shop).Count, 1);
             Assert.GreaterOrEqual(db.GetRoomsByType(MapNodeType.Rest).Count, 1);
 
-            // 若默认 CharacterDatabase 可用，核验所有战斗房引用的 enemyUnitId 均存在
-            ICharacterDatabase characterDb = CharacterDatabase.Default;
+            // 核验所有战斗房引用的 enemyUnitId 均存在于磁盘 Characters/（T84 起含仅 JSON 登记的新敌方/Boss）
+            string charactersDirectory =
+                Path.GetFullPath(Path.Combine("Assets", "Resources", "Data", "Characters"));
+            ICharacterDatabase characterDb = Directory.Exists(charactersDirectory)
+                ? CharacterDatabaseJsonLoader.LoadFromDirectory(charactersDirectory)
+                : CharacterDatabase.Default;
             if (characterDb != null && characterDb.Count > 0)
             {
                 for (int i = 0; i < db.AllRooms.Count; i++)

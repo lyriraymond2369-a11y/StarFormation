@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 2,
+  "unitId": "BOSS_白矮霜冕体",
+  "displayName": "白矮·霜冕体",
+  "title": "绝对零度碑",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Tank",
+  "rarity": "ThreeStar",
+  "element": "Cryo",
+  "maxHp": 640,
+  "attack": 30,
+  "defense": 16,
+  "speed": 12,
+  "basicAttack": {
+    "name": "霜冕重压",
+    "description": "释放坍缩星核的低温冲击波，重压正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "绝对零度霜环",
+    "description": "展开低温霜环打击目标并附加【元素附着】，施加【伤害降低-30】，结算后自身获得【灵盾-25】与【格挡之力-40】。",
+    "multiplier": 1.3,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "伤害降低"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplySpiritShield",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplyBlockPower",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "格挡之力"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "坍缩低温屏蔽",
+    "roleLayer": "【坦克被动】【boss特性】",
+    "persistentLayer": "拥有【格挡强化-30】与【受伤降低-20】;",
+    "triggerLayer": "战斗开始时，自身获得【死亡复生-50】与【灵盾-30】，并使同横排友方获得【格挡强化-20】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 50,
+        "element": "None",
+        "keywords": [
+          "死亡复生"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplySpiritShield",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "SameRowAllies",
+        "effect": "GrantKeywords",
+        "value": 20,
+        "element": "None",
+        "keywords": [
+          "格挡强化"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_FROZEN_RING_CORE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "星环余温已归零。闯入者将在霜冕下静止。"
+    ],
+    "onBattleStart": [
+      "低温屏蔽层展开，封锁此段跃迁航道。"
+    ],
+    "onPostBattle": [
+      "霜冕裂解……残核重归死寂。"
+    ],
+    "onResonance": [
+      "零度霜环，万物停滞。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "星灵_霜星天鹅",
+        "timing": "OnBattleStart",
+        "line": "低温观测站的折光羽翼……来验证绝对零度的深度。"
+      },
+      {
+        "targetId": "星灵_磐岩黄金",
+        "timing": "OnBattleStart",
+        "line": "再厚重的金壁，也会在白矮残核前脆化。"
+      }
+    ]
+  }
+}

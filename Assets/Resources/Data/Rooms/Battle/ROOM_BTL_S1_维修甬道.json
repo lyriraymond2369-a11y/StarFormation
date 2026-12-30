@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S1_维修甬道",
+  "displayName": "维修甬道",
+  "nodeType": "Battle",
+  "layerMin": 2,
+  "layerMax": 7,
+  "weight": 85,
+  "bgmKey": "bgm_battle_s1",
+  "introDialogue": "冷却液管道在昏暗甬道内滋滋渗漏，蚀轨焊机与折光浮标护着巡逻齿轮步兵封锁前方闸口。",
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "conditionTags": [],
+  "tags": [
+    "stage1",
+    "maintenance",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S1_蚀轨焊机"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S1_齿轮步兵"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S1_折光浮标"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S1_CORRIDOR_WELD_SHIELD",
+        "displayName": "甬道焊封护壁",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-15】【灵盾-15】，延缓我方正面推进。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-15",
+          "灵盾-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S1_CORRIDOR_OPTICAL_PACE",
+        "displayName": "折光先导",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-3】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-3"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

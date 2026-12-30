@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S2_类星重炮",
+  "displayName": "类星重炮·穹",
+  "title": "裂隙歼击",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "DPS",
+  "rarity": "TwoStar",
+  "element": "Pyro",
+  "maxHp": 125,
+  "attack": 36,
+  "defense": 7,
+  "speed": 11,
+  "basicAttack": {
+    "name": "主炮点射",
+    "description": "发射高热动能炮弹，轰击正面敌方目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "类星贯通炮",
+    "description": "施放前激发【战役激增-35】与【破击蓄力-40】，轰出高能热核炮并附加【元素附着】。",
+    "multiplier": 1.45,
+    "effects": [
+      {
+        "trigger": "OnUltimateStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 35,
+        "element": "None",
+        "keywords": [
+          "战役激增"
+        ]
+      },
+      {
+        "trigger": "OnUltimateStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplyPierceCharge",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "破击蓄力"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Pyro",
+        "keywords": []
+      }
+    ]
+  },
+  "passive": {
+    "name": "聚变炮膛预热",
+    "roleLayer": "【主攻被动】",
+    "persistentLayer": "拥有【破击提升-20】与【暴伤提升-25】;",
+    "triggerLayer": "战斗开始时，自身获得【伤害提升-20】，并使正前方友方获得【防御提升-4】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 20,
+        "element": "None",
+        "keywords": [
+          "伤害提升"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "DirectlyInFrontAlly",
+        "effect": "GrantKeywords",
+        "value": 4,
+        "element": "None",
+        "keywords": [
+          "防御提升"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "主力舰剥离炮台就位，炮膛热熔预热完毕。"
+    ],
+    "onBattleStart": [
+      "锁定正面防线——执行高能贯通歼击。"
+    ],
+    "onPostBattle": [
+      "炮膛过载熔毁，火力网熄火。"
+    ]
+  }
+}

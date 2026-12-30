@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S2_类星炮阵",
+  "displayName": "类星炮阵",
+  "nodeType": "Elite",
+  "layerMin": 10,
+  "layerMax": 18,
+  "weight": 85,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "裂隙残骸间亮起刺目热熔火光，类星重炮在双星织网者与星尘孢子体掩护下完成炮膛预热。",
+  "loreTag": "LORE_RIFT_QUASAR_BATTERY",
+  "eventThreadId": "THREAD_DRIFTING_WIND",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "rift_heart",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S2_星尘孢子体"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S2_类星重炮"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_双星织网者"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_ELT_QUASAR_BARRAGE_PREP",
+        "displayName": "类星炮膛充能",
+        "description": "战斗开始时，敌方中排重炮单位获得【生命提升-25】【战役激增-25】【点数获取-1】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "战役激增-25",
+          "点数获取-1"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_QUASAR_NET_PACE",
+        "displayName": "双星干扰先手",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-5】【破击提升-15】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-5",
+          "破击提升-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_QUASAR_SPORE_BUFFER",
+        "displayName": "孢雾掩护",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-25】【灵盾-20】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "灵盾-20"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

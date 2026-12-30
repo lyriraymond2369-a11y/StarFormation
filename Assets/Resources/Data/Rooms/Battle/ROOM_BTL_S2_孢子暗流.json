@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S2_孢子暗流",
+  "displayName": "孢子暗流",
+  "nodeType": "Battle",
+  "layerMin": 8,
+  "layerMax": 16,
+  "weight": 90,
+  "bgmKey": "bgm_battle_s2",
+  "introDialogue": "裂隙暗流裹挟着失控的星尘孢雾涌入航道，蚀轨焊机与脉冲斥候在孢云掩护下逼近。",
+  "loreTag": "LORE_RIFT_SPORE_CURRENT",
+  "eventThreadId": "THREAD_DRIFTING_WIND",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "rift_heart",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S1_蚀轨焊机"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S2_星尘孢子体"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_脉冲斥候"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S2_SPORE_CURRENT_HASTE",
+        "displayName": "暗流涌动",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-4】【固伤提升-5】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4",
+          "固伤提升-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S2_SPORE_FRONT_SHELL",
+        "displayName": "焊液前盾",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-20】【灵盾-15】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-20",
+          "灵盾-15"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

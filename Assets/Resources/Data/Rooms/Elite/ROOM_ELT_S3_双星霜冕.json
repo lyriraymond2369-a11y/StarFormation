@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S3_双星霜冕",
+  "displayName": "双星霜冕",
+  "nodeType": "Elite",
+  "layerMin": 12,
+  "layerMax": 19,
+  "weight": 85,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "水相冷却护盾稳守星环前缘，日冕裁定官与双星织网者交错施压，准备以低温与相位干扰冻结我方阵型。",
+  "loreTag": "LORE_FROZEN_RING_VANGUARD",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "frozen_ring",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S3_核心护盾B"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S3_日冕裁定官"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_双星织网者"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_ELT_FROST_VANGUARD_WALL",
+        "displayName": "霜冕水相壁垒",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-30】【灵盾-25】【格挡强化-20】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-30",
+          "灵盾-25",
+          "格挡强化-20"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_FROST_VANGUARD_SYNC",
+        "displayName": "低温相位压制",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-5】【受伤降低-10】【固伤降低-4】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-5",
+          "受伤降低-10",
+          "固伤降低-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_FROST_VANGUARD_CHARGE",
+        "displayName": "执刑充能",
+        "description": "战斗开始时，敌方中排单位获得【点数获取-1】【枷锁抵抗-1】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数获取-1",
+          "枷锁抵抗-1"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

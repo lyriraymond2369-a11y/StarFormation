@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S2_双星织网者",
+  "displayName": "双星织网者·仪",
+  "title": "相位干扰",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Speedster",
+  "rarity": "TwoStar",
+  "element": "Electro",
+  "maxHp": 108,
+  "attack": 26,
+  "defense": 7,
+  "speed": 21,
+  "basicAttack": {
+    "name": "双星弦斩",
+    "description": "切出高速相位电弦，快速削切正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "共振织网",
+    "description": "释放双星干扰网并附加【元素附着】，对目标触发【点数汲取-2】并施加【暴击降低-25】。",
+    "multiplier": 1.25,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Electro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 2,
+        "element": "None",
+        "keywords": [
+          "点数汲取"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "暴击降低"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "双星频率扰动",
+    "roleLayer": "【速攻被动】",
+    "persistentLayer": "拥有【破击提升-15】;",
+    "triggerLayer": "战斗开始时，使全部存活敌方获得【破击乏力-35】，并使下一顺位友方获得【点数获取-1】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "AllAliveEnemies",
+        "effect": "GrantKeywords",
+        "value": 35,
+        "element": "None",
+        "keywords": [
+          "破击乏力"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "NextAlly",
+        "effect": "GrantKeywords",
+        "value": 1,
+        "element": "None",
+        "keywords": [
+          "点数获取"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "双星相位频率展开，开始扭曲局部回路。"
+    ],
+    "onBattleStart": [
+      "你的终极技节奏，已落入织网干扰区。"
+    ],
+    "onPostBattle": [
+      "干扰网断链，双星相位失谐。"
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S3_折光冰阵",
+  "displayName": "折光冰阵",
+  "nodeType": "Battle",
+  "layerMin": 11,
+  "layerMax": 18,
+  "weight": 90,
+  "bgmKey": "bgm_battle_s3",
+  "introDialogue": "冻结星环外围的冰晶折射出交错寒芒，日冕裁定官统领裂隙炮手与折光浮标封锁航段。",
+  "loreTag": "LORE_FROZEN_RING_PERIMETER",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "frozen_ring",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S3_日冕裁定官"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S2_裂隙炮手"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S1_折光浮标"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S3_ICE_ARRAY_FROST_GUARD",
+        "displayName": "冰阵折光护壁",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-25】【格挡强化-20】【灵盾-15】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "格挡强化-20",
+          "灵盾-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_ICE_ARRAY_CHILL_PACE",
+        "displayName": "低温折射",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-4】【受伤降低-10】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4",
+          "受伤降低-10"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

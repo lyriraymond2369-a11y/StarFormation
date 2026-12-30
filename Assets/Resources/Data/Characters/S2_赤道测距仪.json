@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S2_赤道测距仪",
+  "displayName": "赤道测距仪·标",
+  "title": "校准信标",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "OneStar",
+  "element": "Geo",
+  "maxHp": 135,
+  "attack": 22,
+  "defense": 11,
+  "speed": 11,
+  "basicAttack": {
+    "name": "测距光束",
+    "description": "发射基准测距光束打击正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "经纬标定",
+    "description": "投射岩相标定光束并附加【元素附着】，令目标获得【受伤提升-20】，同时使正后方友方获得【破击蓄力-40】。",
+    "multiplier": 1.2,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 20,
+        "element": "None",
+        "keywords": [
+          "受伤提升"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "DirectlyBehindAlly",
+        "effect": "ApplyPierceCharge",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "破击蓄力"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "基准坐标锁定",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "拥有【防御提升-4】;",
+    "triggerLayer": "战斗开始时，使正后方友方获得【伤害提升-15】与【暴击提升-15】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "DirectlyBehindAlly",
+        "effect": "GrantKeywords",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "伤害提升"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "DirectlyBehindAlly",
+        "effect": "GrantKeywords",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "暴击提升"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OBSERVATORY_GUARD",
+  "dialogueHooks": {
+    "onEncounter": [
+      "赤道外环测距桩启动，开始标定九宫格坐标。"
+    ],
+    "onBattleStart": [
+      "方位角已回传，为后排火力提供校准基准。"
+    ],
+    "onPostBattle": [
+      "测距桩失锁，坐标信号中断。"
+    ]
+  }
+}

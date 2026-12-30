@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BOSS_裂隙核心",
+  "displayName": "裂隙核心",
+  "nodeType": "Boss",
+  "layerMin": 20,
+  "layerMax": 20,
+  "weight": 100,
+  "bgmKey": "bgm_boss_overmind",
+  "introDialogue": "星空裂隙最深处的暗潮奇点剧烈脉动，双星织网者与类星重炮围绕裂隙核展开高能贯通阵列。",
+  "loreTag": "LORE_RIFT_HEART_FINALE",
+  "eventThreadId": "THREAD_DRIFTING_WIND",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "boss",
+    "rift_heart"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 2,
+        "enemyUnitId": "S2_双星织网者"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "BOSS_脉冲裂隙核"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S2_类星重炮"
+      }
+    ],
+    "rewardTier": "Boss",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_RIFT_HEART_OVERDRIVE",
+        "displayName": "暗潮高能共振",
+        "description": "战斗开始时，敌方全体存活单位获得【生命提升-45】【速度提升-7】【破击提升-15】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-45",
+          "速度提升-7",
+          "破击提升-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_RIFT_HEART_PULSE_CYCLE",
+        "displayName": "相位脉冲周期",
+        "description": "每个【完整大回合】开始时，敌方中排核心获得【战役激增-20】，不断放大贯通爆发。",
+        "trigger": "OnFullRoundStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "战役激增-20"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_RIFT_HEART_SHACKLE_GUARD",
+        "displayName": "奇点抗枷",
+        "description": "战斗开始时，敌方中排核心获得【枷锁抵抗-2】【伤害提升-10】，抵御首轮控制。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗-2",
+          "伤害提升-10"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

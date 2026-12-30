@@ -10,6 +10,7 @@
   "musicTag": "bgm_battle_s2",
   "themeTag": "theme_act1_rift",
   "roomPoolIds": [
+    "ROOM_BTL_S1_维修甬道",
     "ROOM_BTL_S1_外环伏击",
     "ROOM_BTL_S2_裂隙前锋",
     "ROOM_BTL_S3_齿轮外阵",

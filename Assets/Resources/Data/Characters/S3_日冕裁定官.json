@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S3_日冕裁定官",
+  "displayName": "日冕裁定官·衡",
+  "title": "观测台执刑",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "TwoStar",
+  "element": "Cryo",
+  "maxHp": 160,
+  "attack": 28,
+  "defense": 12,
+  "speed": 14,
+  "basicAttack": {
+    "name": "裁定冰锋",
+    "description": "挥出低温校准刃斩击正面目标，执行观测台防卫序列。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "零误差点名清算",
+    "description": "降下日冕霜印并附加【元素附着】，对目标施加【受伤提升-30】与【格挡削弱-30】，结算后自身获得【灵盾-15】。",
+    "multiplier": 1.35,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "受伤提升"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 30,
+        "element": "None",
+        "keywords": [
+          "格挡削弱"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplySpiritShield",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "观测台执刑律",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "拥有【伤害提升-15】与【受伤降低-15】;",
+    "triggerLayer": "战斗开始时，自身获得【枷锁抵抗-1】，并使同列友方获得【灵盾-12】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 1,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "SameColumnAllies",
+        "effect": "ApplySpiritShield",
+        "value": 12,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OBSERVATORY_GUARD",
+  "dialogueHooks": {
+    "onEncounter": [
+      "执刑序列已核准。偏离星轨者须受低温点名清算。"
+    ],
+    "onBattleStart": [
+      "日冕霜刃出鞘，执行零误差裁定。"
+    ],
+    "onPostBattle": [
+      "执刑回路停机，观测台警报上移。"
+    ]
+  }
+}

@@ -11,6 +11,7 @@
   "themeTag": "theme_act1_outpost",
   "roomPoolIds": [
     "ROOM_BTL_S1_哨站巡逻",
+    "ROOM_BTL_S1_维修甬道",
     "ROOM_BTL_S1_外环伏击",
     "ROOM_ELT_S2_裂隙守卫",
     "ROOM_EVT_星海残响",

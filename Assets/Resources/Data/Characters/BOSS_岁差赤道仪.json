@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 2,
+  "unitId": "BOSS_岁差赤道仪",
+  "displayName": "岁差·赤道仪",
+  "title": "零度校准体",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "ThreeStar",
+  "element": "Geo",
+  "maxHp": 580,
+  "attack": 32,
+  "defense": 14,
+  "speed": 14,
+  "basicAttack": {
+    "name": "赤道测距射线",
+    "description": "转动观测台经纬环，发射岩相测距光束打击正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "岁差零度归位",
+    "description": "以赤道校准环锁定全场并附加【元素附着】，对目标施加【点数降低-2】与【破击降低-25】，结算后自身获得【集中-横向】与【防御提升-6】。",
+    "multiplier": 1.35,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Geo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 2,
+        "element": "None",
+        "keywords": [
+          "点数降低"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "破击降低"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "集中-横向"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 6,
+        "element": "None",
+        "keywords": [
+          "防御提升"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "零度星轨校准",
+    "roleLayer": "【均衡被动】【boss特性】",
+    "persistentLayer": "拥有【受伤降低-15】与【枷锁抵抗-2】;",
+    "triggerLayer": "战斗开始时，自身获得【死亡复生-45】与【集中-全体】，并使同列友方获得【防御提升-5】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 45,
+        "element": "None",
+        "keywords": [
+          "死亡复生"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "集中-全体"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 2,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "SameColumnAllies",
+        "effect": "GrantKeywords",
+        "value": 5,
+        "element": "None",
+        "keywords": [
+          "防御提升"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OBSERVATORY_CORE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "倾角误差零点零四秒。寂静观测台禁止偏移。"
+    ],
+    "onBattleStart": [
+      "赤道环归零。按旧纪元节拍执行校准。"
+    ],
+    "onPostBattle": [
+      "时间基准失锁……观测记录封存。"
+    ],
+    "onResonance": [
+      "岁差归零，节奏冻结。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "寂灭_时空",
+        "timing": "OnBattleStart",
+        "line": "审计构体已逾越倾角阈值。立即归零。"
+      },
+      {
+        "targetId": "星灵_磐岩黄金",
+        "timing": "OnBattleStart",
+        "line": "旧星枢的鎏金壁垒，也偏离了基准坐标。"
+      }
+    ]
+  }
+}

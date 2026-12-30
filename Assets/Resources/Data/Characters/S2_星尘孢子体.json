@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S2_星尘孢子体",
+  "displayName": "星尘孢子体·雾",
+  "title": "生态畸变",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "DPS",
+  "rarity": "OneStar",
+  "element": "Dendro",
+  "maxHp": 100,
+  "attack": 27,
+  "defense": 6,
+  "speed": 12,
+  "basicAttack": {
+    "name": "孢子散射",
+    "description": "喷散畸变星尘孢子侵蚀正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "畸变孢云",
+    "description": "释放草相孢云附加【元素附着】，对目标施加【疗愈衰减-35】与【防御降低-4】。",
+    "multiplier": 1.25,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Dendro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 35,
+        "element": "None",
+        "keywords": [
+          "疗愈衰减"
+        ]
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 4,
+        "element": "None",
+        "keywords": [
+          "防御降低"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "微粒侵蚀扩散",
+    "roleLayer": "【主攻被动】",
+    "persistentLayer": "拥有【固伤提升-6】;",
+    "triggerLayer": "战斗开始时，自身获得【暴击提升-15】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "暴击提升"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "封存舱微粒逸散，暗流孢子开始增殖。"
+    ],
+    "onBattleStart": [
+      "星尘孢雾弥漫，侵蚀一切外层结构。"
+    ],
+    "onPostBattle": [
+      "孢子群落失活，化作星尘消散。"
+    ]
+  }
+}

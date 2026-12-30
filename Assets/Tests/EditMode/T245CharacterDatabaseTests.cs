@@ -284,11 +284,21 @@ namespace StarGrid.Tests.EditMode
                 }
                 else
                 {
-                    // T25.8：Resources 允许新增仅以 JSON 形式登记的我方角色（如 寂灭_时空），
+                    // T25.8：Resources 允许新增仅以 JSON 形式登记的我方角色（如 寂灭_时空）；
+                    // T84：Resources 同时允许新增仅以 JSON 形式登记的敌方/Boss（不进入我方角色池），
                     // 内置兜底快照仍保留 18 名历史角色；新增角色通过下方往返与词条审计校验。
-                    Assert.IsTrue(
-                        dto.IsPlayerRoster,
-                        "Disk-only character must belong to player roster: " + dto.UnitId);
+                    if (dto.TeamSide == TeamSide.Enemy)
+                    {
+                        Assert.IsFalse(
+                            dto.IsPlayerRoster,
+                            "Disk-only enemy must not belong to player roster: " + dto.UnitId);
+                    }
+                    else
+                    {
+                        Assert.IsTrue(
+                            dto.IsPlayerRoster,
+                            "Disk-only character must belong to player roster: " + dto.UnitId);
+                    }
                 }
 
                 CharacterKeywordAuditReport auditReport = auditor.AuditDefinition(dto.ToCharacterDefinition());

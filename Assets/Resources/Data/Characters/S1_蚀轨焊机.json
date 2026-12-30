@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S1_蚀轨焊机",
+  "displayName": "蚀轨焊机·丁",
+  "title": "维护构装",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Balanced",
+  "rarity": "OneStar",
+  "element": "Hydro",
+  "maxHp": 130,
+  "attack": 20,
+  "defense": 10,
+  "speed": 9,
+  "basicAttack": {
+    "name": "焊弧冲击",
+    "description": "挥动失控焊臂撞击正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "冷却液喷涌",
+    "description": "喷射高压以太冷却液并附加【元素附着】，结算后为同横排友方提供【灵盾-15】。",
+    "multiplier": 1.15,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Hydro",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "SameRowAllies",
+        "effect": "ApplySpiritShield",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "异常接口焊封",
+    "roleLayer": "【均衡被动】",
+    "persistentLayer": "拥有【受伤降低-10】;",
+    "triggerLayer": "战斗开始时，自身获得【灵盾-15】，并使上一顺位友方获得【防御提升-3】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "Self",
+        "effect": "ApplySpiritShield",
+        "value": 15,
+        "element": "None",
+        "keywords": [
+          "灵盾"
+        ]
+      },
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "PreviousAlly",
+        "effect": "GrantKeywords",
+        "value": 3,
+        "element": "None",
+        "keywords": [
+          "防御提升"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OUTPOST_GARRISON",
+  "dialogueHooks": {
+    "onEncounter": [
+      "检测到轨道异常接口。执行强制焊封。"
+    ],
+    "onBattleStart": [
+      "冷却液循环增压，清理维修甬道。"
+    ],
+    "onPostBattle": [
+      "焊臂锁死，以太冷却液泄压。"
+    ]
+  }
+}

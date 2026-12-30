@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S2_赤道外环",
+  "displayName": "赤道外环",
+  "nodeType": "Battle",
+  "layerMin": 6,
+  "layerMax": 14,
+  "weight": 90,
+  "bgmKey": "bgm_battle_s2",
+  "introDialogue": "寂静观测台外环的测距桩齐齐亮起，重甲卫士护着赤道测距仪与折光浮标展开坐标封锁。",
+  "loreTag": "LORE_OBSERVATORY_OUTER_RING",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "tags": [
+    "act2",
+    "observatory",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S2_重甲卫士A"
+      },
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S2_赤道测距仪"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S1_折光浮标"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S2_EQUATOR_FRONT_BULWARK",
+        "displayName": "外环校准盾壁",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-20】【防御提升-4】，掩护测距信标。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-20",
+          "防御提升-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S2_EQUATOR_RANGE_LOCK",
+        "displayName": "经纬校时",
+        "description": "战斗开始时，敌方中排单位获得【速度提升-4】【破击提升-15】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4",
+          "破击提升-15"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

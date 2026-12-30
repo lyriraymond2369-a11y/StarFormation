@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BOSS_冻结星环",
+  "displayName": "冻结星环",
+  "nodeType": "Boss",
+  "layerMin": 20,
+  "layerMax": 20,
+  "weight": 100,
+  "bgmKey": "bgm_boss_overmind",
+  "introDialogue": "绝对零度封存了整条旧日星环，白矮霜冕体横亘前排，日冕裁定官与折光浮标构筑低温折射防线。",
+  "loreTag": "LORE_FROZEN_RING_FINALE",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "tags": [
+    "act3",
+    "boss",
+    "frozen_ring"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "BOSS_白矮霜冕体"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S3_日冕裁定官"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S1_折光浮标"
+      }
+    ],
+    "rewardTier": "Boss",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_FROZEN_RING_CRYO_SHELL",
+        "displayName": "低温屏蔽外壳",
+        "description": "战斗开始时，敌方全体存活单位获得【生命提升-50】【格挡强化-25】【固伤降低-5】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-50",
+          "格挡强化-25",
+          "固伤降低-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_FROZEN_RING_PERMAFROST",
+        "displayName": "星环霜层续补",
+        "description": "每个【完整大回合】开始时，敌方前排单位获得【灵盾-12】，持续刷新绝对零度护壁。",
+        "trigger": "OnFullRoundStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "灵盾-12"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_FROZEN_RING_IMMUNITY",
+        "displayName": "零度抗枷",
+        "description": "战斗开始时，敌方前排核心获得【枷锁抵抗-2】【受伤降低-10】，抵御首轮压制。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗-2",
+          "受伤降低-10"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

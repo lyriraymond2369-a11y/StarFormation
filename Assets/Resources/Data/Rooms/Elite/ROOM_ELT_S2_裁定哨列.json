@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S2_裁定哨列",
+  "displayName": "裁定哨列",
+  "nodeType": "Elite",
+  "layerMin": 6,
+  "layerMax": 15,
+  "weight": 85,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "寂静观测台内环闸门落下，日冕裁定官携赤道测距仪与右翼重甲卫士组成严密执刑哨列。",
+  "loreTag": "LORE_OBSERVATORY_GUARD_LINE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "tags": [
+    "act2",
+    "observatory",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S2_重甲卫士B"
+      },
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S2_赤道测距仪"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S3_日冕裁定官"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_ELT_OBS_FRONT_LINE",
+        "displayName": "执刑前哨壁垒",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-25】【灵盾-20】【防御提升-4】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "灵盾-20",
+          "防御提升-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_OBS_ARBITER_CHARGE",
+        "displayName": "裁定充能",
+        "description": "战斗开始时，敌方中排单位获得【生命提升-20】【点数获取-1】【枷锁抵抗-1】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-20",
+          "点数获取-1",
+          "枷锁抵抗-1"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_ELT_OBS_SYNC_PACE",
+        "displayName": "观测同步",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-5】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-5"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 2,
+  "unitId": "S1_折光浮标",
+  "displayName": "折光浮标·叁",
+  "title": "光学探针",
+  "teamSide": "Enemy",
+  "isPlayerRoster": false,
+  "roleType": "Speedster",
+  "rarity": "OneStar",
+  "element": "Cryo",
+  "maxHp": 90,
+  "attack": 21,
+  "defense": 6,
+  "speed": 16,
+  "basicAttack": {
+    "name": "折光脉冲",
+    "description": "发射低温光学脉冲打击正面目标。",
+    "multiplier": 1,
+    "effects": []
+  },
+  "ultimate": {
+    "name": "霜镜折射",
+    "description": "释放折光寒束并附加【元素附着】，对目标施加【暴击乏力-40】，结算后自身获得【隐身】。",
+    "multiplier": 1.15,
+    "effects": [
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "ApplyElementAttachment",
+        "value": null,
+        "element": "Cryo",
+        "keywords": []
+      },
+      {
+        "trigger": "OnUltimateHit",
+        "condition": null,
+        "target": "PrimaryTarget",
+        "effect": "GrantKeywords",
+        "value": 40,
+        "element": "None",
+        "keywords": [
+          "暴击乏力"
+        ]
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "隐身"
+        ]
+      }
+    ]
+  },
+  "passive": {
+    "name": "低温光学遮蔽",
+    "roleLayer": "【速攻被动】",
+    "persistentLayer": "拥有【破击提升-10】;",
+    "triggerLayer": "战斗开始时，使正前方友方获得【格挡之力-25】;",
+    "effects": [
+      {
+        "trigger": "OnBattleStart",
+        "condition": null,
+        "target": "DirectlyInFrontAlly",
+        "effect": "ApplyBlockPower",
+        "value": 25,
+        "element": "None",
+        "keywords": [
+          "格挡之力"
+        ]
+      }
+    ]
+  },
+  "critRate": null,
+  "critResist": null,
+  "blockRate": null,
+  "pierceRate": null,
+  "maxUltimatePoints": null,
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OUTPOST_GARRISON",
+  "dialogueHooks": {
+    "onEncounter": [
+      "光学探针已上线，部署低温折射幕。"
+    ],
+    "onBattleStart": [
+      "视界偏移校正中，掩护前排阵列。"
+    ],
+    "onPostBattle": [
+      "透镜碎裂，折射频段归零。"
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BOSS_寂静观测台",
+  "displayName": "寂静观测台",
+  "nodeType": "Boss",
+  "layerMin": 20,
+  "layerMax": 20,
+  "weight": 100,
+  "bgmKey": "bgm_boss_overmind",
+  "introDialogue": "静止的巨型赤道环悬于穹顶，测距信标与日冕裁定官拱卫中央校准体，零度岁差清算即刻启动。",
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "tags": [
+    "act2",
+    "boss",
+    "observatory"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S3_日冕裁定官"
+      },
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S2_赤道测距仪"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "BOSS_岁差赤道仪"
+      }
+    ],
+    "rewardTier": "Boss",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_OBS_CALIBRATION_FORTIFY",
+        "displayName": "赤道校准壁垒",
+        "description": "战斗开始时，敌方全体存活单位获得【生命提升-45】【受伤降低-15】【速度提升-5】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-45",
+          "受伤降低-15",
+          "速度提升-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_OBS_PENDULUM_DRIFT",
+        "displayName": "无声钟摆压制",
+        "description": "每个【完整大回合】开始时，敌方前排单位获得【灵盾-10】【防御提升-3】，维持测距阵线。",
+        "trigger": "OnFullRoundStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "灵盾-10",
+          "防御提升-3"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_OBS_BOSS_CADENCE",
+        "displayName": "岁差节拍协战",
+        "description": "具有【boss特性】的单位出手后，使 1 名除自身外的存活敌人获得【连携】。",
+        "trigger": "OnAfterAction",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": 1,
+        "element": "None",
+        "keywords": [
+          "连携"
+        ],
+        "isEnabled": true,
+        "extraParams": {
+          "requireSourceBossTrait": "true",
+          "selectMode": "RotateOtherAliveAlly"
+        }
+      }
+    ]
+  }
+}
