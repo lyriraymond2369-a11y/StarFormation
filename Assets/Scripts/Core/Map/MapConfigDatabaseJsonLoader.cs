@@ -104,11 +104,11 @@ namespace StarGrid.Core.Map
     /// </summary>
     public sealed class MapConfigCatalog
     {
-        /// <summary>内置默认第一幕大地图配置 ID（12 层）。</summary>
+        /// <summary>内置默认第一幕大地图配置 ID（20 层）。</summary>
         public const string DefaultAct1MapId = "MAP_DEFAULT_ACT1";
 
-        /// <summary>默认第一幕大地图层数（11..13 推荐区间）。</summary>
-        public const int DefaultAct1LayerCount = 12;
+        /// <summary>默认第一幕大地图层数（T81 扩展至 20 层）。</summary>
+        public const int DefaultAct1LayerCount = 20;
 
         private sealed class InjectedDefaultHolder
         {
@@ -233,7 +233,7 @@ namespace StarGrid.Core.Map
             throw new KeyNotFoundException($"Map config '{mapId}' was not found in MapConfigCatalog.");
         }
 
-        /// <summary>创建内置默认地图配置目录（包含 12 层 MAP_DEFAULT_ACT1）。</summary>
+        /// <summary>创建内置默认地图配置目录（包含 20 层 MAP_DEFAULT_ACT1）。</summary>
         public static MapConfigCatalog CreateDefault()
         {
             var act1Config = new MapConfig(
@@ -241,23 +241,23 @@ namespace StarGrid.Core.Map
                 minNodesPerLayer: MapConfig.DefaultMinNodesPerLayer,
                 maxNodesPerLayer: MapConfig.DefaultMaxNodesPerLayer,
                 seed: MapConfig.DefaultSeed,
-                battleWeight: MapConfig.DefaultBattleWeight,
-                eliteWeight: MapConfig.DefaultEliteWeight,
-                eventWeight: MapConfig.DefaultEventWeight,
-                restWeight: MapConfig.DefaultRestWeight,
-                shopWeight: MapConfig.DefaultShopWeight,
+                battleWeight: 38,
+                eliteWeight: 16,
+                eventWeight: 20,
+                restWeight: 14,
+                shopWeight: 14,
                 forceFirstLayerBattle: true,
                 guaranteeRestBeforeBoss: true,
                 forbidConsecutiveElite: true,
                 forbidConsecutiveShop: true,
-                rewardWeight: MapConfig.DefaultRewardWeight,
+                rewardWeight: 18,
                 guaranteeEventAndRewardOnEveryPath: true);
 
             var act1Def = new MapConfigDefinition(
                 mapId: DefaultAct1MapId,
                 displayName: "第一幕：星环航道",
                 config: act1Config,
-                description: "标准 12 层 Roguelike 星阵大地图，首层固定战斗，Boss 前一层保底休整，全路径必经事件与奖励节点。");
+                description: "标准 20 层 Roguelike 星阵大地图（L1-L5 启程段、L6-L11 中盘扩张段、L12-L16 高压推进段、L17-L19 决战前哨、L20 终战 Boss），首层固定战斗，第 19 层保底休整，每 4-5 层稳定穿插商店与休整以支撑同系 2★ 融合与 4/8/12 共鸣。");
 
             return new MapConfigCatalog(new[] { act1Def });
         }

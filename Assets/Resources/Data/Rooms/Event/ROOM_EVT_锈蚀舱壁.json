@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_锈蚀舱壁",
+  "displayName": "锈蚀的舱壁",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 6,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一截失事护航舰的隔舱漂浮在暗光里，缝隙中夹着未完全闭合的撑栓。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_1"
+  ],
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "半截断裂的护航舰隔舱挡在星轨边缘，外壁刻着早已模糊的航次编号。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "舱内黑匣子残片",
+          "portraitKey": null,
+          "text": "“……主轴警报触发，所有构体撤出隔离区。重复，撤出……”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“没人撤出去吧。”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "残片没有回答。真空里只剩撑栓与合金蒙皮泛着冷灰色的反光。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "take_brace",
+              "label": "卸下支撑栓（获得【舱壁支撑栓】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_bulkhead_brace", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_plate",
+              "label": "裁下复合蒙皮（-5% 生命 > 获得【星舰蒙皮片】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.05 },
+                { "kind": "GrantRelic", "targetId": "relic_alloy_plate", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "seal_and_leave",
+              "label": "静默封存并离开（回复 15% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.15 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "六角钢栓沉重而牢靠。它曾撑住过一堵墙，现在轮到它撑住你的阵线。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "切割热浪擦过护壁，整块蒙皮带着最后一道划痕脱离了残骸。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你在残骸外侧短暂校准了呼吸与护盾。黑匣子终于停止了重复。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

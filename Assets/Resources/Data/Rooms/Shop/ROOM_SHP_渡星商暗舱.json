@@ -4,7 +4,7 @@
   "displayName": "渡星商暗舱",
   "nodeType": "Shop",
   "layerMin": 2,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_shop_market",
   "introDialogue": "渡星商拉开货船内侧的低温隔板，分区陈列着遗物、战术词条与战地维修包。",

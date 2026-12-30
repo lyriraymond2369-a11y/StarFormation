@@ -67,5 +67,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_PART",
+  "dialogueHooks": {
+    "onEncounter": [
+      "一号啮合位锈蚀率 78%。继续执行啮合。"
+    ],
+    "onBattleStart": [
+      "冷却液渗漏无碍，铁幕镀层永不退让。"
+    ],
+    "onPostBattle": [
+      "锈齿卡死脱轨，镀层支援终止。"
+    ]
+  }
 }

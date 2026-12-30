@@ -100,7 +100,7 @@ namespace StarGrid.UI
             if (!TryInstallFromResources(out MapConfigCatalog catalog, out string error))
             {
                 Debug.LogWarning(
-                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载地图配置 JSON，回退内置默认 12 层大地图配置：{error}");
+                    $"[StarGrid] 未能从 Resources/{DefaultResourcesFolder} 加载地图配置 JSON，回退内置默认 20 层大地图配置：{error}");
                 return;
             }
 

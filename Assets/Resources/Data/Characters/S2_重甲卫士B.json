@@ -79,5 +79,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "右翼重钢展开，拦截所有校准频段。"
+    ],
+    "onBattleStart": [
+      "压制来袭构体，绝不重归钟盘枷锁。"
+    ],
+    "onPostBattle": [
+      "右翼动力归零，残骸沉入暗潮。"
+    ]
+  }
 }

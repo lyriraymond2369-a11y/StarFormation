@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_慢了四十七年的航标",
+  "displayName": "慢了四十七年的航标",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 10,
+  "weight": 85,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "残存的航标仍在规律闪烁，但它的底层时钟比你的星盘慢了整整四十七年。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_2"
+  ],
+  "loreTag": "LORE_BEACON_ECHO",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一座残存的星轨航标仍在真空中规律闪烁，但底层时间戳比星盘整整慢了四十七年。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "航标缓存注释",
+          "portraitKey": null,
+          "text": "“若仍有人读到此行，请勿修正偏差。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“修正偏差不是维护星轨的本分吗？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "航标缓存注释",
+          "portraitKey": null,
+          "text": "“你若强行校时，就会连同断裂前的那份清醒一起抹掉。选择吧——付出代价，或者绕开。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "keep_drift",
+              "label": "保留偏差并取走怀表（-15% 生命 > 获得【慢行时计】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.15 },
+                { "kind": "GrantRelic", "targetId": "relic_drift_chronometer", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "force_sync",
+              "label": "强行校时提取样本（-45 星尘，-10% 生命 > 获得【冷凝以太瓶】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": -45 },
+                { "kind": "DamagePercent", "targetId": null, "value": 0.1 },
+                { "kind": "GrantRelic", "targetId": "relic_ether_vial", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "leave_unmodified",
+              "label": "不动它，继续沿星轨前行（+40 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 40 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "时钟错位的反噬掠过阵列。那块机械怀表的指针依然停在断裂前的那一秒。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "航标闪烁了一瞬便彻底归零。一只封存着纯净液态以太的玻璃管从暗舱弹出。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你没有触碰它的时间。四十七年的延迟继续悬在冰冷的真空里。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

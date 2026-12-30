@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_直面停摆钟摆",
+  "displayName": "直面停摆钟摆",
+  "nodeType": "Event",
+  "layerMin": 5,
+  "layerMax": 12,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "巨大的阴影悬在星轨尽头，一枚早该静止的钟摆正微微向虚无倾斜。",
+  "tags": [
+    "narrative",
+    "void",
+    "tier_3",
+    "high_cost"
+  ],
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "前方的星光突然拉长成冰冷的直线。一枚从观测台坠落的巨型钟摆，正无声地悬在裂隙边缘。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "残存日志回响",
+          "portraitKey": null,
+          "text": "“起初只是极小的一点误差。我以为拥有无尽时间，就永远来得及修正。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“那是……上一任执棋人的记录？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "残存日志回响",
+          "portraitKey": null,
+          "text": "“它每一次摆动，都在向未来赊借一毫秒的确定性。你想握住它，就必须先付清此刻的代价。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "seize_pendulum",
+              "label": "强行捕获钟摆（-30% 生命，-60 星尘 > 获得 3★【虚无摆锤】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.3 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": -60 },
+                { "kind": "GrantRelic", "targetId": "relic_void_pendulum", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "retreat_from_void",
+              "label": "切断连接并后撤（-5% 生命，保持清醒）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.05 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "刺骨的【虚无】顺着掌心爬进核心。钟摆停了下来，而你清楚地听见第三回合传来的倒计时。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你强行关闭了日志回放。那句话仍留在信号边缘——无尽时间里，没有哪一次失误是无害的。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

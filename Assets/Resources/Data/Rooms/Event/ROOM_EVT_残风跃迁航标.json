@@ -4,7 +4,7 @@
   "displayName": "残风跃迁航标",
   "nodeType": "Event",
   "layerMin": 2,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_event_echo",
   "introDialogue": "失压的跃迁浮标在星轨裂隙边缘高速自旋，断续播报着夹杂风道噪声的求救频段。",

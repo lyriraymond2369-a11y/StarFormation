@@ -79,5 +79,25 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "低温粒子炮充能越界，目标坐标已标定。"
+    ],
+    "onBattleStart": [
+      "裂隙暗潮供能——轰碎前排屏障。"
+    ],
+    "onPostBattle": [
+      "炮膛凝结停摆，粒子流逸散。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "星灵_霜星天鹅",
+        "timing": "OnBattleStart",
+        "line": "观测站的隐匿频段……别想绕进我的冷却盲区。"
+      }
+    ]
+  }
 }

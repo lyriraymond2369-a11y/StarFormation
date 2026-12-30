@@ -70,5 +70,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_BIOSPHERE_VAULT",
+  "dialogueHooks": {
+    "onEncounter": [
+      "生物信号为零，仅存机械回波。"
+    ],
+    "onBattleStart": [
+      "纵列坐标锁定，开始修剪冗余构体。"
+    ],
+    "onPostBattle": [
+      "样本采集完成，继续校准星轨。"
+    ],
+    "onResonance": [
+      "繁枝绽裂，裁断枯轨。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "ROOM_RST_星火营地",
+        "timing": "OnRoomEnter",
+        "line": "温控管线里还留着微弱孢子活性，先稳住全队损耗。"
+      },
+      {
+        "targetId": "S3_完整的齿轮",
+        "timing": "OnBattleStart",
+        "line": "竟然借草相回路自我修补——必须切断它的传动轴。"
+      }
+    ]
+  }
 }

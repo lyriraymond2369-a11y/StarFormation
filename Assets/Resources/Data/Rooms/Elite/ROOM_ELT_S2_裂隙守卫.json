@@ -4,7 +4,7 @@
   "displayName": "裂隙守卫",
   "nodeType": "Elite",
   "layerMin": 2,
-  "layerMax": 3,
+  "layerMax": 11,
   "weight": 80,
   "bgmKey": "bgm_battle_elite",
   "introDialogue": "裂隙闸门轰然闭合，双翼重甲卫士护卫高能炮手与脉冲斥候已锁定星阵坐标。",

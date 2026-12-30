@@ -4,7 +4,7 @@
   "displayName": "主轴残片黑匣",
   "nodeType": "Event",
   "layerMin": 2,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_event_echo",
   "introDialogue": "半截断裂的青铜主轴悬浮在星尘带中央，外壳缝隙中渗出周期性的时空校准脉冲。",

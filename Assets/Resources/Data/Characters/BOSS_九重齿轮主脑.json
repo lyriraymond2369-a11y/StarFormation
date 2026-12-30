@@ -102,5 +102,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_CORE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "检测到未授权星盘接入。启动零误差清算协议。"
+    ],
+    "onBattleStart": [
+      "九重齿轮啮合完毕。一切偏差，当场抹除。"
+    ],
+    "onPostBattle": [
+      "主轴同步中断。误差值超出清算上限。"
+    ],
+    "onResonance": [
+      "九重过载，强制归零。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "寂灭_时空",
+        "timing": "OnBattleStart",
+        "line": "确认 0 号异常样本。重启封存裁决，执行彻底擦除。"
+      },
+      {
+        "targetId": "寂灭_时空",
+        "timing": "OnPostBattle",
+        "line": "0 号样本突破清算……主轴黑匣子权限移交。"
+      }
+    ]
+  }
 }

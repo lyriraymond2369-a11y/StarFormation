@@ -4,7 +4,7 @@
   "displayName": "星尘补给舱",
   "nodeType": "Reward",
   "layerMin": 1,
-  "layerMax": 3,
+  "layerMax": 10,
   "weight": 100,
   "bgmKey": "bgm_reward_cache",
   "introDialogue": "舱门解锁，三枚封装完好的星阵模组与成箱星尘在冷光下整齐排列。",

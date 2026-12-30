@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_渡星暗市",
+  "displayName": "渡星暗市",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 10,
+  "weight": 80,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一艘没有挂识别灯的渡星商驳船静静停在星轨夹缝里，舱门半开。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_2"
+  ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "“收起武器吧，执棋人。在这片裂隙夹缝里，只有买卖不讲敌我。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“你连【虚无】带出来的废料也收？”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "“【星罗遗骸】恨不得撕碎钟盘，【星灵】又拼了命想修好它——只有我知道，旧东西总能卖上价钱。”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "“桌面只有两件压箱货。出价吧，用星尘，或者用你的余量。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "buy_seal",
+              "label": "高价买下匿名暗印（-80 星尘 > 获得【渡星暗印】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": -80 },
+                { "kind": "GrantRelic", "targetId": "relic_merchant_seal", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "buy_lens",
+              "label": "冒险直视裂星目镜（-18% 生命，-40 星尘 > 获得【裂星目镜】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.18 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": -40 },
+                { "kind": "GrantRelic", "targetId": "relic_shatter_lens", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "decline_trade",
+              "label": "拒绝交易，转身离开（+35 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 35 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "“明智。它不会告诉你前面有什么，但至少能让你少走一条死路。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "多棱镜片骤然亮起冷光，视野瞬间布满几何裂纹——疼痛退去后，你终于看清了所有结构的弱点。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "渡星商",
+          "portraitKey": null,
+          "text": "“谨慎是好事。这些碎星尘算我送你的过路费，下回见。”",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

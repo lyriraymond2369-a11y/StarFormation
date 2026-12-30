@@ -4,7 +4,7 @@
   "displayName": "星海残响",
   "nodeType": "Event",
   "layerMin": 1,
-  "layerMax": 3,
+  "layerMax": 5,
   "weight": 100,
   "bgmKey": "bgm_event_echo",
   "introDialogue": "漂浮在星尘间的古代信标发出微弱脉冲，似在回应队伍的灵力频率。",

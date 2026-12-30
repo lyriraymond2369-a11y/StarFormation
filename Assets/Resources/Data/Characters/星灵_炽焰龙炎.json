@@ -66,5 +66,38 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_SOLAR_FORGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "炉心热值抬升，前方目标进入射界。"
+    ],
+    "onBattleStart": [
+      "熔炉锁死星律，正面交给我压制。"
+    ],
+    "onPostBattle": [
+      "余温散尽，推进下一扇区。"
+    ],
+    "onResonance": [
+      "星核过载，融金裂石。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "S1_星火射手",
+        "timing": "OnBattleStart",
+        "line": "低功率过热狙击管，也敢向星核熔炉开火。"
+      },
+      {
+        "targetId": "S3_破碎的齿轮",
+        "timing": "OnBattleStart",
+        "line": "崩口的熔芯正在失控——趁过载彻底烧穿它。"
+      },
+      {
+        "targetId": "ROOM_RWD_星尘补给舱",
+        "timing": "OnRoomEnter",
+        "line": "舱壁残存高能热辐射，里层封着熔炉级组件。"
+      }
+    ]
+  }
 }

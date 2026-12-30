@@ -79,5 +79,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OUTPOST_GARRISON",
+  "dialogueHooks": {
+    "onEncounter": [
+      "热能炮管预热完成，锁定入侵信号。"
+    ],
+    "onBattleStart": [
+      "火力校准就绪，执行远程清除。"
+    ],
+    "onPostBattle": [
+      "核心过热停机，狙击链路断开。"
+    ]
+  }
 }

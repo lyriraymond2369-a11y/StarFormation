@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_失温中继舱",
+  "displayName": "失温的中继舱",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 6,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座脱离主轨的小型维修舱在真空里缓慢翻滚，维护灯每隔七秒亮起一次。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_1"
+  ],
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一座脱离主轨的小型维修舱在真空里缓慢翻滚，外壳结着一层薄霜。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "中继舱广播",
+          "portraitKey": null,
+          "text": "“主电源离线。舱内尚有两件标准备件未被【虚无】腐蚀。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“舱压还剩多少？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "中继舱广播",
+          "portraitKey": null,
+          "text": "“足够让你在阀门冻结前，做出一次选择。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "take_coolant",
+              "label": "拆取冷却管（-5% 生命 > 获得【微型冷却管】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.05 },
+                { "kind": "GrantRelic", "targetId": "relic_coolant_cell", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_pinion",
+              "label": "回收传动齿（获得【校准小齿轮】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_brass_pinion", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "drain_cap",
+              "label": "抽干残余电容（+25 星尘，回复 10% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 25 },
+                { "kind": "HealPercent", "targetId": null, "value": 0.1 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "冷气掠过外壳，舱门无声弹开。淡蓝色的冷却管仍保持着标准压力。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "锈蚀的轴心应声折断。齿轮落入星盘托盘时，边缘没有一丝颤抖。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "维护灯最后闪烁了一次，随即彻底熄灭。这片星域又少了一个还亮着的坐标。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

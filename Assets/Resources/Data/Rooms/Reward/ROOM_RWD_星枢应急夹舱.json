@@ -4,7 +4,7 @@
   "displayName": "星枢应急夹舱",
   "nodeType": "Reward",
   "layerMin": 3,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_reward_cache",
   "introDialogue": "旧星枢的应急星御夹舱感应到原型机频段，内层防爆栓依次弹开。",

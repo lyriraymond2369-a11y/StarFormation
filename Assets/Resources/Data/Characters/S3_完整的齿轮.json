@@ -57,5 +57,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_PART",
+  "dialogueHooks": {
+    "onEncounter": [
+      "二号基准齿零磨损。维持主脑同步率。"
+    ],
+    "onBattleStart": [
+      "传动链闭环，启动全向连动驱动。"
+    ],
+    "onPostBattle": [
+      "基准齿失步，主脑连动链断裂。"
+    ]
+  }
 }

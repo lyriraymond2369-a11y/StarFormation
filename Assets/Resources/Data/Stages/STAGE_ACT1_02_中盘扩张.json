@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT1_02_中盘扩张",
+  "actId": "MAP_DEFAULT_ACT1",
+  "displayName": "第二航段：裂隙扩张",
+  "description": "L6-L11 中盘扩张段。深入星环裂隙防线，重甲与远程火力交织，鼓励在商店与休整节点完成同系 2★ Buff 融合与 4/8 点共鸣成型。",
+  "layerMin": 6,
+  "layerMax": 11,
+  "difficultyScale": 1.15,
+  "musicTag": "bgm_battle_s2",
+  "themeTag": "theme_act1_rift",
+  "roomPoolIds": [
+    "ROOM_BTL_S1_外环伏击",
+    "ROOM_BTL_S2_裂隙前锋",
+    "ROOM_BTL_S3_齿轮外阵",
+    "ROOM_ELT_S2_裂隙守卫",
+    "ROOM_ELT_S3_核心近卫双壁",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_RWD_星尘补给舱",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

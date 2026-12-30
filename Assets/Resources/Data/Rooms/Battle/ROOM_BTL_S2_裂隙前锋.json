@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S2_裂隙前锋",
+  "displayName": "裂隙前锋",
+  "nodeType": "Battle",
+  "layerMin": 6,
+  "layerMax": 12,
+  "weight": 100,
+  "bgmKey": "bgm_battle_s2",
+  "introDialogue": "裂隙航道深处的重甲前锋列阵迎击，冰霜炮口与电弧斥候同步充能。",
+  "tags": [
+    "stage2",
+    "rift",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S2_重甲卫士A"
+      },
+      {
+        "slotIndex": 3,
+        "enemyUnitId": "S1_齿轮步兵"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S2_裂隙炮手"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_脉冲斥候"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S2_VANGUARD_AEGIS",
+        "displayName": "裂隙前锋护幕",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-20】【灵盾-15】，延缓中盘正面突破。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-20",
+          "灵盾-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S2_VANGUARD_SPEED",
+        "displayName": "裂隙协同",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-4】，保持中盘压迫节奏。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

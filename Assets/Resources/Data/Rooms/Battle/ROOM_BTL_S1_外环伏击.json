@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S1_外环伏击",
+  "displayName": "外环伏击",
+  "nodeType": "Battle",
+  "layerMin": 3,
+  "layerMax": 8,
+  "weight": 90,
+  "bgmKey": "bgm_battle_s1",
+  "introDialogue": "星环外廊的断电闸门突然落下，铁盾哨兵与脉冲斥候从阴影两侧包抄而来。",
+  "tags": [
+    "stage1",
+    "ambush",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S1_铁盾哨兵"
+      },
+      {
+        "slotIndex": 2,
+        "enemyUnitId": "S1_齿轮步兵"
+      },
+      {
+        "slotIndex": 5,
+        "enemyUnitId": "S1_星火射手"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S2_脉冲斥候"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S1_AMBUSH_FRONT_WALL",
+        "displayName": "伏击盾壁",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-15】【格挡强化-15】，封锁正面突进路线。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-15",
+          "格挡强化-15"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S1_AMBUSH_TEMPO",
+        "displayName": "先制突袭",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-3】，强化伏击先手压迫。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-3"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

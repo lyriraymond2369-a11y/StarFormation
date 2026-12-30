@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_读取报废分意识",
+  "displayName": "读取报废分意识",
+  "nodeType": "Event",
+  "layerMin": 5,
+  "layerMax": 12,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一只裂开的备份黑匣漂在星尘深处，里面封存着与你同源的无数声报错。",
+  "tags": [
+    "narrative",
+    "void",
+    "tier_3",
+    "high_cost"
+  ],
+  "loreTag": "LORE_SPINDLE_ECHO",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "星尘间漂浮着一只彻底裂开的备份黑匣，外壳的识别码竟与你醒来时的浮标舱几乎一致。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "破损分意识",
+          "portraitKey": null,
+          "text": "“……又一个被抛射出来的吗？别急着修好它。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“你究竟经历过多少次？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "破损分意识",
+          "portraitKey": null,
+          "text": "“记不清了。钟盘断裂时把我们切成了太多碎片……拿着我的黑匣吧，算替我再走一程。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "sync_blackbox",
+              "label": "强行同步破损黑匣（-30% 生命，-80 星尘 > 获得 3★【分意识黑匣】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.3 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": -80 },
+                { "kind": "GrantRelic", "targetId": "relic_echo_blackbox", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "bury_signal",
+              "label": "静默关闭它的信号（回复 20% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.2 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "无数条失败的日志瞬间灌入脑海。疼痛退去后，黑匣在你的星盘深处留下了一道微弱却顽固的锚点。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "破损分意识",
+          "portraitKey": null,
+          "text": "“……谢谢。终于可以不用再重启了。”",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

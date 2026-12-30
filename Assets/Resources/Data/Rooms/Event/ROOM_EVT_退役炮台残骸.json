@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_退役炮台残骸",
+  "displayName": "退役炮台残骸",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 6,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座早已断电的哨站近防炮台低垂着炮管，准星仍对着某片空白星域。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_1"
+  ],
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一座退役的近防炮台漂浮在航标阴影里，炮口仍死死锁定着一片空无一物的深空。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "炮台辅助核心",
+          "portraitKey": null,
+          "text": "“目标……已离开射界。无法确认是否击毁。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“那片星域什么都没有了。”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "炮台辅助核心",
+          "portraitKey": null,
+          "text": "“……那就说明，任务结束了。把零件带走吧。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "take_focus",
+              "label": "拆下机械准星（获得【碎光准星】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_focus_shard", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_baffle",
+              "label": "抽出阻尼衬板（获得【阻尼衬板】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_baffle_sheet", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "salvage_dust",
+              "label": "回收残余星尘（+35 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 35 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "缺了一角的镜片依旧笔直地指着前方，仿佛从未怀疑过自己的坐标。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "吸震薄板卡进星御发生器背面，阵列里的细微震颤顿时安静下来。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你收拢了散落的星尘。炮台的指示灯在真空里安静地合上了眼。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

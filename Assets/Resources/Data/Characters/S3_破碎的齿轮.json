@@ -67,5 +67,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_PART",
+  "dialogueHooks": {
+    "onEncounter": [
+      "零号啮合位残齿就位。熔芯温度超标。"
+    ],
+    "onBattleStart": [
+      "即便崩口，仍为主脑输注余热。"
+    ],
+    "onPostBattle": [
+      "残齿彻底碎裂，熔芯修补中断。"
+    ]
+  }
 }

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT1_05_终战主脑",
+  "actId": "MAP_DEFAULT_ACT1",
+  "displayName": "第五航段：终战主脑",
+  "description": "L20 终战 Boss。直面【九重齿轮主脑】与三枚护阵齿轮构件，完成第一幕终局清算。",
+  "layerMin": 20,
+  "layerMax": 20,
+  "difficultyScale": 1.6,
+  "musicTag": "bgm_boss_overmind",
+  "themeTag": "theme_act1_overmind_core",
+  "roomPoolIds": [
+    "ROOM_BOSS_S3_九重齿轮主脑"
+  ]
+}

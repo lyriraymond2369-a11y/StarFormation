@@ -81,5 +81,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_AEGIS_FOUNDRY",
+  "dialogueHooks": {
+    "onEncounter": [
+      "星律读数异常，准备压低敌方频段。"
+    ],
+    "onBattleStart": [
+      "断律已就位，切断它们的节奏。"
+    ],
+    "onPostBattle": [
+      "异常波动平息，星轨恢复静默。"
+    ],
+    "onResonance": [
+      "隐峰断律，寂灭杂波。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "ROOM_RST_星火营地",
+        "timing": "OnRoomEnter",
+        "line": "以太谐振存在偏移，趁休整窗口把基准频校平。"
+      },
+      {
+        "targetId": "ROOM_BTL_S1_哨站巡逻",
+        "timing": "OnBattleStart",
+        "line": "空转的巡逻节拍，由我强行截断。"
+      }
+    ]
+  }
 }

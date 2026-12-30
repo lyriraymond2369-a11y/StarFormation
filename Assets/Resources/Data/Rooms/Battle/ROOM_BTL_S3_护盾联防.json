@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S3_护盾联防",
+  "displayName": "护盾联防",
+  "nodeType": "Battle",
+  "layerMin": 15,
+  "layerMax": 19,
+  "weight": 100,
+  "bgmKey": "bgm_battle_s3",
+  "introDialogue": "乾坤双核心护盾在决战前哨展开交叉护幕，后方完整与破碎齿轮同步锁定全阵。",
+  "tags": [
+    "stage3",
+    "citadel_gate",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S3_核心护盾A"
+      },
+      {
+        "slotIndex": 2,
+        "enemyUnitId": "S3_核心护盾B"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S3_完整的齿轮"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S3_破碎的齿轮"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S3_TWIN_SHIELD_FRONT",
+        "displayName": "乾坤护幕",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-30】【灵盾-20】【固伤降低-4】，检验决战前哨破防火力。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-30",
+          "灵盾-20",
+          "固伤降低-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_TWIN_SHIELD_SYNC",
+        "displayName": "前哨同频",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-5】【受伤降低-10】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-5",
+          "受伤降低-10"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

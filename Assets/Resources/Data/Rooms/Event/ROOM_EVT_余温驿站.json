@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_余温驿站",
+  "displayName": "余温未散的驿站",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 10,
+  "weight": 85,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座濒临熄灭的星火微型驿站仍在低功耗运行，堆芯里透出微弱的暗红余温。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_2"
+  ],
+  "loreTag": "LORE_STARFIRE_STATION",
+  "eventThreadId": "THREAD_GOLDEN_BASTION",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一座濒临熄灭的星火驿站飘在暗流边缘，备用反应堆只剩最后百分之十二的余热。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "驿站自律管线",
+          "portraitKey": null,
+          "text": "“检测到未受【虚无】完全覆盖的拓扑信号。欢迎回来，分意识编号未知。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“你认得我？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "驿站自律管线",
+          "portraitKey": null,
+          "text": "“不认得。但已经有很多像你一样的信号从这里经过，然后没有再回来。”",
+          "nextNodeId": "n_05",
+          "choices": []
+        },
+        {
+          "nodeId": "n_05",
+          "speakerName": "驿站自律管线",
+          "portraitKey": null,
+          "text": "“要抽走反应堆最后的骨血，还是留一点余温喘口气？”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "pull_fuel_rod",
+              "label": "抽出备用燃料棒（-15% 生命 > 获得【余温燃料棒】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.15 },
+                { "kind": "GrantRelic", "targetId": "relic_spark_ember", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "strip_bastion",
+              "label": "强拆底层护盾炉心（-20% 生命，-50 星尘 > 获得【铁穹之心】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.2 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": -50 },
+                { "kind": "GrantRelic", "targetId": "relic_bastion_heart", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "rest_by_ember",
+              "label": "留着余温短暂休整（回复 25% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.25 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "驿站自律管线",
+          "portraitKey": null,
+          "text": "“余温已移交。希望这一程，你比前几位走得更远。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "炉心剥离的瞬间，驿站的外灯一盏接一盏暗了下去。那颗冰冷的核心仍本能地撑着几何护壁。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "阵列的星御在微弱暖意里重新对齐。离开时，你没有关掉那盏还亮着的灯。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

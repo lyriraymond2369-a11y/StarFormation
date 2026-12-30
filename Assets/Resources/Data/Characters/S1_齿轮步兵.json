@@ -79,5 +79,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OUTPOST_GARRISON",
+  "dialogueHooks": {
+    "onEncounter": [
+      "巡逻循环第 9042 次。发现偏离坐标单元。"
+    ],
+    "onBattleStart": [
+      "发条满载，按编队序列推进。"
+    ],
+    "onPostBattle": [
+      "传动轴断裂，巡逻指令中止。"
+    ]
+  }
 }

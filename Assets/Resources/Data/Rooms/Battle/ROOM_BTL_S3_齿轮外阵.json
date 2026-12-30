@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_BTL_S3_齿轮外阵",
+  "displayName": "齿轮外阵",
+  "nodeType": "Battle",
+  "layerMin": 11,
+  "layerMax": 16,
+  "weight": 100,
+  "bgmKey": "bgm_battle_s3",
+  "introDialogue": "主脑外环的齿轮防线启动联锁，核心护盾·乾率领破碎与生锈齿轮拦住去路。",
+  "tags": [
+    "stage3",
+    "gear_ring",
+    "normal_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 1,
+        "enemyUnitId": "S3_核心护盾A"
+      },
+      {
+        "slotIndex": 3,
+        "enemyUnitId": "S3_破碎的齿轮"
+      },
+      {
+        "slotIndex": 5,
+        "enemyUnitId": "S3_生锈的齿轮"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_裂隙炮手"
+      }
+    ],
+    "rewardTier": "Battle",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S3_OUTER_RING_GUARD",
+        "displayName": "外环护盾联锁",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-25】【固伤降低-4】，吸收高频直伤冲击。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-25",
+          "固伤降低-4"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_OUTER_RING_OVERCLOCK",
+        "displayName": "外环啮合",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-4】【受伤降低-8】，提高高压段对抗强度。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-4",
+          "受伤降低-8"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

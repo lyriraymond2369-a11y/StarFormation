@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S3_主脑先遣矩阵",
+  "displayName": "主脑先遣矩阵",
+  "nodeType": "Elite",
+  "layerMin": 15,
+  "layerMax": 19,
+  "weight": 100,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "主脑核心闸门前的终极先遣编队全面激活：乾坤双护盾与三枚完整/破碎/生锈齿轮结成五体联锁矩阵。",
+  "tags": [
+    "stage3",
+    "citadel_gate",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S3_核心护盾A"
+      },
+      {
+        "slotIndex": 2,
+        "enemyUnitId": "S3_核心护盾B"
+      },
+      {
+        "slotIndex": 3,
+        "enemyUnitId": "S3_破碎的齿轮"
+      },
+      {
+        "slotIndex": 5,
+        "enemyUnitId": "S3_生锈的齿轮"
+      },
+      {
+        "slotIndex": 7,
+        "enemyUnitId": "S3_完整的齿轮"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S3_VANGUARD_FORTIFY",
+        "displayName": "先遣矩阵强化",
+        "description": "战斗开始时，敌方全体存活单位获得【生命提升-35】【速度提升-6】【受伤降低-10】，模拟主脑终战前哨压迫。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-35",
+          "速度提升-6",
+          "受伤降低-10"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_VANGUARD_FRONT_SHIELD",
+        "displayName": "先遣双盾壁垒",
+        "description": "战斗开始时，敌方前排单位获得【灵盾-25】【固伤降低-5】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "灵盾-25",
+          "固伤降低-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_VANGUARD_MID_RESIST",
+        "displayName": "齿轮抗枷",
+        "description": "战斗开始时，敌方中排单位获得【枷锁抵抗-1】【点数获取-1】，防止被单回合锁点压死。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "枷锁抵抗-1",
+          "点数获取-1"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

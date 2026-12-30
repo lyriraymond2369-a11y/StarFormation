@@ -79,5 +79,25 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "伪造求救波段奏效。猎物已落入闸门。"
+    ],
+    "onBattleStart": [
+      "高频脉冲截断先手，别想脱身。"
+    ],
+    "onPostBattle": [
+      "诱饵信标离线，频段交回虚空。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "星灵_疾风落叶",
+        "timing": "OnBattleStart",
+        "line": "星轨测绘机？可惜你的风道已被暗潮改写。"
+      }
+    ]
+  }
 }

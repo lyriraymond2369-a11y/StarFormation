@@ -90,5 +90,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "rift_remnants",
+  "originTag": "ORIGIN_RIFT_WRECKAGE",
+  "dialogueHooks": {
+    "onEncounter": [
+      "敌我识别已焚毁。左翼装甲封锁裂隙。"
+    ],
+    "onBattleStart": [
+      "旧秩序的棋子，休想越过失事航道。"
+    ],
+    "onPostBattle": [
+      "左翼舱板碎裂……但裂隙不会闭合。"
+    ]
+  }
 }

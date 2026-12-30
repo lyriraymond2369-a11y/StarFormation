@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT1_04_决战前哨",
+  "actId": "MAP_DEFAULT_ACT1",
+  "displayName": "第四航段：主脑前哨",
+  "description": "L17-L19 决战前哨。九重齿轮主脑前的最后防线，第 19 层保底休整整备，冲刺 8/12 点终极共鸣与 3★ 融合。",
+  "layerMin": 17,
+  "layerMax": 19,
+  "difficultyScale": 1.45,
+  "musicTag": "bgm_battle_elite",
+  "themeTag": "theme_act1_citadel_gate",
+  "roomPoolIds": [
+    "ROOM_BTL_S3_护盾联防",
+    "ROOM_ELT_S3_主脑先遣矩阵",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

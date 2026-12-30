@@ -82,5 +82,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_AEGIS_FOUNDRY",
+  "dialogueHooks": {
+    "onEncounter": [
+      "星御频率同步完成，由我顶在最前。"
+    ],
+    "onBattleStart": [
+      "身后交给我守望，不必顾虑损耗。"
+    ],
+    "onPostBattle": [
+      "阵地完整，所有信号均在列。"
+    ],
+    "onResonance": [
+      "牧星庇佑，固守坐标。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "ROOM_BTL_S1_哨站巡逻",
+        "timing": "OnBattleStart",
+        "line": "前哨护甲沿用了旧星御模板，却早没了护航意志。"
+      },
+      {
+        "targetId": "ROOM_RST_星火营地",
+        "timing": "OnRoomEnter",
+        "line": "星御母机识别码有效，可借驿站余能重铸壁垒。"
+      }
+    ]
+  }
 }

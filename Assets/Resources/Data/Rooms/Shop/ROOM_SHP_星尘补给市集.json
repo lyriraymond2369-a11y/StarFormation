@@ -4,7 +4,7 @@
   "displayName": "星尘补给市集",
   "nodeType": "Shop",
   "layerMin": 1,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_shop_market",
   "introDialogue": "霓虹光幕在星港通道两侧依次点亮，补给商贩正清点着本航段配额的模组与遗物。",

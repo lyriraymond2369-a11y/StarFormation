@@ -36,22 +36,22 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void MapDefaultAct1Json_ParsesSuccessfully_AndGeneratesConnected12LayerDag()
+        public void MapDefaultAct1Json_ParsesSuccessfully_AndGeneratesConnected20LayerDag()
         {
             MapConfigCatalog catalog = MapConfigDatabaseJsonLoader.LoadFromDirectory(MapsDirectoryPath);
             Assert.IsNotNull(catalog);
             Assert.IsTrue(catalog.TryGetById(MapConfigCatalog.DefaultAct1MapId, out MapConfigDefinition def));
             Assert.IsNotNull(def);
-            Assert.GreaterOrEqual(def.Config.LayerCount, 11, "Act1 large map should have 11..13 layers.");
-            Assert.LessOrEqual(def.Config.LayerCount, 13, "Act1 large map should have 11..13 layers.");
-            Assert.AreEqual(12, def.Config.LayerCount);
+            Assert.GreaterOrEqual(def.Config.LayerCount, 19, "Act1 large map should have 19..21 layers.");
+            Assert.LessOrEqual(def.Config.LayerCount, 21, "Act1 large map should have 19..21 layers.");
+            Assert.AreEqual(20, def.Config.LayerCount);
             Assert.IsTrue(def.Config.GuaranteeRestBeforeBoss);
             Assert.IsTrue(def.Config.GuaranteeEventAndRewardOnEveryPath);
 
             var generator = new RunMapGenerator();
             RunMapData map = generator.Generate(def.Config);
 
-            Assert.AreEqual(12, map.LayerCount);
+            Assert.AreEqual(20, map.LayerCount);
 
             // 首层全 Battle
             IReadOnlyList<MapNodeData> startLayer = map.GetLayerNodes(0);

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_剥离癌变日冕",
+  "displayName": "剥离癌变日冕",
+  "nodeType": "Event",
+  "layerMin": 5,
+  "layerMax": 12,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "失去引力约束的恒星残骸在真空中畸变增殖，像一团缓慢呼吸的冷白癌变体。",
+  "tags": [
+    "narrative",
+    "void",
+    "tier_3",
+    "high_cost"
+  ],
+  "loreTag": "LORE_FROZEN_RING_FINALE",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一圈失控的日冕结晶悬在黑暗中央。没有恒星，也没有轨道，它却仍在像癌细胞一样疯狂增殖。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“天体失去约束之后，全都会变成这样吗？”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘自检日志",
+          "portraitKey": null,
+          "text": "[警告：七元相态严重失衡，表层已与【虚无】融合。]",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "星盘自检日志",
+          "portraitKey": null,
+          "text": "[若强行剥离核心冠冕，阵列将承受重度反噬，但可借用异常增殖之力。]",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "carve_corona",
+              "label": "强行剥离畸变日冕（-35% 生命 > 获得 3★【畸变日冕】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.35 },
+                { "kind": "GrantRelic", "targetId": "relic_cancerous_corona", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "quarantine_and_pass",
+              "label": "建立隔离带并绕行（+50 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 50 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "炽冷交错的结晶划破了整片阵位。那顶冠冕落入星盘后，依然在缓缓吮吸周围的以太。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你在安全距离外收集了析出的星尘，把那团仍在膨胀的辉光留在了身后。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

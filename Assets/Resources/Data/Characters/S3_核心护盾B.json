@@ -90,5 +90,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_GUARD",
+  "dialogueHooks": {
+    "onEncounter": [
+      "外环近卫坤位接入，水相冷却回路全开。"
+    ],
+    "onBattleStart": [
+      "矩阵援护启动，压制正面火力输出。"
+    ],
+    "onPostBattle": [
+      "冷却护幕失压，坤位离线。"
+    ]
+  }
 }

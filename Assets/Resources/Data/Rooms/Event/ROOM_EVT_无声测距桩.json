@@ -4,7 +4,7 @@
   "displayName": "无声测距桩",
   "nodeType": "Event",
   "layerMin": 2,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_event_echo",
   "introDialogue": "荒寂航道边缘矗立着一根不再广播信号的青铜测距桩，基座周圈散落着旧时代光学准星与防震构件。",

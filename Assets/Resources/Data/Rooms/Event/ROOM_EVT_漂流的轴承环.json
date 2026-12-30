@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_漂流的轴承环",
+  "displayName": "漂流的轴承环",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 6,
+  "weight": 100,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一枚直径三米的磁浮环独自在真空中空转，像忘记自己早已脱落。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "tier_1"
+  ],
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一枚磁浮轴承环独自在星尘里旋转，转速与恒星钟盘停摆前完全一致。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“周围连半块底座都没有，它是怎么还在转的？”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘自检日志",
+          "portraitKey": null,
+          "text": "[检测到极低摩擦系数。未发现【虚无】侵蚀痕迹。]",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "星盘自检日志",
+          "portraitKey": null,
+          "text": "[内环嵌有一枚过载备燃保险丝，仍可短接提取。]",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "take_bearing",
+              "label": "捕获轴承环（获得【低阻轴承环】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_bearing_ring", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_fuse",
+              "label": "短接拔出保险丝（-6% 生命 > 获得【备燃保险丝】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "DamagePercent", "targetId": null, "value": 0.06 },
+                { "kind": "GrantRelic", "targetId": "relic_capacitor_fuse", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "record_inertia",
+              "label": "只记录角动量数据（+30 星尘，回复 8% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 30 },
+                { "kind": "HealPercent", "targetId": null, "value": 0.08 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "它滑入阵列的瞬间几乎没有声音，只让星盘的指针快出了细微的一拍。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "弧光灼痛了外层护壁，那枚烫手的保险丝稳稳落进了储备槽。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你没有打断它的惯性。在失序的星海里，能一直转下去已属罕见。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

@@ -70,5 +70,33 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_ETHER_CONDUIT",
+  "dialogueHooks": {
+    "onEncounter": [
+      "以太液位偏离基准，正在重校回路。"
+    ],
+    "onBattleStart": [
+      "潮汐回路已接通，压低前排抗性。"
+    ],
+    "onPostBattle": [
+      "流体归稳，航道读数恢复正常。"
+    ],
+    "onResonance": [
+      "倾潮司律，回路冲刷。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "S3_生锈的齿轮",
+        "timing": "OnBattleStart",
+        "line": "冷却液早已渗漏成锈——优先拆解它的护盾回路。"
+      },
+      {
+        "targetId": "S3_核心护盾B",
+        "timing": "OnBattleStart",
+        "line": "同源水相护幕，从压力阀切入即可瓦解。"
+      }
+    ]
+  }
 }

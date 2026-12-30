@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "stageId": "STAGE_ACT1_01_启程航段",
+  "actId": "MAP_DEFAULT_ACT1",
+  "displayName": "第一航段：星环启程",
+  "description": "L1-L5 启程段。星环外围巡逻区，熟悉星阵站位与基础元素反应，积累初期星尘与 1★ 强化模组。",
+  "layerMin": 1,
+  "layerMax": 5,
+  "difficultyScale": 1.0,
+  "musicTag": "bgm_battle_s1",
+  "themeTag": "theme_act1_outpost",
+  "roomPoolIds": [
+    "ROOM_BTL_S1_哨站巡逻",
+    "ROOM_BTL_S1_外环伏击",
+    "ROOM_ELT_S2_裂隙守卫",
+    "ROOM_EVT_星海残响",
+    "ROOM_EVT_主轴残片黑匣",
+    "ROOM_EVT_停摆的护盾单元",
+    "ROOM_EVT_无声测距桩",
+    "ROOM_EVT_残风跃迁航标",
+    "ROOM_EVT_渡星商加密匣",
+    "ROOM_RWD_星尘补给舱",
+    "ROOM_RWD_星枢应急夹舱",
+    "ROOM_SHP_星尘补给市集",
+    "ROOM_SHP_渡星商暗舱",
+    "ROOM_RST_星火营地"
+  ]
+}

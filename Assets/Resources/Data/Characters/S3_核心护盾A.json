@@ -90,5 +90,18 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_GEAR_RUINS_GUARD",
+  "dialogueHooks": {
+    "onEncounter": [
+      "外环近卫乾位就绪，禁止接近主脑。"
+    ],
+    "onBattleStart": [
+      "核心护幕展开，吸收一切异质冲击。"
+    ],
+    "onPostBattle": [
+      "乾位屏障崩解，外环防线告警。"
+    ]
+  }
 }

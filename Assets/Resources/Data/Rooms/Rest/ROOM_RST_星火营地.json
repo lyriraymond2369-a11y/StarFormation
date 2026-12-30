@@ -4,7 +4,7 @@
   "displayName": "星火营地",
   "nodeType": "Rest",
   "layerMin": 1,
-  "layerMax": 12,
+  "layerMax": 20,
   "weight": 100,
   "bgmKey": "bgm_rest_camp",
   "introDialogue": "舷窗外的星云静默流转，临时信标在舱内投下温暖的琥珀色光环。队形状态已自动回稳，可免费任选一项战备整备。",

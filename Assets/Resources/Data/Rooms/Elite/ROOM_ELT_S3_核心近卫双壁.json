@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_ELT_S3_核心近卫双壁",
+  "displayName": "核心近卫双壁",
+  "nodeType": "Elite",
+  "layerMin": 10,
+  "layerMax": 16,
+  "weight": 90,
+  "bgmKey": "bgm_battle_elite",
+  "introDialogue": "主脑近卫乾、坤双壁同步落地，岩水双相护幕封锁前排，中后排完整齿轮与脉冲斥候蓄势待发。",
+  "tags": [
+    "stage3",
+    "core_guard",
+    "elite_battle"
+  ],
+  "combat": {
+    "enemySlots": [
+      {
+        "slotIndex": 0,
+        "enemyUnitId": "S3_核心护盾A"
+      },
+      {
+        "slotIndex": 2,
+        "enemyUnitId": "S3_核心护盾B"
+      },
+      {
+        "slotIndex": 4,
+        "enemyUnitId": "S3_完整的齿轮"
+      },
+      {
+        "slotIndex": 8,
+        "enemyUnitId": "S2_脉冲斥候"
+      }
+    ],
+    "rewardTier": "Elite",
+    "bossPhaseProfileId": null,
+    "rules": [
+      {
+        "ruleId": "RULE_S3_AEGIS_TWIN_WALL",
+        "displayName": "双壁岩水护幕",
+        "description": "战斗开始时，敌方前排单位获得【生命提升-30】【灵盾-25】【固伤降低-5】，构建高强度双坦克防线。",
+        "trigger": "OnBattleStart",
+        "targetScope": "FrontRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "生命提升-30",
+          "灵盾-25",
+          "固伤降低-5"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_AEGIS_INITIATIVE",
+        "displayName": "近卫戒备",
+        "description": "战斗开始时，敌方全体存活单位获得【速度提升-5】【受伤降低-10】。",
+        "trigger": "OnBattleStart",
+        "targetScope": "AllAliveEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "速度提升-5",
+          "受伤降低-10"
+        ],
+        "isEnabled": true
+      },
+      {
+        "ruleId": "RULE_S3_AEGIS_CORE_CHARGE",
+        "displayName": "核心充能",
+        "description": "战斗开始时，敌方中排单位获得【点数获取-1】，加快中排齿轮大招运转节奏。",
+        "trigger": "OnBattleStart",
+        "targetScope": "MidRowEnemies",
+        "effectKind": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "点数获取-1"
+        ],
+        "isEnabled": true
+      }
+    ]
+  }
+}

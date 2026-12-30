@@ -101,5 +101,25 @@
   "blockRate": null,
   "pierceRate": null,
   "maxUltimatePoints": null,
-  "customKeywords": []
+  "customKeywords": [],
+  "faction": "clockwork_overmind",
+  "originTag": "ORIGIN_OUTPOST_GARRISON",
+  "dialogueHooks": {
+    "onEncounter": [
+      "警戒边界触发。举盾封锁正面航道。"
+    ],
+    "onBattleStart": [
+      "哨盾协议生效，禁止通行。"
+    ],
+    "onPostBattle": [
+      "外层星御失效，前哨防线失守。"
+    ],
+    "specificTriggers": [
+      {
+        "targetId": "星灵_磐岩黄金",
+        "timing": "OnBattleStart",
+        "line": "检测到上位星御识别码……强制覆写为敌对目标。"
+      }
+    ]
+  }
 }
