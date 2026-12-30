@@ -210,14 +210,14 @@ namespace StarGrid.Tests.EditMode
             // 不声明任何专有词条
             Assert.AreEqual(0, dto.CustomKeywords.Count, "疾风·落叶不应声明专有词条。");
 
-            // 普攻：掠风截击 1.0x，无结构化附效
+            // 普攻：掠风截击 1.5x（2★ 统一速攻倍率），无结构化附效
             Assert.AreEqual("掠风截击", dto.BasicAttack.Name);
-            Assert.AreEqual(1.0, dto.BasicAttack.Multiplier, 1e-12);
+            Assert.AreEqual(1.5, dto.BasicAttack.Multiplier, 1e-12);
             Assert.AreEqual(0, dto.BasicAttack.Effects.Count, "普攻不应配置结构化效果。");
 
-            // 大招：裂空追刃 1.5x，3 条结构化效果（附风 / 点数汲取-1 / 连携）
+            // 大招：裂空追刃 3.0x（2★ 统一速攻倍率），3 条结构化效果（附风 / 点数汲取-1 / 连携）
             Assert.AreEqual("裂空追刃", dto.Ultimate.Name);
-            Assert.AreEqual(1.5, dto.Ultimate.Multiplier, 1e-12);
+            Assert.AreEqual(3.0, dto.Ultimate.Multiplier, 1e-12);
             Assert.AreEqual(3, dto.Ultimate.Effects.Count, "大招应配置 3 条结构化效果。");
 
             CharacterEffectEntryDto ultHitElement = dto.Ultimate.Effects[0];

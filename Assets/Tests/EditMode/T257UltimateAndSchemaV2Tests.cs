@@ -17,9 +17,8 @@ namespace StarGrid.Tests.EditMode
     ///    与 v1 JSON 向后兼容（缺省 effects 为空列表且不报错）；
     /// 2) 【磐岩·黄金】大招【鎏金敕令】结构化效果：
     ///    a) 命中读取 Geo 元素附着，命中水/火/雷/冻结目标触发【结晶】并产生结晶护盾；
-    ///    b) 自身有盾：循环查找下一位拥有【主攻被动】/【速攻被动】的存活友军，施加【点数储备】并触发 1 次【连携】，
-    ///       且不误触发无盾分支；
-    ///    c) 自身无盾：自身获得【灵盾-20】，事件流携带 ShieldAmount / ShieldMax 的 BuffTriggered；
+    ///    b) 无条件使下一位拥有【主攻被动】/【速攻被动】的存活友军获得【点数储备】与【连携】；
+    ///    c) 无条件使自身获得【灵盾-50】与【集中-全体】（护盾掉完后自动取消【集中】）；
     ///    d) 场上无符合条件的友军时静默跳过不抛异常。
     /// </summary>
     [TestFixture]
@@ -219,8 +218,10 @@ namespace StarGrid.Tests.EditMode
                 && e.TriggerTags.Contains("结晶护盾"));
             Assert.IsNotNull(shieldEvent, "事件流应记录结晶护盾 BuffTriggered：" + scenario);
             Assert.Greater(shieldEvent.FinalAmount, 0, "结晶护盾数值应大于 0：" + scenario);
-            Assert.AreEqual(panYan.CurrentShield, shieldEvent.ShieldAmount, "结晶护盾事件 ShieldAmount 应同步当前护盾：" + scenario);
-            Assert.GreaterOrEqual(shieldEvent.ShieldMax, shieldEvent.ShieldAmount, "结晶护盾事件 ShieldMax 不应小于 ShieldAmount：" + scenario);
+            // 大招后置无条件【灵盾-50】（392 * 50% = 196）会在结晶护盾（事件快照值）之上继续叠加
+            Assert.AreEqual(shieldEvent.ShieldAmount + 196, panYan.CurrentShield, "结晶护盾后应再叠加【灵盾-50】(196)：" + scenario);
+            Assert.GreaterOrEqual(panYan.MaxShield, panYan.CurrentShield, "结晶护盾事件 ShieldMax 不应小于 ShieldAmount：" + scenario);
+            Assert.AreEqual(FocusMode.All, panYan.FocusMode, "大招应赋予自身【集中-全体】：" + scenario);
         }
 
         // ==================================================================
@@ -397,7 +398,7 @@ namespace StarGrid.Tests.EditMode
         public void PanYanHuangJin_Definition_ExposesStructuredUltimateEffectsAndRuntimeResolvesGeo()
         {
             CharacterDefinition def = GetPanYanDefinition();
-            Assert.AreEqual(3, def.UltimateEffects.Count, "【磐岩·黄金】应配置 3 条结构化大招效果。");
+            Assert.AreEqual(4, def.UltimateEffects.Count, "【磐岩·黄金】应配置 4 条结构化大招效果。");
 
             CharacterEffectEntryDto hitEntry = def.UltimateEffects[0];
             Assert.AreEqual("OnUltimateHit", hitEntry.Trigger);
@@ -406,19 +407,26 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(ElementType.Geo, hitEntry.Element);
             Assert.IsNull(hitEntry.Condition);
 
-            CharacterEffectEntryDto shieldBranch = def.UltimateEffects[1];
-            Assert.AreEqual("OnUltimateResolved", shieldBranch.Trigger);
-            Assert.AreEqual("SelfHasShield", shieldBranch.Condition);
-            Assert.AreEqual("NextAliveAllyDpsOrSpeedster", shieldBranch.Target);
-            Assert.AreEqual("GrantKeywords", shieldBranch.Effect);
-            CollectionAssert.AreEqual(new[] { "点数储备", "连携" }, shieldBranch.Keywords.ToArray());
+            CharacterEffectEntryDto allyGrant = def.UltimateEffects[1];
+            Assert.AreEqual("OnUltimateResolved", allyGrant.Trigger);
+            Assert.IsNull(allyGrant.Condition, "【鎏金敕令】友军增益应为无条件触发。");
+            Assert.AreEqual("NextAliveAllyDpsOrSpeedster", allyGrant.Target);
+            Assert.AreEqual("GrantKeywords", allyGrant.Effect);
+            CollectionAssert.AreEqual(new[] { "点数储备", "连携" }, allyGrant.Keywords.ToArray());
 
-            CharacterEffectEntryDto noShieldBranch = def.UltimateEffects[2];
-            Assert.AreEqual("OnUltimateResolved", noShieldBranch.Trigger);
-            Assert.AreEqual("SelfHasNoShield", noShieldBranch.Condition);
-            Assert.AreEqual("Self", noShieldBranch.Target);
-            Assert.AreEqual("ApplySpiritShield", noShieldBranch.Effect);
-            Assert.AreEqual(20.0, noShieldBranch.Value.Value);
+            CharacterEffectEntryDto selfShield = def.UltimateEffects[2];
+            Assert.AreEqual("OnUltimateResolved", selfShield.Trigger);
+            Assert.IsNull(selfShield.Condition, "【鎏金敕令】自身护盾应为无条件触发。");
+            Assert.AreEqual("Self", selfShield.Target);
+            Assert.AreEqual("ApplySpiritShield", selfShield.Effect);
+            Assert.AreEqual(50.0, selfShield.Value.Value);
+
+            CharacterEffectEntryDto selfFocus = def.UltimateEffects[3];
+            Assert.AreEqual("OnUltimateResolved", selfFocus.Trigger);
+            Assert.IsNull(selfFocus.Condition, "【鎏金敕令】自身【集中-全体】应为无条件触发。");
+            Assert.AreEqual("Self", selfFocus.Target);
+            Assert.AreEqual("GrantKeywords", selfFocus.Effect);
+            CollectionAssert.AreEqual(new[] { "集中-全体" }, selfFocus.Keywords.ToArray());
 
             CharacterBase panYan = CreatePanYan(TeamSide.Player, slot: 4);
             var runtime = new CharacterPassiveRuntime();
@@ -441,7 +449,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(2, diskDto.SchemaVersion);
             AssertEffectListsEqual(def.UltimateEffects, diskDto.Ultimate.Effects, "disk.ultimate");
             AssertEffectListsEqual(def.UltimateEffects, diskDto.ToCharacterDefinition().UltimateEffects, "disk.definition.ultimate");
-            Assert.AreEqual(20.0, diskDto.Ultimate.Effects[2].Value.Value, "JSON 中无盾分支的【灵盾-20】value 应为 20。");
+            Assert.IsNotNull(diskDto);
+            Assert.AreEqual(50.0, diskDto.Ultimate.Effects[2].Value.Value, "JSON 中自身【灵盾-50】value 应为 50。");
+            CollectionAssert.AreEqual(new[] { "集中-全体" }, diskDto.Ultimate.Effects[3].Keywords.ToArray());
         }
 
         // ==================================================================
@@ -565,30 +575,51 @@ namespace StarGrid.Tests.EditMode
                     allActions.IndexOf(panYanAction),
                     "【连携】追击应发生在大招结算后：" + roleLayer);
 
-                // 不误触发无盾分支：磐岩·黄金不应获得【鎏金敕令】来源的【灵盾-20】，护盾维持【金盾鎏辉】的 78
-                Assert.IsFalse(pipeline.CombatEvents.Any(e =>
+                // 无条件同时触发：自身获得【灵盾-50】（392 * 50% = 196）与【集中-全体】（护盾掉完后取消）
+                Assert.IsTrue(pipeline.CombatEvents.Any(e =>
                     e.EventKind == CombatEventKind.BuffTriggered
                     && string.Equals(e.TargetId, PanYanUnitId, StringComparison.Ordinal)
                     && e.TriggerTags.Contains("鎏金敕令")
-                    && e.TriggerTags.Contains("灵盾-20")),
-                    "自身有盾时不应误触发无盾【灵盾-20】分支：" + roleLayer);
-                Assert.AreEqual(78, panYan.CurrentShield, "自身有盾分支不应改变磐岩·黄金现有护盾：" + roleLayer);
+                    && e.TriggerTags.Contains("灵盾-50")
+                    && e.FinalAmount == 196),
+                    "自身有盾时也应无条件获得【灵盾-50】(196)：" + roleLayer);
+                Assert.AreEqual(274, panYan.CurrentShield, "【金盾鎏辉】78 + 【灵盾-50】196 = 274：" + roleLayer);
+                Assert.AreEqual(FocusMode.All, panYan.FocusMode, "大招应无条件赋予自身【集中-全体】：" + roleLayer);
+                Assert.IsTrue(panYan.ClearFocusWhenShieldDepleted, "磐岩·黄金的【集中-全体】应在破盾后自动取消：" + roleLayer);
             }
         }
 
         // ==================================================================
-        // Part 5: 【鎏金敕令】c) 无盾分支：自身【灵盾-20】+ 事件携带护盾字段
+        // Part 5: 【鎏金敕令】c) 无盾：无条件自身【灵盾-50】+【集中-全体】，且仍授予友军
         // ==================================================================
 
         [Test]
-        public void PanYanUltimate_WithoutShield_GrantsSelfSpiritShield20_AndEmitsShieldBuffEvent()
+        public void PanYanUltimate_WithoutShield_GrantsSelfSpiritShield50FocusAndStillGrantsAlly()
         {
             CharacterBase panYan = CreatePanYan(TeamSide.Player, slot: 4); // 中排，未激活【金盾鎏辉】
             panYan.ApplyPointReserve();
+            CharacterBase qualifyingAlly = CreateSimpleUnit(
+                "T257_NOSHIELD_ALLY",
+                RoleType.DPS,
+                TeamSide.Player,
+                slot: 5,
+                hp: 500,
+                atk: 30,
+                def: 0,
+                spd: 1,
+                profile: CreateSimpleProfile("拥有【主攻被动】;"));
             CharacterBase enemy = CreateSimpleUnit("T257_NOSHIELD_ENEMY", RoleType.Tank, TeamSide.Enemy, slot: 1, hp: 5000, atk: 0, def: 0, spd: 1);
 
             BattlePipeline pipeline = CreateAutoUltimatePipeline();
-            pipeline.Initialize(new ICharacterBase[] { panYan }, new ICharacterBase[] { enemy });
+            var allActions = new List<BattleActionRecord>();
+            pipeline.ActionExecuted += record =>
+            {
+                if (record != null)
+                {
+                    allActions.Add(record);
+                }
+            };
+            pipeline.Initialize(new ICharacterBase[] { panYan, qualifyingAlly }, new ICharacterBase[] { enemy });
 
             Assert.IsFalse(pipeline.PassiveRuntime.IsGoldenShieldGlowActive(panYan), "中排不应激活【金盾鎏辉】。");
             Assert.AreEqual(392, panYan.MaxHp, "开战【生命提升-100】应已将 MaxHp 提升至 392。");
@@ -596,32 +627,48 @@ namespace StarGrid.Tests.EditMode
 
             Assert.IsTrue(pipeline.StepRound());
 
-            // Round(392 * 20%) = 78（AwayFromZero）
-            Assert.AreEqual(78, panYan.CurrentShield, "自身无盾应获得按提升后 MaxHp(392) 20% 计算的【灵盾-20】= 78。");
+            // Round(392 * 50%) = 196（AwayFromZero）
+            Assert.AreEqual(196, panYan.CurrentShield, "自身应无条件获得按提升后 MaxHp(392) 50% 计算的【灵盾-50】= 196。");
 
             BattleCombatEvent shieldEvent = pipeline.CombatEvents.FirstOrDefault(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
                 && string.Equals(e.TargetId, PanYanUnitId, StringComparison.Ordinal)
                 && e.TriggerTags.Contains("鎏金敕令")
-                && e.TriggerTags.Contains("灵盾-20"));
-            Assert.IsNotNull(shieldEvent, "事件流应包含【鎏金敕令】施加【灵盾-20】的 BuffTriggered。");
-            Assert.AreEqual(78, shieldEvent.FinalAmount);
-            Assert.AreEqual(78, shieldEvent.ShieldAmount, "BuffTriggered 应携带最新 ShieldAmount。");
-            Assert.AreEqual(78, shieldEvent.ShieldMax, "BuffTriggered 应携带最新 ShieldMax。");
+                && e.TriggerTags.Contains("灵盾-50"));
+            Assert.IsNotNull(shieldEvent, "事件流应包含【鎏金敕令】施加【灵盾-50】的 BuffTriggered。");
+            Assert.AreEqual(196, shieldEvent.FinalAmount);
+            Assert.AreEqual(196, shieldEvent.ShieldAmount, "BuffTriggered 应携带最新 ShieldAmount。");
+            Assert.AreEqual(196, shieldEvent.ShieldMax, "BuffTriggered 应携带最新 ShieldMax。");
             Assert.AreEqual(392, shieldEvent.MaxHp);
             Assert.AreEqual(1, shieldEvent.RoundIndex);
             Assert.IsFalse(shieldEvent.DetailText.Contains("\u25B6"));
 
-            // 开战自身【点数储备】会先于大招消耗并产生事件；无盾分支不应再产生【鎏金敕令】来源的【点数储备】
+            Assert.AreEqual(FocusMode.All, panYan.FocusMode, "无盾时也应无条件获得【集中-全体】。");
+            Assert.IsTrue(panYan.ClearFocusWhenShieldDepleted, "磐岩·黄金的【集中-全体】应在破盾后自动取消。");
+
+            // 无盾时仍无条件授予下一位合格友军【点数储备】并触发 1 次【连携】
+            Assert.IsTrue(pipeline.CombatEvents.Any(e =>
+                e.EventKind == CombatEventKind.BuffTriggered
+                && string.Equals(e.AttackerId, PanYanUnitId, StringComparison.Ordinal)
+                && string.Equals(e.TargetId, "T257_NOSHIELD_ALLY", StringComparison.Ordinal)
+                && e.TriggerTags.Contains("点数储备")),
+                "无盾时下一位合格友军仍应获得【点数储备】。");
+            Assert.AreEqual(
+                1,
+                allActions.Count(r => string.Equals(r.ActorId, "T257_NOSHIELD_ALLY", StringComparison.Ordinal) && r.TriggerTags.Contains("连携")),
+                "无盾时仍应为下一位合格友军触发 1 次【连携】。");
+
+            // 开战自身【点数储备】会先于大招消耗并产生事件；【鎏金敕令】不应给自身施加【点数储备】
             Assert.IsFalse(pipeline.CombatEvents.Any(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
+                && string.Equals(e.TargetId, PanYanUnitId, StringComparison.Ordinal)
                 && e.TriggerTags.Contains("鎏金敕令")
                 && e.TriggerTags.Contains("点数储备")),
-                "无盾分支不应误发【点数储备】。");
+                "【鎏金敕令】不应给自身误发【点数储备】。");
         }
 
         // ==================================================================
-        // Part 6: 【鎏金敕令】d) 无合格友军静默跳过
+        // Part 6: 【鎏金敕令】d) 无合格友军：友军段静默跳过，自身增益照常生效
         // ==================================================================
 
         [Test]
@@ -664,13 +711,50 @@ namespace StarGrid.Tests.EditMode
                 && string.Equals(e.AttackerId, PanYanUnitId, StringComparison.Ordinal)),
                 "无合格友军时不应施加【点数储备】。");
             Assert.IsFalse(nonQualifyingAlly.HasPointReserve);
-            Assert.IsFalse(pipeline.CombatEvents.Any(e =>
+
+            // 友军段静默跳过，但自身【灵盾-50】与【集中-全体】仍无条件生效
+            Assert.AreEqual(274, panYan.CurrentShield, "无合格友军时自身仍应获得【灵盾-50】：78 + 196 = 274。");
+            Assert.IsTrue(pipeline.CombatEvents.Any(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
                 && string.Equals(e.TargetId, PanYanUnitId, StringComparison.Ordinal)
                 && e.TriggerTags.Contains("鎏金敕令")
-                && e.TriggerTags.Contains("灵盾-20")),
-                "有盾但无合格友军时也不应回落到无盾分支。");
-            Assert.AreEqual(78, panYan.CurrentShield);
+                && e.TriggerTags.Contains("灵盾-50")),
+                "无合格友军时自身仍应获得【灵盾-50】事件。");
+            Assert.AreEqual(FocusMode.All, panYan.FocusMode);
+            Assert.IsTrue(panYan.ClearFocusWhenShieldDepleted);
+        }
+
+        // ==================================================================
+        // Part 7: 【鎏金敕令】护盾清空后自动取消【集中-全体】
+        // ==================================================================
+
+        [Test]
+        public void PanYanUltimate_ShieldDepleted_ClearsFocusAllAutomatically()
+        {
+            CharacterBase panYan = CreatePanYan(TeamSide.Player, slot: 4); // 中排，无【金盾鎏辉】
+            panYan.ApplyPointReserve();
+            CharacterBase enemy = CreateSimpleUnit("T257_FOCUS_CLEAR_ENEMY", RoleType.Tank, TeamSide.Enemy, slot: 1, hp: 5000, atk: 0, def: 0, spd: 1);
+
+            BattlePipeline pipeline = CreateAutoUltimatePipeline();
+            pipeline.Initialize(new ICharacterBase[] { panYan }, new ICharacterBase[] { enemy });
+
+            Assert.IsTrue(pipeline.StepRound());
+            Assert.AreEqual(196, panYan.CurrentShield);
+            Assert.AreEqual(FocusMode.All, panYan.FocusMode, "大招后应持有【集中-全体】。");
+            Assert.IsTrue(panYan.ClearFocusWhenShieldDepleted, "大招后应标记破盾自动取消【集中】。");
+
+            // 仅部分消耗护盾：仍保留【集中-全体】
+            Assert.AreEqual(50, panYan.AbsorbDamageWithShield(50));
+            Assert.AreEqual(146, panYan.CurrentShield);
+            Assert.AreEqual(FocusMode.All, panYan.FocusMode, "护盾未耗尽时不应取消【集中-全体】。");
+            Assert.IsTrue(panYan.ClearFocusWhenShieldDepleted);
+
+            // 护盾耗尽归零：立即取消【集中-全体】并清除标记
+            Assert.AreEqual(146, panYan.AbsorbDamageWithShield(146));
+            Assert.AreEqual(0, panYan.CurrentShield);
+            Assert.AreEqual(FocusMode.None, panYan.FocusMode, "护盾耗尽后应自动取消【集中-全体】。");
+            Assert.IsFalse(panYan.HasFocus);
+            Assert.IsFalse(panYan.ClearFocusWhenShieldDepleted, "破盾取消后标记应复位。");
         }
     }
 }

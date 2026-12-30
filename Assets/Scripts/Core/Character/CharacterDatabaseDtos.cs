@@ -143,7 +143,7 @@ namespace StarGrid.Core.Character
         /// <summary>可选前置条件（如 null / SelfHasShield / SelfHasNoShield / SelfInFrontColumn）。</summary>
         public string Condition => _condition;
 
-        /// <summary>目标选择器（如 PrimaryTarget / Self / AllAliveAllies / NextAliveAllyDpsOrSpeedster）。</summary>
+        /// <summary>目标选择器（如 PrimaryTarget / Self / AllAliveAllies / AllAliveEnemies / DirectlyBehindAlly / DirectlyInFrontAlly / NextAlly / PreviousAlly / SameRowAllies / SameColumnAllies / NextAliveAllyDpsOrSpeedster）。</summary>
         public string Target => _target;
 
         /// <summary>效果类型（如 ApplyElementAttachment / ApplySpiritShield / GrantKeywords / ApplyHpBoost / ApplyBlockPower）。</summary>

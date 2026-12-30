@@ -1,0 +1,81 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_翠微长蛇",
+    "displayName":  "翠微·长蛇",
+    "title":  "方舟覆生",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Balanced",
+    "rarity":  "TwoStar",
+    "element":  "Dendro",
+    "maxHp":  114,
+    "attack":  24,
+    "defense":  7,
+    "speed":  13,
+    "basicAttack":  {
+                        "name":  "苔痕缠蚀",
+                        "description":  "对敌方血量最低单位造成 150% 攻击力伤害。",
+                        "multiplier":  1.5,
+                        "targetPattern":  "LowestHpEnemy"
+                    },
+    "ultimate":  {
+                     "name":  "方舟覆生",
+                     "description":  "对敌阵全体按合计倍率造成总计 200% 攻击力伤害并附加【元素附着】，同时为己方全体施加【生命恢复-8】。",
+                     "multiplier":  2,
+                     "targetPattern":  "AllEnemies",
+                     "multiplierMode":  "SplitTotal",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Dendro",
+                                         "keywords":  [
+
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "星孢寄生",
+                    "roleLayer":  "【均衡被动】",
+                    "persistentLayer":  "【受伤降低-10】",
+                    "triggerLayer":  "【完整大回合】开始时，若敌方存在带有【燃烧】或附着草元素的单位，自身激活【生态回流】。"
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "生态回流",
+                               "description":  "每当敌方因持续伤害损失生命时，己方当前生命比例最低的存活单位获得【生命补给-10】（每【完整大回合】最多触发 2 次）。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_BIOSPHERE_VAULT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "检测到失控孢子波动，正在定位。"
+                                          ],
+                          "onBattleStart":  [
+                                                "生态样本展开，封锁裂隙。"
+                                            ],
+                          "onPostBattle":  [
+                                               "异常微粒已回收，回路稳定。"
+                                           ],
+                          "onResonance":  [
+                                              "翠微盘绕，方舟覆生。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "S2_星尘孢子体",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "方舟封存的微粒不该变成这样……让我把它回收。"
+                                                   }
+                                               ]
+                      }
+}

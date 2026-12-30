@@ -46,6 +46,7 @@ namespace StarGrid.Core
         private double _critDamageBonus;
         private readonly int _maxUltimatePoints;
         private int _currentUltimatePoints;
+        private bool _uncapUltimatePoints;
         private int _currentShield;
         private int _maxShield;
         private ElementType _attachedElement;
@@ -64,6 +65,7 @@ namespace StarGrid.Core
         private ParasiteEffect _parasiteEffect;
         private int _assistReserveStacks;
         private FocusMode _focusMode;
+        private bool _clearFocusWhenShieldDepleted;
         private bool _hasPointReserve;
         private bool _isSpiritShackled;
         private bool _isStealthed;
@@ -206,6 +208,15 @@ namespace StarGrid.Core
         /// <summary>大招是否已积满就绪。</summary>
         public bool IsUltimateReady => _maxUltimatePoints > 0 && _currentUltimatePoints >= _maxUltimatePoints;
 
+        /// <summary>是否取消大招点数获取上限（默认 false；为 true 时 GainUltimatePoints 不受 MaxUltimatePoints 截断，仅防 int 溢出）。</summary>
+        public bool UncapUltimatePoints => _uncapUltimatePoints;
+
+        /// <summary>受控方法：启用/关闭大招点数无上限获取（如【时空追溯】开战激活）。</summary>
+        public void SetUncappedUltimatePoints(bool uncapped)
+        {
+            _uncapUltimatePoints = uncapped;
+        }
+
         /// <summary>当前剩余护盾值（运行时状态，初始 0）。</summary>
         public int CurrentShield => _currentShield;
 
@@ -271,6 +282,15 @@ namespace StarGrid.Core
 
         /// <summary>当前是否持有【集中】状态。</summary>
         public bool HasFocus => _focusMode != FocusMode.None;
+
+        /// <summary>护盾值归零时是否自动取消【集中】状态（默认 false）。</summary>
+        public bool ClearFocusWhenShieldDepleted => _clearFocusWhenShieldDepleted;
+
+        /// <summary>受控方法：设置护盾归零时是否自动取消【集中】状态。</summary>
+        public void SetFocusClearsOnShieldDepleted(bool enabled)
+        {
+            _clearFocusWhenShieldDepleted = enabled;
+        }
 
         /// <summary>当前是否持有【点数储备】（最多 1 层，出手前消耗并充满大招点数至 MaxUltimatePoints）。</summary>
         public bool HasPointReserve => _hasPointReserve;
@@ -444,6 +464,7 @@ namespace StarGrid.Core
             _parasiteEffect = ParasiteEffect.None;
             _assistReserveStacks = 0;
             _focusMode = FocusMode.None;
+            _clearFocusWhenShieldDepleted = false;
             _hasPointReserve = false;
             _isSpiritShackled = false;
             _isStealthed = false;
@@ -1306,7 +1327,8 @@ namespace StarGrid.Core
         }
 
         /// <summary>
-        /// 增加大招点数（上限钳制至 MaxUltimatePoints）；已阵亡或已满时不增加，返回实际增加的点数。
+        /// 增加大招点数（UncapUltimatePoints 为 false 时上限钳制至 MaxUltimatePoints；为 true 时仅防 int 溢出）；
+        /// 已阵亡或已达上限时不增加，返回实际增加的点数。
         /// </summary>
         public int GainUltimatePoints(int amount)
         {
@@ -1318,14 +1340,21 @@ namespace StarGrid.Core
                     "Ultimate points gain amount must be non-negative.");
             }
 
-            if (!IsAlive || amount == 0 || _currentUltimatePoints >= _maxUltimatePoints)
+            if (!IsAlive || amount == 0 || (!_uncapUltimatePoints && _currentUltimatePoints >= _maxUltimatePoints))
             {
                 return 0;
             }
 
             int previous = _currentUltimatePoints;
             long next = (long)_currentUltimatePoints + amount;
-            _currentUltimatePoints = next >= _maxUltimatePoints ? _maxUltimatePoints : (int)next;
+            if (_uncapUltimatePoints)
+            {
+                _currentUltimatePoints = next >= int.MaxValue ? int.MaxValue : (int)next;
+            }
+            else
+            {
+                _currentUltimatePoints = next >= _maxUltimatePoints ? _maxUltimatePoints : (int)next;
+            }
 
             int gained = _currentUltimatePoints - previous;
             if (gained != 0)
@@ -1457,6 +1486,11 @@ namespace StarGrid.Core
             if (_currentShield == 0)
             {
                 _maxShield = 0;
+                if (_clearFocusWhenShieldDepleted)
+                {
+                    _clearFocusWhenShieldDepleted = false;
+                    ClearFocus();
+                }
             }
 
             if (absorbed != 0)
@@ -1474,12 +1508,24 @@ namespace StarGrid.Core
         {
             if (_currentShield == 0 && _maxShield == 0)
             {
+                if (_clearFocusWhenShieldDepleted)
+                {
+                    _clearFocusWhenShieldDepleted = false;
+                    ClearFocus();
+                }
+
                 return;
             }
 
             int previous = _currentShield;
             _currentShield = 0;
             _maxShield = 0;
+            if (_clearFocusWhenShieldDepleted)
+            {
+                _clearFocusWhenShieldDepleted = false;
+                ClearFocus();
+            }
+
             if (previous != 0)
             {
                 ShieldChanged?.Invoke(this, previous, 0);
@@ -1952,6 +1998,7 @@ namespace StarGrid.Core
             }
 
             _focusMode = mode;
+            _clearFocusWhenShieldDepleted = false;
         }
 
         /// <summary>
@@ -2001,6 +2048,7 @@ namespace StarGrid.Core
         public void ClearFocus()
         {
             _focusMode = FocusMode.None;
+            _clearFocusWhenShieldDepleted = false;
         }
 
         /// <summary>施加【点数储备】（最多 1 层，仅存活单位生效）。</summary>
@@ -2134,6 +2182,7 @@ namespace StarGrid.Core
         {
             _assistReserveStacks = 0;
             _focusMode = FocusMode.None;
+            _clearFocusWhenShieldDepleted = false;
             _hasPointReserve = false;
             _isSpiritShackled = false;
             _isStealthed = false;

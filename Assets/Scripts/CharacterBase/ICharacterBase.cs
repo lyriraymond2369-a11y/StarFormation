@@ -100,6 +100,12 @@ namespace StarGrid.Core
         /// <summary>大招是否已积满就绪。</summary>
         bool IsUltimateReady => MaxUltimatePoints > 0 && CurrentUltimatePoints >= MaxUltimatePoints;
 
+        /// <summary>是否取消大招点数获取上限（默认 false；为 true 时 GainUltimatePoints 不受 MaxUltimatePoints 截断，仅防 int 溢出）。</summary>
+        bool UncapUltimatePoints => false;
+
+        /// <summary>受控方法：启用/关闭大招点数无上限获取（默认空实现）。</summary>
+        void SetUncappedUltimatePoints(bool uncapped) { }
+
         /// <summary>当前剩余护盾值（运行时状态，>= 0，默认 0）。</summary>
         int CurrentShield => 0;
 
@@ -463,6 +469,12 @@ namespace StarGrid.Core
 
         /// <summary>当前是否持有【集中】状态。</summary>
         bool HasFocus => FocusMode != FocusMode.None;
+
+        /// <summary>护盾值归零时是否自动取消【集中】状态（默认 false）。</summary>
+        bool ClearFocusWhenShieldDepleted => false;
+
+        /// <summary>受控方法：设置护盾归零时是否自动取消【集中】状态（默认空实现）。</summary>
+        void SetFocusClearsOnShieldDepleted(bool enabled) { }
 
         /// <summary>当前是否持有【点数储备】（最多 1 层，出手前消耗并充满大招点数至 MaxUltimatePoints）。</summary>
         bool HasPointReserve => false;

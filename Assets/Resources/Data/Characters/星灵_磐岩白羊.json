@@ -1,114 +1,118 @@
 {
-  "schemaVersion": 2,
-  "unitId": "星灵_磐岩白羊",
-  "displayName": "磐岩·白羊",
-  "title": "牧星庇佑",
-  "teamSide": "Player",
-  "isPlayerRoster": true,
-  "roleType": "Tank",
-  "rarity": "ThreeStar",
-  "element": "Geo",
-  "maxHp": 192,
-  "attack": 21,
-  "defense": 17,
-  "speed": 9,
-  "basicAttack": {
-    "name": "羊角撞盾",
-    "description": "造成 100% 攻击力伤害。",
-    "multiplier": 1.0,
-    "targetPattern": "FrontOne"
-  },
-  "ultimate": {
-    "name": "牧星庇佑",
-    "description": "造成 120% 攻击力伤害并附加【元素附着】；自身获得【灵盾-100】与【集中-横向】；若正后方第一位友方已阵亡则使其以 50% 最大生命值复生，若存活则使其获得【灵盾-20】。",
-    "multiplier": 1.2,
-    "targetPattern": "FrontOne",
-    "effects": [
-      {
-        "trigger": "OnUltimateHit",
-        "condition": null,
-        "target": "PrimaryTarget",
-        "effect": "ApplyElementAttachment",
-        "value": null,
-        "element": "Geo",
-        "keywords": []
-      },
-      {
-        "trigger": "OnUltimateResolved",
-        "condition": null,
-        "target": "Self",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "灵盾-100",
-          "集中-横向"
-        ]
-      },
-      {
-        "trigger": "OnUltimateResolved",
-        "condition": null,
-        "target": "DirectlyBehindAlly",
-        "effect": "ReviveOrGrantSpiritShield",
-        "value": 50,
-        "element": "None",
-        "keywords": [
-          "灵盾-20"
-        ]
-      }
-    ]
-  },
-  "passive": {
-    "name": "坚角守望",
-    "roleLayer": "【坦克被动】",
-    "persistentLayer": "【格挡强化-20】",
-    "triggerLayer": "战斗开始时，自身获得【灵盾-30】。",
-    "effects": [
-      {
-        "trigger": "OnBattleStart",
-        "condition": null,
-        "target": "Self",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "灵盾-30"
-        ]
-      }
-    ]
-  },
-  "critRate": null,
-  "critResist": null,
-  "blockRate": null,
-  "pierceRate": null,
-  "maxUltimatePoints": null,
-  "customKeywords": [],
-  "faction": "star_compass_accord",
-  "originTag": "ORIGIN_AEGIS_FOUNDRY",
-  "dialogueHooks": {
-    "onEncounter": [
-      "星御频率同步完成，由我顶在最前。"
-    ],
-    "onBattleStart": [
-      "身后交给我守望，不必顾虑损耗。"
-    ],
-    "onPostBattle": [
-      "阵地完整，所有信号均在列。"
-    ],
-    "onResonance": [
-      "牧星庇佑，固守坐标。"
-    ],
-    "specificTriggers": [
-      {
-        "targetId": "ROOM_BTL_S1_哨站巡逻",
-        "timing": "OnBattleStart",
-        "line": "前哨护甲沿用了旧星御模板，却早没了护航意志。"
-      },
-      {
-        "targetId": "ROOM_RST_星火营地",
-        "timing": "OnRoomEnter",
-        "line": "星御母机识别码有效，可借驿站余能重铸壁垒。"
-      }
-    ]
-  }
+    "schemaVersion":  2,
+    "unitId":  "星灵_磐岩白羊",
+    "displayName":  "磐岩·白羊",
+    "title":  "牧星庇佑",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Tank",
+    "rarity":  "TwoStar",
+    "element":  "Geo",
+    "maxHp":  192,
+    "attack":  21,
+    "defense":  17,
+    "speed":  9,
+    "basicAttack":  {
+                        "name":  "羊角撞盾",
+                        "description":  "造成 100% 攻击力伤害。",
+                        "multiplier":  1,
+                        "targetPattern":  "FrontOne"
+                    },
+    "ultimate":  {
+                     "name":  "牧星庇佑",
+                     "description":  "造成 100% 攻击力伤害并附加【元素附着】；自身获得【灵盾-100】与【集中-横向】；若正后方第一位友方已阵亡则使其以 50% 最大生命值复生，若存活则使其获得【灵盾-20】。",
+                     "multiplier":  1,
+                     "targetPattern":  "FrontOne",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Geo",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "GrantKeywords",
+                                         "value":  null,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "灵盾-100",
+                                                          "集中-横向"
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "DirectlyBehindAlly",
+                                         "effect":  "ReviveOrGrantSpiritShield",
+                                         "value":  50,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "灵盾-20"
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "坚角守望",
+                    "roleLayer":  "【坦克被动】",
+                    "persistentLayer":  "【格挡强化-20】",
+                    "triggerLayer":  "战斗开始时，自身获得【灵盾-30】。",
+                    "effects":  [
+                                    {
+                                        "trigger":  "OnBattleStart",
+                                        "condition":  null,
+                                        "target":  "Self",
+                                        "effect":  "GrantKeywords",
+                                        "value":  null,
+                                        "element":  "None",
+                                        "keywords":  [
+                                                         "灵盾-30"
+                                                     ]
+                                    }
+                                ]
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_AEGIS_FOUNDRY",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "星御频率同步完成，由我顶在最前。"
+                                          ],
+                          "onBattleStart":  [
+                                                "身后交给我守望，不必顾虑损耗。"
+                                            ],
+                          "onPostBattle":  [
+                                               "阵地完整，所有信号均在列。"
+                                           ],
+                          "onResonance":  [
+                                              "牧星庇佑，固守坐标。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "ROOM_BTL_S1_哨站巡逻",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "前哨护甲沿用了旧星御模板，却早没了护航意志。"
+                                                   },
+                                                   {
+                                                       "targetId":  "ROOM_RST_星火营地",
+                                                       "timing":  "OnRoomEnter",
+                                                       "line":  "星御母机识别码有效，可借驿站余能重铸壁垒。"
+                                                   }
+                                               ]
+                      }
 }

@@ -290,8 +290,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(23, metaMoJie.Attack);
             Assert.AreEqual(13, metaMoJie.Defense);
             Assert.AreEqual(13, metaMoJie.Speed);
-            Assert.AreEqual(1.1, metaMoJie.Profile.BasicAttackMultiplier, 1e-9);
-            Assert.AreEqual(1.5, metaMoJie.Profile.UltimateMultiplier, 1e-9);
+            Assert.AreEqual(1.5, metaMoJie.Profile.BasicAttackMultiplier, 1e-9);
+            Assert.AreEqual(2.0, metaMoJie.Profile.UltimateMultiplier, 1e-9);
             Assert.IsTrue(CharacterTemplateCatalog.Default.TryGetDefinition("星灵_磐岩摩羯", out _));
             CharacterKeywordAuditReport auditReport = CharacterKeywordAuditor.Default.AuditProfile(metaMoJie.InstanceId, metaMoJie.Profile);
             Assert.IsFalse(auditReport.HasErrors, auditReport.FormatSummary());
@@ -391,7 +391,7 @@ namespace StarGrid.Tests.EditMode
             // 1) 档案与目录同步 + 审计器零错误
             Assert.AreEqual("磐岩·白羊", baiYang.Profile.DisplayName);
             Assert.AreEqual("牧星庇佑", baiYang.Profile.Title);
-            Assert.AreEqual(RarityTier.ThreeStar, baiYang.Profile.Rarity);
+            Assert.AreEqual(RarityTier.TwoStar, baiYang.Profile.Rarity);
             Assert.AreEqual(RoleType.Tank, baiYang.RoleType);
             Assert.AreEqual(ElementType.Geo, baiYang.Element);
             Assert.AreEqual(192, baiYang.MaxHp);
@@ -399,7 +399,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(17, baiYang.Defense);
             Assert.AreEqual(9, baiYang.Speed);
             Assert.AreEqual(1.0, baiYang.Profile.BasicAttackMultiplier, 1e-9);
-            Assert.AreEqual(1.2, baiYang.Profile.UltimateMultiplier, 1e-9);
+            Assert.AreEqual(1.0, baiYang.Profile.UltimateMultiplier, 1e-9);
             Assert.IsTrue(CharacterTemplateCatalog.Default.TryGetDefinition("星灵_磐岩白羊", out _));
             CharacterKeywordAuditReport auditReport = CharacterKeywordAuditor.Default.AuditProfile(baiYang.InstanceId, baiYang.Profile);
             Assert.IsFalse(auditReport.HasErrors, auditReport.FormatSummary());

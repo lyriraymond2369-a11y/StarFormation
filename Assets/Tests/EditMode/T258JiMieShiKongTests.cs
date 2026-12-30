@@ -21,8 +21,8 @@ namespace StarGrid.Tests.EditMode
     /// c) 普攻 2.0x 倍率与【元素附着-雷】隔离（未配置 basicAttack.effects 的旧角色行为不变）；
     /// d) 大招【破击蓄力-20】生命周期：判定期间 +0.20（0.60 -> 0.80），结算后无论是否破击均归零；
     /// e) 【时空断裂】三分支：未破击不触发 / 破击且主目标存活追加 100% 实际伤害 / 破击击杀主目标沿同横排顺延（4 或 7，后方无存活安全跳过）；
-    /// f) 【时空流转】站位边界：前排受击时正后方存活持有者施加【点数汲取-1】，不同横排/间隔一列/自身在前排均不触发；
-    /// g) 【时空追溯】达到 8/8 立即触发 1 次【连携】（普攻/受击/时空流转汲取回点），已满 8/8 不递归且单小回合连携数受 MaxAssistDepth(8) 限制。
+    /// f) 【时空流转】任意己方单位受击时，所有存活持有者直接获得【点数获取-1】（+1 大招点数），不再要求正后方站位且不汲取受击者点数；
+    /// g) 【时空追溯】取消大招点数上限（UncapUltimatePoints=true），释放大招时每消耗 1 点获得 1 层【战役激增-50】，不再于满点时触发【连携】。
     /// </summary>
     [TestFixture]
     public sealed class T258JiMieShiKongTests
@@ -682,11 +682,11 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // f) 【时空流转】站位边界
+        // f) 【时空流转】任意己方受击：存活持有者直接获得【点数获取-1】
         // ==================================================================
 
         [Test]
-        public void JiMieShiKong_SpacetimeFlow_FrontAllyHit_BehindHolderDrainsOnePoint()
+        public void JiMieShiKong_SpacetimeFlow_FrontAllyHit_AliveHolderGainsOnePoint()
         {
             CharacterDefinition def = LoadJiMieDefinition();
             CharacterBase frontAlly = CreateSimpleUnit("T258_F_FRONT", TeamSide.Player, slot: 1, hp: 500, atk: 0, def: 0, spd: 1);
@@ -694,14 +694,14 @@ namespace StarGrid.Tests.EditMode
             CharacterBase enemy = CreateSimpleUnit("T258_F_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 20, def: 0, spd: 100);
 
             BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
-            int holderPointsAtDrain = -1;
-            int frontPointsAtDrain = -1;
+            int holderPointsAtFlow = -1;
+            int frontPointsAtFlow = -1;
             pipeline.CombatEventRecorded += e =>
             {
-                if (HasTag(e, "时空流转") && HasTag(e, "点数汲取-1"))
+                if (HasTag(e, "时空流转") && HasTag(e, "点数获取-1"))
                 {
-                    holderPointsAtDrain = jiMie.CurrentUltimatePoints;
-                    frontPointsAtDrain = frontAlly.CurrentUltimatePoints;
+                    holderPointsAtFlow = jiMie.CurrentUltimatePoints;
+                    frontPointsAtFlow = frontAlly.CurrentUltimatePoints;
                 }
             };
             pipeline.Initialize(new ICharacterBase[] { frontAlly, jiMie }, new ICharacterBase[] { enemy });
@@ -716,195 +716,213 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(1, flowEvents.Count, "前排友军受击时应触发 1 次【时空流转】。");
             BattleCombatEvent flowEvent = flowEvents[0];
             Assert.AreEqual(CombatEventKind.BuffTriggered, flowEvent.EventKind);
-            Assert.AreEqual(JiMieUnitId, flowEvent.AttackerId, "【时空流转】施加者应为正后方槽位 4 的寂灭·时空。");
-            Assert.AreEqual("T258_F_FRONT", flowEvent.TargetId, "【点数汲取-1】目标应为受击的前排友军。");
+            Assert.AreEqual(JiMieUnitId, flowEvent.AttackerId, "【时空流转】施加者应为存活持有者寂灭·时空。");
+            Assert.AreEqual(JiMieUnitId, flowEvent.TargetId, "【点数获取-1】目标应为持有者自身。");
             Assert.AreEqual(1, flowEvent.RawAmount);
-            Assert.AreEqual(1, flowEvent.FinalAmount, "前排友军持有 2 点时应被成功汲取 1 点。");
-            Assert.IsTrue(HasTag(flowEvent, "点数汲取-1"));
-            Assert.AreEqual(1, holderPointsAtDrain, "汲取结算瞬间寂灭·时空应获得 1 点（0 -> 1）。");
-            Assert.AreEqual(2, frontPointsAtDrain, "汲取结算瞬间前排友军应为 2 + 受击1 - 汲取1 = 2 点。");
+            Assert.AreEqual(1, flowEvent.FinalAmount, "持有者应直接获得 1 点大招点数。");
+            Assert.IsTrue(HasTag(flowEvent, "点数获取-1"));
+            Assert.IsFalse(HasTag(flowEvent, "点数汲取-1"), "新规则不再施加【点数汲取-1】。");
+            Assert.AreEqual(1, holderPointsAtFlow, "流转结算瞬间持有者应从 0 -> 1 点。");
+            Assert.AreEqual(3, frontPointsAtFlow, "前排友军 2 + 受击回点 1 = 3 点，不再被汲取。");
+            Assert.AreEqual(2, jiMie.CurrentUltimatePoints, "回合结束持有者应为 流转 1 + 自身普攻 1 = 2 点。");
         }
 
         [Test]
-        public void JiMieShiKong_SpacetimeFlow_DoesNotTrigger_OnInvalidPositions()
+        public void JiMieShiKong_SpacetimeFlow_TriggersFromAnyPosition_AndSkipsDeadHolder()
         {
             CharacterDefinition def = LoadJiMieDefinition();
 
-            // 1) 不同横排：前排槽位 1 受击，持有者位于槽位 5（行 1 列 1）
+            // 1) 不同横排：前排槽位 1 受击，持有者位于槽位 5（行 1 列 1）仍触发
             {
                 CharacterBase frontAlly = CreateSimpleUnit("T258_F2A_FRONT", TeamSide.Player, slot: 1, hp: 500, atk: 0, def: 0, spd: 1);
                 CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 5);
                 CharacterBase enemy = CreateSimpleUnit("T258_F2A_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 20, def: 0, spd: 100);
                 BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
                 pipeline.Initialize(new ICharacterBase[] { frontAlly, jiMie }, new ICharacterBase[] { enemy });
-                frontAlly.GainUltimatePoints(2);
 
                 Assert.IsTrue(pipeline.StepRound());
-                Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转")), "不同横排不应触发【时空流转】。");
-                Assert.AreEqual(1, jiMie.CurrentUltimatePoints, "不同横排时寂灭·时空只应获得自身普攻的 1 点。");
+                BattleCombatEvent flowEvent = pipeline.CombatEvents.FirstOrDefault(e =>
+                    HasTag(e, "时空流转") && HasTag(e, "点数获取-1"));
+                Assert.IsNotNull(flowEvent, "不同横排的存活持有者也应触发【时空流转】。");
+                Assert.AreEqual(JiMieUnitId, flowEvent.TargetId);
+                Assert.AreEqual(2, jiMie.CurrentUltimatePoints, "流转 1 + 自身普攻 1 = 2 点。");
             }
 
-            // 2) 间隔一列：前排槽位 1 受击，持有者位于槽位 7（行 0 列 2），槽位 4 空
+            // 2) 间隔一列：前排槽位 1 受击，持有者位于槽位 7（行 0 列 2），槽位 4 空仍触发
             {
                 CharacterBase frontAlly = CreateSimpleUnit("T258_F2B_FRONT", TeamSide.Player, slot: 1, hp: 500, atk: 0, def: 0, spd: 1);
                 CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 7);
                 CharacterBase enemy = CreateSimpleUnit("T258_F2B_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 20, def: 0, spd: 100);
                 BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
                 pipeline.Initialize(new ICharacterBase[] { frontAlly, jiMie }, new ICharacterBase[] { enemy });
-                frontAlly.GainUltimatePoints(2);
 
                 Assert.IsTrue(pipeline.StepRound());
-                Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转")), "间隔一列（槽位 4 为空）不应触发【时空流转】。");
-                Assert.AreEqual(1, jiMie.CurrentUltimatePoints, "间隔一列时寂灭·时空只应获得自身普攻的 1 点。");
+                Assert.IsTrue(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转") && HasTag(e, "点数获取-1")),
+                    "间隔一列（槽位 4 为空）的存活持有者也应触发【时空流转】。");
+                Assert.AreEqual(2, jiMie.CurrentUltimatePoints, "流转 1 + 自身普攻 1 = 2 点。");
             }
 
-            // 3) 自身在前排：持有者寂灭·时空位于槽位 1 且自身受击，槽位 4 为普通友军
+            // 3) 持有者自身受击：槽位 1 寂灭·时空受击也应为自身提供【点数获取-1】
             {
                 CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 1);
                 CharacterBase midAlly = CreateSimpleUnit("T258_F2C_MID", TeamSide.Player, slot: 4, hp: 500, atk: 0, def: 0, spd: 1);
                 CharacterBase enemy = CreateSimpleUnit("T258_F2C_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 10, def: 0, spd: 100);
                 BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
                 pipeline.Initialize(new ICharacterBase[] { jiMie, midAlly }, new ICharacterBase[] { enemy });
-                jiMie.GainUltimatePoints(2);
 
                 Assert.IsTrue(pipeline.StepRound());
-                Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转")), "持有者自身在前排受击时不应触发【时空流转】。");
-                Assert.AreEqual(4, jiMie.CurrentUltimatePoints, "自身在前排时寂灭·时空应保留点数（2 + 受击1 + 自身普攻1 = 4）。");
+                BattleCombatEvent flowEvent = pipeline.CombatEvents.FirstOrDefault(e =>
+                    HasTag(e, "时空流转") && HasTag(e, "点数获取-1"));
+                Assert.IsNotNull(flowEvent, "持有者自身受击时也应触发【时空流转】。");
+                Assert.AreEqual(JiMieUnitId, flowEvent.TargetId);
+                Assert.AreEqual(3, jiMie.CurrentUltimatePoints, "受击回点 1 + 流转 1 + 自身普攻 1 = 3 点。");
+            }
+
+            // 4) 持有者已阵亡：安全跳过，不触发【时空流转】
+            {
+                CharacterBase frontAlly = CreateSimpleUnit("T258_F2D_FRONT", TeamSide.Player, slot: 1, hp: 500, atk: 0, def: 0, spd: 1);
+                CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 4);
+                CharacterBase enemy = CreateSimpleUnit("T258_F2D_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 10, def: 0, spd: 100);
+                BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
+                pipeline.Initialize(new ICharacterBase[] { frontAlly, jiMie }, new ICharacterBase[] { enemy });
+                jiMie.TakeDamage(9999);
+                Assert.IsFalse(jiMie.IsAlive);
+
+                Assert.IsTrue(pipeline.StepRound());
+                Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转")),
+                    "已阵亡的持有者不应触发【时空流转】。");
             }
         }
 
         // ==================================================================
-        // g) 【时空追溯】与防死循环
+        // g) 【时空追溯】取消点数上限 + 释放大招按消耗点数叠加【战役激增-50】
         // ==================================================================
 
         [Test]
-        public void JiMieShiKong_SpacetimeTrace_ReachingFull8PointsFromBasicAttack_TriggersSingleAssist()
+        public void JiMieShiKong_SpacetimeTrace_UncapsUltimatePointsBeyondMaxUltimatePoints()
         {
             CharacterDefinition def = LoadJiMieDefinition();
             CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 1);
             CharacterBase enemy = CreateSimpleUnit("T258_G1_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 0, def: 0, spd: 1);
 
             BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
-            var actions = new List<BattleActionRecord>();
-            pipeline.ActionExecuted += r =>
-            {
-                if (r != null && string.Equals(r.ActorId, JiMieUnitId, StringComparison.Ordinal))
-                {
-                    actions.Add(r);
-                }
-            };
             pipeline.Initialize(new ICharacterBase[] { jiMie }, new ICharacterBase[] { enemy });
-            jiMie.GainUltimatePoints(7);
-            Assert.AreEqual(7, jiMie.CurrentUltimatePoints);
 
-            Assert.IsTrue(pipeline.StepRound());
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints, "普攻获得 1 点后应达到 8/8。");
+            Assert.AreEqual(8, jiMie.MaxUltimatePoints, "寂灭·时空大招上限应为 8。");
+            Assert.IsTrue(jiMie.UncapUltimatePoints, "【时空追溯】激活后应取消大招点数获取上限。");
+            Assert.AreEqual(0, jiMie.CurrentUltimatePoints);
 
-            BattleCombatEvent traceEvent = pipeline.CombatEvents.FirstOrDefault(e =>
-                e.EventKind == CombatEventKind.BuffTriggered
-                && HasTag(e, "时空追溯")
-                && HasTag(e, "连携"));
-            Assert.IsNotNull(traceEvent, "达到 8/8 时应发出【时空追溯】【连携】事件。");
-            Assert.AreEqual(JiMieUnitId, traceEvent.AttackerId);
+            Assert.AreEqual(8, jiMie.GainUltimatePoints(8));
+            Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
+            Assert.AreEqual(5, jiMie.GainUltimatePoints(5), "取消上限后超出 MaxUltimatePoints 的点数应完整入账。");
+            Assert.AreEqual(13, jiMie.CurrentUltimatePoints, "应可突破 8 点上限达到 13 点。");
+            Assert.IsTrue(jiMie.IsUltimateReady);
 
-            List<BattleActionRecord> assists = actions.Where(r => HasTag(r, "连携")).ToList();
-            Assert.AreEqual(1, assists.Count, "达到 8/8 应仅立即触发 1 次【连携】。");
-            Assert.IsFalse(assists[0].IsUltimate, "【连携】应为普攻（不释放大招）。");
-            Assert.LessOrEqual(assists.Count, BattlePipeline.MaxAssistDepth, "单小回合连携数不得超过 MaxAssistDepth(8)。");
-            Assert.AreEqual(5000 - 72 - 72, enemy.CurrentHp, "普攻 + 连携普攻各造成 72 点伤害。");
+            // 未持有【时空追溯】单位仍保持原上限钳制
+            CharacterBase control = CreateSimpleUnit("T258_G1_CONTROL", TeamSide.Player, slot: 2, hp: 500, maxUltimatePoints: 6);
+            Assert.IsFalse(control.UncapUltimatePoints);
+            Assert.AreEqual(6, control.GainUltimatePoints(20));
+            Assert.AreEqual(6, control.CurrentUltimatePoints);
+
+            // 释放大招消耗全部累计点数
+            Assert.IsTrue(jiMie.TryConsumeUltimatePoints());
+            Assert.AreEqual(0, jiMie.CurrentUltimatePoints, "释放大招应消耗全部累计点数（含超出上限部分）。");
         }
 
         [Test]
-        public void JiMieShiKong_SpacetimeTrace_ReachingFull8PointsFromBeingHit_TriggersAssist()
+        public void JiMieShiKong_SpacetimeTrace_UltimateCastGrantsBattleSurgePerConsumedPoint()
         {
             CharacterDefinition def = LoadJiMieDefinition();
             CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 1);
-            CharacterBase enemy = CreateSimpleUnit("T258_G2_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 10, def: 0, spd: 100);
+            CharacterBase enemy = CreateSimpleUnit("T258_G2_ENEMY", TeamSide.Enemy, slot: 1, hp: 100000, atk: 0, def: 0, spd: 1);
 
-            BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
-            int pointsAtTraceEvent = -1;
-            pipeline.CombatEventRecorded += e =>
-            {
-                if (HasTag(e, "时空追溯"))
-                {
-                    pointsAtTraceEvent = jiMie.CurrentUltimatePoints;
-                }
-            };
+            BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: true);
             var actions = new List<BattleActionRecord>();
+            int pointsRightAfterUltimateAction = -1;
             pipeline.ActionExecuted += r =>
             {
                 if (r != null && string.Equals(r.ActorId, JiMieUnitId, StringComparison.Ordinal))
                 {
                     actions.Add(r);
+                    if (r.IsUltimate)
+                    {
+                        pointsRightAfterUltimateAction = jiMie.CurrentUltimatePoints;
+                    }
                 }
             };
             pipeline.Initialize(new ICharacterBase[] { jiMie }, new ICharacterBase[] { enemy });
-            jiMie.GainUltimatePoints(7);
+            jiMie.GainUltimatePoints(10);
+            Assert.AreEqual(10, jiMie.CurrentUltimatePoints);
 
             Assert.IsTrue(pipeline.StepRound());
-            Assert.AreEqual(8, pointsAtTraceEvent, "受击回点达到 8/8 时应立即触发【时空追溯】。");
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints, "连携普攻后点数仍应保持 8/8。");
 
-            BattleCombatEvent traceEvent = pipeline.CombatEvents.FirstOrDefault(e => HasTag(e, "时空追溯") && HasTag(e, "连携"));
-            Assert.IsNotNull(traceEvent, "受击达到 8/8 应发出【时空追溯】【连携】事件。");
+            BattleActionRecord ultAction = actions.FirstOrDefault(r => r.IsUltimate);
+            Assert.IsNotNull(ultAction, "持有 10 点（>=8）应释放大招。");
+            Assert.AreEqual(0, pointsRightAfterUltimateAction, "大招应消耗全部 10 点。");
+            Assert.AreEqual(2, jiMie.CurrentUltimatePoints, "大招后敌方普攻命中触发受击回点 1 与【时空流转】1。");
 
-            List<BattleActionRecord> assists = actions.Where(r => HasTag(r, "连携")).ToList();
-            Assert.AreEqual(1, assists.Count, "受击达到 8/8 应仅立即触发 1 次【连携】。");
-            Assert.IsTrue(assists[0].IsUltimate == false);
-            Assert.GreaterOrEqual(actions.Count, 2, "受击连携先于自身本回合出手。");
-            Assert.IsTrue(HasTag(actions[0], "连携"), "寂灭·时空首个动作应为受击触发的【连携】。");
-            Assert.IsFalse(HasTag(actions[1], "连携"), "自身本回合普攻不应再次触发【连携】。");
+            // 10 点 × 50% = 战役激增-500，仅本次攻击生效，攻击后自动移除
+            BattleCombatEvent traceEvent = pipeline.CombatEvents.FirstOrDefault(e =>
+                e.EventKind == CombatEventKind.BuffTriggered
+                && HasTag(e, "时空追溯")
+                && HasTag(e, "战役激增-500"));
+            Assert.IsNotNull(traceEvent, "释放 10 点大招应发出【时空追溯】【战役激增-500】事件。");
+            Assert.AreEqual(JiMieUnitId, traceEvent.AttackerId);
+            Assert.AreEqual(JiMieUnitId, traceEvent.TargetId);
+            Assert.AreEqual(500, traceEvent.RawAmount);
+            Assert.AreEqual(500, traceEvent.FinalAmount);
+            Assert.IsFalse(traceEvent.DetailText.Contains("\u25B6"));
+            StringAssert.Contains("消耗10点", traceEvent.DetailText);
+            Assert.AreEqual(0.0, jiMie.BattleSurgeBonusRate, 1e-9, "战役激增仅对本次攻击生效，结算后应归零。");
+            Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空追溯") && HasTag(e, "连携")),
+                "新规则不应再于释放大招时触发【连携】。");
+            Assert.IsFalse(actions.Any(r => HasTag(r, "连携")), "场上无其他友军时不应出现【连携】动作。");
+            // 大招基础 36×4.0=144，叠加 +500% 攻击力后伤害应显著高于基础值
+            Assert.Less(enemy.CurrentHp, 100000 - 144, "【战役激增-500】应提升本次大招伤害。");
         }
 
         [Test]
-        public void JiMieShiKong_SpacetimeTrace_ReachingFull8PointsFromFlowDrain_TriggersAssist()
+        public void JiMieShiKong_SpacetimeTrace_FlowPointPushesAboveMax_ThenCastConsumesAll()
         {
             CharacterDefinition def = LoadJiMieDefinition();
             CharacterBase frontAlly = CreateSimpleUnit("T258_G3_FRONT", TeamSide.Player, slot: 1, hp: 500, atk: 0, def: 0, spd: 1);
             CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 4);
-            CharacterBase enemy = CreateSimpleUnit("T258_G3_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 10, def: 0, spd: 100);
+            CharacterBase enemy = CreateSimpleUnit("T258_G3_ENEMY", TeamSide.Enemy, slot: 1, hp: 100000, atk: 10, def: 0, spd: 100);
 
-            BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
-            int pointsAtTraceEvent = -1;
+            BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: true);
+            int pointsAtFlow = -1;
             pipeline.CombatEventRecorded += e =>
             {
-                if (HasTag(e, "时空追溯"))
+                if (HasTag(e, "时空流转") && HasTag(e, "点数获取-1"))
                 {
-                    pointsAtTraceEvent = jiMie.CurrentUltimatePoints;
-                }
-            };
-            var actions = new List<BattleActionRecord>();
-            pipeline.ActionExecuted += r =>
-            {
-                if (r != null && string.Equals(r.ActorId, JiMieUnitId, StringComparison.Ordinal))
-                {
-                    actions.Add(r);
+                    pointsAtFlow = jiMie.CurrentUltimatePoints;
                 }
             };
             pipeline.Initialize(new ICharacterBase[] { frontAlly, jiMie }, new ICharacterBase[] { enemy });
-            frontAlly.GainUltimatePoints(3);
-            jiMie.GainUltimatePoints(7);
+            jiMie.GainUltimatePoints(8);
+            Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
 
             Assert.IsTrue(pipeline.StepRound());
-            Assert.IsTrue(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转") && HasTag(e, "点数汲取-1")),
-                "前排受击应触发【时空流转】汲取。");
-            Assert.AreEqual(8, pointsAtTraceEvent, "【时空流转】汲取回点达到 8/8 时应立即触发【时空追溯】。");
-            BattleCombatEvent traceEvent = pipeline.CombatEvents.FirstOrDefault(e => HasTag(e, "时空追溯") && HasTag(e, "连携"));
-            Assert.IsNotNull(traceEvent, "【时空流转】汲取达到 8/8 应发出【时空追溯】【连携】事件。");
+            Assert.AreEqual(9, pointsAtFlow, "【时空流转】应使持有者点数从 8 突破至 9。");
 
-            List<BattleActionRecord> assists = actions.Where(r => HasTag(r, "连携")).ToList();
-            Assert.AreEqual(1, assists.Count, "【时空流转】达到 8/8 应仅立即触发 1 次【连携】。");
-            Assert.IsTrue(assists[0].IsUltimate == false);
-            Assert.IsTrue(HasTag(actions[0], "连携"), "寂灭·时空首个动作应为敌方回合内【时空流转】触发的【连携】。");
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
+            BattleCombatEvent traceEvent = pipeline.CombatEvents.FirstOrDefault(e =>
+                e.EventKind == CombatEventKind.BuffTriggered
+                && HasTag(e, "时空追溯")
+                && HasTag(e, "战役激增-450"));
+            Assert.IsNotNull(traceEvent, "消耗 9 点释放大招应触发【战役激增-450】。");
+            Assert.AreEqual(450, traceEvent.FinalAmount);
+            Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空追溯") && HasTag(e, "连携")),
+                "新规则不再于满点时触发【时空追溯】【连携】。");
+            Assert.IsFalse(pipeline.CombatEvents.Any(e => HasTag(e, "时空流转") && HasTag(e, "点数汲取-1")),
+                "【时空流转】不应再施加【点数汲取-1】。");
         }
 
         [Test]
-        public void JiMieShiKong_SpacetimeTrace_AlreadyFull8_DoesNotRecurseAndAssistCountCappedAtMaxAssistDepth()
+        public void JiMieShiKong_BasicAttackReachingMaxPoints_DoesNotTriggerOldAssist()
         {
             CharacterDefinition def = LoadJiMieDefinition();
             CharacterBase jiMie = CreateJiMie(def, TeamSide.Player, slot: 1);
-            CharacterBase enemy = CreateSimpleUnit("T258_G4_ENEMY", TeamSide.Enemy, slot: 1, hp: 100000, atk: 0, def: 0, spd: 1);
+            CharacterBase enemy = CreateSimpleUnit("T258_G4_ENEMY", TeamSide.Enemy, slot: 1, hp: 5000, atk: 0, def: 0, spd: 1);
 
             BattlePipeline pipeline = CreatePipeline(new ScriptedRandomSource(9500), enableAutoUltimate: false);
             var actions = new List<BattleActionRecord>();
@@ -916,36 +934,14 @@ namespace StarGrid.Tests.EditMode
                 }
             };
             pipeline.Initialize(new ICharacterBase[] { jiMie }, new ICharacterBase[] { enemy });
-            jiMie.GainUltimatePoints(8);
-            Assert.IsTrue(jiMie.IsUltimateReady);
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
+            jiMie.GainUltimatePoints(7);
 
-            Assert.IsTrue(pipeline.TriggerAssistAttack(jiMie), "首次【连携】普攻应成功执行。");
-            Assert.AreEqual(1, actions.Count(r => HasTag(r, "连携")));
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints, "8/8 时连携普攻不应消耗或增加大招点数。");
+            Assert.IsTrue(pipeline.StepRound());
+            // 自身普攻 +1、被敌方命中 +1、【时空流转】自身受击 +1：7 -> 10（取消上限后不再钳制于 8）
+            Assert.AreEqual(10, jiMie.CurrentUltimatePoints, "普攻 1 + 受击 1 + 时空流转 1：7 -> 10。");
+            Assert.IsFalse(actions.Any(r => HasTag(r, "连携")), "达到满点不应再触发旧版【连携】。");
             Assert.AreEqual(0, pipeline.CombatEvents.Count(e => HasTag(e, "时空追溯")),
-                "已满 8/8 时连携普攻不应再次触发【时空追溯】递归。");
-            Assert.AreEqual(100000 - 72, enemy.CurrentHp, "应仅执行 1 次连携普攻（72 伤害）。");
-
-            // 持续触发连携：T82 单角色每完整大回合连携数受 MaxAssistsPerUnitPerRound = 4 上限保护
-            int additionalTriggered = 0;
-            for (int i = 0; i < 20; i++)
-            {
-                if (pipeline.TriggerAssistAttack(jiMie))
-                {
-                    additionalTriggered++;
-                }
-            }
-
-            int totalAssists = actions.Count(r => HasTag(r, "连携"));
-            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, totalAssists, "单角色每大回合连携数应被 MaxAssistsPerUnitPerRound(4) 精确截断。");
-            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound - 1, additionalTriggered);
-            Assert.LessOrEqual(totalAssists, BattlePipeline.MaxAssistsPerUnitPerRound, "单角色每大回合连携数不得超过 MaxAssistsPerUnitPerRound(4)。");
-            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, pipeline.GetUnitAssistCountInCurrentRound(JiMieUnitId));
-            Assert.AreEqual(0, pipeline.CombatEvents.Count(e => HasTag(e, "时空追溯")),
-                "8/8 状态下任何连携普攻均不应递归触发【时空追溯】。");
-            Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
-            Assert.AreEqual(100000 - (72 * BattlePipeline.MaxAssistsPerUnitPerRound), enemy.CurrentHp);
+                "旧版满点触发【时空追溯】应已移除。");
         }
     }
 }

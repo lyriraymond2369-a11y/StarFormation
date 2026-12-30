@@ -677,6 +677,13 @@ namespace StarGrid.Core.Combat
                 if (focusMode != FocusMode.None)
                 {
                     CharacterBase.ApplyTeamFocus(effectTarget, focusMode, allyTeamUnits);
+                    if (focusMode == FocusMode.All
+                        && (IsPanYanHuangJin(actor) || StringComparer.Ordinal.Equals(sourceSkillTag, "鎏金敕令"))
+                        && ReferenceEquals(effectTarget, actor))
+                    {
+                        effectTarget.SetFocusClearsOnShieldDepleted(true);
+                    }
+
                     string focusTag = $"集中-{modeSuffix}";
                     string[] tags = string.IsNullOrWhiteSpace(sourceSkillTag)
                         ? new[] { "集中", focusTag }

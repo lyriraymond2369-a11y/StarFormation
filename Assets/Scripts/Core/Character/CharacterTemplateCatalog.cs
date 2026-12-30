@@ -220,7 +220,7 @@ namespace StarGrid.Core.Character
                     basicAttackName: "岩锤重击",
                     basicAttackDescription: "挥动岩锤攻击目标，造成 100% 攻击力伤害。",
                     ultimateName: "鎏金敕令",
-                    ultimateDescription: "造成伤害并附加【元素附着】；若自身存在任意【护盾】，则使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，否则自身获得【灵盾-20】。",
+                    ultimateDescription: "造成伤害并附加【元素附着】；使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，自身获得【灵盾-50】和【集中-全体】（盾值归零后取消）。",
                     passivePersistentLayer: "拥有【生命提升-100】;",
                     passiveTriggerLayer: "若自身处于第一纵列（前排1/2/3），则获得【金盾鎏辉】;",
                     passiveName: null,
@@ -253,7 +253,7 @@ namespace StarGrid.Core.Character
                             trigger: "OnUltimateResolved",
                             target: "NextAliveAllyDpsOrSpeedster",
                             effect: "GrantKeywords",
-                            condition: "SelfHasShield",
+                            condition: null,
                             value: null,
                             element: ElementType.None,
                             keywords: new[] { "点数储备", "连携" }),
@@ -261,10 +261,18 @@ namespace StarGrid.Core.Character
                             trigger: "OnUltimateResolved",
                             target: "Self",
                             effect: "ApplySpiritShield",
-                            condition: "SelfHasNoShield",
-                            value: 20,
+                            condition: null,
+                            value: 50,
                             element: ElementType.None,
-                            keywords: null)
+                            keywords: null),
+                        new CharacterEffectEntryDto(
+                            trigger: "OnUltimateResolved",
+                            target: "Self",
+                            effect: "GrantKeywords",
+                            condition: null,
+                            value: null,
+                            element: ElementType.None,
+                            keywords: new[] { "集中-全体" })
                     }),
 
                 new CharacterDefinition(
@@ -300,10 +308,10 @@ namespace StarGrid.Core.Character
                             "受击伤害结算完毕后，追加 1 次本次实际伤害 100% 的后续伤害；若原目标已阵亡，沿九宫格列主序同横排向后顺延寻找存活目标，后方无存活目标则不触发。"),
                         new CharacterCustomKeyword(
                             "时空流转",
-                            "当己方单位受击时，若其正后方（同横排下一列）有存活的【时空流转】持有者，对受击的前方单位施加【点数汲取-1】（前方无角色则不触发）。"),
+                            "每当己方的一个单位受击时，自身获得【点数获取-1】。"),
                         new CharacterCustomKeyword(
                             "时空追溯",
-                            "获取大招点数时，若当前点数等于最大点数，立即获得【连携】。")
+                            "取消大招点数上限，释放大招时，每消耗一点点数，自身获得1层【战役激增-50】。")
                     },
                     ultimateEffects: new[]
                     {
@@ -356,16 +364,16 @@ namespace StarGrid.Core.Character
                     defense: 12,
                     speed: 12,
                     basicAttackName: "万兽俯首",
-                    basicAttackDescription: "造成 120% 攻击力伤害。",
+                    basicAttackDescription: "造成 150% 攻击力伤害。",
                     ultimateName: "融金裂石",
-                    ultimateDescription: "造成 150% 攻击力伤害并附加【元素附着】，给受击方附加【灵力枷锁】。",
+                    ultimateDescription: "造成 200% 攻击力伤害并附加【元素附着】，给受击方附加【灵力枷锁】。",
                     passivePersistentLayer: "免疫【点数汲取】【点数降低】，获得【受伤降低-20】。",
                     passiveTriggerLayer: "游戏开始时，若处在第一纵列（前排1/2/3），则获得【生命提升-60】。",
                     passiveName: "燎原狮王",
                     passiveRoleLayer: "【均衡被动】",
                     element: ElementType.Pyro,
-                    basicAttackMultiplier: 1.2,
-                    ultimateMultiplier: 1.5,
+                    basicAttackMultiplier: 1.5,
+                    ultimateMultiplier: 2.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -408,16 +416,16 @@ namespace StarGrid.Core.Character
                     defense: 7,
                     speed: 21,
                     basicAttackName: "掠风截击",
-                    basicAttackDescription: "对目标造成 100% 攻击力伤害。",
+                    basicAttackDescription: "对目标造成 150% 攻击力伤害。",
                     ultimateName: "裂空追刃",
-                    ultimateDescription: "对目标造成 150% 攻击力伤害并附加【元素附着】；触发【点数汲取-1】并使自身或顺位队友触发【连携】。",
+                    ultimateDescription: "对目标造成 300% 攻击力伤害并附加【元素附着】；触发【点数汲取-1】并使自身或顺位队友触发【连携】。",
                     passivePersistentLayer: "【破击提升-20】",
                     passiveTriggerLayer: "战斗开始时，获得【点数储备】",
                     passiveName: "风刃流光",
                     passiveRoleLayer: "【速攻被动】",
                     element: ElementType.Anemo,
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.5,
+                    basicAttackMultiplier: 1.5,
+                    ultimateMultiplier: 3.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -468,16 +476,16 @@ namespace StarGrid.Core.Character
                     defense: 11,
                     speed: 14,
                     basicAttackName: "涌泉平刺",
-                    basicAttackDescription: "造成 110% 攻击力伤害。",
+                    basicAttackDescription: "造成 150% 攻击力伤害。",
                     ultimateName: "倾瓶涌潮",
-                    ultimateDescription: "对前方一排造成合计 360% 攻击力伤害并附加【元素附着】，使受击目标获得【受伤提升-15】。",
+                    ultimateDescription: "对前方一排造成合计 200% 攻击力伤害并附加【元素附着】，使受击目标获得【受伤提升-15】。",
                     passivePersistentLayer: "【受伤降低-15】",
                     passiveTriggerLayer: "战斗开始时，获得【点数获取-2】。",
                     passiveName: "潮汐调律",
                     passiveRoleLayer: "【均衡被动】",
                     element: ElementType.Hydro,
-                    basicAttackMultiplier: 1.1,
-                    ultimateMultiplier: 3.6,
+                    basicAttackMultiplier: 1.5,
+                    ultimateMultiplier: 2.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -522,16 +530,16 @@ namespace StarGrid.Core.Character
                     defense: 7,
                     speed: 20,
                     basicAttackName: "寒羽掠刺",
-                    basicAttackDescription: "造成 100% 攻击力伤害。",
+                    basicAttackDescription: "造成 150% 攻击力伤害。",
                     ultimateName: "极夜羽落",
-                    ultimateDescription: "对后方两个单位造成合计 280% 攻击力伤害并附加【元素附着】；释放后自身获得【隐身】。",
+                    ultimateDescription: "对后方两个单位造成合计 300% 攻击力伤害并附加【元素附着】；释放后自身获得【隐身】。",
                     passivePersistentLayer: "【暴击提升-20】",
                     passiveTriggerLayer: "战斗开始时，获得【点数获取-1】。",
                     passiveName: "凛翼潜影",
                     passiveRoleLayer: "【速攻被动】",
                     element: ElementType.Cryo,
-                    basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 2.8,
+                    basicAttackMultiplier: 1.5,
+                    ultimateMultiplier: 3.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -576,16 +584,16 @@ namespace StarGrid.Core.Character
                     defense: 8,
                     speed: 14,
                     basicAttackName: "蔓刃挥斩",
-                    basicAttackDescription: "造成 120% 攻击力伤害。",
+                    basicAttackDescription: "造成 200% 攻击力伤害。",
                     ultimateName: "繁枝绽裂",
-                    ultimateDescription: "对前方一纵列造成合计 480% 攻击力伤害并附加【元素附着】；释放后自身获得【生命恢复-15】。",
+                    ultimateDescription: "对前方一纵列造成合计 400% 攻击力伤害并附加【元素附着】；释放后自身获得【生命恢复-15】。",
                     passivePersistentLayer: "【伤害提升-15】",
                     passiveTriggerLayer: "战斗开始时，获得【暴击蓄力-40】。",
                     passiveName: "灵蔓汲生",
                     passiveRoleLayer: "【主攻被动】",
                     element: ElementType.Dendro,
-                    basicAttackMultiplier: 1.2,
-                    ultimateMultiplier: 4.8,
+                    basicAttackMultiplier: 2.0,
+                    ultimateMultiplier: 4.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -619,7 +627,7 @@ namespace StarGrid.Core.Character
                     ultimateTargetPattern: AttackTargetPattern.FrontColumn,
                     ultimateMultiplierMode: SkillMultiplierMode.SplitTotal),
 
-                // ---- T42 新增岩系正式角色（2 名：2星均衡 / 3星坦克） ----
+                // ---- T42 新增岩系正式角色（2 名：2星均衡 / 2星坦克） ----
                 new CharacterDefinition(
                     unitId: "星灵_磐岩摩羯",
                     displayName: "磐岩·摩羯",
@@ -631,16 +639,16 @@ namespace StarGrid.Core.Character
                     defense: 13,
                     speed: 13,
                     basicAttackName: "岩角叩击",
-                    basicAttackDescription: "造成 110% 攻击力伤害。",
+                    basicAttackDescription: "造成 150% 攻击力伤害。",
                     ultimateName: "隐峰断律",
-                    ultimateDescription: "造成 150% 攻击力伤害并附加【元素附着】；使受击目标获得【点数降低-2】，若其拥有【坦克被动】则使其获得【隐身】。",
+                    ultimateDescription: "造成 200% 攻击力伤害并附加【元素附着】；使受击目标获得【点数降低-2】，若其拥有【坦克被动】则使其获得【隐身】。",
                     passivePersistentLayer: "【破击提升-20】",
                     passiveTriggerLayer: "战斗开始时，获得【点数获取-2】。",
                     passiveName: "峻岳审视",
                     passiveRoleLayer: "【均衡被动】",
                     element: ElementType.Geo,
-                    basicAttackMultiplier: 1.1,
-                    ultimateMultiplier: 1.5,
+                    basicAttackMultiplier: 1.5,
+                    ultimateMultiplier: 2.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(
@@ -687,7 +695,7 @@ namespace StarGrid.Core.Character
                     displayName: "磐岩·白羊",
                     title: "牧星庇佑",
                     roleType: RoleType.Tank,
-                    rarity: RarityTier.ThreeStar,
+                    rarity: RarityTier.TwoStar,
                     maxHp: 192,
                     attack: 21,
                     defense: 17,
@@ -695,14 +703,14 @@ namespace StarGrid.Core.Character
                     basicAttackName: "羊角撞盾",
                     basicAttackDescription: "造成 100% 攻击力伤害。",
                     ultimateName: "牧星庇佑",
-                    ultimateDescription: "造成 120% 攻击力伤害并附加【元素附着】；自身获得【灵盾-100】与【集中-横向】；若正后方第一位友方已阵亡则使其以 50% 最大生命值复生，若存活则使其获得【灵盾-20】。",
+                    ultimateDescription: "造成 100% 攻击力伤害并附加【元素附着】；自身获得【灵盾-100】与【集中-横向】；若正后方第一位友方已阵亡则使其以 50% 最大生命值复生，若存活则使其获得【灵盾-20】。",
                     passivePersistentLayer: "【格挡强化-20】",
                     passiveTriggerLayer: "战斗开始时，自身获得【灵盾-30】。",
                     passiveName: "坚角守望",
                     passiveRoleLayer: "【坦克被动】",
                     element: ElementType.Geo,
                     basicAttackMultiplier: 1.0,
-                    ultimateMultiplier: 1.2,
+                    ultimateMultiplier: 1.0,
                     ultimateEffects: new[]
                     {
                         new CharacterEffectEntryDto(

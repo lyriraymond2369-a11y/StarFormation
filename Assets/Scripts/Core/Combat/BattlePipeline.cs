@@ -1141,7 +1141,6 @@ namespace StarGrid.Core.Combat
                     primaryTarget: primaryTarget);
 
                 // T23 点数储备：出手前消耗 1 层并将大招点数充满至上限
-                int pointsBeforeReserve = actor.CurrentUltimatePoints;
                 if (actor.ConsumePointReserveOnTurnStart())
                 {
                     EmitCombatEvent(new BattleCombatEvent(
@@ -1164,12 +1163,6 @@ namespace StarGrid.Core.Combat
                         shieldAmount: actor.CurrentShield,
                         shieldAbsorbed: 0,
                         shieldMax: actor.MaxShield));
-
-                    if (actor.CurrentUltimatePoints > pointsBeforeReserve
-                        && actor.CurrentUltimatePoints == actor.MaxUltimatePoints)
-                    {
-                        TryTriggerSpacetimeTrace(actor, turnSequenceInRound);
-                    }
                 }
 
                 IReadOnlyList<string> primaryActionExtraTags = actionSource == BattleActionSource.ActionAdvanceCutIn

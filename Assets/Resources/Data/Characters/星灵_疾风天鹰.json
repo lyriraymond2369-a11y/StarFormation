@@ -1,0 +1,104 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_疾风天鹰",
+    "displayName":  "疾风·天鹰",
+    "title":  "长轨掠影",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Speedster",
+    "rarity":  "TwoStar",
+    "element":  "Anemo",
+    "maxHp":  96,
+    "attack":  25,
+    "defense":  5,
+    "speed":  22,
+    "basicAttack":  {
+                        "name":  "断风掠影",
+                        "description":  "对后方一个单位造成 150% 攻击力伤害。",
+                        "multiplier":  1.5,
+                        "targetPattern":  "BackOne"
+                    },
+    "ultimate":  {
+                     "name":  "鹰击长轨",
+                     "description":  "对后方一个单位造成 300% 攻击力伤害并附加【元素附着】，同时使自身获得【插队】。",
+                     "multiplier":  3,
+                     "targetPattern":  "BackOne",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Anemo",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "GrantKeywords",
+                                         "value":  null,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "插队"
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "顺风抢拍",
+                    "roleLayer":  "【速攻被动】",
+                    "persistentLayer":  "【破击提升-15】",
+                    "triggerLayer":  "战斗开始时，获得【速度提升-3】；触发【插队】进入独立小回合时，自身获得【风轨锐锋】。",
+                    "effects":  [
+                                    {
+                                        "trigger":  "OnBattleStart",
+                                        "condition":  null,
+                                        "target":  "Self",
+                                        "effect":  "GrantKeywords",
+                                        "value":  null,
+                                        "element":  "None",
+                                        "keywords":  [
+                                                         "速度提升-3"
+                                                     ]
+                                    }
+                                ]
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "风轨锐锋",
+                               "description":  "【插队】独立小回合内的首次攻击伤害提高 20%，若击败目标则返还 1 点大招点数。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_STAR_TRACK_SCOUT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "后排航标暴露了，先手归我。"
+                                          ],
+                          "onBattleStart":  [
+                                                "航道畅通，准备抢拍切入。"
+                                            ],
+                          "onPostBattle":  [
+                                               "风标回收完毕，无滞留。"
+                                           ],
+                          "onResonance":  [
+                                              "长轨折风，瞬息抵达。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "S2_赤道测距仪",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "它的锁定周期慢了半秒——够我把后排航标全切碎。"
+                                                   }
+                                               ]
+                      }
+}

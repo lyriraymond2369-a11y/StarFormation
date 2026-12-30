@@ -19,7 +19,7 @@
   },
   "ultimate": {
     "name": "鎏金敕令",
-    "description": "造成伤害并附加【元素附着】；若自身存在任意【护盾】，则使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，否则自身获得【灵盾-20】。",
+    "description": "造成伤害并附加【元素附着】；使下一位拥有【主攻被动】或【速攻被动】的己方角色获得【点数储备】与【连携】，自身获得【灵盾-50】和【集中-全体】（盾值归零后取消）。",
     "multiplier": 1,
     "effects": [
       {
@@ -33,7 +33,7 @@
       },
       {
         "trigger": "OnUltimateResolved",
-        "condition": "SelfHasShield",
+        "condition": null,
         "target": "NextAliveAllyDpsOrSpeedster",
         "effect": "GrantKeywords",
         "value": null,
@@ -45,12 +45,23 @@
       },
       {
         "trigger": "OnUltimateResolved",
-        "condition": "SelfHasNoShield",
+        "condition": null,
         "target": "Self",
         "effect": "ApplySpiritShield",
-        "value": 20,
+        "value": 50,
         "element": "None",
         "keywords": []
+      },
+      {
+        "trigger": "OnUltimateResolved",
+        "condition": null,
+        "target": "Self",
+        "effect": "GrantKeywords",
+        "value": null,
+        "element": "None",
+        "keywords": [
+          "集中-全体"
+        ]
       }
     ]
   },

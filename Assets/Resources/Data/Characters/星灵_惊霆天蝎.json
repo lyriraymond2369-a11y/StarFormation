@@ -1,0 +1,87 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_惊霆天蝎",
+    "displayName":  "惊霆·天蝎",
+    "title":  "暗影雷尾",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Speedster",
+    "rarity":  "TwoStar",
+    "element":  "Electro",
+    "maxHp":  98,
+    "attack":  27,
+    "defense":  5,
+    "speed":  21,
+    "basicAttack":  {
+                        "name":  "电弧蛰刺",
+                        "description":  "对后方一个单位造成 150% 攻击力伤害。",
+                        "multiplier":  1.5,
+                        "targetPattern":  "BackOne"
+                    },
+    "ultimate":  {
+                     "name":  "暗影雷尾",
+                     "description":  "对后方两个单位造成 300% 攻击力伤害并附加【元素附着】，释放完毕后自身获得【隐身】（持续 1 个【完整大回合】）。",
+                     "multiplier":  3,
+                     "targetPattern":  "BackTwo",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Electro",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "GrantKeywords",
+                                         "value":  null,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "隐身"
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "静电蛰伏",
+                    "roleLayer":  "【速攻被动】",
+                    "persistentLayer":  "【破击提升-15】",
+                    "triggerLayer":  "处于【隐身】状态时，自身获得【雷尾蓄势】。"
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "雷尾蓄势",
+                               "description":  "【隐身】状态下发动的首次攻击暴击伤害提高 30%，并在命中后触发【点数汲取-1】。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_ETHER_CONDUIT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "静电噪点已覆盖频段，准备绕后。"
+                                          ],
+                          "onBattleStart":  [
+                                                "潜入视觉死角，等待放电窗口。"
+                                            ],
+                          "onPostBattle":  [
+                                               "电弧归隐，无追踪信号。"
+                                           ],
+                          "onResonance":  [
+                                              "惊霆折影，雷尾落点。"
+                                          ],
+                          "specificTriggers":  [
+
+                                               ]
+                      }
+}

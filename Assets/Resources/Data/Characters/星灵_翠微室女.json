@@ -1,102 +1,106 @@
 {
-  "schemaVersion": 2,
-  "unitId": "星灵_翠微室女",
-  "displayName": "翠微·室女",
-  "title": "灵穗裁星",
-  "teamSide": "Player",
-  "isPlayerRoster": true,
-  "roleType": "DPS",
-  "rarity": "TwoStar",
-  "element": "Dendro",
-  "maxHp": 116,
-  "attack": 30,
-  "defense": 8,
-  "speed": 14,
-  "basicAttack": {
-    "name": "蔓刃挥斩",
-    "description": "造成 120% 攻击力伤害。",
-    "multiplier": 1.2
-  },
-  "ultimate": {
-    "name": "繁枝绽裂",
-    "description": "对前方一纵列造成合计 480% 攻击力伤害并附加【元素附着】；释放后自身获得【生命恢复-15】。",
-    "multiplier": 4.8,
-    "targetPattern": "FrontColumn",
-    "multiplierMode": "SplitTotal",
-    "effects": [
-      {
-        "trigger": "OnUltimateHit",
-        "condition": null,
-        "target": "PrimaryTarget",
-        "effect": "ApplyElementAttachment",
-        "value": null,
-        "element": "Dendro",
-        "keywords": []
-      },
-      {
-        "trigger": "OnUltimateResolved",
-        "condition": null,
-        "target": "Self",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "生命恢复-15"
-        ]
-      }
-    ]
-  },
-  "passive": {
-    "name": "灵蔓汲生",
-    "roleLayer": "【主攻被动】",
-    "persistentLayer": "【伤害提升-15】",
-    "triggerLayer": "战斗开始时，获得【暴击蓄力-40】。",
-    "effects": [
-      {
-        "trigger": "OnBattleStart",
-        "condition": null,
-        "target": "Self",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "暴击蓄力-40"
-        ]
-      }
-    ]
-  },
-  "critRate": null,
-  "critResist": null,
-  "blockRate": null,
-  "pierceRate": null,
-  "maxUltimatePoints": null,
-  "customKeywords": [],
-  "faction": "star_compass_accord",
-  "originTag": "ORIGIN_BIOSPHERE_VAULT",
-  "dialogueHooks": {
-    "onEncounter": [
-      "生物信号为零，仅存机械回波。"
-    ],
-    "onBattleStart": [
-      "纵列坐标锁定，开始修剪冗余构体。"
-    ],
-    "onPostBattle": [
-      "样本采集完成，继续校准星轨。"
-    ],
-    "onResonance": [
-      "繁枝绽裂，裁断枯轨。"
-    ],
-    "specificTriggers": [
-      {
-        "targetId": "ROOM_RST_星火营地",
-        "timing": "OnRoomEnter",
-        "line": "温控管线里还留着微弱孢子活性，先稳住全队损耗。"
-      },
-      {
-        "targetId": "S3_完整的齿轮",
-        "timing": "OnBattleStart",
-        "line": "竟然借草相回路自我修补——必须切断它的传动轴。"
-      }
-    ]
-  }
+    "schemaVersion":  2,
+    "unitId":  "星灵_翠微室女",
+    "displayName":  "翠微·室女",
+    "title":  "灵穗裁星",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "DPS",
+    "rarity":  "TwoStar",
+    "element":  "Dendro",
+    "maxHp":  116,
+    "attack":  30,
+    "defense":  8,
+    "speed":  14,
+    "basicAttack":  {
+                        "name":  "蔓刃挥斩",
+                        "description":  "造成 200% 攻击力伤害。",
+                        "multiplier":  2
+                    },
+    "ultimate":  {
+                     "name":  "繁枝绽裂",
+                     "description":  "对前方一纵列造成合计 400% 攻击力伤害并附加【元素附着】；释放后自身获得【生命恢复-15】。",
+                     "multiplier":  4,
+                     "targetPattern":  "FrontColumn",
+                     "multiplierMode":  "SplitTotal",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Dendro",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "GrantKeywords",
+                                         "value":  null,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "生命恢复-15"
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "灵蔓汲生",
+                    "roleLayer":  "【主攻被动】",
+                    "persistentLayer":  "【伤害提升-15】",
+                    "triggerLayer":  "战斗开始时，获得【暴击蓄力-40】。",
+                    "effects":  [
+                                    {
+                                        "trigger":  "OnBattleStart",
+                                        "condition":  null,
+                                        "target":  "Self",
+                                        "effect":  "GrantKeywords",
+                                        "value":  null,
+                                        "element":  "None",
+                                        "keywords":  [
+                                                         "暴击蓄力-40"
+                                                     ]
+                                    }
+                                ]
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_BIOSPHERE_VAULT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "生物信号为零，仅存机械回波。"
+                                          ],
+                          "onBattleStart":  [
+                                                "纵列坐标锁定，开始修剪冗余构体。"
+                                            ],
+                          "onPostBattle":  [
+                                               "样本采集完成，继续校准星轨。"
+                                           ],
+                          "onResonance":  [
+                                              "繁枝绽裂，裁断枯轨。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "ROOM_RST_星火营地",
+                                                       "timing":  "OnRoomEnter",
+                                                       "line":  "温控管线里还留着微弱孢子活性，先稳住全队损耗。"
+                                                   },
+                                                   {
+                                                       "targetId":  "S3_完整的齿轮",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "竟然借草相回路自我修补——必须切断它的传动轴。"
+                                                   }
+                                               ]
+                      }
 }

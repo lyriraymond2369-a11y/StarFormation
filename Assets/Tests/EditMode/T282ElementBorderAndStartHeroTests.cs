@@ -327,7 +327,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 6. 【时空流转】回放快照防串位回归测试
+        // 6. 【时空流转】回放快照防串位回归测试（新规则：事件目标为存活持有者自身）
         // ==================================================================
 
         [Test]
@@ -411,22 +411,26 @@ namespace StarGrid.Tests.EditMode
 
             BattleCombatEvent flowEvent = pipeline.CombatEvents.FirstOrDefault(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
-                && e.DetailText == "时空流转 点数汲取-1");
+                && e.DetailText == "时空流转 点数获取-1");
 
-            Assert.IsNotNull(flowEvent, "Expected BuffTriggered event for 时空流转 点数汲取-1.");
+            Assert.IsNotNull(flowEvent, "Expected BuffTriggered event for 时空流转 点数获取-1.");
+            Assert.IsTrue(flowEvent.TriggerTags.Contains("时空流转"));
+            Assert.IsTrue(flowEvent.TriggerTags.Contains("点数获取-1"));
             Assert.AreEqual(TeamSide.Player, flowEvent.TargetSide);
-            Assert.AreEqual(frontTank.InstanceId, flowEvent.TargetId);
-            Assert.AreEqual(1, flowEvent.TargetSlot, "TargetSlot should point to the hit front-row tank.");
+            Assert.AreEqual(behindHolder.InstanceId, flowEvent.TargetId,
+                "新规则【点数获取-1】目标应为存活持有者自身。");
+            Assert.AreEqual(4, flowEvent.TargetSlot, "TargetSlot should point to the alive holder.");
             Assert.AreEqual(behindHolder.InstanceId, flowEvent.AttackerId);
             Assert.AreEqual(4, flowEvent.AttackerSlot);
-            Assert.AreEqual(185, flowEvent.MaxHp,
-                "MaxHp snapshot must match front-row target (185), not behind holder (122).");
-            Assert.AreEqual(frontTank.CurrentHp, flowEvent.RemainingHp,
-                "RemainingHp snapshot must match front-row target.");
-            Assert.AreEqual(frontTank.CurrentShield, flowEvent.ShieldAmount,
-                "ShieldAmount snapshot must match front-row target.");
-            Assert.AreEqual(frontTank.MaxShield, flowEvent.ShieldMax,
-                "ShieldMax snapshot must match front-row target.");
+            Assert.AreEqual(122, flowEvent.MaxHp,
+                "MaxHp snapshot must match holder (122), not the front-row victim (185).");
+            Assert.AreEqual(behindHolder.CurrentHp, flowEvent.RemainingHp,
+                "RemainingHp snapshot must match holder.");
+            Assert.AreEqual(behindHolder.CurrentShield, flowEvent.ShieldAmount,
+                "ShieldAmount snapshot must match holder.");
+            Assert.AreEqual(behindHolder.MaxShield, flowEvent.ShieldMax,
+                "ShieldMax snapshot must match holder.");
+            Assert.AreEqual(1, flowEvent.FinalAmount, "持有者应获得 1 点大招点数。");
         }
 
         // ==================================================================

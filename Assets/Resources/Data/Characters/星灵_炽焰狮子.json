@@ -1,0 +1,91 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_炽焰狮子",
+    "displayName":  "炽焰·狮子",
+    "title":  "日冕锋芒",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "DPS",
+    "rarity":  "TwoStar",
+    "element":  "Pyro",
+    "maxHp":  102,
+    "attack":  29,
+    "defense":  6,
+    "speed":  14,
+    "basicAttack":  {
+                        "name":  "日冕斩",
+                        "description":  "对前方目标造成 200% 攻击力伤害。",
+                        "multiplier":  2,
+                        "targetPattern":  "FrontOne"
+                    },
+    "ultimate":  {
+                     "name":  "恒星耀斑",
+                     "description":  "攻击判定前自身获得【破击蓄力-15】，对前方一横排造成 400% 攻击力伤害并附加【元素附着】。",
+                     "multiplier":  4,
+                     "targetPattern":  "FrontRow",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateStart",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "ApplyPierceCharge",
+                                         "value":  15,
+                                         "element":  "None",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Pyro",
+                                         "keywords":  [
+
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "耀心余烬",
+                    "roleLayer":  "【主攻被动】",
+                    "persistentLayer":  "【暴击提升-15】",
+                    "triggerLayer":  "每当触发融化反应（含逆向融化），立即对主目标施加【耀斑灼痕】。"
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "耀斑灼痕",
+                               "description":  "使目标在下次受击时额外承受触发者 30% 攻击力的火元素伤害（不可叠层，触发后移除）。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_SOLAR_FORGE",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "星核余热未冷，先破前排。"
+                                          ],
+                          "onBattleStart":  [
+                                                "炉心点火，全段横扫。"
+                                            ],
+                          "onPostBattle":  [
+                                               "热寂归零，继续推进。"
+                                           ],
+                          "onResonance":  [
+                                              "耀斑展开，焚尽误差。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "S2_类星重炮",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "同为恒星熔炉造物，可惜你已经只剩过载与癌变。"
+                                                   }
+                                               ]
+                      }
+}

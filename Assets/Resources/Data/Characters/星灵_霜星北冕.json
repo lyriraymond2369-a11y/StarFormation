@@ -1,0 +1,91 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_霜星北冕",
+    "displayName":  "霜星·北冕",
+    "title":  "凛冕折光",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "DPS",
+    "rarity":  "TwoStar",
+    "element":  "Cryo",
+    "maxHp":  98,
+    "attack":  28,
+    "defense":  5,
+    "speed":  16,
+    "basicAttack":  {
+                        "name":  "凛晶穿刺",
+                        "description":  "对前方目标造成 200% 攻击力伤害。",
+                        "multiplier":  2,
+                        "targetPattern":  "FrontOne"
+                    },
+    "ultimate":  {
+                     "name":  "永冻冠礼",
+                     "description":  "攻击判定前自身获得【破击蓄力-20】，对后方一横排造成 400% 攻击力伤害并附加【元素附着】。",
+                     "multiplier":  4,
+                     "targetPattern":  "BackRow",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateStart",
+                                         "condition":  null,
+                                         "target":  "Self",
+                                         "effect":  "ApplyPierceCharge",
+                                         "value":  20,
+                                         "element":  "None",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Cryo",
+                                         "keywords":  [
+
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "绝对零度冠",
+                    "roleLayer":  "【主攻被动】",
+                    "persistentLayer":  "【暴伤提升-25】",
+                    "triggerLayer":  "当自身触发超导获得【连携】时，额外获得【冕光折射】。"
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "冕光折射",
+                               "description":  "下一次攻击命中【冻结】目标时，额外造成 35% 攻击力的冰元素伤害（触发后移除）。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_CRYO_OBSERVATORY",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "折射角已校准，锁定低温靶标。"
+                                          ],
+                          "onBattleStart":  [
+                                                "零度冠冕展开，开始点算。"
+                                            ],
+                          "onPostBattle":  [
+                                               "霜晶散去，坐标无偏差。"
+                                           ],
+                          "onResonance":  [
+                                              "北冕凝霜，折射穿刺。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "BOSS_白矮霜冕体",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "昔日观测台封存的不是武器，是失控的低温奇点。"
+                                                   }
+                                               ]
+                      }
+}

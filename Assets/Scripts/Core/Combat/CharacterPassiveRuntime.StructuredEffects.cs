@@ -121,6 +121,9 @@ namespace StarGrid.Core.Combat
             IReadOnlyList<ICharacterBase> allyTeamUnits = actor.TeamSide == TeamSide.Player
                 ? playerUnits
                 : enemyUnits;
+            IReadOnlyList<ICharacterBase> enemyTeamUnits = actor.TeamSide == TeamSide.Player
+                ? enemyUnits
+                : playerUnits;
 
             if (hasUltimateEffects)
             {
@@ -137,7 +140,9 @@ namespace StarGrid.Core.Combat
                     firstMover,
                     allyTeamUnits,
                     emitEvent,
-                    triggerAssistAttack: null);
+                    triggerAssistAttack: null,
+                    applySpiritShackle: null,
+                    enemyTeamUnits: enemyTeamUnits);
             }
 
             if (hasRootEffects)
@@ -156,7 +161,8 @@ namespace StarGrid.Core.Combat
                     allyTeamUnits,
                     emitEvent,
                     triggerAssistAttack: null,
-                    applySpiritShackle: null);
+                    applySpiritShackle: null,
+                    enemyTeamUnits: enemyTeamUnits);
             }
         }
 
@@ -197,6 +203,9 @@ namespace StarGrid.Core.Combat
             IReadOnlyList<ICharacterBase> allyTeamUnits = actor.TeamSide == TeamSide.Player
                 ? playerUnits
                 : enemyUnits;
+            IReadOnlyList<ICharacterBase> enemyTeamUnits = actor.TeamSide == TeamSide.Player
+                ? enemyUnits
+                : playerUnits;
 
             if (hasUltimateEffects)
             {
@@ -214,7 +223,8 @@ namespace StarGrid.Core.Combat
                     allyTeamUnits,
                     emitEvent,
                     triggerAssistAttack: null,
-                    applySpiritShackle: applySpiritShackle);
+                    applySpiritShackle: applySpiritShackle,
+                    enemyTeamUnits: enemyTeamUnits);
             }
 
             if (hasRootEffects)
@@ -233,7 +243,8 @@ namespace StarGrid.Core.Combat
                     allyTeamUnits,
                     emitEvent,
                     triggerAssistAttack: null,
-                    applySpiritShackle: applySpiritShackle);
+                    applySpiritShackle: applySpiritShackle,
+                    enemyTeamUnits: enemyTeamUnits);
             }
         }
 
@@ -750,7 +761,166 @@ namespace StarGrid.Core.Combat
                 return targets;
             }
 
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "DirectlyInFrontAlly"))
+            {
+                if (actor != null && allyTeamUnits != null)
+                {
+                    int targetRow = actor.Row;
+                    int targetCol = actor.Col - 1;
+                    if (targetCol >= 0)
+                    {
+                        for (int i = 0; i < allyTeamUnits.Count; i++)
+                        {
+                            ICharacterBase ally = allyTeamUnits[i];
+                            if (IsUnitAlive(ally)
+                                && ally.Row == targetRow
+                                && ally.Col == targetCol
+                                && !StringComparer.Ordinal.Equals(ally.InstanceId, actor.InstanceId))
+                            {
+                                targets.Add(ally);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "NextAlly"))
+            {
+                ICharacterBase nextAlly = FindNextAliveAlly(actor, allyTeamUnits);
+                if (nextAlly != null)
+                {
+                    targets.Add(nextAlly);
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "PreviousAlly"))
+            {
+                ICharacterBase prevAlly = FindPreviousAliveAlly(actor, allyTeamUnits);
+                if (prevAlly != null)
+                {
+                    targets.Add(prevAlly);
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SameRowAllies"))
+            {
+                if (actor != null)
+                {
+                    List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+                    for (int i = 0; i < aliveAllies.Count; i++)
+                    {
+                        if (aliveAllies[i].Row == actor.Row)
+                        {
+                            targets.Add(aliveAllies[i]);
+                        }
+                    }
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "SameColumnAllies"))
+            {
+                if (actor != null)
+                {
+                    List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+                    for (int i = 0; i < aliveAllies.Count; i++)
+                    {
+                        if (aliveAllies[i].Col == actor.Col)
+                        {
+                            targets.Add(aliveAllies[i]);
+                        }
+                    }
+                }
+
+                return targets;
+            }
+
+            if (StringComparer.OrdinalIgnoreCase.Equals(normalized, "AllAliveEnemies"))
+            {
+                return BuildSortedAliveList(enemyTeamUnits);
+            }
+
             return targets;
+        }
+
+        private static ICharacterBase FindNextAliveAlly(
+            ICharacterBase actor,
+            IReadOnlyList<ICharacterBase> allyTeamUnits)
+        {
+            List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+            if (aliveAllies.Count == 0)
+            {
+                return null;
+            }
+
+            int actorSlot = actor != null ? actor.SlotIndex : 0;
+            string actorId = actor != null ? actor.InstanceId : string.Empty;
+
+            for (int i = 0; i < aliveAllies.Count; i++)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex > actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId))
+                {
+                    return candidate;
+                }
+            }
+
+            for (int i = 0; i < aliveAllies.Count; i++)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex < actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private static ICharacterBase FindPreviousAliveAlly(
+            ICharacterBase actor,
+            IReadOnlyList<ICharacterBase> allyTeamUnits)
+        {
+            List<ICharacterBase> aliveAllies = BuildSortedAliveList(allyTeamUnits);
+            if (aliveAllies.Count == 0)
+            {
+                return null;
+            }
+
+            int actorSlot = actor != null ? actor.SlotIndex : 0;
+            string actorId = actor != null ? actor.InstanceId : string.Empty;
+
+            for (int i = aliveAllies.Count - 1; i >= 0; i--)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex < actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId))
+                {
+                    return candidate;
+                }
+            }
+
+            for (int i = aliveAllies.Count - 1; i >= 0; i--)
+            {
+                ICharacterBase candidate = aliveAllies[i];
+                if (candidate.SlotIndex > actorSlot
+                    && !StringComparer.Ordinal.Equals(candidate.InstanceId, actorId))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         private static ICharacterBase FindNextAliveAllyWithDpsOrSpeedsterPassive(

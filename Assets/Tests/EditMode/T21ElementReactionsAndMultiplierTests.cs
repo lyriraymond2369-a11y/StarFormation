@@ -1928,18 +1928,59 @@ namespace StarGrid.Tests.EditMode
                 passiveTriggerLayer: string.Empty,
                 ultimateMultiplier: -1.0));
 
-            // 默认模板目录：T38-T41 角色倍率数据化后，普攻倍率覆盖 100%–200%、大招覆盖 100%–480%
-            // （多目标 SplitTotal 大招合计倍率可达 480%），并须完整贯穿到档案目录
+            // 默认模板目录：T38-T41 角色倍率数据化后，普攻倍率覆盖 100%–200%、大招覆盖 100%–400%
+            // T83：2★ 统一倍率（主攻 2.0/4.0、速攻 1.5/3.0、均衡 1.5/2.0、坦克 1.0/1.0），
+            // 3★ 寂灭·时空（2.0/4.0）与磐岩·黄金（1.0/1.0）作为例外单独校验。
             CharacterTemplateCatalog templateCatalog = CharacterTemplateCatalog.Default;
             Assert.Greater(templateCatalog.All.Count, 0);
             Assert.AreEqual(CharacterDatabase.Default.GetTemplates().Count, templateCatalog.All.Count);
             foreach (CharacterDefinition def in templateCatalog.All)
             {
                 Assert.That(def.BasicAttackMultiplier, Is.InRange(1.0, 2.0), "Basic multiplier out of data-driven design range: " + def.UnitId);
-                // 磐岩·黄金（Tank，100%）与 T42 磐岩·白羊（Tank，120%）为低倍率坦克大招；其余角色最低 150%
-                double expectedMinUltimate = def.UnitId == "星灵_磐岩黄金" || def.UnitId == "星灵_磐岩白羊" ? 1.0 : 1.5;
-                double expectedMaxUltimate = def.UltimateMultiplierMode == SkillMultiplierMode.SplitTotal ? 4.8 : 4.0;
-                Assert.That(def.UltimateMultiplier, Is.InRange(expectedMinUltimate, expectedMaxUltimate), "Ultimate multiplier out of data-driven design range: " + def.UnitId);
+                Assert.That(def.UltimateMultiplier, Is.InRange(1.0, 4.0), "Ultimate multiplier out of data-driven design range: " + def.UnitId);
+
+                if (def.Rarity == RarityTier.TwoStar)
+                {
+                    double expectedBasic;
+                    double expectedUltimate;
+                    switch (def.RoleType)
+                    {
+                        case RoleType.DPS:
+                            expectedBasic = 2.0;
+                            expectedUltimate = 4.0;
+                            break;
+                        case RoleType.Speedster:
+                            expectedBasic = 1.5;
+                            expectedUltimate = 3.0;
+                            break;
+                        case RoleType.Balanced:
+                            expectedBasic = 1.5;
+                            expectedUltimate = 2.0;
+                            break;
+                        case RoleType.Tank:
+                            expectedBasic = 1.0;
+                            expectedUltimate = 1.0;
+                            break;
+                        default:
+                            expectedBasic = 1.0;
+                            expectedUltimate = 1.0;
+                            break;
+                    }
+
+                    Assert.AreEqual(expectedBasic, def.BasicAttackMultiplier, 1e-9, "2★ 统一普攻倍率不一致: " + def.UnitId);
+                    Assert.AreEqual(expectedUltimate, def.UltimateMultiplier, 1e-9, "2★ 统一大招倍率不一致: " + def.UnitId);
+                }
+                else if (def.UnitId == "寂灭_时空")
+                {
+                    Assert.AreEqual(2.0, def.BasicAttackMultiplier, 1e-9, "3★ 寂灭·时空普攻倍率应为 2.0。");
+                    Assert.AreEqual(4.0, def.UltimateMultiplier, 1e-9, "3★ 寂灭·时空大招倍率应为 4.0。");
+                }
+                else if (def.UnitId == "星灵_磐岩黄金")
+                {
+                    Assert.AreEqual(1.0, def.BasicAttackMultiplier, 1e-9, "3★ 磐岩·黄金普攻倍率应为 1.0。");
+                    Assert.AreEqual(1.0, def.UltimateMultiplier, 1e-9, "3★ 磐岩·黄金大招倍率应为 1.0。");
+                }
+
                 CharacterProfile profile = def.ToCharacterProfile();
                 Assert.AreEqual(def.BasicAttackMultiplier, profile.BasicAttackMultiplier, 1e-9);
                 Assert.AreEqual(def.UltimateMultiplier, profile.UltimateMultiplier, 1e-9);
@@ -1951,14 +1992,14 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void SkillMultiplier_CharacterInfoTooltip_IncludesMultiplierLines()
         {
-            // 模板目录顺序已数据化（首项为磐岩黄金，大招倍率 100%），显式选取标准 100%/150% 角色验证解释窗格式
+            // 模板目录顺序已数据化（首项为磐岩黄金，大招倍率 100%），显式选取标准 2★ 速攻角色（150%/300%）验证解释窗格式
             CharacterDefinition standardDef = CharacterTemplateCatalog.Default.All
                 .FirstOrDefault(d => d.UnitId == "星灵_疾风落叶");
             Assert.IsNotNull(standardDef, "Expected standard hero 星灵_疾风落叶 in default template catalog.");
             UnitTemplate unit = standardDef.ToUnitTemplate();
             CharacterProfile profile = CharacterProfileCatalog.Default.Resolve(unit.UnitId, unit.RoleType, TeamSide.Player);
-            Assert.AreEqual(1.0, profile.BasicAttackMultiplier, 1e-9);
-            Assert.That(profile.UltimateMultiplier, Is.InRange(1.5, 2.0));
+            Assert.AreEqual(1.5, profile.BasicAttackMultiplier, 1e-9);
+            Assert.AreEqual(3.0, profile.UltimateMultiplier, 1e-9);
 
             Type tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");
             Assert.IsNotNull(tmpType, "TMPro.TextMeshProUGUI must be available in the editor.");
@@ -1989,7 +2030,7 @@ namespace StarGrid.Tests.EditMode
                 infoView.ShowSkillSlotTooltip(CharacterInfoPageView.SkillSlotKind.BasicAttack, Vector2.zero);
                 string basicText = (string)textProperty.GetValue(descComponent, null);
                 string expectedBasicLine = CharacterProfile.FormatMultiplierLine(profile.BasicAttackMultiplier);
-                Assert.AreEqual("倍率：100% 攻击力", expectedBasicLine);
+                Assert.AreEqual("倍率：150% 攻击力", expectedBasicLine);
                 Assert.IsFalse(string.IsNullOrEmpty(basicText));
                 Assert.AreEqual(0, basicText.IndexOf(expectedBasicLine, StringComparison.Ordinal),
                     "Basic attack tooltip must start with the multiplier line: " + basicText);

@@ -1,111 +1,115 @@
 {
-  "schemaVersion": 2,
-  "unitId": "星灵_疾风落叶",
-  "displayName": "疾风·落叶",
-  "title": "疾风·落叶",
-  "teamSide": "Player",
-  "isPlayerRoster": true,
-  "roleType": "Speedster",
-  "rarity": "TwoStar",
-  "element": "Anemo",
-  "maxHp": 104,
-  "attack": 25,
-  "defense": 7,
-  "speed": 21,
-  "basicAttack": {
-    "name": "掠风截击",
-    "description": "对目标造成 100% 攻击力伤害。",
-    "multiplier": 1.0
-  },
-  "ultimate": {
-    "name": "裂空追刃",
-    "description": "对目标造成 150% 攻击力伤害并附加【元素附着】；触发【点数汲取-1】并使自身或顺位队友触发【连携】。",
-    "multiplier": 1.5,
-    "effects": [
-      {
-        "trigger": "OnUltimateHit",
-        "condition": null,
-        "target": "PrimaryTarget",
-        "effect": "ApplyElementAttachment",
-        "value": null,
-        "element": "Anemo",
-        "keywords": []
-      },
-      {
-        "trigger": "OnUltimateResolved",
-        "condition": null,
-        "target": "PrimaryTarget",
-        "effect": "GrantKeywords",
-        "value": 1,
-        "element": "None",
-        "keywords": [
-          "点数汲取-1"
-        ]
-      },
-      {
-        "trigger": "OnUltimateResolved",
-        "condition": null,
-        "target": "NextAliveAllyDpsOrSpeedster",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "连携"
-        ]
-      }
-    ]
-  },
-  "passive": {
-    "name": "风刃流光",
-    "roleLayer": "【速攻被动】",
-    "persistentLayer": "【破击提升-20】",
-    "triggerLayer": "战斗开始时，获得【点数储备】",
-    "effects": [
-      {
-        "trigger": "OnBattleStart",
-        "condition": null,
-        "target": "Self",
-        "effect": "GrantKeywords",
-        "value": null,
-        "element": "None",
-        "keywords": [
-          "点数储备"
-        ]
-      }
-    ]
-  },
-  "critRate": null,
-  "critResist": null,
-  "blockRate": null,
-  "pierceRate": null,
-  "maxUltimatePoints": null,
-  "customKeywords": [],
-  "faction": "star_compass_accord",
-  "originTag": "ORIGIN_STAR_TRACK_SCOUT",
-  "dialogueHooks": {
-    "onEncounter": [
-      "旧航道巡逻频段还没换？速度慢了半拍。"
-    ],
-    "onBattleStart": [
-      "风道测绘完毕，先手交给我。"
-    ],
-    "onPostBattle": [
-      "航道已清空，继续推进。"
-    ],
-    "onResonance": [
-      "疾风切线，破空。"
-    ],
-    "specificTriggers": [
-      {
-        "targetId": "ROOM_EVT_残风跃迁航标",
-        "timing": "OnRoomEnter",
-        "line": "求救频段里混着风道噪声，是裂隙斥候的诱饵——我能抢在闸门合拢前切入。"
-      },
-      {
-        "targetId": "ROOM_ELT_S2_裂隙守卫",
-        "timing": "OnBattleStart",
-        "line": "信号源锁定。后排那台斥候交给我先手。"
-      }
-    ]
-  }
+    "schemaVersion":  2,
+    "unitId":  "星灵_疾风落叶",
+    "displayName":  "疾风·落叶",
+    "title":  "疾风·落叶",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Speedster",
+    "rarity":  "TwoStar",
+    "element":  "Anemo",
+    "maxHp":  104,
+    "attack":  25,
+    "defense":  7,
+    "speed":  21,
+    "basicAttack":  {
+                        "name":  "掠风截击",
+                        "description":  "对目标造成 150% 攻击力伤害。",
+                        "multiplier":  1.5
+                    },
+    "ultimate":  {
+                     "name":  "裂空追刃",
+                     "description":  "对目标造成 300% 攻击力伤害并附加【元素附着】；触发【点数汲取-1】并使自身或顺位队友触发【连携】。",
+                     "multiplier":  3,
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Anemo",
+                                         "keywords":  [
+
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "GrantKeywords",
+                                         "value":  1,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "点数汲取-1"
+                                                      ]
+                                     },
+                                     {
+                                         "trigger":  "OnUltimateResolved",
+                                         "condition":  null,
+                                         "target":  "NextAliveAllyDpsOrSpeedster",
+                                         "effect":  "GrantKeywords",
+                                         "value":  null,
+                                         "element":  "None",
+                                         "keywords":  [
+                                                          "连携"
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "风刃流光",
+                    "roleLayer":  "【速攻被动】",
+                    "persistentLayer":  "【破击提升-20】",
+                    "triggerLayer":  "战斗开始时，获得【点数储备】",
+                    "effects":  [
+                                    {
+                                        "trigger":  "OnBattleStart",
+                                        "condition":  null,
+                                        "target":  "Self",
+                                        "effect":  "GrantKeywords",
+                                        "value":  null,
+                                        "element":  "None",
+                                        "keywords":  [
+                                                         "点数储备"
+                                                     ]
+                                    }
+                                ]
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_STAR_TRACK_SCOUT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "旧航道巡逻频段还没换？速度慢了半拍。"
+                                          ],
+                          "onBattleStart":  [
+                                                "风道测绘完毕，先手交给我。"
+                                            ],
+                          "onPostBattle":  [
+                                               "航道已清空，继续推进。"
+                                           ],
+                          "onResonance":  [
+                                              "疾风切线，破空。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "ROOM_EVT_残风跃迁航标",
+                                                       "timing":  "OnRoomEnter",
+                                                       "line":  "求救频段里混着风道噪声，是裂隙斥候的诱饵——我能抢在闸门合拢前切入。"
+                                                   },
+                                                   {
+                                                       "targetId":  "ROOM_ELT_S2_裂隙守卫",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "信号源锁定。后排那台斥候交给我先手。"
+                                                   }
+                                               ]
+                      }
 }

@@ -1,0 +1,80 @@
+{
+    "schemaVersion":  2,
+    "unitId":  "星灵_沧澜双鱼",
+    "displayName":  "沧澜·双鱼",
+    "title":  "回澜镜律",
+    "teamSide":  "Player",
+    "isPlayerRoster":  true,
+    "roleType":  "Balanced",
+    "rarity":  "TwoStar",
+    "element":  "Hydro",
+    "maxHp":  116,
+    "attack":  23,
+    "defense":  8,
+    "speed":  15,
+    "basicAttack":  {
+                        "name":  "潮汐轻点",
+                        "description":  "对前方目标造成 150% 攻击力伤害。",
+                        "multiplier":  1.5,
+                        "targetPattern":  "FrontOne"
+                    },
+    "ultimate":  {
+                     "name":  "双鱼回澜",
+                     "description":  "对前方两个单位造成 200% 攻击力伤害并附加【元素附着】，同时使当前生命比例最低的 2 名己方单位获得【生命恢复-12】。",
+                     "multiplier":  2,
+                     "targetPattern":  "FrontTwo",
+                     "effects":  [
+                                     {
+                                         "trigger":  "OnUltimateHit",
+                                         "condition":  null,
+                                         "target":  "PrimaryTarget",
+                                         "effect":  "ApplyElementAttachment",
+                                         "value":  null,
+                                         "element":  "Hydro",
+                                         "keywords":  [
+
+                                                      ]
+                                     }
+                                 ]
+                 },
+    "passive":  {
+                    "name":  "以太均流",
+                    "roleLayer":  "【均衡被动】",
+                    "persistentLayer":  "【受伤降低-10】",
+                    "triggerLayer":  "【完整大回合】开始时，若己方场上有低血量单位，为其施加【生命补给-15】并激活【潮镜同频】。"
+                },
+    "critRate":  null,
+    "critResist":  null,
+    "blockRate":  null,
+    "pierceRate":  null,
+    "maxUltimatePoints":  null,
+    "customKeywords":  [
+                           {
+                               "name":  "潮镜同频",
+                               "description":  "每次自身触发与水元素相关的元素反应时，为己方全体恢复 1 点大招点数（每【完整大回合】最多触发 1 次）。"
+                           }
+                       ],
+    "faction":  "star_compass_accord",
+    "originTag":  "ORIGIN_ETHER_CONDUIT",
+    "dialogueHooks":  {
+                          "onEncounter":  [
+                                              "以太流速正常，准备调频。"
+                                          ],
+                          "onBattleStart":  [
+                                                "双流交汇，稳住阵线。"
+                                            ],
+                          "onPostBattle":  [
+                                               "回路已抚平，全员无碍。"
+                                           ],
+                          "onResonance":  [
+                                              "沧澜映镜，潮汐归位。"
+                                          ],
+                          "specificTriggers":  [
+                                                   {
+                                                       "targetId":  "ROOM_BOSS_冻结星环",
+                                                       "timing":  "OnBattleStart",
+                                                       "line":  "液态以太正在失温相变……别让它凝固成死寂。"
+                                                   }
+                                               ]
+                      }
+}

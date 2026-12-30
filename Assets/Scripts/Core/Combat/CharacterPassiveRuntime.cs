@@ -95,8 +95,8 @@ namespace StarGrid.Core.Combat
             IReadOnlyList<ICharacterBase> firstTeam = firstMover == TeamSide.Player ? playerUnits : enemyUnits;
             IReadOnlyList<ICharacterBase> secondTeam = firstMover == TeamSide.Player ? enemyUnits : playerUnits;
 
-            ApplyBattleStartPersistentPassivesForTeam(firstTeam, firstMover, emitEvent);
-            ApplyBattleStartPersistentPassivesForTeam(secondTeam, firstMover, emitEvent);
+            ApplyBattleStartPersistentPassivesForTeam(firstTeam, secondTeam, firstMover, emitEvent);
+            ApplyBattleStartPersistentPassivesForTeam(secondTeam, firstTeam, firstMover, emitEvent);
         }
 
         /// <summary>查询【九重齿轮主脑】当前局内阶段（1/2/3；未登记时返回 0）。</summary>
@@ -444,6 +444,7 @@ namespace StarGrid.Core.Combat
 
         private void ApplyBattleStartPersistentPassivesForTeam(
             IReadOnlyList<ICharacterBase> teamUnits,
+            IReadOnlyList<ICharacterBase> enemyTeamUnits,
             TeamSide firstMover,
             Action<BattleCombatEvent> emitEvent)
         {
@@ -640,7 +641,8 @@ namespace StarGrid.Core.Combat
                             allyTeamUnits: teamUnits,
                             emitEvent: emitEvent,
                             triggerAssistAttack: null,
-                            applySpiritShackle: null);
+                            applySpiritShackle: null,
+                            enemyTeamUnits: enemyTeamUnits);
                     }
 
                     if (profile.Effects != null && profile.Effects.Count > 0)
@@ -659,7 +661,8 @@ namespace StarGrid.Core.Combat
                             allyTeamUnits: teamUnits,
                             emitEvent: emitEvent,
                             triggerAssistAttack: null,
-                            applySpiritShackle: null);
+                            applySpiritShackle: null,
+                            enemyTeamUnits: enemyTeamUnits);
                     }
                 }
 
@@ -847,6 +850,7 @@ namespace StarGrid.Core.Combat
                     if (HasTriggerPassiveToken(unit, SpacetimeTraceTag))
                     {
                         _spacetimeTraceUnitIds.Add(unit.InstanceId);
+                        unit.SetUncappedUltimatePoints(true);
                     }
                 }
             }
