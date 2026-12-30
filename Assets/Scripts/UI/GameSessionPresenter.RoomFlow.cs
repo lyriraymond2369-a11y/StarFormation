@@ -1535,12 +1535,144 @@ namespace StarGrid.UI
             shopPageView?.SetStatusMessage($"> {message}");
         }
 
+        private void HandleShopFusionPanelOpenRequested()
+        {
+            if (shopPageView == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<ShopBuffFusionRecipeEvaluation> evaluations = BuildShopFusionEvaluations();
+            int currentCost = _activeShopRoomController != null
+                ? _activeShopRoomController.CurrentFusionCost
+                : _shopBuffFusionService.CurrentFusionCost;
+
+            shopPageView.ShowFusionPanel(
+                evaluations,
+                _shopPlaceholderCurrency,
+                currentCost,
+                ResolvePoolBuffById,
+                GetOwnedUniqueSeriesBuffCount);
+        }
+
+        private void HandleShopFusionConfirmed(string targetFusionBuffId)
+        {
+            ShopBuffFusionResult result;
+            if (_activeShopRoomController != null)
+            {
+                result = _activeShopRoomController.TryFuseBuff(
+                    targetFusionBuffId,
+                    ref _shopPlaceholderCurrency,
+                    _buffSystem);
+            }
+            else if (_buffSystem != null)
+            {
+                var workingActive = new List<BuffDefinition>(_buffSystem.ActiveBuffs);
+                int currencyBefore = _shopPlaceholderCurrency;
+                result = _shopBuffFusionService.TryFuse(
+                    targetFusionBuffId,
+                    ref _shopPlaceholderCurrency,
+                    workingActive,
+                    _buffSystem.Pool,
+                    isFree: false);
+                if (result.Success)
+                {
+                    var consumedIds = new string[result.ConsumedSourceBuffs.Count];
+                    for (int i = 0; i < result.ConsumedSourceBuffs.Count; i++)
+                    {
+                        consumedIds[i] = result.ConsumedSourceBuffs[i].BuffId;
+                    }
+
+                    if (!_buffSystem.TryApplyFusionResult(consumedIds, result.TargetRecipe))
+                    {
+                        _shopPlaceholderCurrency = currencyBefore;
+                        result = new ShopBuffFusionResult(
+                            false,
+                            ShopBuffFusionFailureKind.InvalidArguments,
+                            "融合状态回写 BuffSystem 失败，已取消扣款。",
+                            result.TargetRecipe,
+                            Array.Empty<BuffDefinition>(),
+                            result.InheritedSeriesPoints,
+                            Array.Empty<string>(),
+                            result.RequiredCost,
+                            0,
+                            _shopPlaceholderCurrency,
+                            _shopBuffFusionService.CompletedFusionsCount,
+                            _shopBuffFusionService.CurrentFusionCost,
+                            isFreeFusion: false);
+                    }
+                }
+            }
+            else
+            {
+                return;
+            }
+
+            if (!result.Success)
+            {
+                shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+                shopPageView?.SetStatusMessage($"> 无法融合：{result.Message}");
+                shopPageView?.FusionPanelView?.SetStatusMessage($"> 无法融合：{result.Message}");
+                return;
+            }
+
+            if (_buffSystem != null)
+            {
+                _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            }
+
+            shopPageView?.SetStatusMessage($"> {result.Message}");
+            SyncActiveShopViewStates();
+
+            IReadOnlyList<ShopBuffFusionRecipeEvaluation> refreshedEvaluations = BuildShopFusionEvaluations();
+            int nextCost = _activeShopRoomController != null
+                ? _activeShopRoomController.CurrentFusionCost
+                : _shopBuffFusionService.CurrentFusionCost;
+            shopPageView?.ShowFusionPanel(
+                refreshedEvaluations,
+                _shopPlaceholderCurrency,
+                nextCost,
+                ResolvePoolBuffById,
+                GetOwnedUniqueSeriesBuffCount,
+                statusMessage: $"> {result.Message}");
+
+            if (_buffSystem != null && _buffSystem.HasPendingResonanceChoices)
+            {
+                shopPageView?.HideFusionPanel();
+                TryShowNextPendingResonanceModal(onAllClaimed: () =>
+                {
+                    SwitchActivePage(SessionPageType.Shop);
+                    SyncActiveShopViewStates();
+                });
+            }
+        }
+
         private void HandleRestOptionSelected(int optionIndex)
         {
             if (_activeRestRoomController == null)
             {
-                _activeRestRoomController = new RestRoomController();
+                _activeRestRoomController = new RestRoomController(null, _shopBuffFusionService);
                 _activeRestRoomController.GenerateOptions(_relicInventory, _buffSystem, _random);
+            }
+
+            if (!_activeRestRoomController.IsResolved
+                && optionIndex >= 0
+                && optionIndex < _activeRestRoomController.GeneratedOptions.Count
+                && _activeRestRoomController.GeneratedOptions[optionIndex].Kind == RestPreparationOptionKind.FreeBuffFusion
+                && restPageView != null)
+            {
+                IReadOnlyList<ShopBuffFusionRecipeEvaluation> evaluations =
+                    _activeRestRoomController.GetAvailableFusionEvaluations(_buffSystem);
+                if (evaluations.Count > 0)
+                {
+                    restPageView.ShowFusionPanel(
+                        evaluations,
+                        _shopPlaceholderCurrency,
+                        ResolvePoolBuffById,
+                        GetOwnedUniqueSeriesBuffCount);
+                    return;
+                }
             }
 
             RestExecutionResult result = _activeRestRoomController.ExecuteOption(
@@ -1567,9 +1699,52 @@ namespace StarGrid.UI
                 mainBattleView?.UpdatePlayerBuffBar(_buffSystem?.ActiveBuffs, OwnedRelics);
             }
 
+            restPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
             restPageView?.SetRestFeedback(
                 $"> {result.Summary}（当前星尘：{_shopPlaceholderCurrency}）请点击“SKIP / LEAVE >”前往下一层。",
                 disableActionButtons: true);
+
+            if (result.GrantedBuff != null && _buffSystem != null && _buffSystem.HasPendingResonanceChoices)
+            {
+                TryShowNextPendingResonanceModal(onAllClaimed: () => SwitchActivePage(SessionPageType.Rest));
+            }
+        }
+
+        private void HandleRestFusionConfirmed(string targetFusionBuffId)
+        {
+            if (_activeRestRoomController == null)
+            {
+                _activeRestRoomController = new RestRoomController(null, _shopBuffFusionService);
+                _activeRestRoomController.GenerateOptions(_relicInventory, _buffSystem, _random);
+            }
+
+            RestExecutionResult result = _activeRestRoomController.TryExecuteFreeFusion(
+                targetFusionBuffId,
+                ref _shopPlaceholderCurrency,
+                _buffSystem);
+
+            if (!result.Success)
+            {
+                restPageView?.FusionPanelView?.SetStatusMessage($"> 无法免费融合：{result.Summary}");
+                return;
+            }
+
+            if (_buffSystem != null)
+            {
+                _effectResolver = BuildEffectResolverFromActiveBuffs(_buffSystem.ActiveBuffs, _keywordParser);
+                mainBattleView?.UpdatePlayerBuffBar(_buffSystem.ActiveBuffs, OwnedRelics);
+            }
+
+            restPageView?.HideFusionPanel();
+            restPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+            restPageView?.SetRestFeedback(
+                $"> {result.Summary}（当前星尘：{_shopPlaceholderCurrency}）请点击“SKIP / LEAVE >”前往下一层。",
+                disableActionButtons: true);
+
+            if (_buffSystem != null && _buffSystem.HasPendingResonanceChoices)
+            {
+                TryShowNextPendingResonanceModal(onAllClaimed: () => SwitchActivePage(SessionPageType.Rest));
+            }
         }
 
         private void OpenRestRoomPage(int layerNumber, int totalLayers, MapNodeData node)
@@ -1586,7 +1761,7 @@ namespace StarGrid.UI
                 }
             }
 
-            _activeRestRoomController = new RestRoomController(restRoom);
+            _activeRestRoomController = new RestRoomController(restRoom, _shopBuffFusionService);
             IReadOnlyList<RestPreparationOption> options = _activeRestRoomController.GenerateOptions(
                 _relicInventory,
                 _buffSystem,
@@ -1780,7 +1955,7 @@ namespace StarGrid.UI
                     _seenNarrativeThreads.Add(shopRoom.EventThreadId);
                 }
 
-                _activeShopRoomController = new ShopRoomController(shopRoom);
+                _activeShopRoomController = new ShopRoomController(shopRoom, fusionService: _shopBuffFusionService);
                 RenderActiveShopView(layerNumber, totalLayers, node);
                 return;
             }
@@ -1789,6 +1964,7 @@ namespace StarGrid.UI
             shopPageView?.UpdateFeaturedRelicStates(
                 id => _relicInventory != null && _relicInventory.Contains(id),
                 relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+            SyncShopFusionServiceSummary();
         }
 
         private void RenderActiveShopView(int layerNumber, int totalLayers, MapNodeData node)
@@ -1876,6 +2052,7 @@ namespace StarGrid.UI
             shopPageView?.UpdateFeaturedRelicStates(
                 id => _relicInventory != null && _relicInventory.Contains(id),
                 relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+            SyncShopFusionServiceSummary();
             shopPageView?.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
         }
 
@@ -1913,7 +2090,76 @@ namespace StarGrid.UI
             shopPageView.UpdateFeaturedRelicStates(
                 id => _relicInventory != null && _relicInventory.Contains(id),
                 relic => relic != null && relic.Rarity != RarityTier.ThreeStar);
+            SyncShopFusionServiceSummary();
             shopPageView.UpdateCurrencyDisplay(_shopPlaceholderCurrency);
+        }
+
+        private void SyncShopFusionServiceSummary()
+        {
+            if (shopPageView == null)
+            {
+                return;
+            }
+
+            int currentCost = _activeShopRoomController != null
+                ? _activeShopRoomController.CurrentFusionCost
+                : _shopBuffFusionService.CurrentFusionCost;
+            int availableCount = _activeShopRoomController != null
+                ? _activeShopRoomController.GetAvailableFusionRecipes(_buffSystem).Count
+                : (_buffSystem != null
+                    ? _shopBuffFusionService.GetAvailableFusionRecipes(_buffSystem.ActiveBuffs, _buffSystem.Pool).Count
+                    : 0);
+
+            shopPageView.UpdateFusionServiceSummary(currentCost, availableCount);
+        }
+
+        private IReadOnlyList<ShopBuffFusionRecipeEvaluation> BuildShopFusionEvaluations()
+        {
+            if (_activeShopRoomController != null)
+            {
+                return _activeShopRoomController.GetAvailableFusionEvaluations(_shopPlaceholderCurrency, _buffSystem);
+            }
+
+            if (_buffSystem == null)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            IReadOnlyList<BuffDefinition> available = _shopBuffFusionService.GetAvailableFusionRecipes(
+                _buffSystem.ActiveBuffs,
+                _buffSystem.Pool);
+            if (available.Count == 0)
+            {
+                return Array.Empty<ShopBuffFusionRecipeEvaluation>();
+            }
+
+            var evals = new ShopBuffFusionRecipeEvaluation[available.Count];
+            for (int i = 0; i < available.Count; i++)
+            {
+                evals[i] = _shopBuffFusionService.EvaluateRecipe(
+                    available[i].BuffId,
+                    _shopPlaceholderCurrency,
+                    _buffSystem.ActiveBuffs,
+                    _buffSystem.Pool,
+                    isFree: false);
+            }
+
+            return Array.AsReadOnly(evals);
+        }
+
+        private BuffDefinition ResolvePoolBuffById(string buffId)
+        {
+            if (_buffSystem != null && _buffSystem.TryGetPoolBuff(buffId, out BuffDefinition def))
+            {
+                return def;
+            }
+
+            return null;
+        }
+
+        private int GetOwnedUniqueSeriesBuffCount(BuffSeries series)
+        {
+            return _buffSystem != null ? _buffSystem.CountOwnedUniqueSeriesBuffs(series) : 0;
         }
 
         private static bool IsOfferEligibleIgnoringCurrency(ShopOfferRuntimeState state)

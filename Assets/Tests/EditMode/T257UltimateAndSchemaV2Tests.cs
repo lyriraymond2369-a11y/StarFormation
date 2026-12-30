@@ -180,6 +180,16 @@ namespace StarGrid.Tests.EditMode
 
             BattlePipeline pipeline = CreateAutoUltimatePipeline();
             List<BattleActionRecord> panYanActions = CollectActions(pipeline, PanYanUnitId);
+            ElementType targetAttachedAfterReaction = ElementType.None;
+            bool targetFrozenAfterReaction = false;
+            pipeline.ActionExecuted += record =>
+            {
+                if (record != null && string.Equals(record.ActorId, PanYanUnitId, StringComparison.Ordinal))
+                {
+                    targetAttachedAfterReaction = enemy.AttachedElement;
+                    targetFrozenAfterReaction = enemy.IsFrozen;
+                }
+            };
             pipeline.Initialize(new ICharacterBase[] { panYan }, new ICharacterBase[] { enemy });
 
             Assert.AreEqual(0, panYan.CurrentShield, "中排开局不应拥有护盾。");
@@ -192,8 +202,14 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(ElementType.Geo, main.AttachedElement, "大招命中应按结构化效果读取 Geo 元素：" + scenario);
             Assert.AreEqual(ElementReactionType.Crystallize, main.ReactionType, "岩命中水/火/雷/冻结目标应触发【结晶】：" + scenario);
             Assert.IsTrue(main.TriggerTags.Contains("结晶"), "主命中标签应包含【结晶】：" + scenario);
-            Assert.AreEqual(ElementType.None, enemy.AttachedElement, "结晶后应清除目标附着：" + scenario);
-            Assert.IsFalse(enemy.IsFrozen, "结晶应解除目标冻结：" + scenario);
+            if (freezeTarget)
+            {
+                Assert.IsTrue(targetFrozenAfterReaction, "T82 结晶不应清除目标原有【冻结】：" + scenario);
+            }
+            else
+            {
+                Assert.AreEqual(baseElement, targetAttachedAfterReaction, "T82 结晶不应清除目标原有元素附着：" + scenario);
+            }
 
             Assert.Greater(panYan.CurrentShield, 0, "【结晶】应产生结晶护盾：" + scenario);
             BattleCombatEvent shieldEvent = pipeline.CombatEvents.FirstOrDefault(e =>

@@ -546,38 +546,48 @@ namespace StarGrid.Core.Combat
 
                 case ElementReactionType.Superconduct:
                 {
-                    if (IsUnitAlive(target))
+                    // T82【超导】重做：触发后攻击者获得 1 次【连携】（同一小回合出手、不掉 Buff，受每大回合每角色 4 次上限约束）
+                    if (_outcome == BattleOutcome.Ongoing
+                        && IsUnitAlive(actor)
+                        && CanUnitTriggerAssistInCurrentRound(actor)
+                        && _currentTurnAssistCount < MaxAssistDepth)
                     {
-                        target.ApplySuperconductVulnerability(ElementReactionResolver.SuperconductDurationTurns);
-                        EmitCombatEvent(new BattleCombatEvent(
-                            roundIndex: _currentRound,
-                            turnIndex: turnSequenceInRound,
-                            firstMover: _firstMover,
-                            eventKind: CombatEventKind.BuffTriggered,
-                            attackerSide: actor.TeamSide,
-                            attackerId: actor.InstanceId,
-                            attackerSlot: actor.SlotIndex,
-                            targetSide: target.TeamSide,
-                            targetId: target.InstanceId,
-                            targetSlot: target.SlotIndex,
-                            rawAmount: ElementReactionResolver.SuperconductDurationTurns,
-                            finalAmount: ElementReactionResolver.SuperconductDurationTurns,
-                            remainingHp: target.CurrentHp,
-                            maxHp: target.MaxHp,
-                            triggerTags: new[] { "超导", "受伤提升-50" },
-                            detailText: "超导 受伤提升-50",
-                            shieldAmount: target.CurrentShield,
-                            shieldAbsorbed: 0,
-                            shieldMax: target.MaxShield,
-                            attachedElement: ElementType.None,
-                            reactionType: ElementReactionType.Superconduct,
-                            isReactionSecondary: true,
-                            hasElementStateSnapshot: true,
-                            targetAttachedElement: target.AttachedElement,
-                            targetIsFrozen: target.IsFrozen,
-                            targetIsStealthed: target.IsStealthed,
-                            targetIsFocused: target.HasFocus,
-                            targetIsShackled: target.IsSpiritShackled));
+                        List<ICharacterBase> opponents = actor.TeamSide == TeamSide.Player ? _enemyUnits : _playerUnits;
+                        if (HasAliveUnit(opponents))
+                        {
+                            EmitCombatEvent(new BattleCombatEvent(
+                                roundIndex: _currentRound,
+                                turnIndex: turnSequenceInRound,
+                                firstMover: _firstMover,
+                                eventKind: CombatEventKind.BuffTriggered,
+                                attackerSide: actor.TeamSide,
+                                attackerId: actor.InstanceId,
+                                attackerSlot: actor.SlotIndex,
+                                targetSide: actor.TeamSide,
+                                targetId: actor.InstanceId,
+                                targetSlot: actor.SlotIndex,
+                                rawAmount: 1,
+                                finalAmount: 1,
+                                remainingHp: actor.CurrentHp,
+                                maxHp: actor.MaxHp,
+                                triggerTags: new[] { "超导", "连携" },
+                                detailText: "超导 触发连携",
+                                shieldAmount: actor.CurrentShield,
+                                shieldAbsorbed: 0,
+                                shieldMax: actor.MaxShield,
+                                attachedElement: ElementType.None,
+                                reactionType: ElementReactionType.Superconduct,
+                                isReactionSecondary: true,
+                                hasElementStateSnapshot: true,
+                                targetAttachedElement: actor.AttachedElement,
+                                targetIsFrozen: actor.IsFrozen,
+                                targetIsStealthed: actor.IsStealthed,
+                                targetIsFocused: actor.HasFocus,
+                                targetIsShackled: actor.IsSpiritShackled,
+                                targetIsBurning: actor.IsBurning));
+
+                            ExecuteAssistAttack(actor, preferredTarget: null, turnSequenceInRound, fromReserve: false);
+                        }
                     }
 
                     break;
@@ -637,17 +647,56 @@ namespace StarGrid.Core.Combat
 
                 case ElementReactionType.ElectroCharged:
                 {
+                    // T82【感电】加强：
+                    // 1) 主目标（已吃 100% 主攻击伤害）挂载【电流感应】并施加/覆盖为雷属性附着；
+                    // 2) 同阵营其他存活目标：带有【电流感应】受 100% 伤害，带有水/雷附着受 50% 伤害（同时满足取高 100% 去重）；
+                    // 3) 所有因本次【感电】受到伤害的存活角色均施加/覆盖为雷属性附着。
                     if (IsUnitAlive(target))
                     {
                         target.ApplyElectroChargedMark();
+                        target.ApplyElementAttachment(ElementType.Electro);
+                        EmitCombatEvent(new BattleCombatEvent(
+                            roundIndex: _currentRound,
+                            turnIndex: turnSequenceInRound,
+                            firstMover: _firstMover,
+                            eventKind: CombatEventKind.BuffTriggered,
+                            attackerSide: actor.TeamSide,
+                            attackerId: actor.InstanceId,
+                            attackerSlot: actor.SlotIndex,
+                            targetSide: target.TeamSide,
+                            targetId: target.InstanceId,
+                            targetSlot: target.SlotIndex,
+                            rawAmount: 0,
+                            finalAmount: 0,
+                            remainingHp: target.CurrentHp,
+                            maxHp: target.MaxHp,
+                            triggerTags: new[] { "感电", "电流感应", "元素附着-雷" },
+                            detailText: "感电 电流感应 附着雷",
+                            shieldAmount: target.CurrentShield,
+                            shieldAbsorbed: 0,
+                            shieldMax: target.MaxShield,
+                            attachedElement: ElementType.Electro,
+                            reactionType: ElementReactionType.ElectroCharged,
+                            isReactionSecondary: true,
+                            hasElementStateSnapshot: true,
+                            targetAttachedElement: target.AttachedElement,
+                            targetIsFrozen: target.IsFrozen,
+                            targetIsStealthed: target.IsStealthed,
+                            targetIsFocused: target.HasFocus,
+                            targetIsShackled: target.IsSpiritShackled,
+                            targetIsBurning: target.IsBurning));
                     }
 
-                    int chainDamage = ElementReactionResolver.ScaleReactionAmount(
+                    int markedChainDamage = ElementReactionResolver.ScaleReactionAmount(
                         referenceDamage,
                         ElementReactionResolver.ElectroChargedChainDamageRatio);
+                    int attachedChainDamage = ElementReactionResolver.ScaleReactionAmount(
+                        referenceDamage,
+                        ElementReactionResolver.ElectroChargedAttachedDamageRatio);
                     List<ICharacterBase> targetTeamUnits = GetTeamUnits(target.TeamSide);
                     List<ICharacterBase> aliveTargets = BuildSortedAliveQueue(targetTeamUnits);
-                    var chainTags = new[] { "感电", "电流感应" };
+                    var markedChainTags = new[] { "感电", "电流感应", "元素附着-雷" };
+                    var attachedChainTags = new[] { "感电", "元素附着-雷" };
                     int previousElectroBatch = _activeActionBatchId;
                     if (_activeActionBatchId == 0)
                     {
@@ -665,21 +714,31 @@ namespace StarGrid.Core.Combat
                                 continue;
                             }
 
-                            if (!candidate.HasElectroChargedMark)
+                            bool hasElectroMark = candidate.HasElectroChargedMark;
+                            bool hasHydroOrElectroAttachment =
+                                candidate.AttachedElement == ElementType.Hydro
+                                || candidate.AttachedElement == ElementType.Electro;
+                            if (!hasElectroMark && !hasHydroOrElectroAttachment)
                             {
                                 continue;
                             }
 
-                            ApplySecondaryReactionHit(
+                            // 同一目标同时满足【电流感应】与水/雷附着时，按 100% 取高去重（不重复结算）
+                            int hitDamage = hasElectroMark ? markedChainDamage : attachedChainDamage;
+                            IReadOnlyList<string> hitTags = hasElectroMark ? markedChainTags : attachedChainTags;
+                            string hitDetail = hasElectroMark ? "感电传导（电流感应）" : "感电传导";
+
+                            ApplySecondaryReactionHitCore(
                                 actor: actor,
                                 victim: candidate,
-                                damage: chainDamage,
+                                damage: hitDamage,
                                 reaction: ElementReactionType.ElectroCharged,
                                 secondaryAttachment: ElementType.None,
-                                tags: chainTags,
-                                detailText: "感电传导",
+                                tags: hitTags,
+                                detailText: hitDetail,
                                 turnSequenceInRound: turnSequenceInRound,
-                                recursionDepth: recursionDepth);
+                                recursionDepth: recursionDepth,
+                                forcePostHitAttachment: ElementType.Electro);
                         }
                     }
                     finally
@@ -881,6 +940,31 @@ namespace StarGrid.Core.Combat
             int turnSequenceInRound,
             int recursionDepth)
         {
+            ApplySecondaryReactionHitCore(
+                actor,
+                victim,
+                damage,
+                reaction,
+                secondaryAttachment,
+                tags,
+                detailText,
+                turnSequenceInRound,
+                recursionDepth,
+                forcePostHitAttachment: ElementType.None);
+        }
+
+        private void ApplySecondaryReactionHitCore(
+            ICharacterBase actor,
+            ICharacterBase victim,
+            int damage,
+            ElementReactionType reaction,
+            ElementType secondaryAttachment,
+            IReadOnlyList<string> tags,
+            string detailText,
+            int turnSequenceInRound,
+            int recursionDepth,
+            ElementType forcePostHitAttachment)
+        {
             if (!IsUnitAlive(victim))
             {
                 return;
@@ -888,6 +972,7 @@ namespace StarGrid.Core.Combat
 
             // T21.1 二次溅射允许递归进入元素反应判定（受 MaxReactionRecursionDepth = 8 保护）
             ElementType victimEffectiveBeforeHit = victim.EffectiveAttachedElement;
+            bool victimWasFrozenBeforeHit = victim.IsFrozen;
             ElementReactionType chainedReaction = (_enableElementReactions
                 && secondaryAttachment != ElementType.None
                 && recursionDepth < MaxReactionRecursionDepth)
@@ -925,7 +1010,11 @@ namespace StarGrid.Core.Combat
 
             if (chainedReaction != ElementReactionType.None)
             {
-                if (victim.IsAlive)
+                if (victim.IsAlive
+                    && ElementReactionResolver.ShouldConsumeTargetElementOnReaction(
+                        chainedReaction,
+                        victimEffectiveBeforeHit,
+                        victimWasFrozenBeforeHit))
                 {
                     victim.ClearElementAttachment();
                     victim.ClearFreeze();
@@ -934,6 +1023,14 @@ namespace StarGrid.Core.Combat
             else if (!defeated && ElementTypeUtility.IsDirectlyAttachable(secondaryAttachment))
             {
                 damageReceiver.ApplyElementAttachment(secondaryAttachment);
+            }
+
+            // T82 强制覆盖受击者元素附着（如【感电】传导后为所有受伤角色施加/覆盖雷附着，不触发二次递归反应）
+            if (forcePostHitAttachment != ElementType.None
+                && !defeated
+                && ElementTypeUtility.IsDirectlyAttachable(forcePostHitAttachment))
+            {
+                damageReceiver.ApplyElementAttachment(forcePostHitAttachment);
             }
 
             ElementReactionType emittedReaction = chainedReaction != ElementReactionType.None

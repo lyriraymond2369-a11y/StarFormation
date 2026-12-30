@@ -55,9 +55,9 @@ namespace StarGrid.Tests.EditMode
             AssertReaction(ElementType.Hydro, ElementType.Pyro, ElementReactionType.Vaporize);
             AssertReaction(ElementType.Pyro, ElementType.Hydro, ElementReactionType.Vaporize);
 
-            // 不可逆向：融化（仅火+冰；冰+火返回 None）
+            // T82：融化支持火+冰与冰+火双向触发
             AssertReaction(ElementType.Pyro, ElementType.Cryo, ElementReactionType.Melt);
-            AssertReaction(ElementType.Cryo, ElementType.Pyro, ElementReactionType.None);
+            AssertReaction(ElementType.Cryo, ElementType.Pyro, ElementReactionType.Melt);
 
             // 可逆向：超导
             AssertReaction(ElementType.Cryo, ElementType.Electro, ElementReactionType.Superconduct);
@@ -611,22 +611,36 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(meltTarget.IsFrozen);
             Assert.AreEqual(ElementType.None, meltTarget.AttachedElement);
 
-            // 雷打冻结 → 超导（【受伤提升-50】）并解除冻结
+            // 雷打冻结 → 超导（T82：攻击者获得【连携】，不再施加易伤；保留目标冻结）
             CharacterBase scAttacker = CreateUnit("FZ_SC_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
             CharacterBase scTarget = CreateUnit("FZ_SC_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 500, atk: 0, spd: 1);
             scTarget.ApplyFreeze();
             BattlePipeline scPipeline = CreatePipeline();
             scPipeline.SetUnitAttackElement("FZ_SC_ATK", ElementType.Electro);
+            bool scTargetFrozenAtHit = false;
+            scPipeline.ActionExecuted += record =>
+            {
+                if (record.ActorId == "FZ_SC_ATK")
+                {
+                    scTargetFrozenAtHit = scTarget.IsFrozen;
+                }
+            };
             scPipeline.Initialize(new ICharacterBase[] { scAttacker }, new ICharacterBase[] { scTarget });
             Assert.IsTrue(scPipeline.StepRound());
             BattleCombatEvent scMain = scPipeline.CombatEvents.First(e => e.AttackerId == "FZ_SC_ATK" && !e.IsReactionSecondary);
             Assert.AreEqual(ElementReactionType.Superconduct, scMain.ReactionType);
             Assert.AreEqual(20, scMain.FinalAmount);
-            Assert.AreEqual(480, scTarget.CurrentHp);
-            Assert.IsFalse(scTarget.IsFrozen, "Superconduct on frozen target must clear Freeze.");
-            Assert.IsTrue(scTarget.HasSuperconductVulnerability);
-            Assert.AreEqual(3, scTarget.SuperconductVulnerabilityTurns, "Enemy small turn start ticks 4 -> 3 this round.");
+            Assert.IsTrue(scTargetFrozenAtHit, "Superconduct on frozen target must preserve Freeze.");
+            Assert.IsFalse(scTarget.HasSuperconductVulnerability, "T82 Superconduct no longer applies vulnerability.");
+            Assert.AreEqual(0, scTarget.SuperconductVulnerabilityTurns);
             Assert.AreEqual(ElementType.None, scTarget.AttachedElement);
+            List<BattleActionRecord> scRecords = scPipeline.ActionLog
+                .Where(r => r.ActorId == "FZ_SC_ATK")
+                .ToList();
+            Assert.AreEqual(1 + BattlePipeline.MaxAssistsPerUnitPerRound, scRecords.Count,
+                "超导触发连携，且每大回合每角色连携次数受 MaxAssistsPerUnitPerRound(4) 截断。");
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, scRecords.Count(r => r.TriggerTags.Contains("连携")));
+            Assert.AreEqual(400, scTarget.CurrentHp, "主击 + 4 次连携共 5 次 20 伤害，冻结不被超导清除故连锁吃满连携上限。");
 
             // 风打冻结 → 扩散（冰）并解除冻结；冰附着不会直接挂给邻格
             CharacterBase swirlAttacker = CreateUnit("FZ_SW_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
@@ -652,26 +666,35 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(ElementType.None, swirlNeighbor.AttachedElement, "Cryo splash must not directly attach.");
             Assert.IsFalse(swirlNeighbor.IsFrozen);
 
-            // 岩打冻结 → 结晶（冰）并解除冻结
+            // 岩打冻结 → 结晶（冰），T82：护盾提升至 100% 且不再解除冻结
             CharacterBase cryAttacker = CreateUnit("FZ_CRY_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
             CharacterBase cryTarget = CreateUnit("FZ_CRY_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 500, atk: 0, spd: 1);
             cryTarget.ApplyFreeze();
             BattlePipeline cryPipeline = CreatePipeline();
             cryPipeline.SetUnitAttackElement("FZ_CRY_ATK", ElementType.Geo);
+            bool cryFrozenAtHit = false;
+            cryPipeline.ActionExecuted += record =>
+            {
+                if (record.ActorId == "FZ_CRY_ATK")
+                {
+                    cryFrozenAtHit = cryTarget.IsFrozen;
+                }
+            };
             cryPipeline.Initialize(new ICharacterBase[] { cryAttacker }, new ICharacterBase[] { cryTarget });
             Assert.IsTrue(cryPipeline.StepRound());
             BattleCombatEvent cryMain = cryPipeline.CombatEvents.First(e => e.AttackerId == "FZ_CRY_ATK" && !e.IsReactionSecondary);
             Assert.AreEqual(ElementReactionType.Crystallize, cryMain.ReactionType);
             Assert.AreEqual(20, cryMain.FinalAmount);
             Assert.AreEqual(480, cryTarget.CurrentHp);
-            Assert.IsFalse(cryTarget.IsFrozen, "Crystallize on frozen target must clear Freeze.");
+            Assert.IsTrue(cryFrozenAtHit, "Crystallize on frozen target must preserve Freeze.");
             Assert.AreEqual(ElementType.None, cryTarget.AttachedElement);
-            Assert.AreEqual(10, cryAttacker.CurrentShield);
+            Assert.AreEqual(20, cryAttacker.CurrentShield, "Crystallize shield must equal 100% of damage dealt.");
+            Assert.AreEqual(20, cryAttacker.MaxShield);
             Assert.IsTrue(cryPipeline.CombatEvents.Any(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
                 && e.ReactionType == ElementReactionType.Crystallize
                 && e.TargetId == "FZ_CRY_ATK"
-                && e.FinalAmount == 10));
+                && e.FinalAmount == 20));
         }
 
         [Test]
@@ -877,7 +900,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void BattlePipeline_Melt_OnlyPyroOnFrozen_DealsHundredPercentBonus_ReverseCryoDoesNotAttachOrOverwrite()
+        public void BattlePipeline_Melt_BothDirections_DealHundredPercentBonusAndConsumeAttachment()
         {
             // 火 + 冻结（视同冰）→ 融化：+100% 伤害，消耗并解除冻结
             CharacterBase attacker = CreateUnit("MELT_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
@@ -899,13 +922,13 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(ElementType.None, target.AttachedElement);
             Assert.AreEqual(460, target.CurrentHp);
 
-            // 冰 + 火 → 不触发融化：冰不再直接附着，不覆盖目标原火附着；完整大回合结束后清空
+            // T82 逆向：冰 + 火 → 融化（+100% 增伤、消耗目标火附着）
             CharacterBase reverseAttacker = CreateUnit("MELT_REV_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
             CharacterBase reverseTarget = CreateUnit("MELT_REV_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 500, atk: 0, spd: 1);
             reverseTarget.ApplyElementAttachment(ElementType.Pyro);
             BattlePipeline reversePipeline = CreatePipeline();
             reversePipeline.SetUnitAttackElement("MELT_REV_ATK", ElementType.Cryo);
-            ElementType attachedMidRound = ElementType.None;
+            ElementType attachedMidRound = ElementType.Hydro;
             reversePipeline.ActionExecuted += record =>
             {
                 if (string.Equals(record.ActorId, "MELT_REV_ATK", StringComparison.Ordinal))
@@ -917,13 +940,13 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(reversePipeline.StepRound());
 
             BattleCombatEvent reverseMain = reversePipeline.CombatEvents.First(e => e.AttackerId == "MELT_REV_ATK" && !e.IsReactionSecondary);
-            Assert.AreEqual(20, reverseMain.FinalAmount);
-            Assert.AreEqual(ElementReactionType.None, reverseMain.ReactionType);
-            Assert.IsFalse(reverseMain.TriggerTags.Contains("融化"));
-            Assert.IsFalse(reverseMain.TriggerTags.Contains("元素附着-冰"), "Cryo attack must not attach or tag Cryo.");
-            Assert.AreEqual(ElementType.Pyro, attachedMidRound, "Cryo attack leaves existing Pyro untouched during the round.");
-            Assert.AreEqual(480, reverseTarget.CurrentHp);
-            Assert.AreEqual(ElementType.None, reverseTarget.AttachedElement, "Full round end clears the original Pyro.");
+            Assert.AreEqual(40, reverseMain.FinalAmount);
+            Assert.AreEqual(40, reverseMain.RawAmount);
+            Assert.AreEqual(ElementReactionType.Melt, reverseMain.ReactionType);
+            Assert.IsTrue(reverseMain.TriggerTags.Contains("融化"));
+            Assert.AreEqual(ElementType.None, attachedMidRound, "Reverse Melt must consume target's Pyro attachment.");
+            Assert.AreEqual(460, reverseTarget.CurrentHp);
+            Assert.AreEqual(ElementType.None, reverseTarget.AttachedElement);
         }
 
         // ==================================================================
@@ -931,83 +954,44 @@ namespace StarGrid.Tests.EditMode
         // ==================================================================
 
         [Test]
-        public void BattlePipeline_Superconduct_AppliesFourTurnVulnerability_AndAmplifiesFollowingDamage()
+        public void BattlePipeline_Superconduct_GrantsAttackerSingleAssistInsteadOfVulnerability()
         {
-            // 基础单元：超导易伤默认 4 个己方小回合，第 4 次推进到期
-            CharacterBase unit = CreateUnit("SC_TICK_UNIT", RoleType.DPS, TeamSide.Player, 1, maxHp: 200);
-            Assert.AreEqual(4, ElementReactionResolver.SuperconductDurationTurns);
-            Assert.AreEqual(0, unit.SuperconductVulnerabilityTurns);
-            Assert.IsFalse(unit.HasSuperconductVulnerability);
-            Assert.Throws<ArgumentOutOfRangeException>(() => unit.ApplySuperconductVulnerability(-1));
-
-            unit.ApplySuperconductVulnerability();
-            Assert.AreEqual(4, unit.SuperconductVulnerabilityTurns);
-            Assert.IsTrue(unit.HasSuperconductVulnerability);
-            for (int expectedAfter = 3; expectedAfter >= 1; expectedAfter--)
-            {
-                OwnerSmallTurnTickResult tick = unit.TickOwnerSmallTurnStart();
-                Assert.IsFalse(tick.SuperconductExpired);
-                Assert.AreEqual(expectedAfter, unit.SuperconductVulnerabilityTurns);
-                Assert.IsTrue(unit.HasSuperconductVulnerability);
-            }
-
-            OwnerSmallTurnTickResult expireTick = unit.TickOwnerSmallTurnStart();
-            Assert.IsTrue(expireTick.SuperconductExpired);
-            Assert.AreEqual(0, unit.SuperconductVulnerabilityTurns);
-            Assert.IsFalse(unit.HasSuperconductVulnerability);
-            Assert.IsFalse(unit.TickOwnerSmallTurnStart().SuperconductExpired);
-
-            // 管线：冰 + 雷 → 超导，命中后施加 4 回合【受伤提升-50】，后续命中 +50% 伤害
+            // T82：冰 + 雷 → 超导，攻击者获得 1 次【连携】（同一小回合出手、不再施加易伤）
             CharacterBase attacker = CreateUnit("SC_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 500, atk: 20, spd: 10);
             CharacterBase target = CreateUnit("SC_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 600, atk: 0, spd: 1);
             target.ApplyElementAttachment(ElementType.Electro);
 
-            int vulnerabilityTurnsAtApply = -1;
             BattlePipeline pipeline = CreatePipeline();
-            pipeline.ActionExecuted += record =>
-            {
-                if (record.ReactionType == ElementReactionType.Superconduct)
-                {
-                    vulnerabilityTurnsAtApply = target.SuperconductVulnerabilityTurns;
-                }
-            };
             pipeline.SetUnitAttackElement("SC_ATK", ElementType.Cryo);
             pipeline.Initialize(new ICharacterBase[] { attacker }, new ICharacterBase[] { target });
 
-            // 第 1 回合：冰+雷触发超导，本次伤害 20（易伤在命中后挂载），随后敌方小回合推进 4→3
             Assert.IsTrue(pipeline.StepRound());
-            Assert.AreEqual(4, vulnerabilityTurnsAtApply, "Superconduct must apply 4 vulnerability turns.");
-            BattleCombatEvent mainRound1 = pipeline.CombatEvents.First(e => e.AttackerId == "SC_ATK" && !e.IsReactionSecondary);
-            Assert.AreEqual(20, mainRound1.FinalAmount);
-            Assert.AreEqual(ElementReactionType.Superconduct, mainRound1.ReactionType);
-            Assert.IsTrue(mainRound1.TriggerTags.Contains("超导"));
-            Assert.AreEqual(ElementType.None, target.AttachedElement);
-            Assert.AreEqual(3, target.SuperconductVulnerabilityTurns);
-            Assert.IsTrue(pipeline.CombatEvents.Any(e =>
+
+            BattleCombatEvent main = pipeline.CombatEvents.First(e => e.AttackerId == "SC_ATK" && !e.IsReactionSecondary);
+            Assert.AreEqual(20, main.FinalAmount);
+            Assert.AreEqual(ElementReactionType.Superconduct, main.ReactionType);
+            Assert.IsTrue(main.TriggerTags.Contains("超导"));
+            Assert.IsFalse(target.HasSuperconductVulnerability, "T82 超导不再施加受伤提升易伤。");
+            Assert.AreEqual(0, target.SuperconductVulnerabilityTurns);
+            Assert.AreEqual(ElementType.None, target.AttachedElement, "Superconduct consumes target's Electro.");
+
+            List<BattleActionRecord> actions = pipeline.ActionLog
+                .Where(r => string.Equals(r.ActorId, "SC_ATK", StringComparison.Ordinal))
+                .ToList();
+            Assert.AreEqual(2, actions.Count, "主击 1 次 + 超导赋予攻击者 1 次【连携】。");
+            BattleActionRecord assist = actions.Single(r => r.TriggerTags.Contains("连携"));
+            Assert.AreEqual(20, assist.ActualDamage);
+            Assert.AreEqual(1, pipeline.GetUnitAssistCountInCurrentRound("SC_ATK"));
+            Assert.AreEqual(1, pipeline.CombatEvents.Count(e =>
                 e.EventKind == CombatEventKind.BuffTriggered
                 && e.ReactionType == ElementReactionType.Superconduct
-                && e.TargetId == "SC_TGT"
+                && e.AttackerId == "SC_ATK"
+                && e.TargetId == "SC_ATK"
                 && e.TriggerTags.Contains("超导")
-                && e.TriggerTags.Contains("受伤提升-50")
-                && e.FinalAmount == 4));
-
-            // 后续无元素普攻，易伤期间 20 × 1.5 = 30，到期后恢复 20
-            pipeline.ClearUnitAttackElements();
-            int[] expectedDamages = { 30, 30, 30, 20 };
-            int[] expectedTurnsAfterRound = { 2, 1, 0, 0 };
-            for (int i = 0; i < expectedDamages.Length; i++)
-            {
-                Assert.IsTrue(pipeline.StepRound());
-                BattleCombatEvent hit = pipeline.CombatEvents
-                    .Where(e => e.AttackerId == "SC_ATK" && !e.IsReactionSecondary)
-                    .Skip(1 + i)
-                    .First();
-                Assert.AreEqual(expectedDamages[i], hit.FinalAmount, "Unexpected damage in follow-up round " + (i + 2));
-                Assert.AreEqual(expectedTurnsAfterRound[i], target.SuperconductVulnerabilityTurns);
-            }
-
-            Assert.AreEqual(130, target.MaxHp - target.CurrentHp, "Total damage across 5 rounds: 20 + 30 + 30 + 30 + 20 = 130.");
-            Assert.IsTrue(pipeline.CombatEvents.Any(e => e.TriggerTags.Contains("受伤提升-50") && e.FinalAmount == 30));
+                && e.TriggerTags.Contains("连携")
+                && e.FinalAmount == 1));
+            Assert.AreEqual(560, target.CurrentHp, "主击 20 + 连携 20 = 40 伤害。");
+            Assert.AreEqual(1, pipeline.PlayerTurnCount, "连携在同一小回合内出手，不增加小回合数。");
         }
 
         [Test]
@@ -1233,8 +1217,21 @@ namespace StarGrid.Tests.EditMode
             markedA.ApplyElectroChargedMark();
             markedB.ApplyElectroChargedMark();
 
+            var attachmentsAfterReaction = new Dictionary<string, ElementType>(StringComparer.Ordinal);
             BattlePipeline pipeline = CreatePipeline(new FixedTargetSelector("ECH_TGT"));
             pipeline.SetUnitAttackElement("ECH_ATK", ElementType.Electro);
+            pipeline.ActionExecuted += record =>
+            {
+                if (record != null
+                    && string.Equals(record.ActorId, "ECH_ATK", StringComparison.Ordinal)
+                    && record.ReactionType == ElementReactionType.ElectroCharged)
+                {
+                    attachmentsAfterReaction["ECH_TGT"] = target.AttachedElement;
+                    attachmentsAfterReaction["ECH_MARKED_A"] = markedA.AttachedElement;
+                    attachmentsAfterReaction["ECH_MARKED_B"] = markedB.AttachedElement;
+                    attachmentsAfterReaction["ECH_UNMARKED"] = unmarked.AttachedElement;
+                }
+            };
             pipeline.Initialize(
                 new ICharacterBase[] { attacker },
                 new ICharacterBase[] { target, markedA, markedB, unmarked });
@@ -1244,7 +1241,11 @@ namespace StarGrid.Tests.EditMode
             BattleCombatEvent main = pipeline.CombatEvents.First(e => e.AttackerId == "ECH_ATK" && !e.IsReactionSecondary);
             Assert.AreEqual(20, main.FinalAmount);
             Assert.AreEqual(ElementReactionType.ElectroCharged, main.ReactionType);
-            Assert.AreEqual(ElementType.None, target.AttachedElement, "Electro-Charged consumes target's Hydro.");
+            Assert.AreEqual(ElementType.Electro, attachmentsAfterReaction["ECH_TGT"],
+                "T82 Electro-Charged overwrites target with Electro attachment after consuming Hydro.");
+            Assert.AreEqual(ElementType.Electro, attachmentsAfterReaction["ECH_MARKED_A"]);
+            Assert.AreEqual(ElementType.Electro, attachmentsAfterReaction["ECH_MARKED_B"]);
+            Assert.AreEqual(ElementType.None, attachmentsAfterReaction["ECH_UNMARKED"]);
 
             // 受击目标获得【电流感应】；已标记的敌方单位受到 100% 传导伤害；未标记单位不受影响
             Assert.IsTrue(target.HasElectroChargedMark);
@@ -1253,7 +1254,9 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(unmarked.HasElectroChargedMark);
 
             List<BattleCombatEvent> chains = pipeline.CombatEvents
-                .Where(e => e.ReactionType == ElementReactionType.ElectroCharged && e.IsReactionSecondary)
+                .Where(e => e.ReactionType == ElementReactionType.ElectroCharged
+                    && e.IsReactionSecondary
+                    && e.EventKind == CombatEventKind.Attack)
                 .ToList();
             Assert.AreEqual(2, chains.Count);
             CollectionAssert.AreEquivalent(new[] { "ECH_MARKED_A", "ECH_MARKED_B" }, chains.Select(e => e.TargetId).ToArray());
@@ -1492,7 +1495,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         [Test]
-        public void BattlePipeline_Crystallize_GrantsFiftyPercentShieldToAttacker()
+        public void BattlePipeline_Crystallize_GrantsHundredPercentShieldAndPreservesTargetAttachment()
         {
             CharacterBase attacker = CreateUnit("CRY_ATK", RoleType.DPS, TeamSide.Player, 1, maxHp: 400, atk: 20, spd: 10);
             CharacterBase target = CreateUnit("CRY_TGT", RoleType.Tank, TeamSide.Enemy, 1, maxHp: 500, atk: 0, spd: 1);
@@ -1500,6 +1503,14 @@ namespace StarGrid.Tests.EditMode
 
             BattlePipeline pipeline = CreatePipeline();
             pipeline.SetUnitAttackElement("CRY_ATK", ElementType.Geo);
+            ElementType attachedAfterReaction = ElementType.None;
+            pipeline.ActionExecuted += record =>
+            {
+                if (record.ActorId == "CRY_ATK")
+                {
+                    attachedAfterReaction = target.AttachedElement;
+                }
+            };
             pipeline.Initialize(new ICharacterBase[] { attacker }, new ICharacterBase[] { target });
 
             Assert.IsTrue(pipeline.StepRound());
@@ -1507,20 +1518,21 @@ namespace StarGrid.Tests.EditMode
             BattleCombatEvent main = pipeline.CombatEvents.First(e => e.AttackerId == "CRY_ATK" && !e.IsReactionSecondary);
             Assert.AreEqual(20, main.FinalAmount);
             Assert.AreEqual(ElementReactionType.Crystallize, main.ReactionType);
-            Assert.AreEqual(ElementType.None, target.AttachedElement);
+            Assert.AreEqual(ElementType.Pyro, attachedAfterReaction, "T82 Crystallize must keep target's original Pyro attachment.");
             Assert.AreEqual(480, target.CurrentHp);
 
-            // 攻击者获得本次伤害 50% 的护盾，并反映在实时护盾字段
-            Assert.AreEqual(10, attacker.CurrentShield, "Crystallize shield must equal 50% of damage dealt.");
-            Assert.AreEqual(10, attacker.MaxShield);
+            // T82：攻击者获得本次伤害 100% 的护盾，并反映在实时护盾字段
+            Assert.AreEqual(1.0, ElementReactionResolver.CrystallizeShieldRatio, 1e-9);
+            Assert.AreEqual(20, attacker.CurrentShield, "Crystallize shield must equal 100% of damage dealt.");
+            Assert.AreEqual(20, attacker.MaxShield);
 
             BattleCombatEvent shieldEvent = pipeline.CombatEvents.First(e =>
                 e.EventKind == CombatEventKind.BuffTriggered && e.ReactionType == ElementReactionType.Crystallize);
             Assert.IsTrue(shieldEvent.IsReactionSecondary);
             Assert.AreEqual("CRY_ATK", shieldEvent.TargetId);
-            Assert.AreEqual(10, shieldEvent.RawAmount);
-            Assert.AreEqual(10, shieldEvent.FinalAmount);
-            Assert.AreEqual(10, shieldEvent.ShieldAmount);
+            Assert.AreEqual(20, shieldEvent.RawAmount);
+            Assert.AreEqual(20, shieldEvent.FinalAmount);
+            Assert.AreEqual(20, shieldEvent.ShieldAmount);
             Assert.IsTrue(shieldEvent.TriggerTags.Contains("结晶"));
             Assert.IsTrue(shieldEvent.TriggerTags.Contains("结晶护盾"));
         }

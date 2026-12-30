@@ -25,6 +25,9 @@ namespace StarGrid.Core.Combat
         /// <summary>单小回合内【连携】触发的最大次数/深度上限（防反击/拉人无限递归死循环）。</summary>
         public const int MaxAssistDepth = 8;
 
+        /// <summary>T82 每个完整大回合内，每名角色最多触发的【连携】次数上限（含【超导】赋予的【连携】）。</summary>
+        public const int MaxAssistsPerUnitPerRound = 4;
+
         /// <summary>单大回合末尾【回合获取】额外小回合的最大执行次数上限（防无限循环）。</summary>
         public const int MaxExtraTurnsPerRound = 16;
 
@@ -56,6 +59,7 @@ namespace StarGrid.Core.Combat
         private readonly Dictionary<string, ElementType> _unitAttackElements = new Dictionary<string, ElementType>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _unitMultiHitCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _unitAoeExtraCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _unitAssistCountsInRound = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
         private readonly CharacterPassiveRuntime _passiveRuntime = new CharacterPassiveRuntime();
 
@@ -223,7 +227,30 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
-        /// 立即为指定单位触发 1 次【连携】追加攻击（反击与拉人统一入口），受单小回合 MaxAssistDepth (8) 保护。
+        /// T82 查询指定角色在当前大回合内已触发的【连携】次数（每完整大回合开始与开战初始化时重置）。
+        /// </summary>
+        public int GetUnitAssistCountInCurrentRound(string unitInstanceId)
+        {
+            if (string.IsNullOrWhiteSpace(unitInstanceId))
+            {
+                return 0;
+            }
+
+            return _unitAssistCountsInRound.TryGetValue(unitInstanceId.Trim(), out int count) ? count : 0;
+        }
+
+        private bool CanUnitTriggerAssistInCurrentRound(ICharacterBase actor)
+        {
+            if (!IsUnitAlive(actor) || string.IsNullOrWhiteSpace(actor.InstanceId))
+            {
+                return false;
+            }
+
+            return GetUnitAssistCountInCurrentRound(actor.InstanceId) < MaxAssistsPerUnitPerRound;
+        }
+
+        /// <summary>
+        /// 立即为指定单位触发 1 次【连携】追加攻击（反击与拉人统一入口），受单小回合 MaxAssistDepth (8) 与单大回合每角色 MaxAssistsPerUnitPerRound (4) 保护。
         /// </summary>
         public bool TriggerAssistAttack(ICharacterBase actor, ICharacterBase preferredTarget = null)
         {
@@ -479,6 +506,7 @@ namespace StarGrid.Core.Combat
             _playerTurnCount = 0;
             _enemyTurnCount = 0;
             _currentTurnAssistCount = 0;
+            _unitAssistCountsInRound.Clear();
             _activeTurnSequenceInRound = 0;
             _nextActionBatchId = 0;
             _activeActionBatchId = 0;
@@ -550,6 +578,7 @@ namespace StarGrid.Core.Combat
 
             _currentRound++;
             _cutInsExecutedInCurrentRound = 0;
+            _unitAssistCountsInRound.Clear();
 
             // T44 新的完整大回合开始时自动解除所有存活单位的【燃烧】状态
             ProcessFullRoundStartClearBurning();
@@ -1176,12 +1205,13 @@ namespace StarGrid.Core.Combat
                         out _);
                 }
 
-                // T23【连携储备】：自己出手后若持有连携储备，消耗 1 层立即触发 1 次【连携】
+                // T23【连携储备】：自己出手后若持有连携储备，消耗 1 层立即触发 1 次【连携】（T82：受单大回合每角色 4 次上限约束）
                 if (_outcome == BattleOutcome.Ongoing
                     && IsUnitAlive(actor)
                     && HasAliveUnit(opponents)
                     && actor.AssistReserveStacks > 0
                     && _currentTurnAssistCount < MaxAssistDepth
+                    && CanUnitTriggerAssistInCurrentRound(actor)
                     && actor.ConsumeAssistReserve())
                 {
                     ExecuteAssistAttack(actor, preferredTarget: null, turnSequenceInRound, fromReserve: true);

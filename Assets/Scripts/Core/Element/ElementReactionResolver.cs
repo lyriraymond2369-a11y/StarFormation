@@ -5,8 +5,8 @@ namespace StarGrid.Core
     /// <summary>
     /// 纯 C# 元素反应方向性解析器与核心规则常量（sealed，零 UnityEngine 依赖）：
     /// 约定 X + Y 表示「攻击携带 X 元素」命中「目标已附着（或冻结视同冰）Y 元素」：
-    /// - 可逆向：蒸发（水/火）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）、燃烧（火/草）；
-    /// - 不可逆向：融化（仅火+冰）、冻结（仅冰+水）、扩散（仅风+水/火/雷/冰）、结晶（仅岩+水/火/雷/冰）；
+    /// - 可逆向：蒸发（水/火）、融化（火/冰，T82 支持冰打火逆向）、超导（冰/雷）、超载（火/雷）、感电（水/雷）、绽放（草/水，草/雷）、燃烧（火/草）；
+    /// - 不可逆向：冻结（仅冰+水）、扩散（仅风+水/火/雷/冰）、结晶（仅岩+水/火/雷/冰）；
     /// - 风+草 / 岩+草 / 岩+风 / 风+岩 / 同元素 / 任一方为 None：不触发反应（返回 None）。
     /// </summary>
     public sealed class ElementReactionResolver
@@ -29,8 +29,11 @@ namespace StarGrid.Core
         /// <summary>超载二次火伤溅射比例（本次伤害 50%）。</summary>
         public const double OverloadSplashDamageRatio = 0.50;
 
-        /// <summary>感电传导伤害比例（本次伤害 100%）。</summary>
+        /// <summary>感电传导伤害比例——带有【电流感应】的目标（本次伤害 100%）。</summary>
         public const double ElectroChargedChainDamageRatio = 1.00;
+
+        /// <summary>T82 感电传导伤害比例——带有水附着或雷附着（无【电流感应】）的目标（本次伤害 50%）。</summary>
+        public const double ElectroChargedAttachedDamageRatio = 0.50;
 
         /// <summary>水绽放【寄生-20】每己方小回合固定伤害。</summary>
         public const int BloomHydroParasiteDamage = 20;
@@ -53,8 +56,8 @@ namespace StarGrid.Core
         /// <summary>扩散周围目标溅射比例（本次伤害 50%）。</summary>
         public const double SwirlSplashDamageRatio = 0.50;
 
-        /// <summary>结晶攻击者获取护盾比例（本次伤害 50%）。</summary>
-        public const double CrystallizeShieldRatio = 0.50;
+        /// <summary>结晶攻击者获取护盾比例（T82：本次伤害 100%）。</summary>
+        public const double CrystallizeShieldRatio = 1.00;
 
         /// <summary>燃烧每完整小回合扣除最大生命值百分比（5%）。</summary>
         public const int BurningMaxHpPercent = 5;
@@ -89,8 +92,9 @@ namespace StarGrid.Core
                 return ElementReactionType.Vaporize;
             }
 
-            // 2) 融化：仅 火+冰（不可逆向；冰+火 返回 None）
-            if (attackElement == ElementType.Pyro && targetElement == ElementType.Cryo)
+            // 2) 融化：火+冰 / 冰+火（T82 支持逆向触发）
+            if ((attackElement == ElementType.Pyro && targetElement == ElementType.Cryo)
+                || (attackElement == ElementType.Cryo && targetElement == ElementType.Pyro))
             {
                 return ElementReactionType.Melt;
             }
@@ -221,6 +225,30 @@ namespace StarGrid.Core
                 || targetElement == ElementType.Pyro
                 || targetElement == ElementType.Electro
                 || targetElement == ElementType.Cryo;
+        }
+
+        /// <summary>
+        /// T79 / T82：判断触发元素反应时是否应消耗并清除目标身上的元素附着与【冻结】状态。
+        /// 1) T82：【结晶】触发时不再消耗/清除目标原有元素附着（任意底元素均保留）；
+        /// 2) T79：当目标处于【冻结】或有效底元素为冰（Cryo）时，仅【融化】可消耗并解除冰元素附着与【冻结】；
+        ///    【超导】、【扩散】等其他反应正常结算反应效果，但保留目标身上的冰元素附着与【冻结】。
+        /// </summary>
+        public static bool ShouldConsumeTargetElementOnReaction(
+            ElementReactionType reaction,
+            ElementType targetEffectiveElement,
+            bool targetWasFrozen)
+        {
+            if (reaction == ElementReactionType.None || reaction == ElementReactionType.Crystallize)
+            {
+                return false;
+            }
+
+            if (targetWasFrozen || targetEffectiveElement == ElementType.Cryo)
+            {
+                return reaction == ElementReactionType.Melt;
+            }
+
+            return true;
         }
     }
 }

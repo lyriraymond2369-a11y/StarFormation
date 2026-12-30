@@ -723,19 +723,22 @@ namespace StarGrid.Tests.EditMode
             BattlePipeline pipeline = CreatePipeline();
             pipeline.Initialize(new ICharacterBase[] { actor }, new ICharacterBase[] { target });
 
-            for (int i = 0; i < BattlePipeline.MaxAssistDepth; i++)
+            for (int i = 0; i < BattlePipeline.MaxAssistsPerUnitPerRound; i++)
             {
-                Assert.IsTrue(pipeline.TriggerAssistAttack(actor), "第 " + (i + 1) + " 次连携应在深度上限内");
+                Assert.IsTrue(pipeline.TriggerAssistAttack(actor), "第 " + (i + 1) + " 次连携应在每大回合每角色上限内");
             }
 
-            Assert.IsFalse(pipeline.TriggerAssistAttack(actor), "超过 MaxAssistDepth 后必须拒绝触发，防止死循环");
-            Assert.AreEqual(BattlePipeline.MaxAssistDepth * 100, 100000 - target.CurrentHp);
+            Assert.IsFalse(pipeline.TriggerAssistAttack(actor), "超过每大回合每角色上限 MaxAssistsPerUnitPerRound(4) 后必须拒绝触发");
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, pipeline.GetUnitAssistCountInCurrentRound("AM_ACT"));
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound * 100, 100000 - target.CurrentHp);
 
-            // 新一轮小回合开始时连携深度重置，常规出手不受影响
+            // 新一大回合开始时每角色连携计数重置，常规出手不受影响
             var records = CollectActions(pipeline, "AM_ACT");
             Assert.IsTrue(pipeline.StepRound());
             Assert.AreEqual(1, records.Count);
-            Assert.IsTrue(pipeline.TriggerAssistAttack(actor), "新小回合应重置连携深度计数");
+            Assert.AreEqual(0, pipeline.GetUnitAssistCountInCurrentRound("AM_ACT"));
+            Assert.IsTrue(pipeline.TriggerAssistAttack(actor), "新大回合应重置单角色连携计数上限");
+            Assert.AreEqual(1, pipeline.GetUnitAssistCountInCurrentRound("AM_ACT"));
             Assert.IsFalse(pipeline.TriggerAssistAttack(null), "空单位不得触发连携");
         }
 

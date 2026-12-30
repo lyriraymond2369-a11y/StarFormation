@@ -927,7 +927,7 @@ namespace StarGrid.Tests.EditMode
                 "已满 8/8 时连携普攻不应再次触发【时空追溯】递归。");
             Assert.AreEqual(100000 - 72, enemy.CurrentHp, "应仅执行 1 次连携普攻（72 伤害）。");
 
-            // 持续触发连携：单小回合连携数受 MaxAssistDepth = 8 上限保护
+            // 持续触发连携：T82 单角色每完整大回合连携数受 MaxAssistsPerUnitPerRound = 4 上限保护
             int additionalTriggered = 0;
             for (int i = 0; i < 20; i++)
             {
@@ -938,13 +938,14 @@ namespace StarGrid.Tests.EditMode
             }
 
             int totalAssists = actions.Count(r => HasTag(r, "连携"));
-            Assert.AreEqual(BattlePipeline.MaxAssistDepth, totalAssists, "单小回合连携数应被 MaxAssistDepth(8) 精确截断。");
-            Assert.AreEqual(BattlePipeline.MaxAssistDepth - 1, additionalTriggered);
-            Assert.LessOrEqual(totalAssists, BattlePipeline.MaxAssistDepth, "单小回合连携数不得超过 MaxAssistDepth(8)。");
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, totalAssists, "单角色每大回合连携数应被 MaxAssistsPerUnitPerRound(4) 精确截断。");
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound - 1, additionalTriggered);
+            Assert.LessOrEqual(totalAssists, BattlePipeline.MaxAssistsPerUnitPerRound, "单角色每大回合连携数不得超过 MaxAssistsPerUnitPerRound(4)。");
+            Assert.AreEqual(BattlePipeline.MaxAssistsPerUnitPerRound, pipeline.GetUnitAssistCountInCurrentRound(JiMieUnitId));
             Assert.AreEqual(0, pipeline.CombatEvents.Count(e => HasTag(e, "时空追溯")),
                 "8/8 状态下任何连携普攻均不应递归触发【时空追溯】。");
             Assert.AreEqual(8, jiMie.CurrentUltimatePoints);
-            Assert.AreEqual(100000 - (72 * BattlePipeline.MaxAssistDepth), enemy.CurrentHp);
+            Assert.AreEqual(100000 - (72 * BattlePipeline.MaxAssistsPerUnitPerRound), enemy.CurrentHp);
         }
     }
 }

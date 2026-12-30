@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarGrid.Core.Buff;
 using StarGrid.Core.Map;
 using StarGrid.Core.Rooms;
 using TMPro;
@@ -46,9 +47,13 @@ namespace StarGrid.UI
         [SerializeField] private TMP_Text fontSourceText;
 
         private readonly OptionCardRefs[] _optionCards = new OptionCardRefs[RestRoomController.OptionCount];
+        private TMP_Text _currencyPillText;
+        private string _subtitlePrefix = "> 免费战备整备 3 选 1";
+        private BuffFusionPanelView _fusionPanelView;
         private bool _initialized;
 
         public event Action<int> OptionSelected;
+        public event Action<string> FusionConfirmed;
         public event Action HealRequested;
         public event Action EnhanceRequested;
         public event Action ContinueRequested;
@@ -58,10 +63,12 @@ namespace StarGrid.UI
         public bool IsVisible => ResolveRoot().activeSelf;
         public string HeaderText => headerText != null ? headerText.text : string.Empty;
         public string StatusText => statusText != null ? statusText.text : string.Empty;
+        public string CurrencyPillText => _currencyPillText != null ? _currencyPillText.text : string.Empty;
         public Button HealButton => healButton;
         public Button EnhanceButton => enhanceButton;
         public Button ThirdOptionButton => thirdOptionButton;
         public Button ContinueButton => continueButton;
+        public BuffFusionPanelView FusionPanelView => _fusionPanelView;
 
         public Button GetOptionButton(int index)
         {
@@ -114,6 +121,13 @@ namespace StarGrid.UI
             {
                 returnToStartButton.onClick.RemoveListener(HandleReturnToStartClicked);
             }
+
+            if (_fusionPanelView != null)
+            {
+                _fusionPanelView.FuseRequested -= HandleFusionConfirmed;
+                IndependentPageUiHelper.DestroyChildSafe(_fusionPanelView.gameObject);
+                _fusionPanelView = null;
+            }
         }
 
         public void InitializeIfNeeded()
@@ -161,12 +175,45 @@ namespace StarGrid.UI
         {
             fontSourceText = source;
             TacticalUiTheme.ApplyFontToHierarchy(ResolveRoot(), fontSourceText);
+            _fusionPanelView?.SetFontSource(fontSourceText);
         }
 
         public void SetVisible(bool visible)
         {
             InitializeIfNeeded();
+            if (!visible)
+            {
+                HideFusionPanel();
+            }
+
             ResolveRoot().SetActive(visible);
+        }
+
+        /// <summary>T78 打开并渲染休整区免费 Buff 融合共享面板（复用 <see cref="BuffFusionPanelView"/>）。</summary>
+        public void ShowFusionPanel(
+            IReadOnlyList<ShopBuffFusionRecipeEvaluation> evaluations,
+            int currentCurrency,
+            Func<string, BuffDefinition> buffLookup = null,
+            Func<BuffSeries, int> seriesOwnedCountProvider = null,
+            string statusMessage = null)
+        {
+            InitializeIfNeeded();
+            BuffFusionPanelView panel = EnsureFusionPanelView();
+            panel.RenderRecipes(
+                evaluations,
+                isFreeMode: true,
+                currentCurrency: currentCurrency,
+                currentFusionCost: 0,
+                buffLookup: buffLookup,
+                seriesOwnedCountProvider: seriesOwnedCountProvider,
+                statusMessage: statusMessage);
+            panel.SetVisible(true);
+        }
+
+        /// <summary>T78 关闭休整区 Buff 融合共享面板。</summary>
+        public void HideFusionPanel()
+        {
+            _fusionPanelView?.Hide();
         }
 
         /// <summary>
@@ -191,6 +238,7 @@ namespace StarGrid.UI
             string roomTitle = null)
         {
             InitializeIfNeeded();
+            HideFusionPanel();
 
             if (headerText != null)
             {
@@ -198,29 +246,49 @@ namespace StarGrid.UI
                 headerText.text = IndependentPageUiHelper.FormatLayerHeader(layerNumber, totalLayers, pageLabel);
             }
 
-            if (subtitleText != null)
-            {
-                string currencyTag = $"当前星尘：{Math.Max(0, currentCurrency)}";
-                subtitleText.text = node != null
-                    ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  免费战备整备 3 选 1  |  {currencyTag}"
-                    : $"> 免费战备整备 3 选 1  |  {currencyTag}";
-            }
+            _subtitlePrefix = node != null
+                ? $"> 节点 {node.NodeId}（Seed: {node.BattleSeed}）  |  免费战备整备 3 选 1"
+                : "> 免费战备整备 3 选 1";
+            UpdateCurrencyDisplay(currentCurrency);
 
+            bool hasFreeFusionOption = false;
             if (options != null)
             {
                 int count = Mathf.Min(options.Count, _optionCards.Length);
                 for (int i = 0; i < count; i++)
                 {
                     ApplyOptionToCard(_optionCards[i], options[i]);
+                    if (options[i] != null && options[i].Kind == RestPreparationOptionKind.FreeBuffFusion)
+                    {
+                        hasFreeFusionOption = true;
+                    }
                 }
             }
 
             if (statusText != null)
             {
-                statusText.text = "> 免费整备 3 选 1（零星尘消耗）：请选择星尘补给、下场战备增益或遗物淬炼/强化，或点击右下 SKIP / LEAVE > 直接离开";
+                statusText.text = hasFreeFusionOption
+                    ? "> 免费整备 3 选 1（零星尘消耗）：已满足免费 Buff 融合条件，可免费融合 FusionEx 或选择其余整备项，或点击右下 SKIP / LEAVE > 离开"
+                    : "> 免费整备 3 选 1（零星尘消耗）：当前未满足免费融合条件（需收集同系列 2 张前置 2★ 解锁 16 张 FusionEx 配方），已提供常规整备选项，或点击右下 SKIP / LEAVE > 离开";
             }
 
             SetActionButtonsInteractable(true);
+        }
+
+        /// <summary>T82 实时同步休整页右上角星尘角标与左上角副标题中的星尘余额。</summary>
+        public void UpdateCurrencyDisplay(int currentCurrency)
+        {
+            int safeCurrency = Mathf.Max(0, currentCurrency);
+            if (_currencyPillText != null)
+            {
+                _currencyPillText.text = $"星尘 {safeCurrency}";
+            }
+
+            if (subtitleText != null)
+            {
+                string prefix = string.IsNullOrWhiteSpace(_subtitlePrefix) ? "> 免费战备整备 3 选 1" : _subtitlePrefix;
+                subtitleText.text = $"{prefix}  |  当前星尘：{safeCurrency}";
+            }
         }
 
         public void SetRestFeedback(string message, bool disableActionButtons = true)
@@ -337,6 +405,8 @@ namespace StarGrid.UI
                     return TacticalUiTheme.CyanGlow;
                 case RestPreparationOptionKind.RelicTemperOrBuffDraft:
                     return TacticalUiTheme.AmberGlow;
+                case RestPreparationOptionKind.FreeBuffFusion:
+                    return TacticalUiTheme.AmberBright;
                 default:
                     return TacticalUiTheme.CyanGlow;
             }
@@ -364,7 +434,7 @@ namespace StarGrid.UI
                     IndependentPageUiHelper.FormatLayerHeader(1, 6, "休整节点"),
                     "> 免费战备整备 3 选 1",
                     out _,
-                    out _);
+                    out _currencyPillText);
             }
 
             if (healButton == null || enhanceButton == null || thirdOptionButton == null || continueButton == null)
@@ -665,6 +735,25 @@ namespace StarGrid.UI
                 CtaBar = ctaBar,
                 CtaLabel = ctaLbl
             };
+        }
+
+        private BuffFusionPanelView EnsureFusionPanelView()
+        {
+            if (_fusionPanelView == null)
+            {
+                _fusionPanelView = BuffFusionPanelView.CreateRuntimePanel(
+                    ResolveRoot().transform,
+                    fontSourceText,
+                    "RestBuffFusionPanel_Runtime");
+                _fusionPanelView.FuseRequested += HandleFusionConfirmed;
+            }
+
+            return _fusionPanelView;
+        }
+
+        private void HandleFusionConfirmed(string targetFusionBuffId)
+        {
+            FusionConfirmed?.Invoke(targetFusionBuffId);
         }
 
         private void HandleOption0Clicked()

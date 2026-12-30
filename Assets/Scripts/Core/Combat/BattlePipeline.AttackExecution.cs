@@ -606,6 +606,7 @@ namespace StarGrid.Core.Combat
             // T21 / T21.1 元素反应命中前识别：冻结目标视同附着冰元素；蒸发（+50%）/ 融化（+100%）与超导（+50% 受伤提升）
             ElementType attackElement = ResolveAttackElement(actor, isUltimate, baseResolution);
             ElementType targetEffectiveBeforeHit = intendedTarget.EffectiveAttachedElement;
+            bool targetWasFrozenBeforeHit = intendedTarget.IsFrozen;
             ElementReactionType reaction = _enableElementReactions
                 ? ElementReactionResolver.ResolveReaction(attackElement, targetEffectiveBeforeHit)
                 : ElementReactionType.None;
@@ -859,18 +860,26 @@ namespace StarGrid.Core.Combat
 
             if (reaction != ElementReactionType.None)
             {
-                if (intendedTarget.IsAlive)
+                // T79：目标处于【冻结】或附着冰元素时，仅【融化】会消耗解除冰附着与冻结；
+                // 【结晶】/【超导】/【扩散】等仍正常结算反应效果，但保留冰附着与【冻结】。
+                if (ElementReactionResolver.ShouldConsumeTargetElementOnReaction(
+                    reaction,
+                    targetEffectiveBeforeHit,
+                    targetWasFrozenBeforeHit))
                 {
-                    intendedTarget.ClearElementAttachment();
-                    intendedTarget.ClearFreeze();
-                }
+                    if (intendedTarget.IsAlive)
+                    {
+                        intendedTarget.ClearElementAttachment();
+                        intendedTarget.ClearFreeze();
+                    }
 
-                if (clearedStatusTags == null)
-                {
-                    clearedStatusTags = new List<string>(2);
-                }
+                    if (clearedStatusTags == null)
+                    {
+                        clearedStatusTags = new List<string>(2);
+                    }
 
-                AddUniqueTag(clearedStatusTags, "元素附着");
+                    AddUniqueTag(clearedStatusTags, "元素附着");
+                }
 
                 if (triggerTags == null)
                 {
@@ -1171,7 +1180,10 @@ namespace StarGrid.Core.Combat
             int turnSequenceInRound,
             bool fromReserve)
         {
-            if (_outcome != BattleOutcome.Ongoing || !IsUnitAlive(actor) || _currentTurnAssistCount >= MaxAssistDepth)
+            if (_outcome != BattleOutcome.Ongoing
+                || !IsUnitAlive(actor)
+                || _currentTurnAssistCount >= MaxAssistDepth
+                || !CanUnitTriggerAssistInCurrentRound(actor))
             {
                 return false;
             }
@@ -1188,6 +1200,7 @@ namespace StarGrid.Core.Combat
             }
 
             _currentTurnAssistCount++;
+            _unitAssistCountsInRound[actor.InstanceId] = GetUnitAssistCountInCurrentRound(actor.InstanceId) + 1;
             IReadOnlyList<string> assistTags = fromReserve
                 ? (IReadOnlyList<string>)new[] { "连携", "连携储备" }
                 : new[] { "连携" };
@@ -1450,7 +1463,8 @@ namespace StarGrid.Core.Combat
                 || !_passiveRuntime.IsSpacetimeTraceActive(unit)
                 || unit.MaxUltimatePoints <= 0
                 || unit.CurrentUltimatePoints != unit.MaxUltimatePoints
-                || _currentTurnAssistCount >= MaxAssistDepth)
+                || _currentTurnAssistCount >= MaxAssistDepth
+                || !CanUnitTriggerAssistInCurrentRound(unit))
             {
                 return;
             }
