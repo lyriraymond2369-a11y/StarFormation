@@ -15,13 +15,14 @@ using UnityEngine;
 namespace StarGrid.Tests.EditMode
 {
     /// <summary>
-    /// T63 坍缩（Collapse）系列 20 份 Schema v2 Buff JSON 批量落盘与运行时加载验收单测：
+    /// T63 / T64 坍缩（Collapse）系列 20 份 Schema v2 Buff JSON 批量落盘与 3★ 渠道（1 事件 + 2 融合）验收单测：
     /// 1) 从 Assets/Resources/Data/Buffs/ 全量加载 20 份坍缩 JSON，零报错、零告警、零重复 ID、零裸 passiveStatBonus、零 U+25B6；
-    /// 2) 校验星级与数量分布：1★ = 10、2★ = 7、3★ Event = 3；
+    /// 2) 校验星级与数量分布：Star1 = 10、Star2 = 7、Star3Event = 1、FusionEx = 2；
     /// 3) 校验常规池过滤与运行时兼容（UnityJsonBuffCatalogProvider / BuffCatalog / BuffSystem / RewardPoolResolver / ShopRoomController / BuildSessionBuffPool）：
-    ///    17 份进入常规随机池，3 份 Star3Event（含 collapse_3_03）绝不混入常规池且仍支持事件直接发放；
-    /// 4) 校验 seriesPoints：1★/2★ 总点数均为 1，3★ 三份总点数均为 2 且全部为纯 Collapse；
-    /// 5) 校验 3 份 Star3Event 均具备非空 drawbackDescription 与非空 costEffects[]，以及 Core/UI 硬约束。
+    ///    17 份进入常规随机池，3 份 3★（1 事件 + 2 融合）严禁混入常规池且仍支持定向发放；
+    /// 4) 校验 seriesPoints：1★/2★ 总点数均为 1，3★ 三份（1 事件 + 2 融合）总点数均为 2 且全部为纯 Collapse；
+    /// 5) 校验 collapse_3_01（Star3Event）具备非空 drawbackDescription 与非空 costEffects[]，
+    ///    校验 collapse_3_02 / collapse_3_03（FusionEx）为 ShopFusion、不含负面代价且 sourceBuffIds 各含 2 个不同且存在于池中的 2★ 坍缩 ID，以及 Core/UI 硬约束。
     /// </summary>
     [TestFixture]
     public sealed class T63CollapseSeriesBuffJsonTests
@@ -55,6 +56,17 @@ namespace StarGrid.Tests.EditMode
         };
 
         private static readonly string[] ExpectedStar3EventIds =
+        {
+            "collapse_3_01"
+        };
+
+        private static readonly string[] ExpectedFusionExIds =
+        {
+            "collapse_3_02",
+            "collapse_3_03"
+        };
+
+        private static readonly string[] ExpectedAllThreeStarIds =
         {
             "collapse_3_01",
             "collapse_3_02",
@@ -103,7 +115,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(20, loadedGeneral.Count);
 
             var expectedAll = new HashSet<string>(
-                ExpectedStar1Ids.Concat(ExpectedStar2Ids).Concat(ExpectedStar3EventIds),
+                ExpectedStar1Ids.Concat(ExpectedStar2Ids).Concat(ExpectedAllThreeStarIds),
                 StringComparer.Ordinal);
             var actualAll = new HashSet<string>(StringComparer.Ordinal);
 
@@ -139,8 +151,11 @@ namespace StarGrid.Tests.EditMode
 
             Assert.AreEqual(10, star1.Count);
             Assert.AreEqual(7, star2.Count);
-            Assert.AreEqual(3, star3Event.Count);
-            Assert.AreEqual(0, fusionEx.Count);
+            Assert.AreEqual(1, star3Event.Count);
+            Assert.AreEqual(2, fusionEx.Count);
+
+            var star2Ids = new HashSet<string>(star2.Select(b => b.Id), StringComparer.Ordinal);
+            CollectionAssert.AreEquivalent(ExpectedStar2Ids, star2Ids);
 
             // 1★ 与 2★：常规池、allowInStandardPool=true、纯 Collapse +1
             foreach (BuffDefinition b in star1.Concat(star2))
@@ -153,11 +168,11 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(1, b.TotalSeriesPoints, b.Id);
             }
 
-            // 3★ Event：仅 Event 渠道、allowInStandardPool=false、纯 Collapse +2、必带 drawbackDescription 与 costEffects[]
-            var star3Ids = new HashSet<string>(StringComparer.Ordinal);
+            // 3★ Event（1 张：collapse_3_01）：Event 渠道、allowInStandardPool=false、纯 Collapse +2、必带 drawbackDescription 与 costEffects[]
+            var star3EventIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (BuffDefinition b in star3Event)
             {
-                star3Ids.Add(b.Id);
+                star3EventIds.Add(b.Id);
                 Assert.AreEqual(BuffSourceChannel.Event, b.SourceChannel, b.Id);
                 Assert.IsFalse(b.AllowInStandardPool, b.Id);
                 Assert.AreEqual(RarityTier.ThreeStar, b.Rarity, b.Id);
@@ -169,9 +184,40 @@ namespace StarGrid.Tests.EditMode
                 Assert.Greater(b.CostEffects.Count, 0, $"Missing costEffects[] on {b.Id}");
             }
 
-            CollectionAssert.AreEquivalent(ExpectedStar3EventIds, star3Ids);
+            CollectionAssert.AreEquivalent(ExpectedStar3EventIds, star3EventIds);
 
-            // 共鸣总点数汇总：10*1 + 7*1 + 3*2 = 23 点纯 Collapse
+            // 3★ FusionEx（2 张：collapse_3_02 / collapse_3_03）：ShopFusion 渠道、allowInStandardPool=false、
+            // 纯 Collapse +2、无负面代价、sourceBuffIds 各含 2 个不同且存在于池中的 2★ 坍缩 ID
+            var fusionExById = new Dictionary<string, BuffDefinition>(StringComparer.Ordinal);
+            foreach (BuffDefinition b in fusionEx)
+            {
+                fusionExById[b.Id] = b;
+                Assert.AreEqual(BuffSourceChannel.ShopFusion, b.SourceChannel, b.Id);
+                Assert.IsFalse(b.AllowInStandardPool, b.Id);
+                Assert.AreEqual(RarityTier.ThreeStar, b.Rarity, b.Id);
+                Assert.AreEqual(1, b.SeriesPoints.Count, b.Id);
+                Assert.AreEqual(BuffSeries.Collapse, b.SeriesPoints[0].Series, b.Id);
+                Assert.AreEqual(2, b.SeriesPoints[0].Points, b.Id);
+                Assert.AreEqual(2, b.TotalSeriesPoints, b.Id);
+                Assert.IsTrue(string.IsNullOrEmpty(b.DrawbackDescription), $"FusionEx '{b.Id}' must not carry event drawbackDescription.");
+                Assert.AreEqual(0, b.CostEffects.Count, $"FusionEx '{b.Id}' must not carry event costEffects[].");
+
+                Assert.AreEqual(2, b.SourceBuffIds.Count, $"FusionEx '{b.Id}' must reference exactly 2 sourceBuffIds.");
+                var distinctSources = new HashSet<string>(b.SourceBuffIds, StringComparer.Ordinal);
+                Assert.AreEqual(2, distinctSources.Count, $"FusionEx '{b.Id}' sourceBuffIds must be distinct.");
+                foreach (string srcId in b.SourceBuffIds)
+                {
+                    Assert.IsTrue(
+                        star2Ids.Contains(srcId),
+                        $"FusionEx '{b.Id}' sourceBuffId '{srcId}' must exist in the 2★ Collapse buff pool.");
+                }
+            }
+
+            CollectionAssert.AreEquivalent(ExpectedFusionExIds, fusionExById.Keys);
+            CollectionAssert.AreEqual(new[] { "collapse_2_01", "collapse_2_02" }, fusionExById["collapse_3_02"].SourceBuffIds);
+            CollectionAssert.AreEqual(new[] { "collapse_2_06", "collapse_2_07" }, fusionExById["collapse_3_03"].SourceBuffIds);
+
+            // 共鸣总点数汇总：10*1 + 7*1 + 1*2 + 2*2 = 23 点纯 Collapse
             IReadOnlyDictionary<BuffSeries, int> totals = BuffResonanceCalculator.CalculateSeriesPoints(buffs);
             Assert.AreEqual(23, totals[BuffSeries.Collapse]);
             Assert.AreEqual(0, totals[BuffSeries.Corrosion]);
@@ -203,21 +249,22 @@ namespace StarGrid.Tests.EditMode
             IReadOnlyList<BuffDefinition> sessionPool = GameSessionPresenter.BuildSessionBuffPool();
             Assert.AreEqual(20, sessionPool.Count, "Series buff pool must not append legacy v1 keyword shim buffs.");
 
-            // 常规随机池：严格为 10 份 1★ + 7 份 2★ = 17 份，零 Star3Event
+            // 常规随机池：严格为 10 份 1★ + 7 份 2★ = 17 份，零 Star3Event 且零 FusionEx
             IReadOnlyList<BuffDefinition> standardPool = BuffCatalog.CreateStandardPool();
             Assert.AreEqual(17, standardPool.Count);
             Assert.AreEqual(10, standardPool.Count(b => b.Tier == BuffTier.Star1));
             Assert.AreEqual(7, standardPool.Count(b => b.Tier == BuffTier.Star2));
             Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.Star3Event));
+            Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.FusionEx));
 
-            var forbiddenEventIds = new HashSet<string>(ExpectedStar3EventIds, StringComparer.Ordinal);
+            var forbiddenThreeStarIds = new HashSet<string>(ExpectedAllThreeStarIds, StringComparer.Ordinal);
             foreach (BuffDefinition b in standardPool)
             {
                 Assert.IsTrue(b.AllowInStandardPool, b.Id);
-                Assert.IsFalse(forbiddenEventIds.Contains(b.Id), $"Star3Event buff '{b.Id}' leaked into standard pool.");
+                Assert.IsFalse(forbiddenThreeStarIds.Contains(b.Id), $"3★ buff '{b.Id}' leaked into standard pool.");
             }
 
-            // BuffSystem.RollChoices / RollChoicesByWeights / RewardPoolResolver（含 Boss 保底 ThreeStar 档位）严禁抽出 Star3Event
+            // BuffSystem.RollChoices / RollChoicesByWeights / RewardPoolResolver（含 Boss 保底 ThreeStar 档位）严禁抽出 3★（1 事件 + 2 融合）
             var buffSystem = new BuffSystem(sessionPool, new SeededRandomSource(6303));
             Assert.AreEqual(17, buffSystem.GetStandardPool().Count);
 
@@ -226,7 +273,7 @@ namespace StarGrid.Tests.EditMode
             for (int i = 0; i < allRolled.Count; i++)
             {
                 Assert.IsTrue(allRolled[i].AllowInStandardPool, allRolled[i].Id);
-                Assert.IsFalse(forbiddenEventIds.Contains(allRolled[i].Id), $"RollChoices leaked '{allRolled[i].Id}'.");
+                Assert.IsFalse(forbiddenThreeStarIds.Contains(allRolled[i].Id), $"RollChoices leaked '{allRolled[i].Id}'.");
             }
 
             var resolver = new RewardPoolResolver(RelicCatalog.Default);
@@ -292,17 +339,32 @@ namespace StarGrid.Tests.EditMode
 
                 boughtCount++;
                 Assert.IsFalse(
-                    forbiddenEventIds.Contains(res.GrantedTargetId),
-                    $"Shop random buff purchase leaked Star3Event '{res.GrantedTargetId}'.");
+                    forbiddenThreeStarIds.Contains(res.GrantedTargetId),
+                    $"Shop random buff purchase leaked 3★ buff '{res.GrantedTargetId}'.");
             }
 
-            Assert.AreEqual(17, boughtCount, "Shop random buff pool must exhaust at exactly 17 StandardPool buffs without leaking Star3Event.");
+            Assert.AreEqual(17, boughtCount, "Shop random buff pool must exhaust at exactly 17 StandardPool buffs without leaking 3★ buffs.");
 
-            // 事件直接发放通道（TryGrantBuffDirect）仍可正常发放 collapse_3_03 等 3★ 事件 Buff
-            Assert.IsTrue(buffSystem.TryGrantBuffDirect("collapse_3_03", out BuffDefinition grantedEventBuff));
+            // 定向发放通道（TryGrantBuffDirect）仍可正常发放 1 张事件 3★（collapse_3_01）与 2 张融合 3★（collapse_3_02 / collapse_3_03）
+            Assert.IsTrue(buffSystem.TryGrantBuffDirect("collapse_3_01", out BuffDefinition grantedEventBuff));
             Assert.IsNotNull(grantedEventBuff);
-            Assert.AreEqual("collapse_3_03", grantedEventBuff.Id);
+            Assert.AreEqual("collapse_3_01", grantedEventBuff.Id);
             Assert.AreEqual(BuffTier.Star3Event, grantedEventBuff.Tier);
+            Assert.AreEqual(BuffSourceChannel.Event, grantedEventBuff.SourceChannel);
+            Assert.AreEqual(1, buffSystem.GetStackCount("collapse_3_01"));
+
+            Assert.IsTrue(buffSystem.TryGrantBuffDirect("collapse_3_02", out BuffDefinition grantedFusion02));
+            Assert.IsNotNull(grantedFusion02);
+            Assert.AreEqual("collapse_3_02", grantedFusion02.Id);
+            Assert.AreEqual(BuffTier.FusionEx, grantedFusion02.Tier);
+            Assert.AreEqual(BuffSourceChannel.ShopFusion, grantedFusion02.SourceChannel);
+            Assert.AreEqual(1, buffSystem.GetStackCount("collapse_3_02"));
+
+            Assert.IsTrue(buffSystem.TryGrantBuffDirect("collapse_3_03", out BuffDefinition grantedFusion03));
+            Assert.IsNotNull(grantedFusion03);
+            Assert.AreEqual("collapse_3_03", grantedFusion03.Id);
+            Assert.AreEqual(BuffTier.FusionEx, grantedFusion03.Tier);
+            Assert.AreEqual(BuffSourceChannel.ShopFusion, grantedFusion03.SourceChannel);
             Assert.AreEqual(1, buffSystem.GetStackCount("collapse_3_03"));
         }
 

@@ -25,8 +25,10 @@
 | `None` | 0 | 仅旧版 v1 兼容兜底；v2 加载硬拦截 |
 | `Star1` | 1 | 常规 1★ 系列 Buff |
 | `Star2` | 2 | 常规 2★ 系列 Buff |
-| `Star3Event` | 3 | 事件独立 3★（必须 `sourceChannel == Event` 且总系列点数 `== 2`） |
-| `FusionEx` | 4 | 商店融合产出 EX（必须 `sourceChannel == ShopFusion`、不进常规池且含 `sourceBuffIds`） |
+| `Star3Event` | 3 | 事件/商店独立 3★（必须 `sourceChannel == Event` 且总系列点数 `== 2`，每系列 1 张） |
+| `FusionEx` | 4 | 商店融合产出 EX（必须 `sourceChannel == ShopFusion`、不进常规池且含 `sourceBuffIds`，每系列 2 张） |
+
+> 3★ 渠道配比约定（T64）：每系列 3★ 含 **1 张事件/商店独立获取**（`Star3Event`，附带负面代价） + **2 张商店融合**（`FusionEx`，不带负面代价，由两张同系 2★ 融合继承 `1+1=2` 点）。
 
 ### 1.3 `BuffSourceChannel`（来源渠道）
 | 枚举值 | 数值 | 说明 |

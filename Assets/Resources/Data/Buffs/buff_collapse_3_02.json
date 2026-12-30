@@ -3,16 +3,19 @@
   "id": "collapse_3_02",
   "displayName": "逆熵焚天",
   "description": "【爆裂】在触发蒸发或融化后不再衰减，且蒸发与融化反应伤害必定按暴击区间结算。",
-  "drawbackDescription": "战斗开始时，非火、水、冰属性友军获得【攻击降低-20】。",
   "seriesPoints": [
     {
       "series": "Collapse",
       "points": 2
     }
   ],
-  "tier": "Star3Event",
-  "sourceChannel": "Event",
+  "tier": "FusionEx",
+  "sourceChannel": "ShopFusion",
   "allowInStandardPool": false,
+  "sourceBuffIds": [
+    "collapse_2_01",
+    "collapse_2_02"
+  ],
   "maxStacks": 1,
   "triggerEffects": [
     {
@@ -41,20 +44,6 @@
         "mechanic": "ForceReactionCritical",
         "reactions": "Vaporize,Melt",
         "guaranteedCrit": "true"
-      }
-    }
-  ],
-  "costEffects": [
-    {
-      "effectId": "collapse_3_02_cost_non_tri_atk_down",
-      "isEnabled": true,
-      "trigger": "OnBattleStart",
-      "targetScope": "AllAliveAllies",
-      "effectType": "ApplyKeywordStatus",
-      "keywordToken": "【攻击降低-20】",
-      "value": 20,
-      "extraParams": {
-        "excludeElements": "Pyro,Hydro,Cryo"
       }
     }
   ]
