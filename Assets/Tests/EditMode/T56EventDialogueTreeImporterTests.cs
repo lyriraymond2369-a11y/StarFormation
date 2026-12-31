@@ -21,6 +21,9 @@ namespace StarGrid.Tests.EditMode
         private static readonly string SamplePylonJsonPath =
             Path.Combine(EventRoomsDirectory, "ROOM_EVT_无声测距桩.json");
 
+        private static readonly string BuffsDirectory =
+            Path.GetFullPath(Path.Combine("Assets", "Resources", "Data", "Buffs"));
+
         private const string ForbiddenTriangle = "\u25B6";
 
         private static CharacterBase CreateTestUnit(
@@ -89,7 +92,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(4, introNode.Choices.Count);
 
             Assert.IsTrue(tree.TryGetNode("pylon_res_calibrate", out DialogueNodeDefinition calibrateNode));
-            Assert.AreEqual("寂灭_时空", calibrateNode.PortraitKey);
+            Assert.AreEqual("星盘终端", calibrateNode.SpeakerName);
+            Assert.IsNull(calibrateNode.PortraitKey);
             Assert.AreEqual("pylon_epilogue", calibrateNode.NextNodeId);
 
             Assert.IsTrue(tree.TryGetNode("pylon_epilogue", out DialogueNodeDefinition epilogueNode));
@@ -97,15 +101,15 @@ namespace StarGrid.Tests.EditMode
 
             // 验证三枚目标遗物与四类结算动作全部完整解析
             Assert.IsTrue(tree.TryGetChoice("choice_calibrate_focus", out DialogueChoiceNode c1));
-            Assert.AreEqual("unit_in_party:寂灭_时空", c1.ConditionTags[0]);
+            Assert.AreEqual(0, c1.ConditionTags.Count, "校准选项已移除旧版角色前置条件。");
             Assert.AreEqual(EventOutcomeKind.GrantRelic, c1.Outcomes[0].Kind);
             Assert.AreEqual("relic_focus_shard", c1.Outcomes[0].TargetId);
             Assert.AreEqual(EventOutcomeKind.ModifyCurrency, c1.Outcomes[1].Kind);
             Assert.AreEqual(15.0, c1.Outcomes[1].Value, 1e-6);
 
             Assert.IsTrue(tree.TryGetChoice("choice_pry_focus", out DialogueChoiceNode c2));
-            Assert.AreEqual(EventOutcomeKind.DamagePercent, c2.Outcomes[1].Kind);
-            Assert.AreEqual(0.1, c2.Outcomes[1].Value, 1e-6);
+            Assert.AreEqual(EventOutcomeKind.GrantBuff, c2.Outcomes[1].Kind);
+            Assert.AreEqual("void_1_06", c2.Outcomes[1].TargetId);
 
             Assert.IsTrue(tree.TryGetChoice("choice_exchange_baffle", out DialogueChoiceNode c3));
             Assert.AreEqual("currency_at_least:25", c3.ConditionTags[0]);
@@ -439,7 +443,7 @@ namespace StarGrid.Tests.EditMode
         }
 
         // ==================================================================
-        // 7. 4 种 outcome.kind（GrantRelic / DamagePercent / ModifyCurrency / HealPercent）与条件门控结算
+        // 4 种 outcome.kind（GrantRelic / GrantBuff / ModifyCurrency / HealPercent）与条件门控结算
         // ==================================================================
 
         [Test]
@@ -449,40 +453,24 @@ namespace StarGrid.Tests.EditMode
             RoomDefinition room = RoomDatabaseJsonLoader.ParseRoomDefinition(rawJson, "ROOM_EVT_无声测距桩.json");
             DialogueTreeDefinition tree = room.EventPayload.DialogueTree;
 
-            var buffSystem = new BuffSystem(BuffCatalog.CreateDefaultPool(), new SeededRandomSource(5607));
+            IReadOnlyList<BuffDefinition> buffPool = BuffDatabaseJsonLoader.LoadSeriesBuffsFromDirectory(
+                BuffsDirectory,
+                searchPattern: "*.json",
+                recursive: true);
+            var buffSystem = new BuffSystem(buffPool, new SeededRandomSource(5607));
 
-            // --- 分支 1：choice_calibrate_focus（条件门控：寂灭_时空 -> GrantRelic + ModifyCurrency +15） ---
+            // --- 分支 1：choice_calibrate_focus（无前置条件 -> GrantRelic + ModifyCurrency +15） ---
             Assert.IsTrue(tree.TryGetChoice("choice_calibrate_focus", out DialogueChoiceNode calibrateChoice));
             CharacterBase otherUnit = CreateTestUnit("星灵_磐岩黄金", RoleType.Tank, maxHp: 200, initialHp: 200);
-            var missingHeroCtx = new NarrativeEvaluationContext(
+            var otherCtx = new NarrativeEvaluationContext(
                 partyUnits: new[] { NarrativePartyUnitInfo.FromCharacter(otherUnit) });
 
             var relics1 = new RelicInventory();
             int currency1 = 40;
-            bool blocked = EventOutcomeExecutor.TryExecuteChoice(
-                calibrateChoice,
-                missingHeroCtx,
-                new ICharacterBase[] { otherUnit },
-                buffSystem,
-                relics1,
-                ref currency1,
-                out EventOutcomeExecutionReport blockedReport,
-                out NarrativeConditionResult blockedCondition);
-
-            Assert.IsFalse(blocked, "Choice gated by unit_in_party:寂灭_时空 should not execute without hero.");
-            Assert.IsFalse(blockedCondition.IsSatisfied);
-            StringAssert.Contains("寂灭_时空", blockedCondition.PrimaryReason);
-            Assert.AreEqual(40, currency1);
-            Assert.AreEqual(0, blockedReport.GrantedRelicIds.Count);
-
-            CharacterBase oblivion = CreateTestUnit("寂灭_时空", RoleType.DPS, maxHp: 200, initialHp: 200);
-            var withHeroCtx = new NarrativeEvaluationContext(
-                partyUnits: new[] { NarrativePartyUnitInfo.FromCharacter(oblivion) });
-
             bool executed1 = EventOutcomeExecutor.TryExecuteChoice(
                 calibrateChoice,
-                withHeroCtx,
-                new ICharacterBase[] { oblivion },
+                otherCtx,
+                new ICharacterBase[] { otherUnit },
                 buffSystem,
                 relics1,
                 ref currency1,
@@ -496,7 +484,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(relics1.Contains("relic_focus_shard"));
             Assert.AreEqual(1, report1.GrantedRelicIds.Count);
 
-            // --- 分支 2：choice_pry_focus（GrantRelic + DamagePercent 0.1） ---
+            // --- 分支 2：choice_pry_focus（GrantRelic + GrantBuff void_1_06【晦光盲点】） ---
             Assert.IsTrue(tree.TryGetChoice("choice_pry_focus", out DialogueChoiceNode pryChoice));
             CharacterBase unit2 = CreateTestUnit("星灵_疾风落叶", RoleType.Speedster, maxHp: 200, initialHp: 200);
             var relics2 = new RelicInventory();
@@ -513,8 +501,11 @@ namespace StarGrid.Tests.EditMode
 
             Assert.IsTrue(executed2);
             Assert.IsTrue(relics2.Contains("relic_focus_shard"));
-            Assert.AreEqual(20, report2.TotalDamage);
-            Assert.AreEqual(180, unit2.CurrentHp);
+            CollectionAssert.Contains(report2.GrantedBuffIds.ToArray(), "void_1_06");
+            Assert.IsTrue(buffSystem.ActiveBuffs.Any(b => b.BuffId == "void_1_06"));
+            Assert.AreEqual(0, report2.TotalDamage);
+            Assert.AreEqual(200, unit2.CurrentHp);
+            Assert.AreEqual(50, currency2);
 
             // --- 分支 3：choice_exchange_baffle（currency_at_least:25 -> ModifyCurrency -25 + GrantRelic + HealPercent 0.15） ---
             Assert.IsTrue(tree.TryGetChoice("choice_exchange_baffle", out DialogueChoiceNode baffleChoice));
@@ -561,7 +552,7 @@ namespace StarGrid.Tests.EditMode
             var db = new RoomDatabase(new[] { room });
             var router = new RoomUiRouter(db, RoomRegistry.CreateDefault());
             Assert.IsTrue(router.TryStartRoom(MapNodeType.Event, 2, 5607, "ROOM_EVT_无声测距桩", out RoomSession session));
-            var adapter = new EventRoomUiAdapter(session, router, withHeroCtx);
+            var adapter = new EventRoomUiAdapter(session, router, otherCtx);
             Assert.IsTrue(adapter.UsesDialogueTree);
             Assert.AreEqual(4, adapter.GetCurrentChoices().Count);
 
@@ -575,7 +566,7 @@ namespace StarGrid.Tests.EditMode
             int currency4 = 0;
             EventOutcomeExecutionReport report4 = EventOutcomeExecutor.Execute(
                 resolution.Outcomes,
-                new ICharacterBase[] { oblivion },
+                new ICharacterBase[] { otherUnit },
                 buffSystem,
                 relics4,
                 ref currency4);

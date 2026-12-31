@@ -933,11 +933,14 @@ namespace StarGrid.Tests.EditMode
             }
 
             // 已持有遗物排除 + 全部持有时的安全回退。
-            var owned = new List<string>();
             IReadOnlyList<RelicDefinition> allRelics = RelicCatalog.Default.All;
-            for (int i = 0; i < allRelics.Count - 1; i++)
+            var eligibleRelics = allRelics
+                .Where(r => !r.EventOnly && !r.EasterEggOnly)
+                .ToList();
+            var owned = new List<string>();
+            for (int i = 0; i < eligibleRelics.Count - 1; i++)
             {
-                owned.Add(allRelics[i].RelicId);
+                owned.Add(eligibleRelics[i].RelicId);
             }
 
             NodeRewardBundle lastOne = resolver.ResolveRewards(
@@ -948,7 +951,7 @@ namespace StarGrid.Tests.EditMode
                 templates,
                 templates.Select(t => t.UnitId).ToArray());
             Assert.IsNotNull(lastOne.GuaranteedRelic);
-            Assert.AreEqual(allRelics[allRelics.Count - 1].RelicId, lastOne.GuaranteedRelic.RelicId, "Guaranteed relic must not duplicate owned relic.");
+            Assert.AreEqual(eligibleRelics[eligibleRelics.Count - 1].RelicId, lastOne.GuaranteedRelic.RelicId, "Guaranteed relic must not duplicate owned relic.");
             Assert.IsNull(lastOne.RecruitCandidate, "All units owned should yield no recruit candidate.");
 
             NodeRewardBundle allOwned = resolver.ResolveRewards(
@@ -974,7 +977,7 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog catalog = RelicCatalog.Default;
             KeywordTextParser parser = CreateParser();
 
-            Assert.AreEqual(25, catalog.Count, "Default relic catalog should contain 25 relics (12 one-star, 9 two-star, 4 three-star).");
+            Assert.AreEqual(32, catalog.Count, "Default relic catalog should contain 32 relics (14 one-star, 11 two-star, 7 three-star).");
             Assert.AreEqual(catalog.Count, catalog.All.Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
@@ -1024,9 +1027,9 @@ namespace StarGrid.Tests.EditMode
                 AssertAllBracketTokensParse(parser, relic.Description, "relic.Description:" + relic.RelicId, mechanismNames, requireAtLeastOneToken: false);
             }
 
-            Assert.AreEqual(12, oneStar, "Catalog should contain 12 one-star relics.");
-            Assert.AreEqual(9, twoStar, "Catalog should contain 9 two-star relics.");
-            Assert.AreEqual(4, threeStar, "Catalog should contain 4 three-star special mechanism relics.");
+            Assert.AreEqual(14, oneStar, "Catalog should contain 14 one-star relics.");
+            Assert.AreEqual(11, twoStar, "Catalog should contain 11 two-star relics.");
+            Assert.AreEqual(7, threeStar, "Catalog should contain 7 three-star relics.");
             Assert.AreEqual(oneStar, catalog.GetByRarity(RarityTier.OneStar).Count);
             Assert.AreEqual(twoStar, catalog.GetByRarity(RarityTier.TwoStar).Count);
             Assert.AreEqual(threeStar, catalog.GetByRarity(RarityTier.ThreeStar).Count);

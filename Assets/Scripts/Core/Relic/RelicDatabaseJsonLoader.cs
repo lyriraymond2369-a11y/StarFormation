@@ -181,6 +181,8 @@ namespace StarGrid.Core.Relic
             "eventThreadId",
             "specialMechanismTag",
             "bossOnly",
+            "eventOnly",
+            "easterEggOnly",
             "passiveStatBonus",
             "triggerEffects"
         };
@@ -448,6 +450,12 @@ namespace StarGrid.Core.Relic
             string bossOnlyPath = SimpleJsonReader.JoinPath(prefix, "bossOnly");
             bool bossOnly = SimpleJsonReader.OptionalBool(root, "bossOnly", false, bossOnlyPath, sourceName);
 
+            string eventOnlyPath = SimpleJsonReader.JoinPath(prefix, "eventOnly");
+            bool eventOnly = SimpleJsonReader.OptionalBool(root, "eventOnly", false, eventOnlyPath, sourceName);
+
+            string easterEggOnlyPath = SimpleJsonReader.JoinPath(prefix, "easterEggOnly");
+            bool easterEggOnly = SimpleJsonReader.OptionalBool(root, "easterEggOnly", false, easterEggOnlyPath, sourceName);
+
             string bonusPath = SimpleJsonReader.JoinPath(prefix, "passiveStatBonus");
             Dictionary<string, object> bonusObj = SimpleJsonReader.OptionalObject(root, "passiveStatBonus", bonusPath, sourceName);
             StatBonus passiveStatBonus = ParseStatBonus(bonusObj, bonusPath, sourceName, relicId, warnings);
@@ -504,7 +512,9 @@ namespace StarGrid.Core.Relic
                     originTag: originTag,
                     eventThreadId: eventThreadId,
                     specialMechanismTag: specialMechanismTag,
-                    bossOnly: bossOnly);
+                    bossOnly: bossOnly,
+                    eventOnly: eventOnly,
+                    easterEggOnly: easterEggOnly);
             }
             catch (ArgumentException ex)
             {

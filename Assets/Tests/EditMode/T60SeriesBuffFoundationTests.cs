@@ -43,13 +43,15 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(6, (int)BuffSeries.Resonance);
             Assert.AreEqual(7, (int)BuffSeries.TwinStar);
             Assert.AreEqual(8, (int)BuffSeries.Starfall);
-            Assert.AreEqual(8, BuffSeriesHelper.AllValidSeries.Count);
+            Assert.AreEqual(9, (int)BuffSeries.Void);
+            Assert.AreEqual(9, BuffSeriesHelper.AllValidSeries.Count);
 
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Collapse", out BuffSeries s1) && s1 == BuffSeries.Collapse);
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("frostmirror", out BuffSeries s2) && s2 == BuffSeries.FrostMirror);
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Resonance", out BuffSeries s3) && s3 == BuffSeries.Resonance);
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("twinstar", out BuffSeries s4) && s4 == BuffSeries.TwinStar);
             Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Starfall", out BuffSeries s5) && s5 == BuffSeries.Starfall);
+            Assert.IsTrue(BuffSeriesHelper.TryParseStrict("Void", out BuffSeries s6) && s6 == BuffSeries.Void);
             Assert.AreEqual("OrbitShift", BuffSeriesHelper.ToJsonString(BuffSeries.OrbitShift));
             Assert.AreEqual("Starfall", BuffSeriesHelper.ToJsonString(BuffSeries.Starfall));
 
@@ -500,7 +502,7 @@ namespace StarGrid.Tests.EditMode
             IReadOnlyDictionary<BuffSeries, int> totals = BuffResonanceCalculator.CalculateSeriesPoints(
                 new BuffDefinition[] { collapse1, collapse2Event, dualBastionOrbit, corrosion1, legacyV1, null });
 
-            Assert.AreEqual(8, totals.Count);
+            Assert.AreEqual(9, totals.Count);
             Assert.IsFalse(totals.ContainsKey(BuffSeries.None));
             Assert.AreEqual(3, totals[BuffSeries.Collapse]);
             Assert.AreEqual(1, totals[BuffSeries.Corrosion]);
@@ -510,6 +512,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(0, totals[BuffSeries.Resonance]);
             Assert.AreEqual(0, totals[BuffSeries.TwinStar]);
             Assert.AreEqual(0, totals[BuffSeries.Starfall]);
+            Assert.AreEqual(0, totals[BuffSeries.Void]);
             Assert.AreEqual(0, BuffResonanceCalculator.GetSeriesPoint(totals, BuffSeries.None));
 
             // 商店融合 1：同系叠加 1 + 1 = 2

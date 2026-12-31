@@ -24,6 +24,8 @@ namespace StarGrid.Core.Relic
         private readonly string _eventThreadId;
         private readonly string _specialMechanismTag;
         private readonly bool _bossOnly;
+        private readonly bool _eventOnly;
+        private readonly bool _easterEggOnly;
 
         /// <summary>遗物唯一标识。</summary>
         public string RelicId => _relicId;
@@ -70,6 +72,12 @@ namespace StarGrid.Core.Relic
         /// <summary>是否为关底 Boss 专属主线遗物（true 时严格隔离于常规商店与非 Boss 奖励随机池）。</summary>
         public bool BossOnly => _bossOnly;
 
+        /// <summary>是否为事件专属遗物（如纯负面【虚无】诅咒遗物；true 时严格隔离于常规商店与战斗/精英/Boss 奖励随机池）。</summary>
+        public bool EventOnly => _eventOnly;
+
+        /// <summary>是否为彩蛋专属遗物（true 时仅允许通过彩蛋事件发放，严格隔离于常规商店与战斗/精英/Boss 奖励随机池）。</summary>
+        public bool EasterEggOnly => _easterEggOnly;
+
         public RelicDefinition(
             string relicId,
             string displayName,
@@ -84,7 +92,9 @@ namespace StarGrid.Core.Relic
             string originTag = null,
             string eventThreadId = null,
             string specialMechanismTag = null,
-            bool bossOnly = false)
+            bool bossOnly = false,
+            bool eventOnly = false,
+            bool easterEggOnly = false)
         {
             if (relicId == null)
             {
@@ -141,6 +151,8 @@ namespace StarGrid.Core.Relic
             _eventThreadId = NormalizeOptional(eventThreadId);
             _specialMechanismTag = NormalizeOptional(specialMechanismTag);
             _bossOnly = bossOnly;
+            _eventOnly = eventOnly;
+            _easterEggOnly = easterEggOnly;
 
             if (triggerEffects == null || triggerEffects.Count == 0)
             {

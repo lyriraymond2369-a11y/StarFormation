@@ -254,6 +254,13 @@ namespace StarGrid.Tests.EditMode
                 Assert.IsTrue(builtIn.TryGetById(relicId, out RelicDefinition builtInRelic), "内置目录缺少：" + relicId);
                 Assert.IsTrue(builtInRelic.BossOnly, "内置目录 BossOnly 未同步：" + relicId);
             }
+
+            // 彩蛋专属遗物 relic_ultimate 的 easterEggOnly 字段应被无告警解析并同步至内置目录
+            Assert.IsTrue(catalog.TryGetById("relic_ultimate", out RelicDefinition ultimateRelic), "目录缺少彩蛋遗物 relic_ultimate。");
+            Assert.IsTrue(ultimateRelic.EasterEggOnly, "relic_ultimate 必须标记 EasterEggOnly == true。");
+            Assert.IsTrue(builtIn.TryGetById("relic_ultimate", out RelicDefinition builtInUltimate), "内置目录缺少彩蛋遗物 relic_ultimate。");
+            Assert.IsTrue(builtInUltimate.EasterEggOnly, "内置目录 EasterEggOnly 未同步：relic_ultimate。");
+            Assert.AreEqual(RarityTier.ThreeStar, ultimateRelic.Rarity, "relic_ultimate 应为 3 星。");
         }
 
         // ==================================================================

@@ -166,7 +166,97 @@ namespace StarGrid.Core.Relic
             return unowned.Count == 0 ? Array.Empty<RelicDefinition>() : Array.AsReadOnly(unowned.ToArray());
         }
 
-        /// <summary>创建内置 25 件默认只读遗物目录（12 件 1星 + 9 件 2星 + 4 件 3星特殊机制，与磁盘 JSON 100% 对齐）。</summary>
+        /// <summary>
+        /// T88：返回全部标记为 <c>eventOnly: true</c> 的事件专属遗物（如纯负面【虚无】诅咒遗物，保持注册顺序）。
+        /// </summary>
+        public IReadOnlyList<RelicDefinition> GetEventOnlyRelics()
+        {
+            return GetEventOnlyRelics(rarity: null, ownedRelicIds: null, faction: null);
+        }
+
+        /// <summary>
+        /// T88：按可选星级、排除已持有 ID 集合与可选阵营筛选 <c>eventOnly: true</c> 事件专属遗物（保持注册顺序）。
+        /// </summary>
+        public IReadOnlyList<RelicDefinition> GetEventOnlyRelics(
+            RarityTier? rarity,
+            IEnumerable<string> ownedRelicIds = null,
+            string faction = null)
+        {
+            if (rarity.HasValue)
+            {
+                RarityTierUtility.Validate(rarity.Value, nameof(rarity));
+            }
+
+            HashSet<string> ownedSet = null;
+            if (ownedRelicIds != null)
+            {
+                ownedSet = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string id in ownedRelicIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        ownedSet.Add(id.Trim());
+                    }
+                }
+            }
+
+            string normalizedFaction = string.IsNullOrWhiteSpace(faction) ? null : faction.Trim();
+            var matched = new List<RelicDefinition>();
+            for (int i = 0; i < _relics.Count; i++)
+            {
+                RelicDefinition relic = _relics[i];
+                if (!relic.EventOnly)
+                {
+                    continue;
+                }
+
+                if (rarity.HasValue && relic.Rarity != rarity.Value)
+                {
+                    continue;
+                }
+
+                if (ownedSet != null && ownedSet.Contains(relic.RelicId))
+                {
+                    continue;
+                }
+
+                if (normalizedFaction != null
+                    && !StringComparer.OrdinalIgnoreCase.Equals(relic.Faction, normalizedFaction))
+                {
+                    continue;
+                }
+
+                matched.Add(relic);
+            }
+
+            return matched.Count == 0 ? Array.Empty<RelicDefinition>() : Array.AsReadOnly(matched.ToArray());
+        }
+
+        /// <summary>
+        /// T88：从符合条件的 <c>eventOnly: true</c> 事件专属遗物池中确定性抽取 1 件（池空时返回 null）。
+        /// </summary>
+        public RelicDefinition RollEventOnlyRelic(
+            IRandomSource random,
+            RarityTier? rarity = null,
+            IEnumerable<string> ownedRelicIds = null,
+            string faction = null)
+        {
+            if (random == null)
+            {
+                throw new ArgumentNullException(nameof(random));
+            }
+
+            IReadOnlyList<RelicDefinition> candidates = GetEventOnlyRelics(rarity, ownedRelicIds, faction);
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            int index = candidates.Count == 1 ? 0 : random.NextInclusive(0, candidates.Count - 1);
+            return candidates[index];
+        }
+
+        /// <summary>创建内置 32 件默认只读遗物目录（14 件 1星 + 11 件 2星 + 7 件 3星，含 6 件虚无事件专属与 1 件彩蛋专属遗物，与磁盘 JSON 100% 对齐）。</summary>
         public static RelicCatalog CreateDefault()
         {
             var relics = new[]
@@ -965,7 +1055,299 @@ namespace StarGrid.Core.Relic
                     originTag: "ORIGIN_CLOCKWORK_EXILE",
                     eventThreadId: "THREAD_BROKEN_SPINDLE",
                     specialMechanismTag: "【基准同频】",
-                    bossOnly: true)
+                    bossOnly: true),
+
+                // ---- T88 EventOnly 纯负面【虚无】遗物（6 件：1★x2 + 2★x2 + 3★x2，严格隔离出常规商店/奖励池） ----
+                new RelicDefinition(
+                    relicId: "relic_void_rust_vane",
+                    displayName: "锈蚀风标",
+                    description: "开战时，我方全体承受【攻击降低-12】（虚无诅咒，可被融合逆转为正面增益）。",
+                    effectTag: "【攻击降低-12】",
+                    rarity: RarityTier.OneStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_rust_vane_atk_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【攻击降低-12】",
+                            value: 12,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "曾立于寂静哨塔顶端的星风指示器，如今已被虚无尘埃蚀得卡死。它指向的不再是航向，而是锋芒逐渐钝化的方向。",
+                    loreTag: "LORE_VOID_CURSE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_VOID_RIFT",
+                    specialMechanismTag: "【虚无诅咒】",
+                    eventOnly: true),
+                new RelicDefinition(
+                    relicId: "relic_void_cracked_buckle",
+                    displayName: "裂纹带扣",
+                    description: "开战时，我方全体承受【防御降低-15】与【格挡削弱-12】（虚无诅咒，可被融合逆转为正面增益）。",
+                    effectTag: "【防御降低-15】",
+                    rarity: RarityTier.OneStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_cracked_buckle_def_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【防御降低-15】",
+                            value: 15,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "void_cracked_buckle_block_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【格挡削弱-12】",
+                            value: 12,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "从失事护航舰残骸里拾得的护甲锁扣，暗纹沿裂隙渗入金属纹理。扣上它的那一刻，整条防线都仿佛提前松脱了一环。",
+                    loreTag: "LORE_VOID_CURSE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_VOID_RIFT",
+                    specialMechanismTag: "【虚无诅咒】",
+                    eventOnly: true),
+                new RelicDefinition(
+                    relicId: "relic_void_dull_prism",
+                    displayName: "晦暗棱镜",
+                    description: "开战时，我方全体承受【暴击降低-18】与【暴伤降低-20】（虚无诅咒，可被融合逆转为正面增益）。",
+                    effectTag: "【暴击降低-18】",
+                    rarity: RarityTier.TwoStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_dull_prism_crit_rate_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴击降低-18】",
+                            value: 18,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "void_dull_prism_crit_dmg_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴伤降低-20】",
+                            value: 20,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "被寂静观测台遗弃的浑浊分光晶体，本应聚焦星辉的折射面反将锐利的光束拆散成灰雾，使每一次要害打击都失却准星。",
+                    loreTag: "LORE_VOID_CURSE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_OBSERVATORY_CORE",
+                    specialMechanismTag: "【虚无诅咒】",
+                    eventOnly: true),
+                new RelicDefinition(
+                    relicId: "relic_void_leaden_sandglass",
+                    displayName: "铅封沙漏",
+                    description: "开战时，我方全体承受【速度降低-15】与【疗愈衰减-20】（虚无诅咒，可被融合逆转为正面增益）。",
+                    effectTag: "【速度降低-15】",
+                    rarity: RarityTier.TwoStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_leaden_sandglass_spd_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【速度降低-15】",
+                            value: 15,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "void_leaden_sandglass_heal_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【疗愈衰减-20】",
+                            value: 20,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "以铅液彻底焊死的计时器，玻璃壁内沉重的灰砂几乎不再坠落。它让脚步与伤口的愈合一同陷入迟滞的泥淖。",
+                    loreTag: "LORE_VOID_CURSE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_OBSERVATORY_CORE",
+                    specialMechanismTag: "【虚无诅咒】",
+                    eventOnly: true),
+                new RelicDefinition(
+                    relicId: "relic_void_abyss_shackle",
+                    displayName: "归墟枷锁",
+                    description: "【虚无重枷】开战时，我方全体承受【受伤提升-20】与【伤害降低-18】（可被融合逆转为正面增益）。",
+                    effectTag: "【虚无重枷】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_abyss_shackle_dmg_taken_up",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【受伤提升-20】",
+                            value: 20,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "void_abyss_shackle_dmg_down",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害降低-18】",
+                            value: 18,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "自归墟边缘打捞出的暗银重枷，没有锁孔，却能死死箍住星能流转的脉络；唯有通晓逆相之法者，方能借其反力破局。",
+                    loreTag: "LORE_OBSERVATORY_FINALE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_ABYSS_VAULT",
+                    specialMechanismTag: "【虚无重枷】",
+                    eventOnly: true),
+                new RelicDefinition(
+                    relicId: "relic_void_hollow_lens",
+                    displayName: "空洞星镜",
+                    description: "【虚无重枷】开战时，我方全体承受【暴击乏力-18】与【破击乏力-18】（可被融合逆转为正面增益）。",
+                    effectTag: "【虚无重枷】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "void_hollow_lens_crit_fatigue",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴击乏力-18】",
+                            value: 18,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            }),
+                        new RelicEffectEntry(
+                            effectId: "void_hollow_lens_pierce_fatigue",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【破击乏力-18】",
+                            value: 18,
+                            extraParams: new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["mechanic"] = "VoidInvertibleDebuff",
+                                ["invertibleByFuse"] = "true"
+                            })
+                    },
+                    loreText: "镜面中央坍缩成无底黑斑的古星象仪目镜。直视它的人会感到决胜与贯甲的锋意被悄然抽空，直到虚无反转的那一瞬。",
+                    loreTag: "LORE_OBSERVATORY_FINALE",
+                    faction: "oblivion_arbiter",
+                    originTag: "ORIGIN_ABYSS_VAULT",
+                    specialMechanismTag: "【虚无重枷】",
+                    eventOnly: true),
+                // ---- 彩蛋专属 3★ 遗物（仅可由 ROOM_EVT_作者的祝福II 发放，严格隔离于常规商店与奖励随机池） ----
+                new RelicDefinition(
+                    relicId: "relic_ultimate",
+                    displayName: "究极",
+                    description: "开场时，给所有己方角色【受伤降低-60】【伤害提升-100】【暴击提升-100】【暴伤提升-100】【灵盾-100】。",
+                    effectTag: "【究极】",
+                    rarity: RarityTier.ThreeStar,
+                    triggerEffects: new[]
+                    {
+                        new RelicEffectEntry(
+                            effectId: "ultimate_dmg_reduction",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【受伤降低-60】",
+                            value: 60),
+                        new RelicEffectEntry(
+                            effectId: "ultimate_dmg_up",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【伤害提升-100】",
+                            value: 100),
+                        new RelicEffectEntry(
+                            effectId: "ultimate_crit_rate",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴击提升-100】",
+                            value: 100),
+                        new RelicEffectEntry(
+                            effectId: "ultimate_crit_dmg",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【暴伤提升-100】",
+                            value: 100),
+                        new RelicEffectEntry(
+                            effectId: "ultimate_spirit_shield",
+                            isEnabled: true,
+                            trigger: CombatTriggerTiming.OnBattleStart,
+                            targetScope: CombatTargetSelector.AllAliveAllies,
+                            effectType: RelicEffectType.ApplyKeywordStatus,
+                            keywordToken: "【灵盾-100】",
+                            value: 100)
+                    },
+                    loreText: "一枚根本不该存在于星盘账册里的白金色砝码，背面用极小的字体刻着一行字：测试用，正式上线前记得删掉。",
+                    loreTag: "LORE_EASTER_EGG",
+                    faction: "star_compass_accord",
+                    originTag: "ORIGIN_AUTHOR_CONSOLE",
+                    eventThreadId: null,
+                    specialMechanismTag: "【究极】",
+                    easterEggOnly: true)
             };
 
             return new RelicCatalog(relics);

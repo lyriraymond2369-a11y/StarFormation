@@ -32,7 +32,8 @@ namespace StarGrid.Tests.EditMode
                 BuffsDirectory,
                 searchPattern: "*.json",
                 recursive: true);
-            Assert.AreEqual(160, loaded.Count, "Expected all 160 v2 series buffs to load cleanly.");
+            int expectedCount = BuffSeriesHelper.AllValidSeries.Count * 20;
+            Assert.AreEqual(expectedCount, loaded.Count, $"Expected all {expectedCount} v2 series buffs to load cleanly.");
             return loaded;
         }
 
@@ -58,7 +59,8 @@ namespace StarGrid.Tests.EditMode
             var service = new ShopBuffFusionService();
 
             IReadOnlyList<BuffDefinition> recipes = service.GetAllFusionRecipes(allBuffs);
-            Assert.AreEqual(16, recipes.Count, "Expected exactly 16 FusionEx + ShopFusion recipes.");
+            int expectedRecipeCount = BuffSeriesHelper.AllValidSeries.Count * 2;
+            Assert.AreEqual(expectedRecipeCount, recipes.Count, $"Expected exactly {expectedRecipeCount} FusionEx + ShopFusion recipes.");
 
             var perSeriesCount = new Dictionary<BuffSeries, int>();
             for (int i = 0; i < recipes.Count; i++)
@@ -74,7 +76,7 @@ namespace StarGrid.Tests.EditMode
                 perSeriesCount[series] = perSeriesCount.TryGetValue(series, out int c) ? c + 1 : 1;
             }
 
-            Assert.AreEqual(8, perSeriesCount.Count, "All 8 valid series must each provide FusionEx recipes.");
+            Assert.AreEqual(BuffSeriesHelper.AllValidSeries.Count, perSeriesCount.Count, "All valid series must each provide FusionEx recipes.");
             foreach (BuffSeries series in BuffSeriesHelper.AllValidSeries)
             {
                 Assert.AreEqual(2, perSeriesCount[series], $"Series '{series}' must have exactly 2 FusionEx recipes.");
@@ -91,7 +93,7 @@ namespace StarGrid.Tests.EditMode
             noisyPool.AddRange(allBuffs);
 
             IReadOnlyList<BuffDefinition> deduped = service.GetAllFusionRecipes(noisyPool);
-            Assert.AreEqual(16, deduped.Count);
+            Assert.AreEqual(expectedRecipeCount, deduped.Count);
             Assert.AreEqual(0, service.GetAllFusionRecipes(null).Count);
         }
 
@@ -417,7 +419,7 @@ namespace StarGrid.Tests.EditMode
             Dictionary<string, BuffDefinition> byId = IndexById(allBuffs);
             var realService = new ShopBuffFusionService();
             IReadOnlyList<BuffDefinition> all16Recipes = realService.GetAllFusionRecipes(allBuffs);
-            Assert.AreEqual(16, all16Recipes.Count);
+            Assert.AreEqual(BuffSeriesHelper.AllValidSeries.Count * 2, all16Recipes.Count);
 
             for (int i = 0; i < all16Recipes.Count; i++)
             {

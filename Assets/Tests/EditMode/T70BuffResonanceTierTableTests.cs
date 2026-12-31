@@ -38,7 +38,8 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(12, BuffResonanceTierTable.RequiredPointThresholds[2]);
 
             IReadOnlyList<BuffResonanceStageDefinition> allStages = BuffResonanceTierTable.AllStages;
-            Assert.AreEqual(24, allStages.Count, "Expected exactly 8 series * 3 tiers = 24 resonance stage definitions.");
+            int expectedSeriesCount = BuffSeriesHelper.AllValidSeries.Count;
+            Assert.AreEqual(expectedSeriesCount * 3, allStages.Count, $"Expected exactly {expectedSeriesCount} series * 3 tiers = {expectedSeriesCount * 3} resonance stage definitions.");
 
             var seenStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seenDisplayNames = new HashSet<string>(StringComparer.Ordinal);
@@ -93,8 +94,8 @@ namespace StarGrid.Tests.EditMode
             }
 
             IReadOnlyList<BuffSeries> validSeries = BuffSeriesHelper.AllValidSeries;
-            Assert.AreEqual(8, validSeries.Count);
-            Assert.AreEqual(8, countsBySeries.Count);
+            Assert.AreEqual(expectedSeriesCount, validSeries.Count);
+            Assert.AreEqual(expectedSeriesCount, countsBySeries.Count);
             Assert.IsFalse(countsBySeries.ContainsKey(BuffSeries.None));
 
             for (int i = 0; i < validSeries.Count; i++)
@@ -258,8 +259,8 @@ namespace StarGrid.Tests.EditMode
             BuffResonanceEvaluation eval = BuffResonanceTierTable.Evaluate(points);
 
             Assert.IsTrue(eval.HasAnyActiveResonance);
-            Assert.AreEqual(8, eval.SeriesPoints.Count);
-            Assert.AreEqual(8, eval.AllSeriesActivations.Count);
+            Assert.AreEqual(9, eval.SeriesPoints.Count);
+            Assert.AreEqual(9, eval.AllSeriesActivations.Count);
             Assert.IsFalse(eval.SeriesPoints.ContainsKey(BuffSeries.None));
             Assert.AreEqual(8, eval.SeriesPoints[BuffSeries.Collapse]);
             Assert.AreEqual(4, eval.SeriesPoints[BuffSeries.OrbitShift]);
@@ -399,7 +400,7 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(emptyEval.HasAnyActiveResonance);
             Assert.AreEqual(0, emptyEval.ActiveSeries.Count);
             Assert.AreEqual(0, emptyEval.AllActivatedStages.Count);
-            Assert.AreEqual(8, emptyEval.AllSeriesActivations.Count);
+            Assert.AreEqual(BuffSeriesHelper.AllValidSeries.Count, emptyEval.AllSeriesActivations.Count);
 
             BuffResonanceEvaluation nullBuffsEval = BuffResonanceTierTable.Evaluate((IEnumerable<BuffDefinition>)null);
             Assert.IsFalse(nullBuffsEval.HasAnyActiveResonance);

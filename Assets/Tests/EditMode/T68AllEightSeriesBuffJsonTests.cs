@@ -45,7 +45,9 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(Directory.Exists(BuffsDirectory), $"Missing Buffs directory: {BuffsDirectory}");
 
             string[] files = Directory.GetFiles(BuffsDirectory, "*.json", SearchOption.AllDirectories);
-            Assert.AreEqual(160, files.Length, "Expected exactly 160 v2 Buff JSON files across all 8 series.");
+            int expectedSeriesCount = BuffSeriesHelper.AllValidSeries.Count;
+            int expectedBuffCount = expectedSeriesCount * 20;
+            Assert.AreEqual(expectedBuffCount, files.Length, $"Expected exactly {expectedBuffCount} v2 Buff JSON files across all {expectedSeriesCount} series.");
 
             for (int i = 0; i < files.Length; i++)
             {
@@ -61,7 +63,7 @@ namespace StarGrid.Tests.EditMode
                 recursive: true);
 
             Assert.AreEqual(0, strictWarnings.Count, string.Join("\n", strictWarnings));
-            Assert.AreEqual(160, loadedStrict.Count);
+            Assert.AreEqual(expectedBuffCount, loadedStrict.Count);
 
             IReadOnlyList<BuffDefinition> loadedGeneral = BuffDatabaseJsonLoader.LoadFromDirectoryWithDiagnostics(
                 BuffsDirectory,
@@ -70,7 +72,7 @@ namespace StarGrid.Tests.EditMode
                 recursive: true);
 
             Assert.AreEqual(0, generalWarnings.Count, string.Join("\n", generalWarnings));
-            Assert.AreEqual(160, loadedGeneral.Count);
+            Assert.AreEqual(expectedBuffCount, loadedGeneral.Count);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < loadedStrict.Count; i++)
@@ -108,14 +110,14 @@ namespace StarGrid.Tests.EditMode
                 searchPattern: "*.json",
                 recursive: true);
 
-            Assert.AreEqual(160, allBuffs.Count);
-            Assert.AreEqual(80, allBuffs.Count(b => b.Tier == BuffTier.Star1));
-            Assert.AreEqual(56, allBuffs.Count(b => b.Tier == BuffTier.Star2));
-            Assert.AreEqual(8, allBuffs.Count(b => b.Tier == BuffTier.Star3Event));
-            Assert.AreEqual(16, allBuffs.Count(b => b.Tier == BuffTier.FusionEx));
+            Assert.AreEqual(180, allBuffs.Count);
+            Assert.AreEqual(90, allBuffs.Count(b => b.Tier == BuffTier.Star1));
+            Assert.AreEqual(63, allBuffs.Count(b => b.Tier == BuffTier.Star2));
+            Assert.AreEqual(9, allBuffs.Count(b => b.Tier == BuffTier.Star3Event));
+            Assert.AreEqual(18, allBuffs.Count(b => b.Tier == BuffTier.FusionEx));
 
             IReadOnlyList<BuffSeries> allSeries = BuffSeriesHelper.AllValidSeries;
-            Assert.AreEqual(8, allSeries.Count);
+            Assert.AreEqual(9, allSeries.Count);
 
             for (int s = 0; s < allSeries.Count; s++)
             {
@@ -136,12 +138,26 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(1, star3Event.Count, $"Series '{series}' Star3Event count mismatch.");
                 Assert.AreEqual(2, fusionEx.Count, $"Series '{series}' FusionEx count mismatch.");
 
-                foreach (BuffDefinition b in star1.Concat(star2))
+                if (series == BuffSeries.Void)
                 {
-                    Assert.AreEqual(BuffSourceChannel.StandardPool, b.SourceChannel, b.Id);
-                    Assert.IsTrue(b.AllowInStandardPool, b.Id);
-                    Assert.AreEqual(1, b.TotalSeriesPoints, b.Id);
-                    Assert.AreEqual(1, b.SeriesPoints[0].Points, b.Id);
+                    // 虚无系列为事件/融合专属：全部条目均不得进入常规随机池，1★/2★ 亦通过 Event 通道发放
+                    foreach (BuffDefinition b in star1.Concat(star2))
+                    {
+                        Assert.AreEqual(BuffSourceChannel.Event, b.SourceChannel, b.Id);
+                        Assert.IsFalse(b.AllowInStandardPool, b.Id);
+                        Assert.AreEqual(1, b.TotalSeriesPoints, b.Id);
+                        Assert.AreEqual(1, b.SeriesPoints[0].Points, b.Id);
+                    }
+                }
+                else
+                {
+                    foreach (BuffDefinition b in star1.Concat(star2))
+                    {
+                        Assert.AreEqual(BuffSourceChannel.StandardPool, b.SourceChannel, b.Id);
+                        Assert.IsTrue(b.AllowInStandardPool, b.Id);
+                        Assert.AreEqual(1, b.TotalSeriesPoints, b.Id);
+                        Assert.AreEqual(1, b.SeriesPoints[0].Points, b.Id);
+                    }
                 }
 
                 foreach (BuffDefinition b in star3Event)
@@ -199,7 +215,7 @@ namespace StarGrid.Tests.EditMode
             }
 
             List<BuffDefinition> fusionExList = allBuffs.Where(b => b.Tier == BuffTier.FusionEx).ToList();
-            Assert.AreEqual(16, fusionExList.Count);
+            Assert.AreEqual(BuffSeriesHelper.AllValidSeries.Count * 2, fusionExList.Count);
 
             for (int i = 0; i < fusionExList.Count; i++)
             {
@@ -233,41 +249,48 @@ namespace StarGrid.Tests.EditMode
                 UnityJsonBuffCatalogProvider.TryInstallFromResources(out IReadOnlyList<BuffDefinition> installed, out string error),
                 $"Failed to install Buffs from Resources: {error}");
             Assert.AreEqual(string.Empty, error);
-            Assert.AreEqual(160, installed.Count);
+            int seriesCount = BuffSeriesHelper.AllValidSeries.Count;
+            int expectedBuffCount = seriesCount * 20;
+            int nonVoidSeriesCount = BuffSeriesHelper.AllValidSeries.Count(s => s != BuffSeries.Void);
+            int expectedStandardCount = nonVoidSeriesCount * 17;
+            Assert.AreEqual(180, installed.Count);
 
             IReadOnlyList<BuffDefinition> sessionPool = GameSessionPresenter.BuildSessionBuffPool();
-            Assert.AreEqual(160, sessionPool.Count, "Series buff pool must not append legacy v1 keyword shim buffs.");
+            Assert.AreEqual(180, sessionPool.Count, "Series buff pool must not append legacy v1 keyword shim buffs.");
 
             IReadOnlyList<BuffDefinition> filtered = BuffCatalog.FilterStandardPool(installed);
             IReadOnlyList<BuffDefinition> standardPool = BuffCatalog.CreateStandardPool();
-            Assert.AreEqual(136, filtered.Count);
-            Assert.AreEqual(136, standardPool.Count);
-            Assert.AreEqual(80, standardPool.Count(b => b.Tier == BuffTier.Star1));
-            Assert.AreEqual(56, standardPool.Count(b => b.Tier == BuffTier.Star2));
+            Assert.AreEqual(136, expectedStandardCount);
+            Assert.AreEqual(expectedStandardCount, filtered.Count);
+            Assert.AreEqual(expectedStandardCount, standardPool.Count);
+            Assert.AreEqual(nonVoidSeriesCount * 10, standardPool.Count(b => b.Tier == BuffTier.Star1));
+            Assert.AreEqual(nonVoidSeriesCount * 7, standardPool.Count(b => b.Tier == BuffTier.Star2));
             Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.Star3Event));
             Assert.AreEqual(0, standardPool.Count(b => b.Tier == BuffTier.FusionEx));
+            Assert.IsFalse(standardPool.Any(b => BuffSystem.ContainsSeries(b, BuffSeries.Void)));
 
-            List<BuffDefinition> nonStandardThreeStar = installed.Where(b => !b.AllowInStandardPool).ToList();
-            Assert.AreEqual(24, nonStandardThreeStar.Count);
-            var forbiddenThreeStarIds = new HashSet<string>(nonStandardThreeStar.Select(b => b.Id), StringComparer.Ordinal);
-            Assert.AreEqual(24, forbiddenThreeStarIds.Count);
+            List<BuffDefinition> nonStandardBuffs = installed.Where(b => !BuffCatalog.IsEligibleForStandardPool(b)).ToList();
+            int expectedNonStandardCount = expectedBuffCount - expectedStandardCount;
+            Assert.AreEqual(expectedNonStandardCount, nonStandardBuffs.Count);
+            var forbiddenNonStandardIds = new HashSet<string>(nonStandardBuffs.Select(b => b.Id), StringComparer.Ordinal);
+            Assert.AreEqual(expectedNonStandardCount, forbiddenNonStandardIds.Count);
 
             foreach (BuffDefinition b in standardPool)
             {
                 Assert.IsTrue(b.AllowInStandardPool, b.Id);
-                Assert.IsFalse(forbiddenThreeStarIds.Contains(b.Id), $"3★ buff '{b.Id}' leaked into standard pool.");
+                Assert.IsFalse(forbiddenNonStandardIds.Contains(b.Id), $"Non-standard buff '{b.Id}' leaked into standard pool.");
             }
 
             // BuffSystem 常规池抽卡上限严格为 136
             var buffSystem = new BuffSystem(sessionPool, new SeededRandomSource(6804));
-            Assert.AreEqual(136, buffSystem.GetStandardPool().Count);
+            Assert.AreEqual(expectedStandardCount, buffSystem.GetStandardPool().Count);
 
             IReadOnlyList<BuffDefinition> allRolled = buffSystem.RollChoices(200);
-            Assert.AreEqual(136, allRolled.Count, "RollChoices must cap at 136 standard pool buffs.");
+            Assert.AreEqual(expectedStandardCount, allRolled.Count, $"RollChoices must cap at {expectedStandardCount} standard pool buffs.");
             for (int i = 0; i < allRolled.Count; i++)
             {
                 Assert.IsTrue(allRolled[i].AllowInStandardPool, allRolled[i].Id);
-                Assert.IsFalse(forbiddenThreeStarIds.Contains(allRolled[i].Id), $"RollChoices leaked 3★ buff '{allRolled[i].Id}'.");
+                Assert.IsFalse(forbiddenNonStandardIds.Contains(allRolled[i].Id), $"RollChoices leaked non-standard buff '{allRolled[i].Id}'.");
             }
 
             // RewardPoolResolver 各节点类型严禁抽出 24 份 3★
@@ -284,12 +307,12 @@ namespace StarGrid.Tests.EditMode
                     {
                         BuffDefinition picked = bundle.BuffChoices[c];
                         Assert.IsTrue(picked.AllowInStandardPool, $"Node {nodeTypes[n]} leaked '{picked.Id}'.");
-                        Assert.IsFalse(forbiddenThreeStarIds.Contains(picked.Id), $"Node {nodeTypes[n]} leaked 3★ '{picked.Id}'.");
+                        Assert.IsFalse(forbiddenNonStandardIds.Contains(picked.Id), $"Node {nodeTypes[n]} leaked non-standard buff '{picked.Id}'.");
                     }
                 }
             }
 
-            // 商店随机模组商品（targetId == null）严禁抽出 24 份 3★ 且恰好在 136 次后耗尽
+            // 商店随机模组商品（targetId == null）严禁抽出非标准池条目且恰好在常规池耗尽后停止
             var shopRoom = new RoomDefinition(
                 roomId: "ROOM_SHP_T68_ALL160_ISOLATION",
                 displayName: "测试全池随机模组商店",
@@ -313,7 +336,7 @@ namespace StarGrid.Tests.EditMode
             int currency = 5000;
             var shopRng = new SeededRandomSource(6899);
             int boughtCount = 0;
-            for (int i = 0; i < 160; i++)
+            for (int i = 0; i < expectedStandardCount + 5; i++)
             {
                 ShopPurchaseResult res = shopController.TryPurchase(
                     "OFFER_RAND_BUFF_ALL",
@@ -328,19 +351,19 @@ namespace StarGrid.Tests.EditMode
 
                 boughtCount++;
                 Assert.IsFalse(
-                    forbiddenThreeStarIds.Contains(res.GrantedTargetId),
-                    $"Shop random buff purchase leaked 3★ buff '{res.GrantedTargetId}'.");
+                    forbiddenNonStandardIds.Contains(res.GrantedTargetId),
+                    $"Shop random buff purchase leaked non-standard buff '{res.GrantedTargetId}'.");
             }
 
-            Assert.AreEqual(136, boughtCount, "Shop random buff pool must exhaust at exactly 136 standard buffs.");
+            Assert.AreEqual(expectedStandardCount, boughtCount, $"Shop random buff pool must exhaust at exactly {expectedStandardCount} standard buffs.");
 
-            // 全部 24 份 3★ 仍可通过定向发放通道发放
-            for (int i = 0; i < nonStandardThreeStar.Count; i++)
+            // 全部非标准池条目（全部 3★ 与虚无系列）仍可通过定向发放通道发放
+            for (int i = 0; i < nonStandardBuffs.Count; i++)
             {
-                BuffDefinition expected = nonStandardThreeStar[i];
+                BuffDefinition expected = nonStandardBuffs[i];
                 Assert.IsTrue(
                     buffSystem.TryGrantBuffDirect(expected.Id, out BuffDefinition granted),
-                    $"Expected TryGrantBuffDirect to succeed for 3★ buff '{expected.Id}'.");
+                    $"Expected TryGrantBuffDirect to succeed for non-standard buff '{expected.Id}'.");
                 Assert.IsNotNull(granted);
                 Assert.AreEqual(expected.Id, granted.Id);
                 Assert.AreEqual(1, buffSystem.GetStackCount(expected.Id));

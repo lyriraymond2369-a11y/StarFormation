@@ -81,11 +81,12 @@ namespace StarGrid.Tests.EditMode
                 BuffSeries.OrbitShift,
                 BuffSeries.Resonance,
                 BuffSeries.TwinStar,
-                BuffSeries.Starfall
+                BuffSeries.Starfall,
+                BuffSeries.Void
             };
 
             Assert.AreEqual(0, (int)BuffSeries.None);
-            Assert.AreEqual(8, BuffSeriesHelper.AllValidSeries.Count);
+            Assert.AreEqual(9, BuffSeriesHelper.AllValidSeries.Count);
 
             for (int i = 0; i < expectedOrder.Length; i++)
             {
@@ -115,6 +116,7 @@ namespace StarGrid.Tests.EditMode
                 "6",
                 "7",
                 "8",
+                "9",
                 "-1",
                 "+6",
                 "Resonace",
@@ -201,9 +203,9 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(0, warnings.Count);
             Assert.AreEqual(4, parsed.Count);
 
-            // 8 系列总点数统计
+            // 9 系列总点数统计
             IReadOnlyDictionary<BuffSeries, int> totals = BuffResonanceCalculator.CalculateSeriesPoints(parsed);
-            Assert.AreEqual(8, totals.Count);
+            Assert.AreEqual(9, totals.Count);
             Assert.IsFalse(totals.ContainsKey(BuffSeries.None));
             Assert.AreEqual(0, totals[BuffSeries.Collapse]);
             Assert.AreEqual(0, totals[BuffSeries.Corrosion]);
@@ -213,6 +215,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(2, totals[BuffSeries.Resonance]);
             Assert.AreEqual(3, totals[BuffSeries.TwinStar]);
             Assert.AreEqual(2, totals[BuffSeries.Starfall]);
+            Assert.AreEqual(0, totals[BuffSeries.Void]);
 
             // 融合合并：同系叠加（Resonance 1+1=2）、异系保留（Starfall+1, TwinStar+1, Collapse+1），按枚举顺序稳定输出
             IReadOnlyList<BuffSeriesPoint> merged = BuffResonanceCalculator.MergeSeriesPoints(
@@ -249,6 +252,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.Contains("Resonance", numEx.Message);
             StringAssert.Contains("TwinStar", numEx.Message);
             StringAssert.Contains("Starfall", numEx.Message);
+            StringAssert.Contains("Void", numEx.Message);
         }
 
         // ==================================================================

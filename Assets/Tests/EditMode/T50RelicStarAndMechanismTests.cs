@@ -163,8 +163,8 @@ namespace StarGrid.Tests.EditMode
                 RelicsDirectory,
                 out IReadOnlyList<string> warnings);
 
-            Assert.AreEqual(0, warnings.Count, "All 25 production relic JSON files must load with zero warnings.");
-            Assert.AreEqual(25, catalog.Count);
+            Assert.AreEqual(0, warnings.Count, "All 32 production relic JSON files must load with zero warnings.");
+            Assert.AreEqual(32, catalog.Count);
 
             string[] expectedStoryOneStar =
             {
@@ -204,9 +204,9 @@ namespace StarGrid.Tests.EditMode
                 "relic_astrolabe_core"
             };
 
-            Assert.AreEqual(12, catalog.GetByRarity(RarityTier.OneStar).Count);
-            Assert.AreEqual(9, catalog.GetByRarity(RarityTier.TwoStar).Count);
-            Assert.AreEqual(4, catalog.GetByRarity(RarityTier.ThreeStar).Count);
+            Assert.AreEqual(14, catalog.GetByRarity(RarityTier.OneStar).Count);
+            Assert.AreEqual(11, catalog.GetByRarity(RarityTier.TwoStar).Count);
+            Assert.AreEqual(7, catalog.GetByRarity(RarityTier.ThreeStar).Count);
 
             for (int i = 0; i < expectedStoryOneStar.Length; i++)
             {
@@ -577,7 +577,7 @@ namespace StarGrid.Tests.EditMode
                 .Where(r => r.Rarity != RarityTier.ThreeStar)
                 .Select(r => r.RelicId)
                 .ToArray();
-            Assert.AreEqual(21, allOneAndTwoIds.Length);
+            Assert.AreEqual(25, allOneAndTwoIds.Length);
 
             NodeRewardBundle eliteExhausted = resolver.ResolveRewards(
                 MapNodeType.Elite, buffSystem, new SeededRandomSource(99), ownedRelicIds: allOneAndTwoIds);
@@ -727,7 +727,7 @@ namespace StarGrid.Tests.EditMode
             StringAssert.DoesNotContain("Unity.InputSystem", File.ReadAllText(uiAsmdefPath));
 
             string[] relicJsonFiles = Directory.GetFiles(RelicsDirectory, "*.json", SearchOption.TopDirectoryOnly);
-            Assert.AreEqual(25, relicJsonFiles.Length);
+            Assert.AreEqual(32, relicJsonFiles.Length);
             for (int i = 0; i < relicJsonFiles.Length; i++)
             {
                 StringAssert.DoesNotContain("\u25B6", File.ReadAllText(relicJsonFiles[i]), "Forbidden U+25B6 in " + relicJsonFiles[i]);

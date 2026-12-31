@@ -176,7 +176,7 @@ namespace StarGrid.Tests.EditMode
             RelicCatalog builtIn = RelicCatalog.CreateDefault();
 
             Assert.AreEqual(0, warnings.Count, "Expected zero warnings for built-in Relic JSON files.");
-            Assert.AreEqual(25, builtIn.Count);
+            Assert.AreEqual(32, builtIn.Count);
             Assert.AreEqual(builtIn.Count, loaded.Count);
 
             for (int i = 0; i < builtIn.All.Count; i++)
@@ -196,6 +196,9 @@ namespace StarGrid.Tests.EditMode
                 Assert.AreEqual(expected.OriginTag, actual.OriginTag, $"OriginTag mismatch on {expected.RelicId}");
                 Assert.AreEqual(expected.EventThreadId, actual.EventThreadId, $"EventThreadId mismatch on {expected.RelicId}");
                 Assert.AreEqual(expected.SpecialMechanismTag, actual.SpecialMechanismTag, $"SpecialMechanismTag mismatch on {expected.RelicId}");
+                Assert.AreEqual(expected.BossOnly, actual.BossOnly, $"BossOnly mismatch on {expected.RelicId}");
+                Assert.AreEqual(expected.EventOnly, actual.EventOnly, $"EventOnly mismatch on {expected.RelicId}");
+                Assert.AreEqual(expected.EasterEggOnly, actual.EasterEggOnly, $"EasterEggOnly mismatch on {expected.RelicId}");
                 Assert.AreEqual(expected.TriggerEffects.Count, actual.TriggerEffects.Count, $"TriggerEffects count mismatch on {expected.RelicId}");
                 for (int j = 0; j < expected.TriggerEffects.Count; j++)
                 {
@@ -367,7 +370,7 @@ namespace StarGrid.Tests.EditMode
             Assert.AreEqual(18, BuffCatalog.CreateDefaultPool().Count);
 
             Assert.IsFalse(RelicCatalog.HasInjectedDefault);
-            Assert.AreEqual(25, RelicCatalog.Default.Count);
+            Assert.AreEqual(32, RelicCatalog.Default.Count);
 
             var customRelicCatalog = new RelicCatalog(new[]
             {
@@ -386,7 +389,7 @@ namespace StarGrid.Tests.EditMode
 
             RelicCatalog.ResetDefault();
             Assert.IsFalse(RelicCatalog.HasInjectedDefault);
-            Assert.AreEqual(25, RelicCatalog.Default.Count);
+            Assert.AreEqual(32, RelicCatalog.Default.Count);
             Assert.IsFalse(RelicCatalog.Default.TryGetById("relic_custom_test", out _));
         }
     }

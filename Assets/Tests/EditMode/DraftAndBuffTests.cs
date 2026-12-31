@@ -1148,6 +1148,12 @@ namespace StarGrid.Tests.EditMode
             string[] forbiddenFragments = { "Remove", "Clear", "Undo", "Reset", "Delete" };
             foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
+                // 编译器为 public event（如 T86 BuffAcquired）生成的 add_/remove_ 访问器属于事件订阅机制，并非撤销/删除 API。
+                if (method.IsSpecialName)
+                {
+                    continue;
+                }
+
                 foreach (string fragment in forbiddenFragments)
                 {
                     Assert.IsFalse(

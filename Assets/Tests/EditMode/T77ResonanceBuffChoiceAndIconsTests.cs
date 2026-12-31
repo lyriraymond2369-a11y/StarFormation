@@ -37,13 +37,13 @@ namespace StarGrid.Tests.EditMode
         public void T77_01_AllEightSeries_ResonanceThresholdsAre4_8_12_AndActivationBandsMatchSpec()
         {
             IReadOnlyList<BuffSeries> allSeries = BuffSeriesHelper.AllValidSeries;
-            Assert.AreEqual(8, allSeries.Count, "Expected exactly 8 valid BuffSeries.");
+            Assert.AreEqual(9, allSeries.Count, "Expected exactly 9 valid BuffSeries.");
 
             CollectionAssert.AreEqual(
                 new[] { 4, 8, 12 },
                 BuffResonanceTierTable.RequiredPointThresholds.ToArray(),
                 "八系列共鸣阈值必须严格为 4 / 8 / 12。");
-            Assert.AreEqual(24, BuffResonanceTierTable.AllStages.Count, "8 series x 3 tiers = 24 stages.");
+            Assert.AreEqual(9 * 3, BuffResonanceTierTable.AllStages.Count, "9 series x 3 tiers = 27 stages.");
 
             int[] inactiveBands = { -3, -1, 0, 1, 2, 3 };
             int[] tier4Bands = { 4, 5, 6, 7 };
@@ -150,17 +150,17 @@ namespace StarGrid.Tests.EditMode
         [Test]
         public void T77_02_ResonanceQueue_EmitsSingleOptionRequest_OncePerThreshold_AndKeepsStandardPoolsClean()
         {
-            // 2.1 真实 160 份 v2 Buff JSON 与 136 份常规池基线
+            // 2.1 真实 180 份 v2 Buff JSON 与 136 份常规池基线
             Assert.IsTrue(Directory.Exists(BuffsJsonDirectory), $"Missing Buffs directory: {BuffsJsonDirectory}");
             IReadOnlyList<BuffDefinition> allJsonBuffs = BuffDatabaseJsonLoader.LoadSeriesBuffsFromDirectory(
                 BuffsJsonDirectory,
                 searchPattern: "*.json",
                 recursive: true);
-            Assert.AreEqual(160, allJsonBuffs.Count, "磁盘常规系列 Buff JSON 基线应为 160 份。");
+            Assert.AreEqual(180, allJsonBuffs.Count, "磁盘常规系列 Buff JSON 基线应为 180 份。");
             Assert.AreEqual(136, BuffCatalog.FilterStandardPool(allJsonBuffs).Count, "常规池过滤后应为 136 份。");
 
             var realSystem = new BuffSystem(allJsonBuffs);
-            Assert.AreEqual(160, realSystem.Pool.Count);
+            Assert.AreEqual(180, realSystem.Pool.Count);
             Assert.AreEqual(136, realSystem.GetStandardPool().Count);
             Assert.IsFalse(realSystem.HasPendingResonanceChoices);
 
@@ -202,12 +202,12 @@ namespace StarGrid.Tests.EditMode
             Assert.IsFalse(realSystem.HasPendingResonanceChoices, "领取后队列应立即清空。");
             Assert.AreEqual(0, realSystem.EvaluateAndEnqueueNewResonances().Count, "已领取的共鸣不得再次弹出。");
 
-            // 160 份池 / 136 份常规池未被共鸣 Buff 污染
-            Assert.AreEqual(160, realSystem.Pool.Count);
+            // 180 份池 / 136 份常规池未被共鸣 Buff 污染
+            Assert.AreEqual(180, realSystem.Pool.Count);
             Assert.AreEqual(136, realSystem.GetStandardPool().Count);
             Assert.IsFalse(realSystem.GetStandardPool().Any(b => b.IsResonanceBuff));
             Assert.IsFalse(realSystem.Pool.Any(b => b.IsResonanceBuff));
-            Assert.AreEqual(160, allJsonBuffs.Count, "原始 160 份 JSON 加载列表不得被修改。");
+            Assert.AreEqual(180, allJsonBuffs.Count, "原始 180 份 JSON 加载列表不得被修改。");
 
             // 2.2 6 份可控 2 点坍缩 Buff 依次跨越 4 / 8 / 12 阈值
             var simPool = new List<BuffDefinition>(6);
@@ -391,10 +391,9 @@ namespace StarGrid.Tests.EditMode
             Assert.IsTrue(Directory.Exists(SeriesIconDirectory), $"Missing series icon directory: {SeriesIconDirectory}");
 
             string[] pngPaths = Directory.GetFiles(SeriesIconDirectory, "*.png", SearchOption.TopDirectoryOnly);
-            Assert.AreEqual(8, pngPaths.Length, "Assets/Resources/Art/BuffSeries/ 下必须恰好有 8 份系列 PNG。");
-
             IReadOnlyList<BuffSeries> allSeries = BuffSeriesHelper.AllValidSeries;
-            Assert.AreEqual(8, allSeries.Count);
+            Assert.AreEqual(allSeries.Count, pngPaths.Length, $"Assets/Resources/Art/BuffSeries/ 下必须恰好有 {allSeries.Count} 份系列 PNG。");
+            Assert.AreEqual(9, allSeries.Count);
 
             var expectedFileNames = new HashSet<string>(StringComparer.Ordinal);
             byte[] pngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
@@ -419,9 +418,9 @@ namespace StarGrid.Tests.EditMode
             }
 
             string[] actualFileNames = pngPaths.Select(Path.GetFileName).ToArray();
-            CollectionAssert.AreEquivalent(expectedFileNames, actualFileNames, "PNG 文件名必须与 8 个 BuffSeries 枚举一一对应。");
+            CollectionAssert.AreEquivalent(expectedFileNames, actualFileNames, "PNG 文件名必须与全部 BuffSeries 枚举一一对应。");
 
-            // 通过 BuffChoiceCardView 实际绑定 8 系列卡片，验证 Resources 加载路径与枚举命名一致
+            // 通过 BuffChoiceCardView 实际绑定全部系列卡片，验证 Resources 加载路径与枚举命名一致
             GameObject cardGo = null;
             try
             {

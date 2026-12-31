@@ -191,7 +191,7 @@ namespace StarGrid.Tests.EditMode
                 out IReadOnlyList<string> warnings);
 
             Assert.AreEqual(0, warnings.Count, "Production relic JSONs should load with zero warnings.");
-            Assert.AreEqual(25, catalog.Count);
+            Assert.AreEqual(32, catalog.Count);
 
             for (int i = 0; i < catalog.All.Count; i++)
             {

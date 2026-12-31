@@ -657,7 +657,7 @@ namespace StarGrid.Core.Buff
                 if (!BuffSeriesHelper.TryParseStrict(rawSeries, out BuffSeries series))
                 {
                     throw new BuffDataValidationException(
-                        $"Invalid BuffSeries '{rawSeries}' in seriesPoints[{i}]. Expected one of: Collapse, Corrosion, FrostMirror, Bastion, OrbitShift, Resonance, TwinStar, Starfall (None and numeric indices are forbidden).",
+                        $"Invalid BuffSeries '{rawSeries}' in seriesPoints[{i}]. Expected one of: Collapse, Corrosion, FrostMirror, Bastion, OrbitShift, Resonance, TwinStar, Starfall, Void (None and numeric indices are forbidden).",
                         seriesPath,
                         sourceName);
                 }

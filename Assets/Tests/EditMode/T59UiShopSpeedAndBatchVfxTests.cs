@@ -542,8 +542,9 @@ namespace StarGrid.Tests.EditMode
                     AttackTrajectoryStyle.UltimateOrAssist,
                     canvasGo.transform);
 
-                // 首帧步进后，3 条箭头必须同时出现在场上而非串行等待
-                Assert.IsTrue(routine.MoveNext());
+                // 首帧步进后，3 条箭头必须同时出现在场上而非串行等待；
+                // 若单帧耗时已超过飞行时长，协程可能在首个 MoveNext 内直接完结，但只要批量节点已同帧生成即符合预期。
+                routine.MoveNext();
                 Assert.AreEqual(3, trajectoryVfx.ActiveNodeCount, "群攻多箭头首帧应同时拉出全部 3 条轨迹。");
                 trajectoryVfx.ClearAll();
                 Assert.AreEqual(0, trajectoryVfx.ActiveNodeCount);
