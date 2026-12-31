@@ -49,3 +49,11 @@ TestResults_EditMode.xml
 .auto_ci.lock
 .task_board.lock
 
+# Obsidian local layout cache and local tool temp artifacts
+docs/design/.obsidian/workspace.json
+Assets/AI Toolkit/
+Assets/AI Toolkit.meta
+
+# EditMode / CI full test result dumps (Logs/ already covered by [Ll]ogs/)
+TestResults/
+
