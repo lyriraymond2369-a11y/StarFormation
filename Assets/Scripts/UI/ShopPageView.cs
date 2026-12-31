@@ -1442,7 +1442,7 @@ namespace StarGrid.UI
                 IReadOnlyList<RelicDefinition> byTier = catalog.GetByRarity(tiers[i]);
                 for (int j = 0; j < byTier.Count; j++)
                 {
-                    if (!byTier[j].BossOnly)
+                    if (!byTier[j].BossOnly && !byTier[j].EventOnly)
                     {
                         result.Add(byTier[j]);
                         break;
@@ -1452,7 +1452,7 @@ namespace StarGrid.UI
 
             for (int i = 0; i < catalog.All.Count && result.Count < 3; i++)
             {
-                if (!catalog.All[i].BossOnly && !result.Contains(catalog.All[i]))
+                if (!catalog.All[i].BossOnly && !catalog.All[i].EventOnly && !result.Contains(catalog.All[i]))
                 {
                     result.Add(catalog.All[i]);
                 }

@@ -80,8 +80,11 @@ namespace StarGrid.UI
         public const string RelicMechanismColorHex = "#FF8A4C";
         public const string RelicLoreColorHex = "#91A8C4";
 
-        // T76 系列 Buff 顶部标签低对比青蓝 / 琥珀金配色（深海蓝黑底协调）
+        // T76/T86 系列 Buff 顶部标签低对比青蓝 / 琥珀金 / 虚无冷紫暗蚀配色（深海蓝黑底协调）
         public const string BuffSeriesLabelColorHex = "#7DD3FC";
+        public const string BuffSeriesVoidLabelColorHex = "#A78BFA";
+        public static readonly Color BuffSeriesVoidAccent = new Color(0.655f, 0.545f, 0.980f, 1.0f);
+        public static readonly Color BuffSeriesVoidFill = new Color(0.118f, 0.098f, 0.176f, 0.96f);
         public const string BuffMetaSeparatorColorHex = "#64748B";
         public const string BuffTierOneStarColorHex = "#CBD5E1";
         public const string BuffTierTwoStarColorHex = "#EAB308";
@@ -93,7 +96,7 @@ namespace StarGrid.UI
         private static Texture2D _cachedGridTexture;
         private static TMP_FontAsset _cachedFallbackChineseFont;
         private static readonly System.Collections.Generic.Dictionary<BuffSeries, Sprite> CachedBuffSeriesSprites =
-            new System.Collections.Generic.Dictionary<BuffSeries, Sprite>(8);
+            new System.Collections.Generic.Dictionary<BuffSeries, Sprite>(9);
 
         /// <summary>
         /// 获取缓存的程序化 64x64 细网格线纹理（深蓝黑底 + 细网格线 + 节点交叉十字微光）。
@@ -960,9 +963,27 @@ namespace StarGrid.UI
                     return "连星";
                 case BuffSeries.Starfall:
                     return "星雨";
+                case BuffSeries.Void:
+                    return "虚无";
                 default:
                     return string.Empty;
             }
+        }
+
+        /// <summary>
+        /// T86：获取 Buff 系列标签十六进制色值（虚无系使用冷紫暗蚀配色，其余系列沿用低对比青蓝）。
+        /// </summary>
+        public static string GetBuffSeriesLabelColorHex(BuffSeries series)
+        {
+            return series == BuffSeries.Void ? BuffSeriesVoidLabelColorHex : BuffSeriesLabelColorHex;
+        }
+
+        /// <summary>
+        /// T86：获取 Buff 系列强调色（虚无系使用冷紫暗蚀配色，其余系列沿用青色发光）。
+        /// </summary>
+        public static Color GetBuffSeriesAccentColor(BuffSeries series)
+        {
+            return series == BuffSeries.Void ? BuffSeriesVoidAccent : CyanGlow;
         }
 
         /// <summary>
@@ -1179,8 +1200,9 @@ namespace StarGrid.UI
             {
                 string resonanceSeriesName = GetBuffSeriesDisplayName(buff.ResonanceSeries);
                 string resonanceTierRich = FormatBuffTierRichText(buff);
+                string resonanceColorHex = GetBuffSeriesLabelColorHex(buff.ResonanceSeries);
                 return !string.IsNullOrEmpty(resonanceSeriesName)
-                    ? $"<color={BuffSeriesLabelColorHex}>{resonanceSeriesName}</color> <color={BuffMetaSeparatorColorHex}>|</color> {resonanceTierRich}"
+                    ? $"<color={resonanceColorHex}>{resonanceSeriesName}</color> <color={BuffMetaSeparatorColorHex}>|</color> {resonanceTierRich}"
                     : resonanceTierRich;
             }
 
@@ -1189,7 +1211,8 @@ namespace StarGrid.UI
                 string seriesName = FormatBuffSeriesOrCategoryLabel(buff, seriesOwnedCountProvider);
                 string tierRich = FormatBuffTierRichText(buff);
                 string sep = seriesOwnedCountProvider != null ? "|" : "·";
-                return $"<color={BuffSeriesLabelColorHex}>{seriesName}</color> <color={BuffMetaSeparatorColorHex}>{sep}</color> {tierRich}";
+                string seriesColorHex = GetBuffSeriesLabelColorHex(ResolvePrimaryBuffSeries(buff));
+                return $"<color={seriesColorHex}>{seriesName}</color> <color={BuffMetaSeparatorColorHex}>{sep}</color> {tierRich}";
             }
 
             string categoryName = BuffCatalog.FormatCategoryName(buff.Category);

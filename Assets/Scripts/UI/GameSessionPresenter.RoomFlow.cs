@@ -495,12 +495,16 @@ namespace StarGrid.UI
             characterDraftView?.SetVisible(true);
         }
 
-        private void BeginPostBattleCharacterDraft(Action onCompleted)
+        private void BeginPostBattleCharacterDraft(
+            Action onCompleted,
+            MapNodeType sourceNodeType = MapNodeType.Battle)
         {
             CharacterTemplateCatalog catalog = _characterCatalog ?? CharacterTemplateCatalog.Default;
             IRandomSource rng = _random ?? new SeededRandomSource(_lastSessionSeed);
             _characterDraftService = new CharacterDraftService(catalog.CreateUnitTemplates(), rng);
-            OpeningDraftState state = _characterDraftService.StartPostBattleDraft(GetOwnedUnitIds());
+            OpeningDraftState state = _characterDraftService.StartPostBattleDraft(
+                GetOwnedUnitIds(),
+                sourceNodeType);
             _pendingAfterCharacterDraftAction = onCompleted;
 
             if (state.IsCompleted)
@@ -602,6 +606,14 @@ namespace StarGrid.UI
             if (_buffSystem == null || !_buffSystem.ApplyChoice(buffId))
             {
                 return;
+            }
+
+            // T86 【虚无侵蚀度】联动：获取虚无系 Buff 时同步累计侵蚀度 (+1)
+            IReadOnlyList<BuffDefinition> activeBuffsAfterPick = _buffSystem.ActiveBuffs;
+            if (activeBuffsAfterPick.Count > 0
+                && BuffSystem.ContainsSeries(activeBuffsAfterPick[activeBuffsAfterPick.Count - 1], BuffSeries.Void))
+            {
+                _runProgression?.AdjustVoidErosion(+1);
             }
 
             if (_activeRewardRoomAdapter != null && !_activeRewardRoomAdapter.IsCompleted)
@@ -756,7 +768,7 @@ namespace StarGrid.UI
             if (_useInteractiveCharacterDraft || characterDraftView != null)
             {
                 _pendingRewardBundle = null;
-                BeginPostBattleCharacterDraft(AdvanceAfterRewardOrPostBattleDraft);
+                BeginPostBattleCharacterDraft(AdvanceAfterRewardOrPostBattleDraft, currentNodeType);
                 return;
             }
 
@@ -1976,7 +1988,15 @@ namespace StarGrid.UI
                 return null;
             }
 
-            return _relicInventory.TryAdd(relic) ? relic : null;
+            bool added = _relicInventory.TryAdd(relic);
+            if (added
+                && relic.EventOnly
+                && StringComparer.OrdinalIgnoreCase.Equals(relic.Faction, "oblivion_arbiter"))
+            {
+                _runProgression?.AdjustVoidErosion(+1);
+            }
+
+            return added ? relic : null;
         }
 
         private void OpenRewardNodeDraft(MapNodeData node)
@@ -2229,6 +2249,7 @@ namespace StarGrid.UI
                     if (featuredRelics.Count < 3
                         && foundRelic.Rarity != RarityTier.ThreeStar
                         && !foundRelic.BossOnly
+                        && !foundRelic.EventOnly
                         && featuredIds.Add(foundRelic.RelicId))
                     {
                         featuredRelics.Add(foundRelic);
@@ -2260,6 +2281,7 @@ namespace StarGrid.UI
                         RelicDefinition candidate = unowned[u];
                         if (candidate != null
                             && !candidate.BossOnly
+                            && !candidate.EventOnly
                             && candidate.Rarity == regularTiers[t]
                             && featuredIds.Add(candidate.RelicId))
                         {
@@ -2274,6 +2296,7 @@ namespace StarGrid.UI
                     RelicDefinition candidate = unowned[u];
                     if (candidate != null
                         && !candidate.BossOnly
+                        && !candidate.EventOnly
                         && candidate.Rarity != RarityTier.ThreeStar
                         && featuredIds.Add(candidate.RelicId))
                     {

@@ -266,6 +266,7 @@ namespace StarGrid.UI
             bool hasSeriesTag = buff.IsResonanceBuff
                 || (buff.IsSeriesBuff && buff.SeriesPoints != null && buff.SeriesPoints.Count > 0);
 
+            BuffSeries primarySeries = TacticalUiTheme.ResolvePrimaryBuffSeries(buff);
             if (rarityBadgeText != null)
             {
                 rarityBadgeText.richText = true;
@@ -274,8 +275,9 @@ namespace StarGrid.UI
                 if (categoryBadgeText != null)
                 {
                     categoryBadgeText.richText = true;
+                    string seriesHex = TacticalUiTheme.GetBuffSeriesLabelColorHex(primarySeries);
                     categoryBadgeText.text = hasSeriesTag
-                        ? $"<color={TacticalUiTheme.BuffSeriesLabelColorHex}>{seriesOrCategoryName}</color>"
+                        ? $"<color={seriesHex}>{seriesOrCategoryName}</color>"
                         : seriesOrCategoryName;
                 }
             }
@@ -285,7 +287,7 @@ namespace StarGrid.UI
                 categoryBadgeText.text = TacticalUiTheme.FormatBuffBadgeRichText(buff, seriesOwnedCountProvider);
             }
 
-            UpdateSeriesIconVisual(TacticalUiTheme.ResolvePrimaryBuffSeries(buff));
+            UpdateSeriesIconVisual(primarySeries);
 
             if (scopeText != null)
             {
