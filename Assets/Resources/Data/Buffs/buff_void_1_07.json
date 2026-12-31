@@ -1,0 +1,31 @@
+{
+    "id":  "void_1_07",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "残响溃伤",
+    "description":  "战斗开始时，我方全体获得【暴伤降低-15】（可被【融合】逆转为对应暴伤增益）。",
+    "tier":  "Star1",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_1_07_crit_dmg_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【暴伤降低-15】",
+                               "value":  15,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

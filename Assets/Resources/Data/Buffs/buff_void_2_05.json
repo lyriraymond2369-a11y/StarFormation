@@ -1,0 +1,45 @@
+{
+    "id":  "void_2_05",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "坍塌护壁",
+    "description":  "战斗开始时，我方全体获得【格挡削弱-22】与【受伤提升-12】；受击触发【融合】时同步获得【灵盾-12】。",
+    "tier":  "Star2",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_2_05_block_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【格挡削弱-22】",
+                               "value":  22,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           },
+                           {
+                               "effectId":  "void_2_05_dmg_taken_up",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【受伤提升-12】",
+                               "value":  12,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true",
+                                                   "onFuseGrantSpiritShield":  "12"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

@@ -1,0 +1,44 @@
+{
+    "id":  "void_2_06",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "静滞钟摆",
+    "description":  "战斗开始时，我方全体获得【速度降低-16】；每【完整大回合】开始时，我方全体获得【点数降低-1】；触发【融合】逆转后转为加速与【点数获取-1】。",
+    "tier":  "Star2",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_2_06_spd_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【速度降低-16】",
+                               "value":  16,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           },
+                           {
+                               "effectId":  "void_2_06_point_loss",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【点数降低-1】",
+                               "value":  1,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

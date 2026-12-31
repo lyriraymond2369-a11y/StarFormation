@@ -1,0 +1,31 @@
+{
+    "id":  "void_1_08",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "虚影偏移",
+    "description":  "战斗开始时，我方全体获得【破击降低-12】（可被【融合】逆转为对应破击增益）。",
+    "tier":  "Star1",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_1_08_pierce_rate_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【破击降低-12】",
+                               "value":  12,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

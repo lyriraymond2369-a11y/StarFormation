@@ -1,0 +1,31 @@
+{
+    "id":  "void_1_03",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "失相钝锋",
+    "description":  "战斗开始时，我方全体获得【攻击降低-10】（可被【融合】逆转为对应攻击增益）。",
+    "tier":  "Star1",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_1_03_atk_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【攻击降低-10】",
+                               "value":  10,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

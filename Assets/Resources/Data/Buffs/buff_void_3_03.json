@@ -1,0 +1,44 @@
+{
+    "id":  "void_3_03",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  2
+                         }
+                     ],
+    "displayName":  "虚空镜反",
+    "description":  "我方所有【暴击降低】、【暴击乏力】、【破击降低】与【破击乏力】在每【完整大回合】开始自动【融合】为双倍正面属性，且逆转后全队获得【灵盾-20】。",
+    "tier":  "FusionEx",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_3_03_auto_double_fuse",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "Custom",
+                               "value":  200,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidAutoFuseCombatStatsAtDouble",
+                                                   "invertRatioPercent":  "200",
+                                                   "keyword":  "kw_void_fuse"
+                                               }
+                           },
+                           {
+                               "effectId":  "void_3_03_team_spirit_shield",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【灵盾-20】",
+                               "value":  20
+                           }
+                       ],
+    "sourceChannel":  "ShopFusion",
+    "sourceBuffIds":  [
+                          "void_2_03",
+                          "void_2_04"
+                      ],
+    "allowInStandardPool":  false
+}

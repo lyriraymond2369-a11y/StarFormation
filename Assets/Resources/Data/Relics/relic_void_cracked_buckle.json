@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_cracked_buckle",
+  "displayName": "裂纹带扣",
+  "star": 1,
+  "rarity": "OneStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无诅咒】",
+  "description": "开战时，我方全体承受【防御降低-15】与【格挡削弱-12】（虚无诅咒，可被融合逆转为正面增益）。",
+  "effectTag": "【防御降低-15】",
+  "loreText": "从失事护航舰残骸里拾得的护甲锁扣，暗纹沿裂隙渗入金属纹理。扣上它的那一刻，整条防线都仿佛提前松脱了一环。",
+  "loreTag": "LORE_VOID_CURSE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_VOID_RIFT",
+  "triggerEffects": [
+    {
+      "effectId": "void_cracked_buckle_def_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【防御降低-15】",
+      "value": 15,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    },
+    {
+      "effectId": "void_cracked_buckle_block_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【格挡削弱-12】",
+      "value": 12,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}

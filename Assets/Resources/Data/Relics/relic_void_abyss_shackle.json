@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_abyss_shackle",
+  "displayName": "归墟枷锁",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无重枷】",
+  "description": "【虚无重枷】开战时，我方全体承受【受伤提升-20】与【伤害降低-18】（可被融合逆转为正面增益）。",
+  "effectTag": "【虚无重枷】",
+  "loreText": "自归墟边缘打捞出的暗银重枷，没有锁孔，却能死死箍住星能流转的脉络；唯有通晓逆相之法者，方能借其反力破局。",
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_ABYSS_VAULT",
+  "triggerEffects": [
+    {
+      "effectId": "void_abyss_shackle_dmg_taken_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤提升-20】",
+      "value": 20,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    },
+    {
+      "effectId": "void_abyss_shackle_dmg_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害降低-18】",
+      "value": 18,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}

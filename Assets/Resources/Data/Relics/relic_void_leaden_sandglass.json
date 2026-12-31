@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_leaden_sandglass",
+  "displayName": "铅封沙漏",
+  "star": 2,
+  "rarity": "TwoStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无诅咒】",
+  "description": "开战时，我方全体承受【速度降低-15】与【疗愈衰减-20】（虚无诅咒，可被融合逆转为正面增益）。",
+  "effectTag": "【速度降低-15】",
+  "loreText": "以铅液彻底焊死的计时器，玻璃壁内沉重的灰砂几乎不再坠落。它让脚步与伤口的愈合一同陷入迟滞的泥淖。",
+  "loreTag": "LORE_VOID_CURSE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_OBSERVATORY_CORE",
+  "triggerEffects": [
+    {
+      "effectId": "void_leaden_sandglass_spd_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【速度降低-15】",
+      "value": 15,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    },
+    {
+      "effectId": "void_leaden_sandglass_heal_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【疗愈衰减-20】",
+      "value": 20,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}

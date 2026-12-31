@@ -1,0 +1,61 @@
+{
+    "id":  "void_3_01",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  2
+                         }
+                     ],
+    "displayName":  "归墟契约",
+    "description":  "每【完整大回合】开始时，自动触发 1 次额外【融合】，将我方身上全部虚无负面按 120% 比例逆转为正面增益，并令敌方全体获得【受伤提升-15】。",
+    "tier":  "Star3Event",
+    "schemaVersion":  2,
+    "costEffects":  [
+                        {
+                            "effectId":  "void_3_01_cost_ally_dmg_taken_up",
+                            "isEnabled":  true,
+                            "trigger":  "OnBattleStart",
+                            "targetScope":  "AllAliveAllies",
+                            "effectType":  "ApplyKeywordStatus",
+                            "keywordToken":  "【受伤提升-25】",
+                            "value":  25
+                        },
+                        {
+                            "effectId":  "void_3_01_cost_ally_dmg_down",
+                            "isEnabled":  true,
+                            "trigger":  "OnBattleStart",
+                            "targetScope":  "AllAliveAllies",
+                            "effectType":  "ApplyKeywordStatus",
+                            "keywordToken":  "【伤害降低-20】",
+                            "value":  20
+                        }
+                    ],
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_3_01_round_start_fuse_all",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "Custom",
+                               "value":  120,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidFuseInvertAllAtRatio",
+                                                   "invertRatioPercent":  "120",
+                                                   "keyword":  "kw_void_fuse"
+                                               }
+                           },
+                           {
+                               "effectId":  "void_3_01_enemy_dmg_taken_up",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveEnemies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【受伤提升-15】",
+                               "value":  15
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "drawbackDescription":  "战斗开始时，我方全体承受【受伤提升-25】与【伤害降低-20】。",
+    "allowInStandardPool":  false
+}

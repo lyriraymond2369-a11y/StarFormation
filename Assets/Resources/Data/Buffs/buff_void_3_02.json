@@ -1,0 +1,36 @@
+{
+    "id":  "void_3_02",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  2
+                         }
+                     ],
+    "displayName":  "逆熵奇点",
+    "description":  "我方所有【受伤提升】、【伤害降低】与【攻击降低】在触发【融合】时逆转倍率提升至 150%，并将原负面完整反噬给敌方全体。",
+    "tier":  "FusionEx",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_3_02_amplify_and_reflect_fuse",
+                               "isEnabled":  true,
+                               "trigger":  "OnFullRoundStart",
+                               "targetScope":  "AllAliveEnemies",
+                               "effectType":  "Custom",
+                               "value":  150,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidFuseAmplifyAndReflectToAllEnemies",
+                                                   "invertRatioPercent":  "150",
+                                                   "reflectToEnemies":  "true",
+                                                   "keyword":  "kw_void_fuse"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "ShopFusion",
+    "sourceBuffIds":  [
+                          "void_2_01",
+                          "void_2_02"
+                      ],
+    "allowInStandardPool":  false
+}

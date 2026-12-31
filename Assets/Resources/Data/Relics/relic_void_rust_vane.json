@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_rust_vane",
+  "displayName": "锈蚀风标",
+  "star": 1,
+  "rarity": "OneStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无诅咒】",
+  "description": "开战时，我方全体承受【攻击降低-12】（虚无诅咒，可被融合逆转为正面增益）。",
+  "effectTag": "【攻击降低-12】",
+  "loreText": "曾立于寂静哨塔顶端的星风指示器，如今已被虚无尘埃蚀得卡死。它指向的不再是航向，而是锋芒逐渐钝化的方向。",
+  "loreTag": "LORE_VOID_CURSE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_VOID_RIFT",
+  "triggerEffects": [
+    {
+      "effectId": "void_rust_vane_atk_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【攻击降低-12】",
+      "value": 12,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}

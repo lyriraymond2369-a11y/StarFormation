@@ -1,0 +1,45 @@
+{
+    "id":  "void_2_07",
+    "maxStacks":  1,
+    "seriesPoints":  [
+                         {
+                             "series":  "Void",
+                             "points":  1
+                         }
+                     ],
+    "displayName":  "灰噪枷印",
+    "description":  "战斗开始时，我方全体获得【疗愈衰减-35】与【暴伤降低-20】；每【完整大回合】结束时，每持有 1 项负面使【融合】逆转强度提升 10%。",
+    "tier":  "Star2",
+    "schemaVersion":  2,
+    "triggerEffects":  [
+                           {
+                               "effectId":  "void_2_07_heal_reduction",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【疗愈衰减-35】",
+                               "value":  35,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true"
+                                               }
+                           },
+                           {
+                               "effectId":  "void_2_07_crit_dmg_down",
+                               "isEnabled":  true,
+                               "trigger":  "OnBattleStart",
+                               "targetScope":  "AllAliveAllies",
+                               "effectType":  "ApplyKeywordStatus",
+                               "keywordToken":  "【暴伤降低-20】",
+                               "value":  20,
+                               "extraParams":  {
+                                                   "mechanic":  "VoidInvertibleDebuff",
+                                                   "invertibleByFuse":  "true",
+                                                   "fuseAmpPerDebuffPercent":  "10"
+                                               }
+                           }
+                       ],
+    "sourceChannel":  "Event",
+    "allowInStandardPool":  false
+}

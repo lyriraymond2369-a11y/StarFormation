@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_dull_prism",
+  "displayName": "晦暗棱镜",
+  "star": 2,
+  "rarity": "TwoStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无诅咒】",
+  "description": "开战时，我方全体承受【暴击降低-18】与【暴伤降低-20】（虚无诅咒，可被融合逆转为正面增益）。",
+  "effectTag": "【暴击降低-18】",
+  "loreText": "被寂静观测台遗弃的浑浊分光晶体，本应聚焦星辉的折射面反将锐利的光束拆散成灰雾，使每一次要害打击都失却准星。",
+  "loreTag": "LORE_VOID_CURSE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_OBSERVATORY_CORE",
+  "triggerEffects": [
+    {
+      "effectId": "void_dull_prism_crit_rate_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击降低-18】",
+      "value": 18,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    },
+    {
+      "effectId": "void_dull_prism_crit_dmg_down",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤降低-20】",
+      "value": 20,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}

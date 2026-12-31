@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_ultimate",
+  "displayName": "究极",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "easterEggOnly": true,
+  "specialMechanismTag": "【究极】",
+  "description": "开场时，给所有己方角色【受伤降低-60】【伤害提升-100】【暴击提升-100】【暴伤提升-100】【灵盾-100】。",
+  "effectTag": "【究极】",
+  "loreText": "一枚根本不该存在于星盘账册里的白金色砝码，背面用极小的字体刻着一行字：测试用，正式上线前记得删掉。",
+  "loreTag": "LORE_EASTER_EGG",
+  "faction": "star_compass_accord",
+  "originTag": "ORIGIN_AUTHOR_CONSOLE",
+  "eventThreadId": null,
+  "triggerEffects": [
+    {
+      "effectId": "ultimate_dmg_reduction",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【受伤降低-60】",
+      "value": 60
+    },
+    {
+      "effectId": "ultimate_dmg_up",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【伤害提升-100】",
+      "value": 100
+    },
+    {
+      "effectId": "ultimate_crit_rate",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击提升-100】",
+      "value": 100
+    },
+    {
+      "effectId": "ultimate_crit_dmg",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴伤提升-100】",
+      "value": 100
+    },
+    {
+      "effectId": "ultimate_spirit_shield",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【灵盾-100】",
+      "value": 100
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "relicId": "relic_void_hollow_lens",
+  "displayName": "空洞星镜",
+  "star": 3,
+  "rarity": "ThreeStar",
+  "eventOnly": true,
+  "specialMechanismTag": "【虚无重枷】",
+  "description": "【虚无重枷】开战时，我方全体承受【暴击乏力-18】与【破击乏力-18】（可被融合逆转为正面增益）。",
+  "effectTag": "【虚无重枷】",
+  "loreText": "镜面中央坍缩成无底黑斑的古星象仪目镜。直视它的人会感到决胜与贯甲的锋意被悄然抽空，直到虚无反转的那一瞬。",
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "faction": "oblivion_arbiter",
+  "originTag": "ORIGIN_ABYSS_VAULT",
+  "triggerEffects": [
+    {
+      "effectId": "void_hollow_lens_crit_fatigue",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【暴击乏力-18】",
+      "value": 18,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    },
+    {
+      "effectId": "void_hollow_lens_pierce_fatigue",
+      "isEnabled": true,
+      "trigger": "OnBattleStart",
+      "targetScope": "AllAliveAllies",
+      "effectType": "ApplyKeywordStatus",
+      "keywordToken": "【破击乏力-18】",
+      "value": 18,
+      "extraParams": {
+        "mechanic": "VoidInvertibleDebuff",
+        "invertibleByFuse": "true"
+      }
+    }
+  ]
+}
