@@ -99,7 +99,19 @@ namespace StarGrid.Core.Buff
         }
 
         /// <summary>
-        /// 从指定 Buff 集合中筛选允许进入常规随机池的只读子集（allowInStandardPool == true）。
+        /// 判断 Buff 是否允许进入常规随机奖励 / 商店 / 休整池：
+        /// 必须满足 <see cref="BuffDefinition.AllowInStandardPool"/> 为 true，且显式硬排除 <see cref="BuffSeries.Void"/>
+        /// （虚无系仅允许通过事件或融合专属渠道发放，即便配置误设 allowInStandardPool=true 也不会漏入常规池）。
+        /// </summary>
+        public static bool IsEligibleForStandardPool(BuffDefinition buff)
+        {
+            return buff != null
+                && buff.AllowInStandardPool
+                && !BuffSystem.ContainsSeries(buff, BuffSeries.Void);
+        }
+
+        /// <summary>
+        /// 从指定 Buff 集合中筛选允许进入常规随机池的只读子集（满足 <see cref="IsEligibleForStandardPool"/>）。
         /// </summary>
         public static IReadOnlyList<BuffDefinition> FilterStandardPool(IReadOnlyList<BuffDefinition> pool)
         {
@@ -112,7 +124,7 @@ namespace StarGrid.Core.Buff
             for (int i = 0; i < pool.Count; i++)
             {
                 BuffDefinition buff = pool[i];
-                if (buff != null && buff.AllowInStandardPool)
+                if (IsEligibleForStandardPool(buff))
                 {
                     filtered.Add(buff);
                 }
@@ -121,6 +133,209 @@ namespace StarGrid.Core.Buff
             return filtered.Count == 0
                 ? Array.Empty<BuffDefinition>()
                 : Array.AsReadOnly(filtered.ToArray());
+        }
+
+        /// <summary>
+        /// T86 纯 C# 只读筛选入口：按指定系列与阶位区间（含首尾）筛选 Buff（支持排除指定 ID，保留原池顺序）。
+        /// 适用于图鉴查询、事件专属发放（如按星级范围筛选 <see cref="BuffSeries.Void"/>）等场景。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> FilterBySeries(
+            IReadOnlyList<BuffDefinition> pool,
+            BuffSeries series,
+            BuffTier minTier = BuffTier.Star1,
+            BuffTier maxTier = BuffTier.FusionEx,
+            IEnumerable<string> excludeBuffIds = null)
+        {
+            if (!BuffSeriesHelper.IsValidSeries(series))
+            {
+                throw new ArgumentOutOfRangeException(nameof(series), series, "Series must be a valid non-None BuffSeries.");
+            }
+
+            if (!BuffTierHelper.IsValidSeriesTier(minTier))
+            {
+                throw new ArgumentOutOfRangeException(nameof(minTier), minTier, "MinTier must be a valid non-None BuffTier.");
+            }
+
+            if (!BuffTierHelper.IsValidSeriesTier(maxTier))
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxTier), maxTier, "MaxTier must be a valid non-None BuffTier.");
+            }
+
+            if (minTier > maxTier)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(minTier),
+                    minTier,
+                    $"MinTier ({minTier}) cannot be greater than MaxTier ({maxTier}).");
+            }
+
+            if (pool == null || pool.Count == 0)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            HashSet<string> excluded = BuildExcludedIdSet(excludeBuffIds);
+            var filtered = new List<BuffDefinition>();
+            for (int i = 0; i < pool.Count; i++)
+            {
+                BuffDefinition buff = pool[i];
+                if (buff == null || buff.IsResonanceBuff || !BuffSystem.ContainsSeries(buff, series))
+                {
+                    continue;
+                }
+
+                if (buff.Tier < minTier || buff.Tier > maxTier)
+                {
+                    continue;
+                }
+
+                if (excluded != null && excluded.Contains(buff.BuffId))
+                {
+                    continue;
+                }
+
+                filtered.Add(buff);
+            }
+
+            return filtered.Count == 0
+                ? Array.Empty<BuffDefinition>()
+                : Array.AsReadOnly(filtered.ToArray());
+        }
+
+        /// <summary>
+        /// T86 事件批量发放筛选与抽取入口（纯 C#，零引擎依赖）：
+        /// 按系列、星级范围、数量、是否允许重复及可选排除 ID 列表，从指定 Buff 池抽取只读结果。
+        /// 传入 <paramref name="random"/> 时按确定性随机抽取；未传时按池内原序确定性截取。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> SelectSeriesBuffsForEvent(
+            IReadOnlyList<BuffDefinition> pool,
+            BuffSeries series,
+            int count,
+            IRandomSource random = null,
+            BuffTier minTier = BuffTier.Star1,
+            BuffTier maxTier = BuffTier.Star2,
+            bool allowDuplicates = false,
+            IEnumerable<string> excludeBuffIds = null)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "Count cannot be negative.");
+            }
+
+            IReadOnlyList<BuffDefinition> candidates = FilterBySeries(pool, series, minTier, maxTier, excludeBuffIds);
+            if (count == 0 || candidates.Count == 0)
+            {
+                return Array.Empty<BuffDefinition>();
+            }
+
+            if (allowDuplicates)
+            {
+                var pickedWithDuplicates = new BuffDefinition[count];
+                for (int i = 0; i < count; i++)
+                {
+                    int index = random != null
+                        ? random.NextInclusive(0, candidates.Count - 1)
+                        : i % candidates.Count;
+                    pickedWithDuplicates[i] = candidates[index];
+                }
+
+                return Array.AsReadOnly(pickedWithDuplicates);
+            }
+
+            int targetCount = Math.Min(count, candidates.Count);
+            if (random == null)
+            {
+                var deterministicPrefix = new BuffDefinition[targetCount];
+                for (int i = 0; i < targetCount; i++)
+                {
+                    deterministicPrefix[i] = candidates[i];
+                }
+
+                return Array.AsReadOnly(deterministicPrefix);
+            }
+
+            var mutable = new BuffDefinition[candidates.Count];
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                mutable[i] = candidates[i];
+            }
+
+            var pickedUnique = new BuffDefinition[targetCount];
+            for (int i = 0; i < targetCount; i++)
+            {
+                int swapIndex = random.NextInclusive(i, mutable.Length - 1);
+                BuffDefinition chosen = mutable[swapIndex];
+                mutable[swapIndex] = mutable[i];
+                mutable[i] = chosen;
+                pickedUnique[i] = chosen;
+            }
+
+            return Array.AsReadOnly(pickedUnique);
+        }
+
+        /// <summary>
+        /// T86 事件批量发放便捷重载：直接从当前生效的 <see cref="CreateDefaultPool"/> 中按系列抽取。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> SelectSeriesBuffsForEvent(
+            BuffSeries series,
+            int count,
+            IRandomSource random = null,
+            BuffTier minTier = BuffTier.Star1,
+            BuffTier maxTier = BuffTier.Star2,
+            bool allowDuplicates = false,
+            IEnumerable<string> excludeBuffIds = null)
+        {
+            return SelectSeriesBuffsForEvent(
+                CreateDefaultPool(),
+                series,
+                count,
+                random,
+                minTier,
+                maxTier,
+                allowDuplicates,
+                excludeBuffIds);
+        }
+
+        /// <summary>
+        /// T86 事件【虚无】代价批量发放便捷入口：按星级范围、数量与是否允许重复抽取 <see cref="BuffSeries.Void"/> Buff。
+        /// </summary>
+        public static IReadOnlyList<BuffDefinition> SelectVoidBuffsForEvent(
+            int count,
+            IRandomSource random = null,
+            BuffTier minTier = BuffTier.Star1,
+            BuffTier maxTier = BuffTier.Star2,
+            bool allowDuplicates = false,
+            IEnumerable<string> excludeBuffIds = null,
+            IReadOnlyList<BuffDefinition> poolOverride = null)
+        {
+            return SelectSeriesBuffsForEvent(
+                poolOverride ?? CreateDefaultPool(),
+                BuffSeries.Void,
+                count,
+                random,
+                minTier,
+                maxTier,
+                allowDuplicates,
+                excludeBuffIds);
+        }
+
+        private static HashSet<string> BuildExcludedIdSet(IEnumerable<string> excludeBuffIds)
+        {
+            if (excludeBuffIds == null)
+            {
+                return null;
+            }
+
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in excludeBuffIds)
+            {
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    set.Add(id.Trim());
+                }
+            }
+
+            return set.Count > 0 ? set : null;
         }
 
         /// <summary>创建内置 18 个默认 Buff 的只读快照（不受外部注入影响）。</summary>

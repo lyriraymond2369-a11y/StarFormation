@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace StarGrid.Core.Keywords
 {
     /// <summary>
-    /// T80 运行时词条补充表（纯 C#，零 UnityEngine 依赖）：
-    /// 统一收录【插队】【回合获取】及 8 大系列专属词条，作为富文本高亮与悬停解释的单一事实源；
+    /// T80/T86 运行时词条补充表（纯 C#，零 UnityEngine 依赖）：
+    /// 统一收录【插队】【回合获取】及 9 大系列专属词条，作为富文本高亮与悬停解释的单一事实源；
     /// 由 <see cref="KeywordTextParser"/> 与 UI 词条卡片统一回退查询，保持既有 70 份磁盘词条目录零侵入兼容。
     /// </summary>
     public static class KeywordRuntimeSupplementCatalog
@@ -34,7 +34,7 @@ namespace StarGrid.Core.Keywords
                     isStackable: true,
                     valueDescriptionTemplate: "大回合末尾额外获得 {0} 次小回合行动机会（可叠加，阵亡时清零）"),
 
-                // ---- 8 大系列专属词条（8 项） ----
+                // ---- 9 大系列专属词条（9 项） ----
                 new KeywordDefinition(
                     id: "kw_series_collapse_burst",
                     displayName: "爆裂",
@@ -98,7 +98,15 @@ namespace StarGrid.Core.Keywords
                     shortDescription: "变轨系专属效果：我方行动或获得加速增益时积累，提升先手压制与行动顺位推进，充能完成后触发【插队】与额外再动。",
                     isStackable: true,
                     relatedKeywordIds: new[] { "kw_cut_in" },
-                    valueDescriptionTemplate: "变轨系专属效果：积累 {0} 层轨道跃频，推进先手顺位并在充能完成后触发【插队】")
+                    valueDescriptionTemplate: "变轨系专属效果：积累 {0} 层轨道跃频，推进先手顺位并在充能完成后触发【插队】"),
+
+                new KeywordDefinition(
+                    id: "kw_void_fuse",
+                    displayName: "融合",
+                    category: KeywordCategory.Special,
+                    shortDescription: "虚无系专属效果：将自身携带的虚无负面词条逆转为对应正面增益，高阶共鸣下还可按比例放大逆转收益并将原负面反噬施加给敌方。",
+                    isStackable: true,
+                    valueDescriptionTemplate: "虚无系专属效果：逆转 {0} 项虚无负面词条为对应正面增益")
             };
 
             Definitions = Array.AsReadOnly(items);
@@ -115,7 +123,7 @@ namespace StarGrid.Core.Keywords
         /// <summary>全部运行时补充词条定义（只读）。</summary>
         public static IReadOnlyList<KeywordDefinition> All => Definitions;
 
-        /// <summary>补充词条总数（当前 10 项：2 机制 + 8 系列专属）。</summary>
+        /// <summary>补充词条总数（当前 11 项：2 机制 + 9 系列专属）。</summary>
         public static int Count => Definitions.Count;
 
         /// <summary>按唯一 Id 查询补充词条定义。</summary>

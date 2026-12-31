@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarGrid.Core;
+using StarGrid.Core.Map;
 
 namespace StarGrid.Core.Draft
 {
@@ -41,6 +42,9 @@ namespace StarGrid.Core.Draft
         /// <summary>本次选角流程中已选中的角色列表（按选择顺序）。</summary>
         public IReadOnlyList<UnitTemplate> PickedUnits { get; }
 
+        /// <summary>当前轮次是否允许出现 3★ 角色候选（T86 稀有度硬锁）。</summary>
+        public bool AllowThreeStar { get; }
+
         /// <summary>剩余待选轮数（完成后为 0）。</summary>
         public int RemainingRounds => IsCompleted ? 0 : Math.Max(0, TotalRounds - CurrentRound + 1);
 
@@ -52,7 +56,8 @@ namespace StarGrid.Core.Draft
             bool isCompleted,
             bool wasSkipped,
             IReadOnlyList<UnitTemplate> currentCandidates,
-            IReadOnlyList<UnitTemplate> pickedUnits)
+            IReadOnlyList<UnitTemplate> pickedUnits,
+            bool allowThreeStar = false)
         {
             Mode = mode;
             CurrentRound = currentRound;
@@ -62,6 +67,7 @@ namespace StarGrid.Core.Draft
             WasSkipped = wasSkipped;
             CurrentCandidates = CopyList(currentCandidates);
             PickedUnits = CopyList(pickedUnits);
+            AllowThreeStar = allowThreeStar;
         }
 
         private static IReadOnlyList<UnitTemplate> CopyList(IReadOnlyList<UnitTemplate> source)
@@ -92,6 +98,7 @@ namespace StarGrid.Core.Draft
         public const int OpeningTotalRounds = 4;
         public const int PostBattleTotalRounds = 1;
         public const int DefaultCandidatesPerRound = 3;
+        public const int DefaultOpeningThreeStarRound = 1;
 
         private readonly List<UnitTemplate> _fullPool;
         private readonly Dictionary<string, UnitTemplate> _poolById;
@@ -100,11 +107,22 @@ namespace StarGrid.Core.Draft
         private readonly HashSet<string> _ownedUnitIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<UnitTemplate> _pickedUnits = new List<UnitTemplate>();
         private OpeningDraftState _state;
+        private int _openingThreeStarRound = DefaultOpeningThreeStarRound;
+        private bool _postBattleAllowThreeStar;
 
         public OpeningDraftState State => _state;
         public bool IsActive => _state != null && !_state.IsCompleted;
         public int CandidatesPerRound => _candidatesPerRound;
+        public int OpeningThreeStarRound => _openingThreeStarRound;
         public IReadOnlyList<UnitTemplate> FullPool => Array.AsReadOnly(_fullPool.ToArray());
+
+        /// <summary>
+        /// T86 战后招募 3★ 稀有度硬锁规则：普通 Battle 严禁出现 3★，Elite / Boss 允许最多 1 名未拥有 3★ 候选。
+        /// </summary>
+        public static bool IsThreeStarAllowedForPostBattleNode(MapNodeType sourceNodeType)
+        {
+            return sourceNodeType == MapNodeType.Elite || sourceNodeType == MapNodeType.Boss;
+        }
 
         public CharacterDraftService(
             IReadOnlyList<UnitTemplate> fullPool,
@@ -157,12 +175,27 @@ namespace StarGrid.Core.Draft
 
         /// <summary>
         /// 开启开局 4 轮「3 选 1」选角流程（不可跳过，默认排除已拥有角色）。
+        /// T86 稀有度硬锁：整次开局 4 轮内最多且仅在 <paramref name="openingThreeStarRound"/>（默认第 1 轮）出现 1 名未拥有 3★ 候选，
+        /// 其余 3 轮严禁出现 3★；若所有 3★ 均已拥有则优雅回退为非 3★ 候选。
         /// </summary>
-        public OpeningDraftState StartOpeningDraft(IEnumerable<string> alreadyOwnedUnitIds = null)
+        public OpeningDraftState StartOpeningDraft(
+            IEnumerable<string> alreadyOwnedUnitIds = null,
+            int openingThreeStarRound = DefaultOpeningThreeStarRound)
         {
-            ResetOwnedAndPicked(alreadyOwnedUnitIds);
+            if (openingThreeStarRound < 1 || openingThreeStarRound > OpeningTotalRounds)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(openingThreeStarRound),
+                    openingThreeStarRound,
+                    $"OpeningThreeStarRound must be within [1..{OpeningTotalRounds}].");
+            }
 
-            IReadOnlyList<UnitTemplate> firstCandidates = RollUniqueCandidatesForCurrentRound();
+            ResetOwnedAndPicked(alreadyOwnedUnitIds);
+            _openingThreeStarRound = openingThreeStarRound;
+            _postBattleAllowThreeStar = false;
+
+            bool allowThreeStarRound1 = _openingThreeStarRound == 1;
+            IReadOnlyList<UnitTemplate> firstCandidates = RollUniqueCandidatesForCurrentRound(allowThreeStarRound1);
             if (firstCandidates.Count == 0)
             {
                 _state = new OpeningDraftState(
@@ -173,7 +206,8 @@ namespace StarGrid.Core.Draft
                     isCompleted: true,
                     wasSkipped: false,
                     currentCandidates: Array.Empty<UnitTemplate>(),
-                    pickedUnits: _pickedUnits);
+                    pickedUnits: _pickedUnits,
+                    allowThreeStar: allowThreeStarRound1);
                 return _state;
             }
 
@@ -185,18 +219,41 @@ namespace StarGrid.Core.Draft
                 isCompleted: false,
                 wasSkipped: false,
                 currentCandidates: firstCandidates,
-                pickedUnits: _pickedUnits);
+                pickedUnits: _pickedUnits,
+                allowThreeStar: allowThreeStarRound1);
             return _state;
         }
 
         /// <summary>
-        /// 开启战后（Battle / Elite / Boss 胜利后）1 轮「3 选 1」选角流程（允许跳过；池空时自动跳过不卡流程）。
+        /// 开启战后 1 轮「3 选 1」选角流程（默认按普通 Battle 处理，严禁出现 3★；允许跳过，池空自动跳过）。
         /// </summary>
         public OpeningDraftState StartPostBattleDraft(IEnumerable<string> ownedUnitIds)
         {
-            ResetOwnedAndPicked(ownedUnitIds);
+            return StartPostBattleDraft(ownedUnitIds, allowThreeStar: false);
+        }
 
-            IReadOnlyList<UnitTemplate> candidates = RollUniqueCandidatesForCurrentRound();
+        /// <summary>
+        /// 按战斗节点类型开启战后 1 轮「3 选 1」选角流程：
+        /// 普通 Battle 严禁出现 3★；Elite / Boss 允许最多纳入 1 名未拥有 3★ 候选（已全拥有时优雅回退非 3★）。
+        /// </summary>
+        public OpeningDraftState StartPostBattleDraft(
+            IEnumerable<string> ownedUnitIds,
+            MapNodeType sourceNodeType)
+        {
+            return StartPostBattleDraft(ownedUnitIds, IsThreeStarAllowedForPostBattleNode(sourceNodeType));
+        }
+
+        /// <summary>
+        /// 开启战后 1 轮「3 选 1」选角流程（显式指定是否允许纳入最多 1 名未拥有 3★ 候选；允许跳过，池空自动跳过）。
+        /// </summary>
+        public OpeningDraftState StartPostBattleDraft(
+            IEnumerable<string> ownedUnitIds,
+            bool allowThreeStar)
+        {
+            ResetOwnedAndPicked(ownedUnitIds);
+            _postBattleAllowThreeStar = allowThreeStar;
+
+            IReadOnlyList<UnitTemplate> candidates = RollUniqueCandidatesForCurrentRound(allowThreeStar);
             if (candidates.Count == 0)
             {
                 _state = new OpeningDraftState(
@@ -207,7 +264,8 @@ namespace StarGrid.Core.Draft
                     isCompleted: true,
                     wasSkipped: true,
                     currentCandidates: Array.Empty<UnitTemplate>(),
-                    pickedUnits: _pickedUnits);
+                    pickedUnits: _pickedUnits,
+                    allowThreeStar: allowThreeStar);
                 return _state;
             }
 
@@ -219,7 +277,8 @@ namespace StarGrid.Core.Draft
                 isCompleted: false,
                 wasSkipped: false,
                 currentCandidates: candidates,
-                pickedUnits: _pickedUnits);
+                pickedUnits: _pickedUnits,
+                allowThreeStar: allowThreeStar);
             return _state;
         }
 
@@ -315,7 +374,10 @@ namespace StarGrid.Core.Draft
             }
 
             int nextRound = _state.CurrentRound + 1;
-            IReadOnlyList<UnitTemplate> nextCandidates = RollUniqueCandidatesForCurrentRound();
+            bool allowThreeStarNextRound = _state.Mode == CharacterDraftMode.Opening
+                ? nextRound == _openingThreeStarRound
+                : _postBattleAllowThreeStar;
+            IReadOnlyList<UnitTemplate> nextCandidates = RollUniqueCandidatesForCurrentRound(allowThreeStarNextRound);
             if (nextCandidates.Count == 0)
             {
                 _state = new OpeningDraftState(
@@ -326,7 +388,8 @@ namespace StarGrid.Core.Draft
                     isCompleted: true,
                     wasSkipped: false,
                     currentCandidates: Array.Empty<UnitTemplate>(),
-                    pickedUnits: _pickedUnits);
+                    pickedUnits: _pickedUnits,
+                    allowThreeStar: allowThreeStarNextRound);
                 return true;
             }
 
@@ -338,7 +401,8 @@ namespace StarGrid.Core.Draft
                 isCompleted: false,
                 wasSkipped: false,
                 currentCandidates: nextCandidates,
-                pickedUnits: _pickedUnits);
+                pickedUnits: _pickedUnits,
+                allowThreeStar: allowThreeStarNextRound);
             return true;
         }
 
@@ -392,35 +456,68 @@ namespace StarGrid.Core.Draft
             }
         }
 
-        private IReadOnlyList<UnitTemplate> RollUniqueCandidatesForCurrentRound()
+        private IReadOnlyList<UnitTemplate> RollUniqueCandidatesForCurrentRound(bool allowThreeStar)
         {
-            var available = new List<UnitTemplate>(_fullPool.Count);
+            var availableThreeStar = new List<UnitTemplate>();
+            var availableNonThreeStar = new List<UnitTemplate>(_fullPool.Count);
             for (int i = 0; i < _fullPool.Count; i++)
             {
                 UnitTemplate candidate = _fullPool[i];
-                if (!_ownedUnitIds.Contains(candidate.UnitId))
+                if (_ownedUnitIds.Contains(candidate.UnitId))
                 {
-                    available.Add(candidate);
+                    continue;
+                }
+
+                if (candidate.Rarity == RarityTier.ThreeStar)
+                {
+                    availableThreeStar.Add(candidate);
+                }
+                else
+                {
+                    availableNonThreeStar.Add(candidate);
                 }
             }
 
-            if (available.Count == 0)
+            var rolled = new List<UnitTemplate>(_candidatesPerRound);
+
+            if (allowThreeStar && availableThreeStar.Count > 0)
+            {
+                int threeStarIndex = _random.NextInclusive(0, availableThreeStar.Count - 1);
+                rolled.Add(availableThreeStar[threeStarIndex]);
+            }
+
+            int remainingSlots = _candidatesPerRound - rolled.Count;
+            if (remainingSlots > 0 && availableNonThreeStar.Count > 0)
+            {
+                int pickCount = Math.Min(remainingSlots, availableNonThreeStar.Count);
+                for (int i = 0; i < pickCount; i++)
+                {
+                    int swapIndex = _random.NextInclusive(i, availableNonThreeStar.Count - 1);
+                    UnitTemplate chosen = availableNonThreeStar[swapIndex];
+                    availableNonThreeStar[swapIndex] = availableNonThreeStar[i];
+                    availableNonThreeStar[i] = chosen;
+                    rolled.Add(chosen);
+                }
+            }
+
+            if (rolled.Count == 0)
             {
                 return Array.Empty<UnitTemplate>();
             }
 
-            int targetCount = Math.Min(_candidatesPerRound, available.Count);
-            var rolled = new UnitTemplate[targetCount];
-            for (int i = 0; i < targetCount; i++)
+            // 若混入了 1 名 3★，按确定性随机打乱展示位序，避免永远固定在首格
+            if (allowThreeStar && rolled.Count > 1)
             {
-                int swapIndex = _random.NextInclusive(i, available.Count - 1);
-                UnitTemplate chosen = available[swapIndex];
-                available[swapIndex] = available[i];
-                available[i] = chosen;
-                rolled[i] = chosen;
+                for (int i = rolled.Count - 1; i > 0; i--)
+                {
+                    int swapIndex = _random.NextInclusive(0, i);
+                    UnitTemplate temp = rolled[i];
+                    rolled[i] = rolled[swapIndex];
+                    rolled[swapIndex] = temp;
+                }
             }
 
-            return Array.AsReadOnly(rolled);
+            return Array.AsReadOnly(rolled.ToArray());
         }
     }
 }

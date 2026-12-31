@@ -422,6 +422,8 @@ namespace StarGrid.Core.Effects
                 0.0,
                 attacker.CritRate
                     + attacker.CritChargeBonusRate
+                    - attacker.CritRateDownRate
+                    - attacker.CritFatiguePenaltyRate
                     + modifierResult.CritRateBonusPercent
                     - modifierResult.CritRateReductionPercent);
             double critChance = Math.Max(0.0, effectiveCritRate - defender.CritResist);
@@ -429,7 +431,7 @@ namespace StarGrid.Core.Effects
 
             double baseEffectiveBlockRate = Math.Min(
                 1.0,
-                Math.Max(0.0, defender.BlockRate + defender.BlockPowerBonusRate));
+                Math.Max(0.0, defender.BlockRate + defender.BlockPowerBonusRate - defender.BlockRateDownRate));
             double effectiveBlockRate = Math.Min(
                 1.0,
                 Math.Max(
@@ -439,6 +441,8 @@ namespace StarGrid.Core.Effects
                 0.0,
                 attacker.PierceRate
                     + attacker.PierceChargeBonusRate
+                    - attacker.PierceRateDownRate
+                    - attacker.PierceFatiguePenaltyRate
                     + modifierResult.PierceRateBonusPercent
                     - modifierResult.PierceRateReductionPercent);
             double netBlock = effectiveBlockRate - effectivePierceRate;
@@ -454,11 +458,12 @@ namespace StarGrid.Core.Effects
             }
 
             double passiveOutgoingIncrease = Math.Max(0.0, attacker.DamageUpRate);
+            double passiveOutgoingReduction = Math.Max(0.0, attacker.DamageDownRate);
             double passiveIncomingReduction = Math.Min(0.60, Math.Max(0.0, defender.DamageTakenDownRate));
             double passiveIncomingIncrease = Math.Max(0.0, defender.DamageTakenUpRate);
             int passiveFlatDamageUp = Math.Max(0, attacker.FlatDamageUpAmount);
             int passiveFlatDamageDown = Math.Max(0, defender.FlatDamageDownAmount);
-            bool hasPassiveOutgoingChange = passiveOutgoingIncrease > 0.0;
+            bool hasPassiveOutgoingChange = passiveOutgoingIncrease > 0.0 || passiveOutgoingReduction > 0.0;
             bool hasPassiveIncomingChange = passiveIncomingReduction > 0.0 || passiveIncomingIncrease > 0.0;
             bool hasPassiveDamageRateChange = hasPassiveOutgoingChange || hasPassiveIncomingChange;
             bool hasPassiveFlatDamageChange = passiveFlatDamageUp > 0 || passiveFlatDamageDown > 0;
@@ -473,6 +478,7 @@ namespace StarGrid.Core.Effects
                     DamageModifierContext.MinMultiplier,
                     BaseCritMultiplier
                         + attacker.CritDamageBonus
+                        - attacker.CritDamageDownRate
                         + modifierResult.CritDamageBonusPercent
                         - modifierResult.CritDamageReductionPercent)
                 : 1.0;
@@ -482,10 +488,11 @@ namespace StarGrid.Core.Effects
                 : (isPierced ? PierceDamageMultiplier : 1.0);
 
             double nextOutgoingBonus = modifierResult.OutgoingBonusPercent + passiveOutgoingIncrease;
+            double nextOutgoingReduction = modifierResult.OutgoingReductionPercent + passiveOutgoingReduction;
             double nextOutgoingMultiplier = hasPassiveOutgoingChange
                 ? Math.Max(
                     DamageModifierContext.MinMultiplier,
-                    1.0 + nextOutgoingBonus - modifierResult.OutgoingReductionPercent)
+                    1.0 + nextOutgoingBonus - nextOutgoingReduction)
                 : modifierResult.OutgoingMultiplier;
 
             double nextIncomingBonus = modifierResult.IncomingBonusPercent + passiveIncomingIncrease;

@@ -34,7 +34,10 @@ namespace StarGrid.Core.Buff
         TwinStar = 7,
 
         /// <summary>星雨系列。</summary>
-        Starfall = 8
+        Starfall = 8,
+
+        /// <summary>虚无系列。</summary>
+        Void = 9
     }
 
     /// <summary>
@@ -51,7 +54,8 @@ namespace StarGrid.Core.Buff
             BuffSeries.OrbitShift,
             BuffSeries.Resonance,
             BuffSeries.TwinStar,
-            BuffSeries.Starfall
+            BuffSeries.Starfall,
+            BuffSeries.Void
         });
 
         /// <summary>全部合法系列列表（不含 <see cref="BuffSeries.None"/>，按枚举顺序）。</summary>

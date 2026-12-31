@@ -54,6 +54,9 @@ namespace StarGrid.Core.Combat
             _buffSystem = buffSystem ?? throw new ArgumentNullException(nameof(buffSystem));
         }
 
+        /// <summary>返回当前已激活的 Buff 只读列表（供 BattlePipeline 自动挂载虚无/融合运行时）。</summary>
+        public IReadOnlyList<BuffDefinition> ActiveBuffs => _buffSystem.ActiveBuffs;
+
         /// <summary>
         /// 查询指定单位本场已叠加的战意层数（只读查询，供 UI 悬停浮窗使用）。
         /// </summary>

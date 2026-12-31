@@ -43,7 +43,8 @@ namespace StarGrid.Core.Combat
         public IReadOnlyList<string> RegisterRelics(
             CombatEffectHookBus bus,
             IReadOnlyList<RelicDefinition> ownedRelics,
-            int basePriority = 100)
+            int basePriority = 100,
+            VoidFuseRuntime voidFuseRuntime = null)
         {
             if (bus == null)
             {
@@ -115,7 +116,8 @@ namespace StarGrid.Core.Combat
                         relic,
                         entry,
                         basePriority + orderOffset,
-                        RecordDiagnostic);
+                        RecordDiagnostic,
+                        voidFuseRuntime);
 
                     orderOffset++;
                     bus.Register(hook);
@@ -175,6 +177,7 @@ namespace StarGrid.Core.Combat
             private readonly RelicDefinition _relic;
             private readonly RelicEffectEntry _entry;
             private readonly Action<string, CombatEffectContext> _reportDiagnostic;
+            private readonly VoidFuseRuntime _voidFuseRuntime;
             private int _lastTriggeredRound = int.MinValue;
             private int _triggersInCurrentRound;
             private int _triggersInBattle;
@@ -189,13 +192,15 @@ namespace StarGrid.Core.Combat
                 RelicDefinition relic,
                 RelicEffectEntry entry,
                 int priority,
-                Action<string, CombatEffectContext> reportDiagnostic)
+                Action<string, CombatEffectContext> reportDiagnostic,
+                VoidFuseRuntime voidFuseRuntime = null)
             {
                 HookId = hookId;
                 _relic = relic;
                 _entry = entry;
                 Priority = priority;
                 _reportDiagnostic = reportDiagnostic;
+                _voidFuseRuntime = voidFuseRuntime;
             }
 
             public bool CanTrigger(CombatEffectContext context)
@@ -474,13 +479,43 @@ namespace StarGrid.Core.Combat
                     return;
                 }
 
-                bool handled = CombatEffectExecutor.ApplyParsedKeywordStatus(
-                    targets,
-                    keywordName,
-                    effectiveValue,
-                    context,
-                    (target, appliedKeyword, rawAmt, finalAmt) =>
-                        EmitRelicBuffEvent(context, target, rawAmt, finalAmt, appliedKeyword));
+                bool handled;
+                if (_voidFuseRuntime != null && VoidFuseRuntime.IsVoidInvertibleRelicEffect(_entry))
+                {
+                    handled = false;
+                    for (int i = 0; i < targets.Count; i++)
+                    {
+                        ICharacterBase target = targets[i];
+                        if (target == null || !target.IsAlive)
+                        {
+                            continue;
+                        }
+
+                        if (_voidFuseRuntime.ApplyTrackedVoidDebuff(
+                            target: target,
+                            sourceBuffId: _relic.RelicId,
+                            effectId: _entry.EffectId,
+                            rawKeywordToken: _entry.KeywordToken,
+                            fallbackValue: _entry.Value,
+                            context: context,
+                            isPermanentVoidDebuff: true,
+                            onApplied: (appliedTarget, appliedKeyword, rawAmt, finalAmt) =>
+                                EmitRelicBuffEvent(context, appliedTarget, rawAmt, finalAmt, appliedKeyword)))
+                        {
+                            handled = true;
+                        }
+                    }
+                }
+                else
+                {
+                    handled = CombatEffectExecutor.ApplyParsedKeywordStatus(
+                        targets,
+                        keywordName,
+                        effectiveValue,
+                        context,
+                        (target, appliedKeyword, rawAmt, finalAmt) =>
+                            EmitRelicBuffEvent(context, target, rawAmt, finalAmt, appliedKeyword));
+                }
 
                 if (!handled)
                 {

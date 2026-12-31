@@ -759,6 +759,40 @@ namespace StarGrid.Core.Buff
             _pendingResonanceStages = new Queue<BuffResonanceStageDefinition>();
         }
 
+        /// <summary>
+        /// T86 可选获取钩子：每当通过 <see cref="ApplyChoice"/> 或 <see cref="TryGrantBuffDirect"/> 获取 Buff 时触发。
+        /// 上层会话（如 GameSessionPresenter）可订阅此钩子，当 <see cref="ContainsSeries"/> 命中 <see cref="BuffSeries.Void"/> 时
+        /// 联动 <c>RunProgressionState.AdjustVoidErosion(+1)</c>，不破坏既有调用签名。
+        /// </summary>
+        public event Action<BuffDefinition> BuffAcquired;
+
+        /// <summary>判断指定 Buff 是否归属目标 <see cref="BuffSeries"/>（兼容系列点数条目与共鸣单选项）。</summary>
+        public static bool ContainsSeries(BuffDefinition buff, BuffSeries series)
+        {
+            if (buff == null || !BuffSeriesHelper.IsValidSeries(series))
+            {
+                return false;
+            }
+
+            if (buff.IsResonanceBuff && buff.ResonanceSeries == series)
+            {
+                return true;
+            }
+
+            if (buff.SeriesPoints != null)
+            {
+                for (int i = 0; i < buff.SeriesPoints.Count; i++)
+                {
+                    if (buff.SeriesPoints[i].Series == series)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>查询指定共鸣阶梯 StageKey 在本局是否已领取。</summary>
         public bool IsResonanceStageClaimed(string stageKey)
         {
@@ -772,7 +806,7 @@ namespace StarGrid.Core.Buff
         }
 
         /// <summary>
-        /// 依据当前 <see cref="ActiveBuffs"/> 重算全部 8 个系列的共鸣点数，将新达到 4 / 8 / 12 点且尚未领取/入队的共鸣阶梯
+        /// 依据当前 <see cref="ActiveBuffs"/> 重算全部 9 个系列的共鸣点数，将新达到 4 / 8 / 12 点且尚未领取/入队的共鸣阶梯
         /// 按系列枚举顺序与阈值升序加入待领取队列，并返回本次新入队的阶梯列表。
         /// </summary>
         public IReadOnlyList<BuffResonanceStageDefinition> EvaluateAndEnqueueNewResonances()
@@ -966,7 +1000,7 @@ namespace StarGrid.Core.Buff
             for (int i = 0; i < _pool.Count; i++)
             {
                 BuffDefinition candidate = _pool[i];
-                if (!candidate.AllowInStandardPool)
+                if (!BuffCatalog.IsEligibleForStandardPool(candidate))
                 {
                     continue;
                 }
@@ -1067,7 +1101,7 @@ namespace StarGrid.Core.Buff
             for (int i = 0; i < _pool.Count; i++)
             {
                 BuffDefinition candidate = _pool[i];
-                if (!candidate.AllowInStandardPool)
+                if (!BuffCatalog.IsEligibleForStandardPool(candidate))
                 {
                     continue;
                 }
@@ -1269,6 +1303,7 @@ namespace StarGrid.Core.Buff
             _stackCounts[matched.BuffId] = currentStacks + 1;
             _currentChoices.Clear();
             EvaluateAndEnqueueNewResonances();
+            BuffAcquired?.Invoke(matched);
             return true;
         }
 
@@ -1309,6 +1344,7 @@ namespace StarGrid.Core.Buff
             _stackCounts[matched.BuffId] = currentStacks + 1;
             granted = matched;
             EvaluateAndEnqueueNewResonances();
+            BuffAcquired?.Invoke(matched);
             return true;
         }
 

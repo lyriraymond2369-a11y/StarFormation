@@ -426,6 +426,144 @@ namespace StarGrid.Core.Combat
                 return true;
             }
 
+            if (StringComparer.Ordinal.Equals(keywordName, "伤害降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyDamageDownPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "暴击降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyCritRateDownPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "暴伤降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyCritDamageDownPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "暴击乏力"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        target.ApplyCritFatigue(effectiveValue);
+                        onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "破击降低"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyPierceRateDownPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "破击乏力"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        target.ApplyPierceFatigue(effectiveValue);
+                        onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "格挡削弱"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyBlockRateDownPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            if (StringComparer.Ordinal.Equals(keywordName, "疗愈衰减"))
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ICharacterBase target = targets[i];
+                    if (target != null && target.IsAlive && effectiveValue > 0)
+                    {
+                        double added = target.ApplyHealReductionPercent(effectiveValue);
+                        if (added > 0.0)
+                        {
+                            onApplied?.Invoke(target, keywordName, effectiveValue, effectiveValue);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
             if (StringComparer.Ordinal.Equals(keywordName, "格挡强化"))
             {
                 for (int i = 0; i < targets.Count; i++)
@@ -1082,6 +1220,65 @@ namespace StarGrid.Core.Combat
                 targetIsShackled: target.IsSpiritShackled));
         }
 
+        /// <summary>
+        /// T87：移除指定单位身上的单条可逆转负面状态（用于【融合】逆转前先清除原负面，再施加目标正面增益）。
+        /// 返回 true 表示已识别并执行移除；对于一次性扣除类（如【点数降低】）亦返回 true 以允许正常逆转补偿。
+        /// </summary>
+        public static bool RemoveParsedKeywordDebuff(
+            ICharacterBase target,
+            string keywordName,
+            int amount)
+        {
+            if (target == null || !target.IsAlive || string.IsNullOrWhiteSpace(keywordName) || amount <= 0)
+            {
+                return false;
+            }
+
+            switch (keywordName.Trim())
+            {
+                case "受伤提升":
+                    target.RemoveDamageTakenUpPercent(amount);
+                    return true;
+                case "伤害降低":
+                    target.RemoveDamageDownPercent(amount);
+                    return true;
+                case "攻击降低":
+                    target.ApplyAttackUpFlat(amount);
+                    return true;
+                case "防御降低":
+                    target.ApplyDefenseUpFlat(amount);
+                    return true;
+                case "速度降低":
+                    target.ApplySpeedUpFlat(amount);
+                    return true;
+                case "暴击降低":
+                    target.RemoveCritRateDownPercent(amount);
+                    return true;
+                case "暴伤降低":
+                    target.RemoveCritDamageDownPercent(amount);
+                    return true;
+                case "暴击乏力":
+                    target.RemoveCritFatigue(amount);
+                    return true;
+                case "破击降低":
+                    target.RemovePierceRateDownPercent(amount);
+                    return true;
+                case "破击乏力":
+                    target.RemovePierceFatigue(amount);
+                    return true;
+                case "格挡削弱":
+                    target.RemoveBlockRateDownPercent(amount);
+                    return true;
+                case "疗愈衰减":
+                    target.RemoveHealReductionPercent(amount);
+                    return true;
+                case "点数降低":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         private static bool IsSupportedKeyword(string keywordName)
         {
             switch (keywordName)
@@ -1095,13 +1292,21 @@ namespace StarGrid.Core.Combat
                 case "固伤提升":
                 case "固伤降低":
                 case "暴击提升":
+                case "暴击降低":
                 case "暴伤提升":
+                case "暴伤降低":
+                case "暴击乏力":
                 case "破击提升":
+                case "破击降低":
+                case "破击乏力":
                 case "伤害提升":
+                case "伤害降低":
                 case "受伤降低":
                 case "受伤提升":
                 case "格挡强化":
+                case "格挡削弱":
                 case "格挡之力":
+                case "疗愈衰减":
                 case "暴击蓄力":
                 case "破击蓄力":
                 case "战役激增":

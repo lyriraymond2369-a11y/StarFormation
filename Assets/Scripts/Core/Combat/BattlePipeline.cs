@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using StarGrid.Core.Buff;
 using StarGrid.Core.Character;
 using StarGrid.Core.Config;
 using StarGrid.Core.Effects;
@@ -46,6 +47,8 @@ namespace StarGrid.Core.Combat
         private bool _ownsInternalHookBus;
         private IReadOnlyList<RelicDefinition> _ownedRelics = Array.Empty<RelicDefinition>();
         private RelicEffectDispatcher _relicEffectDispatcher;
+        private IReadOnlyList<BuffDefinition> _explicitActiveBuffs;
+        private VoidFuseRuntime _voidFuseRuntime;
 
         private bool _enableAutoUltimate;
         private bool _enableElementReactions = true;
@@ -114,6 +117,9 @@ namespace StarGrid.Core.Combat
 
         /// <summary>当前挂载的已持有遗物只读列表（默认空列表）。</summary>
         public IReadOnlyList<RelicDefinition> OwnedRelics => _ownedRelics;
+
+        /// <summary>T87/T88：当前战斗的【虚无】与【融合】运行时实例（未持有虚无系 Buff 且未持有可被【融合】逆转的虚无遗物时为 null）。</summary>
+        public VoidFuseRuntime VoidFuseRuntime => _voidFuseRuntime;
 
         /// <summary>是否允许在单位大招点数集满时于管线内自动触发大招结算并扣点（默认 false 以保持基线兼容）。</summary>
         public bool EnableAutoUltimate => _enableAutoUltimate;
@@ -526,6 +532,7 @@ namespace StarGrid.Core.Combat
 
             _passiveRuntime.InitializeForBattle(_playerUnits, _enemyUnits, _firstMover, EmitCombatEvent);
 
+            RegisterVoidFuseHooksForBattle();
             RegisterOwnedRelicHooksForBattle();
 
             DispatchEffectHook(CombatTriggerTiming.OnBattleStart);

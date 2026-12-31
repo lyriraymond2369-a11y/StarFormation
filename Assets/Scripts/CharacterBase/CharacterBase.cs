@@ -71,10 +71,17 @@ namespace StarGrid.Core
         private bool _isStealthed;
         private int _shackleResistStacks;
         private double _blockPowerBonusRate;
+        private double _blockRateDownRate;
         private double _critChargeBonusRate;
+        private double _critFatiguePenaltyRate;
+        private double _critRateDownRate;
+        private double _critDamageDownRate;
         private double _pierceChargeBonusRate;
+        private double _pierceFatiguePenaltyRate;
+        private double _pierceRateDownRate;
         private double _battleSurgeBonusRate;
         private double _damageUpRate;
+        private double _damageDownRate;
         private double _dynamicDamageUpRate;
         private double _damageTakenDownRate;
         private double _damageTakenUpRate;
@@ -130,6 +137,12 @@ namespace StarGrid.Core
         /// <summary>【暴击蓄力】提供的临时暴击率加成（小数形式，初始 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
         public double CritChargeBonusRate => _critChargeBonusRate;
 
+        /// <summary>【暴击乏力】提供的临时暴击率削减（小数形式，初始 0，阵亡或逆转时清空）。</summary>
+        public double CritFatiguePenaltyRate => _critFatiguePenaltyRate;
+
+        /// <summary>常驻【暴击降低-X】累计暴击率削减（小数形式，初始 0）。</summary>
+        public double CritRateDownRate => _critRateDownRate;
+
         /// <summary>防暴率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double CritResist => _critResist;
 
@@ -139,8 +152,11 @@ namespace StarGrid.Core
         /// <summary>【格挡之力】提供的临时格挡率加成（小数形式，初始 0，受击后立即解除，阵亡时清空）。</summary>
         public double BlockPowerBonusRate => _blockPowerBonusRate;
 
-        /// <summary>当前有效格挡率（基础格挡率 + 格挡之力临时加成，钳制在 [0.0, 1.0]）。</summary>
-        public double EffectiveBlockRate => Math.Min(1.0, Math.Max(0.0, _blockRate + _blockPowerBonusRate));
+        /// <summary>常驻【格挡削弱-X】累计格挡率削减（小数形式，初始 0）。</summary>
+        public double BlockRateDownRate => _blockRateDownRate;
+
+        /// <summary>当前有效格挡率（基础格挡率 + 格挡之力临时加成 - 格挡削弱，钳制在 [0.0, 1.0]）。</summary>
+        public double EffectiveBlockRate => Math.Min(1.0, Math.Max(0.0, _blockRate + _blockPowerBonusRate - _blockRateDownRate));
 
         /// <summary>破击率（小数形式，未显式传参时按职业固定默认值初始化）。</summary>
         public double PierceRate => _pierceRate;
@@ -148,11 +164,23 @@ namespace StarGrid.Core
         /// <summary>【破击蓄力】提供的临时破击率加成（小数形式，初始 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
         public double PierceChargeBonusRate => _pierceChargeBonusRate;
 
+        /// <summary>【破击乏力】提供的临时破击率削减（小数形式，初始 0，阵亡或逆转时清空）。</summary>
+        public double PierceFatiguePenaltyRate => _pierceFatiguePenaltyRate;
+
+        /// <summary>常驻【破击降低-X】累计破击率削减（小数形式，初始 0）。</summary>
+        public double PierceRateDownRate => _pierceRateDownRate;
+
         /// <summary>暴击伤害加成（直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         public double CritDamageBonus => _critDamageBonus;
 
+        /// <summary>常驻【暴伤降低-X】累计暴击伤害削减（小数形式，初始 0）。</summary>
+        public double CritDamageDownRate => _critDamageDownRate;
+
         /// <summary>常驻【伤害提升-X】与动态伤害提升之和（小数形式，如 0.15 代表造成伤害提升 15%，默认 0）。</summary>
         public double DamageUpRate => _damageUpRate + _dynamicDamageUpRate;
+
+        /// <summary>常驻【伤害降低-X】累计伤害削减比例（小数形式，初始 0）。</summary>
+        public double DamageDownRate => _damageDownRate;
 
         /// <summary>动态【伤害提升-X】比例（如房间【齿轮协力】按存活敌人数实时计算，阵亡时清零，默认 0）。</summary>
         public double DynamicDamageUpRate => _dynamicDamageUpRate;
@@ -470,9 +498,16 @@ namespace StarGrid.Core
             _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _blockRateDownRate = 0.0;
             _critChargeBonusRate = 0.0;
+            _critFatiguePenaltyRate = 0.0;
+            _critRateDownRate = 0.0;
+            _critDamageDownRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            _pierceFatiguePenaltyRate = 0.0;
+            _pierceRateDownRate = 0.0;
             _damageUpRate = 0.0;
+            _damageDownRate = 0.0;
             _damageTakenDownRate = 0.0;
             _damageTakenUpRate = 0.0;
             _healReductionRate = 0.0;
@@ -630,6 +665,214 @@ namespace StarGrid.Core
             double next = Math.Min(1.0, Math.Max(0.0, _healReductionRate + (percent / 100.0)));
             _healReductionRate = next;
             return Math.Max(0.0, _healReductionRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【疗愈衰减-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveHealReductionPercent(int percent)
+        {
+            if (percent <= 0 || _healReductionRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _healReductionRate;
+            _healReductionRate = Math.Max(0.0, _healReductionRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _healReductionRate);
+        }
+
+        /// <summary>移除指定幅度的【受伤提升-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveDamageTakenUpPercent(int percent)
+        {
+            if (percent <= 0 || _damageTakenUpRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageTakenUpRate;
+            _damageTakenUpRate = Math.Max(0.0, _damageTakenUpRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _damageTakenUpRate);
+        }
+
+        /// <summary>施加常驻【伤害降低-X】（仅存活单位生效），返回实际增加的小数幅度。</summary>
+        public double ApplyDamageDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageDownRate;
+            _damageDownRate = Math.Max(0.0, _damageDownRate + (percent / 100.0));
+            return Math.Max(0.0, _damageDownRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【伤害降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveDamageDownPercent(int percent)
+        {
+            if (percent <= 0 || _damageDownRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _damageDownRate;
+            _damageDownRate = Math.Max(0.0, _damageDownRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _damageDownRate);
+        }
+
+        /// <summary>施加常驻【暴击降低-X】（仅存活单位生效），返回实际增加的小数幅度。</summary>
+        public double ApplyCritRateDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critRateDownRate;
+            _critRateDownRate = Math.Max(0.0, _critRateDownRate + (percent / 100.0));
+            return Math.Max(0.0, _critRateDownRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【暴击降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveCritRateDownPercent(int percent)
+        {
+            if (percent <= 0 || _critRateDownRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critRateDownRate;
+            _critRateDownRate = Math.Max(0.0, _critRateDownRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _critRateDownRate);
+        }
+
+        /// <summary>施加常驻【暴伤降低-X】（仅存活单位生效），返回实际增加的小数幅度。</summary>
+        public double ApplyCritDamageDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critDamageDownRate;
+            _critDamageDownRate = Math.Max(0.0, _critDamageDownRate + (percent / 100.0));
+            return Math.Max(0.0, _critDamageDownRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【暴伤降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveCritDamageDownPercent(int percent)
+        {
+            if (percent <= 0 || _critDamageDownRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critDamageDownRate;
+            _critDamageDownRate = Math.Max(0.0, _critDamageDownRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _critDamageDownRate);
+        }
+
+        /// <summary>施加【暴击乏力-X】临时暴击率削减（仅存活单位生效）。</summary>
+        public void ApplyCritFatigue(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return;
+            }
+
+            _critFatiguePenaltyRate = Math.Min(1.0, _critFatiguePenaltyRate + (percent / 100.0));
+        }
+
+        /// <summary>解除或削减【暴击乏力-X】（传入 &lt;= 0 时清空），返回实际移除的小数幅度。</summary>
+        public double RemoveCritFatigue(int percent = 0)
+        {
+            if (_critFatiguePenaltyRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _critFatiguePenaltyRate;
+            _critFatiguePenaltyRate = percent <= 0
+                ? 0.0
+                : Math.Max(0.0, _critFatiguePenaltyRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _critFatiguePenaltyRate);
+        }
+
+        /// <summary>施加常驻【破击降低-X】（仅存活单位生效），返回实际增加的小数幅度。</summary>
+        public double ApplyPierceRateDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _pierceRateDownRate;
+            _pierceRateDownRate = Math.Max(0.0, _pierceRateDownRate + (percent / 100.0));
+            return Math.Max(0.0, _pierceRateDownRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【破击降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemovePierceRateDownPercent(int percent)
+        {
+            if (percent <= 0 || _pierceRateDownRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _pierceRateDownRate;
+            _pierceRateDownRate = Math.Max(0.0, _pierceRateDownRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _pierceRateDownRate);
+        }
+
+        /// <summary>施加【破击乏力-X】临时破击率削减（仅存活单位生效）。</summary>
+        public void ApplyPierceFatigue(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return;
+            }
+
+            _pierceFatiguePenaltyRate = Math.Min(1.0, _pierceFatiguePenaltyRate + (percent / 100.0));
+        }
+
+        /// <summary>解除或削减【破击乏力-X】（传入 &lt;= 0 时清空），返回实际移除的小数幅度。</summary>
+        public double RemovePierceFatigue(int percent = 0)
+        {
+            if (_pierceFatiguePenaltyRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _pierceFatiguePenaltyRate;
+            _pierceFatiguePenaltyRate = percent <= 0
+                ? 0.0
+                : Math.Max(0.0, _pierceFatiguePenaltyRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _pierceFatiguePenaltyRate);
+        }
+
+        /// <summary>施加常驻【格挡削弱-X】（仅存活单位生效），返回实际增加的小数幅度。</summary>
+        public double ApplyBlockRateDownPercent(int percent)
+        {
+            if (!IsAlive || percent <= 0)
+            {
+                return 0.0;
+            }
+
+            double previous = _blockRateDownRate;
+            _blockRateDownRate = Math.Max(0.0, _blockRateDownRate + (percent / 100.0));
+            return Math.Max(0.0, _blockRateDownRate - previous);
+        }
+
+        /// <summary>移除指定幅度的【格挡削弱-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        public double RemoveBlockRateDownPercent(int percent)
+        {
+            if (percent <= 0 || _blockRateDownRate <= 0.0)
+            {
+                return 0.0;
+            }
+
+            double previous = _blockRateDownRate;
+            _blockRateDownRate = Math.Max(0.0, _blockRateDownRate - (percent / 100.0));
+            return Math.Max(0.0, previous - _blockRateDownRate);
         }
 
         /// <summary>
@@ -2188,9 +2431,16 @@ namespace StarGrid.Core
             _isStealthed = false;
             _shackleResistStacks = 0;
             _blockPowerBonusRate = 0.0;
+            _blockRateDownRate = 0.0;
             _critChargeBonusRate = 0.0;
+            _critFatiguePenaltyRate = 0.0;
+            _critRateDownRate = 0.0;
+            _critDamageDownRate = 0.0;
             _pierceChargeBonusRate = 0.0;
+            _pierceFatiguePenaltyRate = 0.0;
+            _pierceRateDownRate = 0.0;
             _battleSurgeBonusRate = 0.0;
+            _damageDownRate = 0.0;
             _dynamicDamageUpRate = 0.0;
             _healReductionRate = 0.0;
             _extraTurnStacks = 0;

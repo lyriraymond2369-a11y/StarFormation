@@ -38,6 +38,12 @@ namespace StarGrid.Core
         /// <summary>【暴击蓄力】提供的临时暴击率加成（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
         double CritChargeBonusRate => 0.0;
 
+        /// <summary>【暴击乏力】提供的临时暴击率削减（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        double CritFatiguePenaltyRate => 0.0;
+
+        /// <summary>常驻【暴击降低-X】累计暴击率削减（小数形式，默认 0）。</summary>
+        double CritRateDownRate => 0.0;
+
         /// <summary>防暴率/抗暴击率（小数形式，默认 0）。</summary>
         double CritResist => 0.0;
 
@@ -47,8 +53,11 @@ namespace StarGrid.Core
         /// <summary>【格挡之力】提供的临时格挡率加成（小数形式，默认 0，受击后立即解除，阵亡时清空）。</summary>
         double BlockPowerBonusRate => 0.0;
 
-        /// <summary>当前有效格挡率（基础格挡率 + 格挡之力临时加成，钳制在 [0.0, 1.0]）。</summary>
-        double EffectiveBlockRate => Math.Min(1.0, Math.Max(0.0, BlockRate + BlockPowerBonusRate));
+        /// <summary>常驻【格挡削弱-X】累计格挡率削减（小数形式，默认 0）。</summary>
+        double BlockRateDownRate => 0.0;
+
+        /// <summary>当前有效格挡率（基础格挡率 + 格挡之力临时加成 - 格挡削弱，钳制在 [0.0, 1.0]）。</summary>
+        double EffectiveBlockRate => Math.Min(1.0, Math.Max(0.0, BlockRate + BlockPowerBonusRate - BlockRateDownRate));
 
         /// <summary>破击率（小数形式，默认 0）。</summary>
         double PierceRate => 0.0;
@@ -56,11 +65,23 @@ namespace StarGrid.Core
         /// <summary>【破击蓄力】提供的临时破击率加成（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
         double PierceChargeBonusRate => 0.0;
 
+        /// <summary>【破击乏力】提供的临时破击率削减（小数形式，默认 0，本次攻击结束后立即移除，阵亡时清空）。</summary>
+        double PierceFatiguePenaltyRate => 0.0;
+
+        /// <summary>常驻【破击降低-X】累计破击率削减（小数形式，默认 0）。</summary>
+        double PierceRateDownRate => 0.0;
+
         /// <summary>暴击伤害加成（小数形式，直接加在 200% 基础暴击倍率上，默认 0）。</summary>
         double CritDamageBonus => 0.0;
 
+        /// <summary>常驻【暴伤降低-X】累计暴击伤害削减（小数形式，默认 0）。</summary>
+        double CritDamageDownRate => 0.0;
+
         /// <summary>常驻【伤害提升-X】与动态伤害提升之和（小数形式，如 0.15 代表造成伤害提升 15%，默认 0）。</summary>
         double DamageUpRate => 0.0;
+
+        /// <summary>常驻【伤害降低-X】累计伤害削减比例（小数形式，如 0.15 代表造成伤害降低 15%，默认 0）。</summary>
+        double DamageDownRate => 0.0;
 
         /// <summary>动态【伤害提升-X】比例（如房间【齿轮协力】按存活敌人数实时计算，阵亡时清零，默认 0）。</summary>
         double DynamicDamageUpRate => 0.0;
@@ -408,6 +429,54 @@ namespace StarGrid.Core
         /// 施加【疗愈衰减-X】（仅存活单位生效，按 percent / 100.0 叠加至 HealReductionRate 并钳制在 [0.0, 1.0]），返回实际增加的小数幅度。
         /// </summary>
         double ApplyHealReductionPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【疗愈衰减-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveHealReductionPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【受伤提升-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveDamageTakenUpPercent(int percent) => 0.0;
+
+        /// <summary>施加常驻【伤害降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 DamageDownRate），返回实际增加的小数幅度。</summary>
+        double ApplyDamageDownPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【伤害降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveDamageDownPercent(int percent) => 0.0;
+
+        /// <summary>施加常驻【暴击降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 CritRateDownRate），返回实际增加的小数幅度。</summary>
+        double ApplyCritRateDownPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【暴击降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveCritRateDownPercent(int percent) => 0.0;
+
+        /// <summary>施加常驻【暴伤降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 CritDamageDownRate），返回实际增加的小数幅度。</summary>
+        double ApplyCritDamageDownPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【暴伤降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveCritDamageDownPercent(int percent) => 0.0;
+
+        /// <summary>施加【暴击乏力-X】临时暴击率削减（percent 为整数百分比，仅存活单位生效）。</summary>
+        void ApplyCritFatigue(int percent) { }
+
+        /// <summary>解除或削减【暴击乏力-X】（传入 <= 0 时全部清空），返回实际移除的小数幅度。</summary>
+        double RemoveCritFatigue(int percent = 0) => 0.0;
+
+        /// <summary>施加常驻【破击降低-X】（仅存活单位生效，按 percent / 100.0 叠加至 PierceRateDownRate），返回实际增加的小数幅度。</summary>
+        double ApplyPierceRateDownPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【破击降低-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemovePierceRateDownPercent(int percent) => 0.0;
+
+        /// <summary>施加【破击乏力-X】临时破击率削减（percent 为整数百分比，仅存活单位生效）。</summary>
+        void ApplyPierceFatigue(int percent) { }
+
+        /// <summary>解除或削减【破击乏力-X】（传入 <= 0 时全部清空），返回实际移除的小数幅度。</summary>
+        double RemovePierceFatigue(int percent = 0) => 0.0;
+
+        /// <summary>施加常驻【格挡削弱-X】（仅存活单位生效，按 percent / 100.0 叠加至 BlockRateDownRate），返回实际增加的小数幅度。</summary>
+        double ApplyBlockRateDownPercent(int percent) => 0.0;
+
+        /// <summary>移除指定幅度的【格挡削弱-X】（最低降至 0），返回实际移除的小数幅度。</summary>
+        double RemoveBlockRateDownPercent(int percent) => 0.0;
 
         /// <summary>设置是否免疫【点数汲取】。</summary>
         void SetPointDrainImmunity(bool immune) { }

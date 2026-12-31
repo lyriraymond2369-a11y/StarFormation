@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarGrid.Core.Buff;
 using StarGrid.Core.Relic;
 
 namespace StarGrid.Core.Combat
@@ -14,8 +15,44 @@ namespace StarGrid.Core.Combat
                 _relicEffectDispatcher.UnregisterAll(_hookBus);
             }
 
+            if (_voidFuseRuntime != null && _hookBus != null)
+            {
+                _voidFuseRuntime.UnregisterAll(_hookBus);
+            }
+
             _hookBus = hookBus;
             _ownsInternalHookBus = false;
+        }
+
+        /// <summary>
+        /// T87：显式设置本场战斗生效的玩家已持有 Buff 列表（传入 null 时回退至 <see cref="BattleBuffRuntime.ActiveBuffs"/>）。
+        /// </summary>
+        public void SetActiveBuffs(IReadOnlyList<BuffDefinition> activeBuffs)
+        {
+            if (activeBuffs == null)
+            {
+                _explicitActiveBuffs = null;
+                return;
+            }
+
+            if (activeBuffs.Count == 0)
+            {
+                _explicitActiveBuffs = Array.Empty<BuffDefinition>();
+                return;
+            }
+
+            var copy = new List<BuffDefinition>(activeBuffs.Count);
+            for (int i = 0; i < activeBuffs.Count; i++)
+            {
+                if (activeBuffs[i] != null)
+                {
+                    copy.Add(activeBuffs[i]);
+                }
+            }
+
+            _explicitActiveBuffs = copy.Count == 0
+                ? (IReadOnlyList<BuffDefinition>)Array.Empty<BuffDefinition>()
+                : copy.AsReadOnly();
         }
 
         /// <summary>设置本场战斗生效的玩家已持有遗物列表（传入 null 等价于清空）。</summary>
@@ -327,7 +364,7 @@ namespace StarGrid.Core.Combat
 
             if (_ownedRelics == null || _ownedRelics.Count == 0)
             {
-                if (_ownsInternalHookBus)
+                if (_ownsInternalHookBus && _voidFuseRuntime == null)
                 {
                     _hookBus = null;
                     _ownsInternalHookBus = false;
@@ -347,7 +384,46 @@ namespace StarGrid.Core.Combat
                 _relicEffectDispatcher = new RelicEffectDispatcher();
             }
 
-            _relicEffectDispatcher.RegisterRelics(_hookBus, _ownedRelics, basePriority: 100);
+            _relicEffectDispatcher.RegisterRelics(
+                _hookBus,
+                _ownedRelics,
+                basePriority: 100,
+                voidFuseRuntime: _voidFuseRuntime);
+        }
+
+        private void RegisterVoidFuseHooksForBattle()
+        {
+            if (_voidFuseRuntime != null && _hookBus != null)
+            {
+                _voidFuseRuntime.UnregisterAll(_hookBus);
+            }
+
+            IReadOnlyList<BuffDefinition> activeBuffs = _explicitActiveBuffs;
+            if (activeBuffs == null && _buffHook is BattleBuffRuntime buffRuntime)
+            {
+                activeBuffs = buffRuntime.ActiveBuffs;
+            }
+
+            bool hasVoidBuff = VoidFuseRuntime.HasAnyVoidBuff(activeBuffs);
+            bool hasVoidRelic = VoidFuseRuntime.HasAnyVoidInvertibleRelic(_ownedRelics);
+            if (!hasVoidBuff && !hasVoidRelic)
+            {
+                _voidFuseRuntime = null;
+                return;
+            }
+
+            if (_hookBus == null)
+            {
+                _hookBus = new CombatEffectHookBus();
+                _ownsInternalHookBus = true;
+            }
+
+            if (_voidFuseRuntime == null)
+            {
+                _voidFuseRuntime = new VoidFuseRuntime(_randomSource);
+            }
+
+            _voidFuseRuntime.RegisterHooks(_hookBus, activeBuffs);
         }
 
     }

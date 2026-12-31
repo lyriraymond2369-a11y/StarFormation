@@ -204,7 +204,7 @@ namespace StarGrid.Core.Buff
     }
 
     /// <summary>
-    /// 全部 8 大系列的整体共鸣激活查询结果（只读，支持多系同时激活）。
+    /// 全部 9 大系列的整体共鸣激活查询结果（只读，支持多系同时激活）。
     /// </summary>
     public sealed class BuffResonanceEvaluation
     {
@@ -290,7 +290,7 @@ namespace StarGrid.Core.Buff
     }
 
     /// <summary>
-    /// 8 大 Buff 系列 4 / 8 / 12 点共鸣阶梯定义表与纯 Core 查询器（零 UnityEngine 依赖）。
+    /// 9 大 Buff 系列 4 / 8 / 12 点共鸣阶梯定义表与纯 Core 查询器（零 UnityEngine 依赖）。
     /// </summary>
     public static class BuffResonanceTierTable
     {
@@ -507,17 +507,40 @@ namespace StarGrid.Core.Buff
                     "starfall_tier12",
                     "终末弹幕",
                     "全屏覆盖型【齐射】进入饱和倾泻状态，每次群攻额外呼唤星雨终末齐射扫荡敌阵。",
-                    "【齐射】")
+                    "【齐射】"),
+
+                // 9. Void（虚无 / 【融合】）
+                new BuffResonanceStageDefinition(
+                    BuffSeries.Void,
+                    ResonanceTierThreshold.Tier4,
+                    "void_tier_4",
+                    "逆相初融",
+                    "开战触发【融合】逆转己方 1 项负面为等额正面增益；受负面时获【灵盾-15】（每【完整大回合】限 1 次）。",
+                    "【融合】"),
+                new BuffResonanceStageDefinition(
+                    BuffSeries.Void,
+                    ResonanceTierThreshold.Tier8,
+                    "void_tier_8",
+                    "虚空反噬",
+                    "每【完整大回合】开始触发【融合】逆转最多 2 项负面并转移原负面给随机敌方；无负面则全队【战役激增-15】。",
+                    "【融合】"),
+                new BuffResonanceStageDefinition(
+                    BuffSeries.Void,
+                    ResonanceTierThreshold.Tier12,
+                    "void_tier_12",
+                    "归墟主宰",
+                    "虚无系常驻负面 100% 强制逆转为 1.5 倍正面增益，并在每【完整大回合】开始将逆转效果以反面施加给敌方全体。",
+                    "【融合】")
             };
 
             AllStagesList = Array.AsReadOnly(definitions);
-            StagesBySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(8);
-            PrefixTier4BySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(8);
-            PrefixTier8BySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(8);
+            StagesBySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(9);
+            PrefixTier4BySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(9);
+            PrefixTier8BySeries = new Dictionary<BuffSeries, IReadOnlyList<BuffResonanceStageDefinition>>(9);
             StagesByKey = new Dictionary<string, BuffResonanceStageDefinition>(definitions.Length, StringComparer.Ordinal);
             StagesByBuffId = new Dictionary<string, BuffResonanceStageDefinition>(definitions.Length, StringComparer.Ordinal);
 
-            var grouped = new Dictionary<BuffSeries, List<BuffResonanceStageDefinition>>(8);
+            var grouped = new Dictionary<BuffSeries, List<BuffResonanceStageDefinition>>(9);
             for (int i = 0; i < definitions.Length; i++)
             {
                 BuffResonanceStageDefinition def = definitions[i];
@@ -568,7 +591,7 @@ namespace StarGrid.Core.Buff
         /// <summary>全部有效共鸣点数阈值列表（按升序：4 / 8 / 12）。</summary>
         public static IReadOnlyList<int> RequiredPointThresholds => RequiredPointsList;
 
-        /// <summary>全部 8 系列 × 3 档共 24 条共鸣阶梯定义（按系列枚举顺序与点数升序）。</summary>
+        /// <summary>全部 9 系列 × 3 档共 27 条共鸣阶梯定义（按系列枚举顺序与点数升序）。</summary>
         public static IReadOnlyList<BuffResonanceStageDefinition> AllStages => AllStagesList;
 
         /// <summary>判断阈值是否为合法的激活档位（4 / 8 / 12，排除 None）。</summary>

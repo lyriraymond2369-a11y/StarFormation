@@ -1322,7 +1322,7 @@ namespace StarGrid.Core.Rooms
             for (int i = 0; i < standardPool.Count; i++)
             {
                 BuffDefinition candidate = standardPool[i];
-                if (candidate == null || !candidate.AllowInStandardPool)
+                if (!BuffCatalog.IsEligibleForStandardPool(candidate))
                 {
                     continue;
                 }
