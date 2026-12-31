@@ -60,6 +60,22 @@ namespace StarGrid.Core.Combat
         private readonly HashSet<string> _bossTraitUnitIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _overmindPhaseByUnitId = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly KeywordTextParser _keywordParser = new KeywordTextParser(KeywordCatalog.Default);
+        private readonly SpecialKeywordModuleRegistry _specialKeywordRegistry;
+
+        /// <summary>当前运行时使用的特殊词条模块化注册与分发器。</summary>
+        public SpecialKeywordModuleRegistry SpecialKeywordRegistry => _specialKeywordRegistry;
+
+        /// <summary>默认构造（自动装配全部内置特殊词条模块）。</summary>
+        public CharacterPassiveRuntime()
+            : this(null)
+        {
+        }
+
+        /// <summary>支持注入自定义特殊词条注册表的构造函数（传入 null 时使用默认内置注册表）。</summary>
+        public CharacterPassiveRuntime(SpecialKeywordModuleRegistry specialKeywordRegistry)
+        {
+            _specialKeywordRegistry = specialKeywordRegistry ?? SpecialKeywordModuleRegistry.CreateDefault();
+        }
 
         /// <summary>当前战斗中是否有任意单位激活了【金盾鎏辉】。</summary>
         public bool HasAnyActiveGoldenShieldGlow => _goldenShieldGlowUnitIds.Count > 0;
@@ -178,7 +194,7 @@ namespace StarGrid.Core.Combat
         }
 
         /// <summary>
-        /// 单位触发【死亡复生】后调用：驱动【九重齿轮主脑】阶段转换（P1 -> P2 -> P3）。
+        /// 单位触发【死亡复生】后调用：委托【boss特性】特殊词条模块驱动【九重齿轮主脑】阶段转换（P1 -> P2 -> P3）。
         /// </summary>
         public void OnUnitDeathRevived(
             ICharacterBase unit,
@@ -193,84 +209,24 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            if (!_overmindPhaseByUnitId.TryGetValue(unit.InstanceId, out int currentPhase))
-            {
-                if (!IsNineGearOvermindBoss(unit))
-                {
-                    return;
-                }
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnAfterDamaged,
+                applierKind: SpecialKeywordApplierKind.BossSystem,
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                actor: unit,
+                target: unit,
+                allyTeam: teamUnits,
+                eventEmitter: emitEvent,
+                passiveRuntime: this,
+                isDeathRevived: true);
 
-                currentPhase = 1;
-            }
-
-            if (currentPhase <= 1)
-            {
-                _overmindPhaseByUnitId[unit.InstanceId] = 2;
-                unit.ClearFocus();
-                unit.ApplyBattleSurge(100);
-
-                emitEvent?.Invoke(new BattleCombatEvent(
-                    roundIndex: roundIndex,
-                    turnIndex: turnIndex,
-                    firstMover: firstMover,
-                    eventKind: CombatEventKind.BossPhaseChanged,
-                    attackerSide: unit.TeamSide,
-                    attackerId: unit.InstanceId,
-                    attackerSlot: unit.SlotIndex,
-                    targetSide: unit.TeamSide,
-                    targetId: unit.InstanceId,
-                    targetSlot: unit.SlotIndex,
-                    rawAmount: 100,
-                    finalAmount: 2,
-                    remainingHp: unit.CurrentHp,
-                    maxHp: unit.MaxHp,
-                    triggerTags: new[] { "阶段二", "战役激增-100" },
-                    detailText: "死亡复生切换至阶段二：清除集中-全体，获得战役激增-100",
-                    shieldAmount: unit.CurrentShield,
-                    shieldAbsorbed: 0,
-                    shieldMax: unit.MaxShield,
-                    hasElementStateSnapshot: true,
-                    targetAttachedElement: unit.AttachedElement,
-                    targetIsFrozen: unit.IsFrozen,
-                    targetIsStealthed: unit.IsStealthed,
-                    targetIsFocused: unit.HasFocus,
-                    targetIsShackled: unit.IsSpiritShackled));
-            }
-            else if (currentPhase == 2)
-            {
-                _overmindPhaseByUnitId[unit.InstanceId] = 3;
-
-                emitEvent?.Invoke(new BattleCombatEvent(
-                    roundIndex: roundIndex,
-                    turnIndex: turnIndex,
-                    firstMover: firstMover,
-                    eventKind: CombatEventKind.BossPhaseChanged,
-                    attackerSide: unit.TeamSide,
-                    attackerId: unit.InstanceId,
-                    attackerSlot: unit.SlotIndex,
-                    targetSide: unit.TeamSide,
-                    targetId: unit.InstanceId,
-                    targetSlot: unit.SlotIndex,
-                    rawAmount: 100,
-                    finalAmount: 3,
-                    remainingHp: unit.CurrentHp,
-                    maxHp: unit.MaxHp,
-                    triggerTags: new[] { "阶段三" },
-                    detailText: "死亡复生切换至阶段三：每次造成伤害后获得伤害提升-15与战役激增-50",
-                    shieldAmount: unit.CurrentShield,
-                    shieldAbsorbed: 0,
-                    shieldMax: unit.MaxShield,
-                    hasElementStateSnapshot: true,
-                    targetAttachedElement: unit.AttachedElement,
-                    targetIsFrozen: unit.IsFrozen,
-                    targetIsStealthed: unit.IsStealthed,
-                    targetIsFocused: unit.HasFocus,
-                    targetIsShackled: unit.IsSpiritShackled));
-            }
+            _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.BossTrait, context);
         }
 
         /// <summary>
-        /// 单位造成伤害后调用：驱动【九重齿轮主脑】阶段三触发被动（每次造成伤害后获得【伤害提升-15】与【战役激增-50】）。
+        /// 单位造成伤害后调用：委托【boss特性】特殊词条模块驱动【九重齿轮主脑】阶段三触发被动（每次造成伤害后获得【伤害提升-15】与【战役激增-50】）。
         /// </summary>
         public void OnAfterDamageDealt(
             ICharacterBase attacker,
@@ -286,42 +242,21 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            if (!_overmindPhaseByUnitId.TryGetValue(attacker.InstanceId, out int phase) || phase < 3)
-            {
-                return;
-            }
-
-            ApplyDamageUp(
-                source: attacker,
-                target: attacker,
-                percent: 15,
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnAfterDamaged,
+                applierKind: SpecialKeywordApplierKind.BossSystem,
                 roundIndex: roundIndex,
                 turnIndex: turnIndex,
                 firstMover: firstMover,
-                emitEvent: emitEvent,
-                sourcePassiveTag: "阶段三");
+                actor: attacker,
+                target: receiver,
+                attacker: attacker,
+                eventEmitter: emitEvent,
+                passiveRuntime: this,
+                damageAmount: dealtDamage,
+                isDeathRevived: false);
 
-            attacker.ApplyBattleSurge(50);
-            emitEvent?.Invoke(new BattleCombatEvent(
-                roundIndex: roundIndex,
-                turnIndex: turnIndex,
-                firstMover: firstMover,
-                eventKind: CombatEventKind.BuffTriggered,
-                attackerSide: attacker.TeamSide,
-                attackerId: attacker.InstanceId,
-                attackerSlot: attacker.SlotIndex,
-                targetSide: attacker.TeamSide,
-                targetId: attacker.InstanceId,
-                targetSlot: attacker.SlotIndex,
-                rawAmount: 50,
-                finalAmount: 50,
-                remainingHp: attacker.CurrentHp,
-                maxHp: attacker.MaxHp,
-                triggerTags: new[] { "阶段三", "战役激增-50" },
-                detailText: "阶段三 战役激增-50",
-                shieldAmount: attacker.CurrentShield,
-                shieldAbsorbed: 0,
-                shieldMax: attacker.MaxShield));
+            _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.BossTrait, context);
         }
 
         /// <summary>
@@ -439,7 +374,20 @@ namespace StarGrid.Core.Combat
                 ? playerUnits
                 : enemyUnits;
 
-            ApplyTeamGoldenShieldGlow(defeatedUnit, teamUnits, roundIndex, turnIndex, firstMover, emitEvent);
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnUnitDefeated,
+                applierKind: SpecialKeywordApplierKind.AllyTeam,
+                roundIndex: roundIndex,
+                turnIndex: turnIndex,
+                firstMover: firstMover,
+                actor: defeatedUnit,
+                allyTeam: teamUnits,
+                playerUnits: playerUnits,
+                enemyUnits: enemyUnits,
+                eventEmitter: emitEvent,
+                passiveRuntime: this);
+
+            _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.GoldenShieldGlow, context);
         }
 
         private void ApplyBattleStartPersistentPassivesForTeam(
@@ -453,64 +401,20 @@ namespace StarGrid.Core.Combat
             {
                 ICharacterBase unit = aliveSorted[i];
 
-                // T39【boss特性】：开战自动获得【伤害提升-15】【连击-1】【群攻-1】
-                if (HasBossTrait(unit) && !string.IsNullOrWhiteSpace(unit.InstanceId) && _bossTraitUnitIds.Add(unit.InstanceId))
-                {
-                    unit.SetBossTrait(true);
-                    ApplyDamageUp(
-                        source: unit,
-                        target: unit,
-                        percent: 15,
-                        roundIndex: 0,
-                        turnIndex: 0,
-                        firstMover: firstMover,
-                        emitEvent: emitEvent,
-                        sourcePassiveTag: BossTraitTag);
-
-                    unit.AddMultiHitBonus(1);
-                    emitEvent?.Invoke(new BattleCombatEvent(
-                        roundIndex: 0,
-                        turnIndex: 0,
-                        firstMover: firstMover,
-                        eventKind: CombatEventKind.BuffTriggered,
-                        attackerSide: unit.TeamSide,
-                        attackerId: unit.InstanceId,
-                        attackerSlot: unit.SlotIndex,
-                        targetSide: unit.TeamSide,
-                        targetId: unit.InstanceId,
-                        targetSlot: unit.SlotIndex,
-                        rawAmount: 1,
-                        finalAmount: 1,
-                        remainingHp: unit.CurrentHp,
-                        maxHp: unit.MaxHp,
-                        triggerTags: new[] { BossTraitTag, "连击-1" },
-                        detailText: "boss特性 连击-1",
-                        shieldAmount: unit.CurrentShield,
-                        shieldAbsorbed: 0,
-                        shieldMax: unit.MaxShield));
-
-                    unit.AddAoeExtraBonus(1);
-                    emitEvent?.Invoke(new BattleCombatEvent(
-                        roundIndex: 0,
-                        turnIndex: 0,
-                        firstMover: firstMover,
-                        eventKind: CombatEventKind.BuffTriggered,
-                        attackerSide: unit.TeamSide,
-                        attackerId: unit.InstanceId,
-                        attackerSlot: unit.SlotIndex,
-                        targetSide: unit.TeamSide,
-                        targetId: unit.InstanceId,
-                        targetSlot: unit.SlotIndex,
-                        rawAmount: 1,
-                        finalAmount: 1,
-                        remainingHp: unit.CurrentHp,
-                        maxHp: unit.MaxHp,
-                        triggerTags: new[] { BossTraitTag, "群攻-1" },
-                        detailText: "boss特性 群攻-1",
-                        shieldAmount: unit.CurrentShield,
-                        shieldAbsorbed: 0,
-                        shieldMax: unit.MaxShield));
-                }
+                // T39/T89【boss特性】：委托特殊词条模块施加开战【伤害提升-15】【连击-1】【群攻-1】
+                var bossTraitInitContext = new SpecialKeywordContext(
+                    timing: CombatTriggerTiming.OnBattleStart,
+                    applierKind: SpecialKeywordApplierKind.BossSystem,
+                    roundIndex: 0,
+                    turnIndex: 0,
+                    firstMover: firstMover,
+                    actor: unit,
+                    allyTeam: teamUnits,
+                    enemyTeam: enemyTeamUnits,
+                    eventEmitter: emitEvent,
+                    passiveRuntime: this,
+                    subAction: BossTraitSpecialKeywordModule.SubActionTraitInit);
+                _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.BossTrait, bossTraitInitContext);
 
                 int hpBoostPercent = ResolvePersistentHpBoostPercent(unit);
                 if (hpBoostPercent > 0)
@@ -666,47 +570,20 @@ namespace StarGrid.Core.Combat
                     }
                 }
 
-                // T39/T42【九重齿轮主脑】：开战确保 2 层【死亡复生-50】与阶段一【集中-全体】
-                if (IsNineGearOvermindBoss(unit) && !string.IsNullOrWhiteSpace(unit.InstanceId))
-                {
-                    _overmindPhaseByUnitId[unit.InstanceId] = 1;
-                    if (unit.DeathReviveStacks == 0)
-                    {
-                        unit.AddDeathRevive(50);
-                        unit.AddDeathRevive(50);
-                    }
-
-                    if (!unit.HasFocus)
-                    {
-                        CharacterBase.ApplyTeamFocus(unit, FocusMode.All, teamUnits);
-                        emitEvent?.Invoke(new BattleCombatEvent(
-                            roundIndex: 0,
-                            turnIndex: 0,
-                            firstMover: firstMover,
-                            eventKind: CombatEventKind.BuffTriggered,
-                            attackerSide: unit.TeamSide,
-                            attackerId: unit.InstanceId,
-                            attackerSlot: unit.SlotIndex,
-                            targetSide: unit.TeamSide,
-                            targetId: unit.InstanceId,
-                            targetSlot: unit.SlotIndex,
-                            rawAmount: 1,
-                            finalAmount: 1,
-                            remainingHp: unit.CurrentHp,
-                            maxHp: unit.MaxHp,
-                            triggerTags: new[] { "阶段一", "集中", "集中-全体" },
-                            detailText: "阶段一 集中-全体",
-                            shieldAmount: unit.CurrentShield,
-                            shieldAbsorbed: 0,
-                            shieldMax: unit.MaxShield,
-                            hasElementStateSnapshot: true,
-                            targetAttachedElement: unit.AttachedElement,
-                            targetIsFrozen: unit.IsFrozen,
-                            targetIsStealthed: unit.IsStealthed,
-                            targetIsFocused: unit.HasFocus,
-                            targetIsShackled: unit.IsSpiritShackled));
-                    }
-                }
+                // T39/T42/T89【九重齿轮主脑】：委托【boss特性】模块确保开战 2 层【死亡复生-50】与阶段一【集中-全体】
+                var overmindInitContext = new SpecialKeywordContext(
+                    timing: CombatTriggerTiming.OnBattleStart,
+                    applierKind: SpecialKeywordApplierKind.BossSystem,
+                    roundIndex: 0,
+                    turnIndex: 0,
+                    firstMover: firstMover,
+                    actor: unit,
+                    allyTeam: teamUnits,
+                    enemyTeam: enemyTeamUnits,
+                    eventEmitter: emitEvent,
+                    passiveRuntime: this,
+                    subAction: BossTraitSpecialKeywordModule.SubActionOvermindInit);
+                _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.BossTrait, overmindInitContext);
             }
         }
 
@@ -827,17 +704,21 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
+            var goldenShieldScanContext = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnBattleStart,
+                applierKind: SpecialKeywordApplierKind.AllyTeam,
+                roundIndex: 0,
+                turnIndex: 0,
+                allyTeam: teamUnits,
+                passiveRuntime: this);
+            _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.GoldenShieldGlow, goldenShieldScanContext);
+
             for (int i = 0; i < teamUnits.Count; i++)
             {
                 ICharacterBase unit = teamUnits[i];
                 if (!IsUnitAlive(unit))
                 {
                     continue;
-                }
-
-                if (IsPanYanHuangJin(unit) && unit.Col == 0 && !string.IsNullOrWhiteSpace(unit.InstanceId))
-                {
-                    _goldenShieldGlowUnitIds.Add(unit.InstanceId);
                 }
 
                 if (!string.IsNullOrWhiteSpace(unit.InstanceId))
@@ -862,41 +743,59 @@ namespace StarGrid.Core.Combat
             TeamSide firstMover,
             Action<BattleCombatEvent> emitEvent)
         {
-            List<ICharacterBase> aliveSorted = BuildSortedAliveList(teamUnits);
-            for (int i = 0; i < aliveSorted.Count; i++)
-            {
-                ICharacterBase holder = aliveSorted[i];
-                if (!IsGoldenShieldGlowActive(holder))
-                {
-                    continue;
-                }
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnFullRoundStart,
+                applierKind: SpecialKeywordApplierKind.AllyTeam,
+                roundIndex: roundIndex,
+                turnIndex: 0,
+                firstMover: firstMover,
+                allyTeam: teamUnits,
+                eventEmitter: emitEvent,
+                passiveRuntime: this);
 
-                ApplyTeamGoldenShieldGlow(holder, teamUnits, roundIndex, turnIndex: 0, firstMover, emitEvent);
+            _specialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.GoldenShieldGlow, context);
+        }
+
+        internal bool TryActivateGoldenShieldGlow(ICharacterBase unit)
+        {
+            if (!IsUnitAlive(unit)
+                || !IsPanYanHuangJin(unit)
+                || unit.Col != 0
+                || string.IsNullOrWhiteSpace(unit.InstanceId))
+            {
+                return false;
+            }
+
+            return _goldenShieldGlowUnitIds.Add(unit.InstanceId);
+        }
+
+        internal bool TryRegisterBossTraitUnit(string unitInstanceId)
+        {
+            return !string.IsNullOrWhiteSpace(unitInstanceId) && _bossTraitUnitIds.Add(unitInstanceId);
+        }
+
+        internal void SetOvermindBossPhase(string unitInstanceId, int phase)
+        {
+            if (!string.IsNullOrWhiteSpace(unitInstanceId))
+            {
+                _overmindPhaseByUnitId[unitInstanceId] = phase;
             }
         }
 
-        private static void ApplyTeamGoldenShieldGlow(
-            ICharacterBase source,
-            IReadOnlyList<ICharacterBase> teamUnits,
-            int roundIndex,
-            int turnIndex,
-            TeamSide firstMover,
-            Action<BattleCombatEvent> emitEvent)
+        internal bool TryGetOvermindBossPhase(string unitInstanceId, out int phase)
         {
-            List<ICharacterBase> aliveAllies = BuildSortedAliveList(teamUnits);
-            for (int i = 0; i < aliveAllies.Count; i++)
+            if (string.IsNullOrWhiteSpace(unitInstanceId))
             {
-                ICharacterBase ally = aliveAllies[i];
-                ApplySpiritShield(
-                    source: source,
-                    target: ally,
-                    percent: GoldenShieldGlowSpiritShieldPercent,
-                    roundIndex: roundIndex,
-                    turnIndex: turnIndex,
-                    firstMover: firstMover,
-                    emitEvent: emitEvent,
-                    sourcePassiveTag: GoldenShieldGlowTag);
+                phase = 0;
+                return false;
             }
+
+            return _overmindPhaseByUnitId.TryGetValue(unitInstanceId, out phase);
+        }
+
+        internal static List<ICharacterBase> SortAliveUnitsBySlot(IReadOnlyList<ICharacterBase> units)
+        {
+            return BuildSortedAliveList(units);
         }
 
         private static List<ICharacterBase> BuildSortedAliveList(IReadOnlyList<ICharacterBase> units)

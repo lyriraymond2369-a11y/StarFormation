@@ -8,6 +8,9 @@ namespace StarGrid.Core.Combat
 {
     public sealed partial class BattlePipeline
     {
+        /// <summary>T89 当前战斗管线使用的特殊词条模块化注册与分发器。</summary>
+        public SpecialKeywordModuleRegistry SpecialKeywordRegistry => _passiveRuntime.SpecialKeywordRegistry;
+
         /// <summary>
         /// T38 倍率池解析器：
         /// 1) 初始目标按 SkillMultiplierMode 分配倍率（PerTarget 每目标满倍率 / SplitTotal 总倍率均摊）；
@@ -1051,12 +1054,10 @@ namespace StarGrid.Core.Combat
                     EmitCombatEvent);
             }
 
-            // T25.8【时空断裂】：大招命中判定为破击时，受击伤害结算完毕后追加 1 次本次实际伤害 100% 的后续伤害
-            if (isUltimate
-                && actualDamage > 0
-                && _passiveRuntime.ShouldApplySpacetimeRuptureOnUltimateHit(actor, finalResolution.IsPierced))
+            // T25.8/T89【时空断裂】：大招命中判定为破击时，委托特殊词条模块追加 1 次本次实际伤害 100% 的后续伤害
+            if (isUltimate && actualDamage > 0)
             {
-                ExecuteSpacetimeRuptureFollowUp(actor, damageReceiver, actualDamage, turnSequenceInRound);
+                ExecuteSpacetimeRuptureFollowUp(actor, damageReceiver, actualDamage, finalResolution.IsPierced, turnSequenceInRound);
             }
 
             // T25.9 大招命中结构化效果（如【融金裂石】给受击方附加【灵力枷锁】）
@@ -1232,6 +1233,7 @@ namespace StarGrid.Core.Combat
             ICharacterBase actor,
             ICharacterBase originalTarget,
             int followUpDamage,
+            bool isPierced,
             int turnSequenceInRound)
         {
             if (originalTarget == null || followUpDamage <= 0)
@@ -1239,96 +1241,35 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            ICharacterBase ruptureTarget = IsUnitAlive(originalTarget)
-                ? originalTarget
-                : FindFirstAliveUnitBehindInSameRow(originalTarget);
-            if (!IsUnitAlive(ruptureTarget))
-            {
-                return;
-            }
+            SpecialKeywordApplierKind applierKind = IsUnitAlive(originalTarget)
+                ? SpecialKeywordApplierKind.Target
+                : SpecialKeywordApplierKind.RowNextEnemy;
 
-            ICharacterBase damageReceiver = ResolveFocusRedirectTarget(ruptureTarget);
-            bool focusRedirected = !ReferenceEquals(damageReceiver, ruptureTarget)
-                && !StringComparer.Ordinal.Equals(damageReceiver.InstanceId, ruptureTarget.InstanceId);
-
-            int shieldPeakBefore = damageReceiver.MaxShield;
-            int shieldAbsorbed = damageReceiver.AbsorbDamageWithShield(followUpDamage);
-            int hpDamage = Math.Max(0, followUpDamage - shieldAbsorbed);
-            int actualDamage = damageReceiver.TakeDamage(hpDamage);
-            bool ruptureRevived = damageReceiver.TryConsumePendingDeathRevive(
-                out int ruptureRevivePct,
-                out int ruptureReviveHp);
-            bool defeated = !damageReceiver.IsAlive;
-
-            var tagList = new List<string>(3) { CharacterPassiveRuntime.SpacetimeRuptureTag };
-            if (focusRedirected)
-            {
-                tagList.Add("集中转移");
-            }
-
-            if (ruptureRevived)
-            {
-                tagList.Add($"死亡复生-{ruptureRevivePct}");
-            }
-
-            string[] tags = tagList.ToArray();
-
-            int remainingShield = damageReceiver.CurrentShield;
-            int maxShield = remainingShield > 0
-                ? Math.Max(remainingShield, Math.Max(shieldPeakBefore, damageReceiver.MaxShield))
-                : 0;
-
-            EmitCombatEvent(new BattleCombatEvent(
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnUltimateHit,
+                applierKind: applierKind,
                 roundIndex: _currentRound,
                 turnIndex: turnSequenceInRound,
                 firstMover: _firstMover,
-                eventKind: actualDamage == 0 ? CombatEventKind.ZeroDamage : CombatEventKind.Attack,
-                attackerSide: actor.TeamSide,
-                attackerId: actor.InstanceId,
-                attackerSlot: actor.SlotIndex,
-                targetSide: damageReceiver.TeamSide,
-                targetId: damageReceiver.InstanceId,
-                targetSlot: damageReceiver.SlotIndex,
-                rawAmount: followUpDamage,
-                finalAmount: actualDamage,
-                remainingHp: damageReceiver.CurrentHp,
-                maxHp: damageReceiver.MaxHp,
-                triggerTags: tags,
-                detailText: CharacterPassiveRuntime.SpacetimeRuptureTag,
-                shieldAmount: remainingShield,
-                shieldAbsorbed: shieldAbsorbed,
-                shieldMax: maxShield,
-                attachedElement: ElementType.None,
-                reactionType: ElementReactionType.None,
-                isReactionSecondary: true,
-                hasElementStateSnapshot: true,
-                targetAttachedElement: damageReceiver.IsAlive ? damageReceiver.AttachedElement : ElementType.None,
-                targetIsFrozen: damageReceiver.IsAlive && damageReceiver.IsFrozen,
-                targetIsStealthed: damageReceiver.IsAlive && damageReceiver.IsStealthed,
-                targetIsFocused: damageReceiver.IsAlive && damageReceiver.HasFocus,
-                targetIsShackled: damageReceiver.IsAlive && damageReceiver.IsSpiritShackled,
-                targetIsBurning: damageReceiver.IsAlive && damageReceiver.IsBurning));
+                actor: actor,
+                target: originalTarget,
+                attacker: actor,
+                allyTeam: actor != null ? GetTeamUnits(actor.TeamSide) : null,
+                enemyTeam: GetTeamUnits(originalTarget.TeamSide),
+                playerUnits: _playerUnits,
+                enemyUnits: _enemyUnits,
+                eventEmitter: EmitCombatEvent,
+                passiveRuntime: _passiveRuntime,
+                damageAmount: followUpDamage,
+                isPierced: isPierced,
+                isUltimate: true,
+                isBattleOngoing: _outcome == BattleOutcome.Ongoing,
+                resolveFocusRedirect: ResolveFocusRedirectTarget,
+                findRowNextEnemy: FindFirstAliveUnitBehindInSameRow,
+                emitDeathReviveEvent: EmitDeathReviveEvent,
+                handleUnitDefeated: HandleUnitDefeated);
 
-            if (ruptureRevived)
-            {
-                EmitDeathReviveEvent(damageReceiver, ruptureRevivePct, ruptureReviveHp, turnSequenceInRound);
-            }
-
-            if (defeated)
-            {
-                HandleUnitDefeated(
-                    defeatedUnit: damageReceiver,
-                    attackerSide: actor.TeamSide,
-                    attackerId: actor.InstanceId,
-                    attackerSlot: actor.SlotIndex,
-                    turnSequenceInRound: turnSequenceInRound,
-                    rawAmount: followUpDamage,
-                    finalAmount: actualDamage,
-                    triggerTags: tags,
-                    reactionType: ElementReactionType.None,
-                    detailText: CharacterPassiveRuntime.SpacetimeRuptureTag,
-                    isReactionSecondary: true);
-            }
+            _passiveRuntime.SpecialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.SpacetimeRupture, context);
         }
 
         private ICharacterBase FindFirstAliveUnitBehindInSameRow(ICharacterBase unit)
@@ -1369,48 +1310,22 @@ namespace StarGrid.Core.Combat
                 return;
             }
 
-            var holders = new List<ICharacterBase>();
-            for (int i = 0; i < teamUnits.Count; i++)
-            {
-                ICharacterBase candidate = teamUnits[i];
-                if (IsUnitAlive(candidate) && _passiveRuntime.IsSpacetimeFlowActive(candidate))
-                {
-                    holders.Add(candidate);
-                }
-            }
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnAfterDamaged,
+                applierKind: SpecialKeywordApplierKind.Self,
+                roundIndex: _currentRound,
+                turnIndex: turnSequenceInRound,
+                firstMover: _firstMover,
+                actor: hitUnit,
+                target: hitUnit,
+                allyTeam: teamUnits,
+                playerUnits: _playerUnits,
+                enemyUnits: _enemyUnits,
+                eventEmitter: EmitCombatEvent,
+                passiveRuntime: _passiveRuntime,
+                isBattleOngoing: _outcome == BattleOutcome.Ongoing);
 
-            if (holders.Count == 0)
-            {
-                return;
-            }
-
-            holders.Sort((a, b) => a.SlotIndex.CompareTo(b.SlotIndex));
-            for (int i = 0; i < holders.Count; i++)
-            {
-                ICharacterBase holder = holders[i];
-                int gained = holder.GainUltimatePoints(1);
-
-                EmitCombatEvent(new BattleCombatEvent(
-                    roundIndex: _currentRound,
-                    turnIndex: turnSequenceInRound,
-                    firstMover: _firstMover,
-                    eventKind: CombatEventKind.BuffTriggered,
-                    attackerSide: holder.TeamSide,
-                    attackerId: holder.InstanceId,
-                    attackerSlot: holder.SlotIndex,
-                    targetSide: holder.TeamSide,
-                    targetId: holder.InstanceId,
-                    targetSlot: holder.SlotIndex,
-                    rawAmount: 1,
-                    finalAmount: gained,
-                    remainingHp: holder.CurrentHp,
-                    maxHp: holder.MaxHp,
-                    triggerTags: new[] { CharacterPassiveRuntime.SpacetimeFlowTag, "点数获取-1" },
-                    detailText: $"{CharacterPassiveRuntime.SpacetimeFlowTag} 点数获取-1",
-                    shieldAmount: holder.CurrentShield,
-                    shieldAbsorbed: 0,
-                    shieldMax: holder.MaxShield));
-            }
+            _passiveRuntime.SpecialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.SpacetimeFlow, context);
         }
 
         private void TryTriggerSpacetimeTraceOnUltimateCast(
@@ -1418,37 +1333,28 @@ namespace StarGrid.Core.Combat
             int consumedPoints,
             int turnSequenceInRound)
         {
-            if (!IsUnitAlive(actor)
-                || consumedPoints <= 0
-                || !_passiveRuntime.IsSpacetimeTraceActive(actor))
+            if (!IsUnitAlive(actor) || consumedPoints <= 0)
             {
                 return;
             }
 
-            int totalSurgePercent = consumedPoints * 50;
-            actor.ApplyBattleSurge(totalSurgePercent);
-            string surgeTag = $"战役激增-{totalSurgePercent}";
-
-            EmitCombatEvent(new BattleCombatEvent(
+            var context = new SpecialKeywordContext(
+                timing: CombatTriggerTiming.OnUltimateStart,
+                applierKind: SpecialKeywordApplierKind.Self,
                 roundIndex: _currentRound,
                 turnIndex: turnSequenceInRound,
                 firstMover: _firstMover,
-                eventKind: CombatEventKind.BuffTriggered,
-                attackerSide: actor.TeamSide,
-                attackerId: actor.InstanceId,
-                attackerSlot: actor.SlotIndex,
-                targetSide: actor.TeamSide,
-                targetId: actor.InstanceId,
-                targetSlot: actor.SlotIndex,
-                rawAmount: totalSurgePercent,
-                finalAmount: totalSurgePercent,
-                remainingHp: actor.CurrentHp,
-                maxHp: actor.MaxHp,
-                triggerTags: new[] { CharacterPassiveRuntime.SpacetimeTraceTag, surgeTag },
-                detailText: $"{CharacterPassiveRuntime.SpacetimeTraceTag} 消耗{consumedPoints}点 {surgeTag}",
-                shieldAmount: actor.CurrentShield,
-                shieldAbsorbed: 0,
-                shieldMax: actor.MaxShield));
+                actor: actor,
+                allyTeam: GetTeamUnits(actor.TeamSide),
+                playerUnits: _playerUnits,
+                enemyUnits: _enemyUnits,
+                eventEmitter: EmitCombatEvent,
+                passiveRuntime: _passiveRuntime,
+                consumedPoints: consumedPoints,
+                isUltimate: true,
+                isBattleOngoing: _outcome == BattleOutcome.Ongoing);
+
+            _passiveRuntime.SpecialKeywordRegistry.TryDispatchModule(SpecialKeywordModuleIds.SpacetimeTrace, context);
         }
 
     }
