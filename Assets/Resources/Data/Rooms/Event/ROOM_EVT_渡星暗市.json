@@ -57,19 +57,39 @@
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "ModifyCurrency", "targetId": null, "value": -80 },
-                { "kind": "GrantRelic", "targetId": "relic_merchant_seal", "value": 1 }
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -80
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_merchant_seal",
+                  "value": 1
+                }
               ]
             },
             {
               "choiceId": "buy_lens",
-              "label": "冒险直视裂星目镜（-18% 生命，-40 星尘 > 获得【裂星目镜】）",
+              "label": "冒险直视裂星目镜（承受虚无【盲域折光】，-40 星尘 > 获得【裂星目镜】）",
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.18 },
-                { "kind": "ModifyCurrency", "targetId": null, "value": -40 },
-                { "kind": "GrantRelic", "targetId": "relic_shatter_lens", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_03",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -40
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_shatter_lens",
+                  "value": 1
+                }
               ]
             },
             {
@@ -78,7 +98,11 @@
               "conditionTags": [],
               "nextNodeId": "n_c",
               "outcomes": [
-                { "kind": "ModifyCurrency", "targetId": null, "value": 35 }
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 35
+                }
               ]
             }
           ]

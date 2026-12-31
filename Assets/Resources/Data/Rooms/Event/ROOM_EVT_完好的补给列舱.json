@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_完好的补给列舱",
+  "displayName": "完好的补给列舱",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 45,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一列刚从断裂前跃迁而出的无人补给舱缓缓减速，自动为你打开了全部货道。",
+  "tags": [
+    "narrative",
+    "jackpot",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_SUPPLY_CACHE",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "三节串联的白色补给舱悄无声息地滑出跃迁尾迹，外壁连一道划痕都没有。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "补给列舱播报",
+          "portraitKey": null,
+          "text": "“前线配送迟到……很多年。已自动为您解锁全部优先领用项。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“运气好得让人有点不习惯。”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "补给列舱播报",
+          "portraitKey": null,
+          "text": "“请签收，执棋人。希望这些物资还赶得上用。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "claim_defense_pack",
+              "label": "签收防卫整备包（回复 40% 生命，+100 星尘，获得【棱镜回弹】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.4 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 100 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "claim_offense_pack",
+              "label": "签收突击军械包（+120 星尘，获得【校准小齿轮】与【倍频微调】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 120 },
+                { "kind": "GrantRelic", "targetId": "relic_brass_pinion", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "twinstar_1_01", "value": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "温热的修复以太迅速填满每一道裂纹。星尘仓也久违地沉重起来。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "崭新的零件整齐落位。补给列舱完成了迟到半个世纪的使命，随后安静滑入深空。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

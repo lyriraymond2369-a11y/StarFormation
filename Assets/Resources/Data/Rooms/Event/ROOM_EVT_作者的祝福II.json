@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_作者的祝福II",
+  "displayName": "作者的祝福 II",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 20,
+  "weight": 5,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一只白金色的砝码凭空落在九宫棋阵正中央，压得整张星盘发出极轻的嗡鸣。",
+  "tags": [
+    "narrative",
+    "easter_egg",
+    "jackpot"
+  ],
+  "loreTag": "LORE_EASTER_EGG",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "白金色砝码的底部贴着一张便利贴，字迹潦草。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "便利贴",
+          "portraitKey": null,
+          "text": "“如果连这一把都打不过，就拿这个吧。记得打完假装没见过。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“……这东西写进账册里真的没问题吗？”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "accept_ultimate",
+              "label": "收下 3★遗物【究极】（开场全队减伤60/增伤100/暴击100/暴伤100/灵盾100）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_ultimate", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "decline_politely",
+              "label": "礼貌婉拒，只要一点零花钱（+300 星尘，回复 50% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 300 },
+                { "kind": "HealPercent", "targetId": null, "value": 0.5 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "砝码刚落入遗物槽，周围的【虚无】像是犹豫了一秒，往后退开了半步。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "便利贴",
+          "portraitKey": null,
+          "text": "“行吧，硬派玩家。零花钱打你账上了，加油。”",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

@@ -53,12 +53,20 @@
           "choices": [
             {
               "choiceId": "take_coolant",
-              "label": "拆取冷却管（-5% 生命 > 获得【微型冷却管】）",
+              "label": "拆取冷却管（承受虚无【空洞蚀壳】 > 获得【微型冷却管】）",
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.05 },
-                { "kind": "GrantRelic", "targetId": "relic_coolant_cell", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_04",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_coolant_cell",
+                  "value": 1
+                }
               ]
             },
             {
@@ -67,7 +75,11 @@
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "GrantRelic", "targetId": "relic_brass_pinion", "value": 1 }
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_brass_pinion",
+                  "value": 1
+                }
               ]
             },
             {
@@ -76,8 +88,16 @@
               "conditionTags": [],
               "nextNodeId": "n_c",
               "outcomes": [
-                { "kind": "ModifyCurrency", "targetId": null, "value": 25 },
-                { "kind": "HealPercent", "targetId": null, "value": 0.1 }
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 25
+                },
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
               ]
             }
           ]

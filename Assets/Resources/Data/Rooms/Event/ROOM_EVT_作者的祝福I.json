@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_作者的祝福I",
+  "displayName": "作者的祝福 I",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 20,
+  "weight": 8,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "星盘的控制台突然弹出一个没有边框的白色窗口，光标正在安静地闪烁。",
+  "tags": [
+    "narrative",
+    "easter_egg",
+    "jackpot",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_EASTER_EGG",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "未知终端",
+          "portraitKey": null,
+          "text": "“恭喜你撞进了测试通道。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“这里连恒星钟盘的管线都没有。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "未知终端",
+          "portraitKey": null,
+          "text": "“本来是留着调平衡的。算了，挑一个系列，把这一整套 Buff 全拿走吧——连三星的也算。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "bless_starfall",
+              "label": "领取【星陨（Starfall）】全系列 20 个 Buff（含 3 个三星）",
+              "conditionTags": [],
+              "nextNodeId": "n_done",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "starfall_1_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_08", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_09", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_10", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_2_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_3_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_3_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "starfall_3_03", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "bless_bastion",
+              "label": "领取【棱堡（Bastion）】全系列 20 个 Buff（含 3 个三星）",
+              "conditionTags": [],
+              "nextNodeId": "n_done",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "bastion_1_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_08", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_09", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_1_10", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_2_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_3_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_3_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "bastion_3_03", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "bless_frost",
+              "label": "领取【霜镜（Frost）】全系列 20 个 Buff（含 3 个三星）",
+              "conditionTags": [],
+              "nextNodeId": "n_done",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "frost_1_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_08", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_09", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_1_10", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_2_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_3_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_3_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "frost_3_03", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "bless_collapse",
+              "label": "领取【坍缩（Collapse）】全系列 20 个 Buff（含 3 个三星）",
+              "conditionTags": [],
+              "nextNodeId": "n_done",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "collapse_1_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_08", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_09", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_1_10", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_03", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_04", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_05", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_06", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_2_07", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_3_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_3_02", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "collapse_3_03", "value": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_done",
+          "speakerName": "未知终端",
+          "portraitKey": null,
+          "text": "“写入完成。记得别到处说这里有后门，祝你通关愉快。”窗口瞬间消失。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

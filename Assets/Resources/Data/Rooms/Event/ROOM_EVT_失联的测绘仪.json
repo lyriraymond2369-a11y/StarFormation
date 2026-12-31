@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_失联的测绘仪",
+  "displayName": "失联的测绘仪",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 10,
+  "weight": 95,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一台球形测绘仪悬停在裂隙边缘，内存早已写满，却仍在重复扫描。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_RIFT_BLOCKADE",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "测绘仪机械音",
+          "portraitKey": null,
+          "text": "“扇区扫描完成。存储已满。等待上级接收……已等待 4,102 天。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“不会再有接收端了。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "它的外壳缝隙里正不断溢出过载的静电。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "export_map",
+              "label": "强行导出残缺星图（承受虚无【残响溃伤】，+70 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_07",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 70
+                }
+              ]
+            },
+            {
+              "choiceId": "take_bearing",
+              "label": "拆取低阻陀螺核心（获得 1★遗物【低阻轴承环】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bearing_ring",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "sleep_cmd",
+              "label": "写入休眠指令（回复 20% 生命，获得 1★【twinstar_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.2
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "twinstar_1_01",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "静电灼伤了指端，但导出的星图仍能折算出一笔可观星尘。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "轴承环离体时还在轻声自转，丝毫没有停下来的意思。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "测绘仪机械音",
+          "portraitKey": null,
+          "text": "“收到……休眠指令。晚安。”指示灯缓缓熄灭。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_凝固的冷却海",
+  "displayName": "凝固的冷却海",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 8,
+  "weight": 95,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "外围管网泄漏的冷却液在真空中凝成一片镜面般的薄冰。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "断裂的银白管线横跨航道，泄漏出的液态以太已冻成平整的冰原。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“冰层下面还封着几根没破裂的管芯。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "靠近时，寒意隔着护甲渗入指节。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "pry_cell",
+              "label": "破冰撬取管芯（承受虚无【沉寂迟步】，获得 1★遗物【微型冷却管】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_05",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_coolant_cell",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "absorb_mist",
+              "label": "导入低温雾气降温休整（回复 20% 生命，获得 1★【frost_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.2
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "frost_1_01",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "collect_debris",
+              "label": "只刮取冰面浮屑（+40 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "冰壳裂开时割破了外层护膜，但取出的冷却管依旧完好。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "过热的回路在霜雾里迅速安定下来。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "浮屑化作细碎星尘落进回收仓，不留多余寒气。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

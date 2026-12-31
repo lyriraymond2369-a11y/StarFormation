@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_沉没的信号井",
+  "displayName": "沉没的信号井",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 90,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "深井底层反复回放着同一句确认口令，听不清究竟是谁发出的。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_STARFIRE_STATION",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "井底回声",
+          "portraitKey": null,
+          "text": "“收到，正在校准……收到，正在校准……”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "黑漆漆的井壁每隔十米便嵌着一根备用保险丝。",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“井底的水早就干了，只剩回声在互相回复。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "echo_back",
+              "label": "向井底回应一次（+45 星尘，获得 1★【collapse_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 45
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "collapse_1_01",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "salvage_fuse",
+              "label": "探井打捞保险丝（承受虚无【枯竭微潮】，获得 1★遗物【备燃保险丝】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_10",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_capacitor_fuse",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "seal_well",
+              "label": "盖上井盖短歇（回复 20% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "井底回声",
+          "portraitKey": null,
+          "text": "回声顿了一拍，第一次吐出了不同的两个字：“谢谢。”随后彻底寂静。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "井壁边缘划破了护臂，但抓上来的保险丝封蜡完好。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "盖板落位，重复了不知多久的广播终于闷在了井下。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

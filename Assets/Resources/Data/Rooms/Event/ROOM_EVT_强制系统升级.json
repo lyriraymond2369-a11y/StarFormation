@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_强制系统升级",
+  "displayName": "强制系统升级",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 15,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一道刺眼的蓝色进度条突然强行占满了星盘视野，根本不给你点关闭的机会。",
+  "tags": [
+    "narrative",
+    "annoying",
+    "trap"
+  ],
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "旧钟盘维护弹窗",
+          "portraitKey": null,
+          "text": "“[系统通知] 检测到您的星盘已连续 47 年未更新补丁，即将强制执行重构。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“我不想更新，跳过。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "旧钟盘维护弹窗",
+          "portraitKey": null,
+          "text": "“[提示] ‘跳过’按钮已于上一个纪元移除。请从以下按钮中选择一个。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "update_now",
+              "label": "立即更新（承受虚无【灰噪枷印】，-40 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_07",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -40
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "remind_later",
+              "label": "稍后提醒（承受虚无【沉寂迟步】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_05",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "smash_terminal",
+              "label": "一拳砸掉弹窗终端（承受虚无【黯流滞刃】 > 获得【沉降微膜】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_02",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "corrosion_1_01",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "旧钟盘维护弹窗",
+          "portraitKey": null,
+          "text": "“[更新失败] 已自动回滚至原版本。为此我们深感抱歉，赠送您 1 点星尘作为补偿。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "旧钟盘维护弹窗",
+          "portraitKey": null,
+          "text": "“[违规惩罚] 拒绝维护已触发防呆电击。我们会在下次战斗前继续提醒您。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "屏幕碎成了一地冷光。虽然虎口发麻，但从裂口里掉出了一张【沉降微膜】——至少它闭嘴了。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

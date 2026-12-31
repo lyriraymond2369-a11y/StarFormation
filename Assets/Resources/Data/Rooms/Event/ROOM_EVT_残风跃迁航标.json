@@ -17,52 +17,34 @@
   "eventThreadId": "THREAD_DRIFTING_WIND",
   "conditionTags": [],
   "event": {
-    "bodyText": "求救频段的载波波形明显被人篡改，像是裂隙斥候布下的跃迁诱饵。若编队中拥有高速侦察星灵，可抢在闸门合拢前反客为主直切裂隙守卫防线。",
+    "bodyText": "求救频段的载波波形明显被人篡改，像是裂隙斥候布下的跃迁诱饵。你可以抢在闸门合拢前反切防线，或者静默提取航标内的旧加速算法。",
     "choices": [
       {
         "choiceId": "wind_intercept_rift",
-        "label": "【疾风·落叶 / 侦察】抢在闸门合拢前切入裂隙守卫（回复 15% 生命并直抵精英战）",
-        "requirementTag": "has_scout",
-        "conditionTags": [
-          "unit_in_party:星灵_疾风落叶"
-        ],
+        "label": "抢在闸门合拢前反切裂隙守卫（回复 15% 生命并直抵精英战）",
+        "requirementTag": null,
+        "conditionTags": [],
         "resultTexts": [
-          "疾风·落叶截断了伪装载波：求救频段里混着风道噪声，是裂隙斥候的诱饵——我能抢在闸门合拢前切入。",
+          "你们截断了伪装载波，强行锁定信号源。",
           "风压护流顺势抚平了全队损耗，空间折跃将你们精准送抵裂隙守卫侧翼。"
         ],
         "outcomes": [
-          {
-            "kind": "HealPercent",
-            "targetId": null,
-            "value": 0.15
-          },
-          {
-            "kind": "RedirectToRoom",
-            "targetId": "ROOM_ELT_S2_裂隙守卫",
-            "value": 0
-          }
+          { "kind": "HealPercent", "targetId": null, "value": 0.15 },
+          { "kind": "RedirectToRoom", "targetId": "ROOM_ELT_S2_裂隙守卫", "value": 0 }
         ]
       },
       {
         "choiceId": "silent_signal_harvest",
-        "label": "静默截获航标先手算法（获得先手突袭祝福与 +20 星尘）",
+        "label": "静默截获旧航道加速协议（获得【涟漪信标】Buff 与 +20 星尘）",
         "requirementTag": null,
         "conditionTags": [],
         "resultTexts": [
-          "你关闭舰桥外放频段，仅以被动天线提取了浮标内残存的旧航道加速协议。",
-          "编队先手节奏显著加快，并顺手打捞了浮标外挂的星尘电池。"
+          "你关闭舰桥外放频段，仅以被动天线提取了浮标内残存的旧航道共振协议。",
+          "编队获得【涟漪信标】增益，并顺手打捞了浮标外挂的星尘电池。"
         ],
         "outcomes": [
-          {
-            "kind": "GrantBuff",
-            "targetId": null,
-            "value": 1
-          },
-          {
-            "kind": "ModifyCurrency",
-            "targetId": null,
-            "value": 20
-          }
+          { "kind": "GrantBuff", "targetId": "resonance_2_01", "value": 1 },
+          { "kind": "ModifyCurrency", "targetId": null, "value": 20 }
         ]
       },
       {
@@ -74,11 +56,7 @@
           "舰队沿外环暗礁无声滑过，沿途拾取了少量逸散星尘，未惊动潜伏的裂隙巡逻机。"
         ],
         "outcomes": [
-          {
-            "kind": "ModifyCurrency",
-            "targetId": null,
-            "value": 15
-          }
+          { "kind": "ModifyCurrency", "targetId": null, "value": 15 }
         ]
       }
     ],
@@ -94,42 +72,24 @@
           "choices": [
             {
               "choiceId": "wind_intercept_rift",
-              "label": "【疾风·落叶】抢在闸门合拢前反切裂隙守卫（+15% 生命，触发裂隙守卫精英战）",
-              "requirementTag": "has_scout",
-              "conditionTags": [
-                "unit_in_party:星灵_疾风落叶"
-              ],
+              "label": "抢在闸门合拢前反切裂隙守卫（+15% 生命，触发裂隙守卫精英战）",
+              "requirementTag": null,
+              "conditionTags": [],
               "nextNodeId": "wind_scout_res",
               "outcomes": [
-                {
-                  "kind": "HealPercent",
-                  "targetId": null,
-                  "value": 0.15
-                },
-                {
-                  "kind": "RedirectToRoom",
-                  "targetId": "ROOM_ELT_S2_裂隙守卫",
-                  "value": 0
-                }
+                { "kind": "HealPercent", "targetId": null, "value": 0.15 },
+                { "kind": "RedirectToRoom", "targetId": "ROOM_ELT_S2_裂隙守卫", "value": 0 }
               ]
             },
             {
               "choiceId": "silent_signal_harvest",
-              "label": "静默截获旧航道加速协议（获得先手突袭与 +20 星尘）",
+              "label": "静默截获旧航道加速协议（获得【涟漪信标】Buff 与 +20 星尘）",
               "requirementTag": null,
               "conditionTags": [],
               "nextNodeId": "wind_harvest_res",
               "outcomes": [
-                {
-                  "kind": "GrantBuff",
-                  "targetId": null,
-                  "value": 1
-                },
-                {
-                  "kind": "ModifyCurrency",
-                  "targetId": null,
-                  "value": 20
-                }
+                { "kind": "GrantBuff", "targetId": "resonance_2_01", "value": 1 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 20 }
               ]
             },
             {
@@ -139,20 +99,16 @@
               "conditionTags": [],
               "nextNodeId": "wind_bypass_res",
               "outcomes": [
-                {
-                  "kind": "ModifyCurrency",
-                  "targetId": null,
-                  "value": 15
-                }
+                { "kind": "ModifyCurrency", "targetId": null, "value": 15 }
               ]
             }
           ]
         },
         {
           "nodeId": "wind_scout_res",
-          "speakerName": "疾风·落叶",
-          "portraitKey": "星灵_疾风落叶",
-          "text": "信号源锁定。后排那台脉冲斥候交给我先手——全队准备接敌，裂隙守卫就在前方。",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "信号源锁定。空间折跃完成——全队准备接敌，裂隙守卫就在前方。",
           "nextNodeId": null,
           "choices": []
         },
@@ -160,7 +116,7 @@
           "nodeId": "wind_harvest_res",
           "speakerName": "航道测绘终端",
           "portraitKey": null,
-          "text": "旧航道先手协议同步完成，编队机动与星尘储量均得到补充。",
+          "text": "旧航道协议同步完成，全队获得【涟漪信标】增益，星尘储量也得到补充。",
           "nextNodeId": null,
           "choices": []
         },

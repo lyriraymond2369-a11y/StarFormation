@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_未拆封星枢金库",
+  "displayName": "未拆封的星枢金库",
+  "nodeType": "Event",
+  "layerMin": 4,
+  "layerMax": 16,
+  "weight": 40,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "在万分之一的死寂里，一座封条完好的旧星枢应急金库静静泊在星轨旁。",
+  "tags": [
+    "narrative",
+    "jackpot",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_SUPPLY_CACHE",
+  "eventThreadId": "THREAD_BROKEN_SPINDLE",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "扫描仪突然发出从未听过的清脆绿音。一座封条完好、没有半分【虚无】侵蚀的应急金库正停在前方。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "金库管家终端",
+          "portraitKey": null,
+          "text": "“验证通过：检测到恒星钟盘分意识信号。等待时间：四十七年零三个月。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“……没有陷阱？没有反噬？”",
+          "nextNodeId": "n_04",
+          "choices": []
+        },
+        {
+          "nodeId": "n_04",
+          "speakerName": "金库管家终端",
+          "portraitKey": null,
+          "text": "“这里是应急库，不是考场。请任选一项完整补给，祝您此行顺利。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "take_gold_and_heal",
+              "label": "搬空储备金并完成整备（+180 星尘，全队回复 30% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 180 },
+                { "kind": "HealPercent", "targetId": null, "value": 0.3 }
+              ]
+            },
+            {
+              "choiceId": "take_starfall_protocol",
+              "label": "提取高危协议【焦土天幕】（获得 3★ 事件 Buff【焦土天幕】与 +80 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "starfall_3_01", "value": 1 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 80 }
+              ]
+            },
+            {
+              "choiceId": "take_collapse_protocol",
+              "label": "提取高危协议【永潮裂变】（获得 3★ 事件 Buff【永潮裂变】与 +80 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "GrantBuff", "targetId": "collapse_3_01", "value": 1 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 80 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "金库管家终端",
+          "portraitKey": null,
+          "text": "“已全部移交。能在失序的星海里走到这里，本身就是难得的运气。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "沉重的金库门缓缓合拢。【焦土天幕】的火光与沉甸甸的星尘同时汇入了阵列。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "幽暗潮汐在星盘边缘短暂回响。【永潮裂变】已刻入协议，储舱也已装满星尘。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

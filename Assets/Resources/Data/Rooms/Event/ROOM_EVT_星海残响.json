@@ -21,7 +21,7 @@
     "choices": [
       {
         "choiceId": "absorb_echo",
-        "label": "汲取星海残响（获得强化与星尘，承受轻度反噬）",
+        "label": "汲取星海残响（获得强化与星尘，承受虚无【虚隙裂甲】）",
         "requirementTag": null,
         "resultTexts": [
           "信标外壳在共鸣中剥落，耀眼的星辉涌入全队灵脉。",
@@ -39,9 +39,9 @@
             "value": 30
           },
           {
-            "kind": "DamagePercent",
-            "targetId": null,
-            "value": 0.1
+            "kind": "GrantBuff",
+            "targetId": "void_1_01",
+            "value": 1
           }
         ]
       },
@@ -79,7 +79,7 @@
           "choices": [
             {
               "choiceId": "absorb_echo",
-              "label": "汲取星海残响（获得强化与星尘，承受轻度反噬）",
+              "label": "汲取星海残响（获得强化与星尘，承受虚无【虚隙裂甲】）",
               "requirementTag": null,
               "nextNodeId": "node_absorb_result",
               "outcomes": [
@@ -94,9 +94,9 @@
                   "value": 30
                 },
                 {
-                  "kind": "DamagePercent",
-                  "targetId": null,
-                  "value": 0.1
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_01",
+                  "value": 1
                 }
               ]
             },

@@ -54,12 +54,25 @@
           "choices": [
             {
               "choiceId": "carve_corona",
-              "label": "强行剥离畸变日冕（-35% 生命 > 获得 3★【畸变日冕】）",
+              "label": "强行剥离畸变日冕（承受虚无【寂灭缴械】与【灰噪枷印】 > 获得 3★【畸变日冕】）",
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.35 },
-                { "kind": "GrantRelic", "targetId": "relic_cancerous_corona", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_02",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_07",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_cancerous_corona",
+                  "value": 1
+                }
               ]
             },
             {
@@ -68,7 +81,11 @@
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "ModifyCurrency", "targetId": null, "value": 50 }
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 50
+                }
               ]
             }
           ]

@@ -29,10 +29,8 @@
           "choices": [
             {
               "choiceId": "choice_calibrate_focus",
-              "label": "【寂灭·时空】校准基准刻度并无损拆下准星（获得碎光准星与 +15 星尘）",
-              "conditionTags": [
-                "unit_in_party:寂灭_时空"
-              ],
+              "label": "校准基准刻度并无损拆下准星（获得【碎光准星】与 +15 星尘）",
+              "conditionTags": [],
               "nextNodeId": "pylon_res_calibrate",
               "outcomes": [
                 {
@@ -49,7 +47,7 @@
             },
             {
               "choiceId": "choice_pry_focus",
-              "label": "强行撬取顶端光学准星（获得碎光准星，承受 10% 生命反噬）",
+              "label": "强行撬取顶端光学准星（获得【碎光准星】，承受虚无【晦光盲点】）",
               "conditionTags": [],
               "nextNodeId": "pylon_res_pry",
               "outcomes": [
@@ -59,15 +57,15 @@
                   "value": 1
                 },
                 {
-                  "kind": "DamagePercent",
-                  "targetId": null,
-                  "value": 0.1
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_06",
+                  "value": 1
                 }
               ]
             },
             {
               "choiceId": "choice_exchange_baffle",
-              "label": "【持有 25 星尘】注入星尘开启防震仓（-25 星尘，获得阻尼衬板并恢复 15% 生命）",
+              "label": "【持有 25 星尘】注入星尘开启防震仓（-25 星尘，获得【阻尼衬板】并回复 15% 生命）",
               "conditionTags": [
                 "currency_at_least:25"
               ],
@@ -92,7 +90,7 @@
             },
             {
               "choiceId": "choice_salvage_plate",
-              "label": "拆取基座外侧复合装甲（获得星舰蒙皮片与 +10 星尘）",
+              "label": "拆取基座外侧复合装甲（获得【星舰蒙皮片】与 +10 星尘）",
               "conditionTags": [],
               "nextNodeId": "pylon_res_plate",
               "outcomes": [
@@ -112,9 +110,9 @@
         },
         {
           "nodeId": "pylon_res_calibrate",
-          "speakerName": "寂灭·时空",
-          "portraitKey": "寂灭_时空",
-          "text": "这根测距桩仍按旧星盘周期计数。绕开它的放电锁之后，顶端的碎光准星与内置星尘胶囊完整脱扣。",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "测距桩仍按旧星盘周期计数。绕开放电锁后，顶端的碎光准星与内置星尘胶囊完整脱扣。",
           "nextNodeId": "pylon_epilogue",
           "choices": []
         },

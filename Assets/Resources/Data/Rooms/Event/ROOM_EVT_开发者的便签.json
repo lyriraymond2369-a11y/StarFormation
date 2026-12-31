@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_开发者的便签",
+  "displayName": "开发者的便签",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 20,
+  "weight": 10,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "控制台边缘不知被谁贴了一张泛黄的便签，墨迹还没完全干透。",
+  "tags": [
+    "narrative",
+    "easter_egg",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_EASTER_EGG",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "在堆满精密仪器的深空航道里，一张手写便签显得格外违和。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "泛黄便签",
+          "portraitKey": null,
+          "text": "“先别修这个 Bug，能跑就行。——凌晨三点。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“原来这片星海也不是那么严谨。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "pocket_note",
+              "label": "撕下便签塞进口袋（+150 星尘，获得 1★遗物【星轨罗盘】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 150 },
+                { "kind": "GrantRelic", "targetId": "relic_star_compass", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "press_save",
+              "label": "顺手按一下保存键（回复 100% 生命，获得【抢拍信标】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 1.0 },
+                { "kind": "GrantBuff", "targetId": "orbit_2_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "delete_comment",
+              "label": "悄悄删掉一行注释（+100 星尘，获得 2★【corrosion_2_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 100 },
+                { "kind": "GrantBuff", "targetId": "corrosion_2_01", "value": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "便签背面竟还粘着一枚备用罗盘和一小袋没来得及入库的星尘。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一声清脆的提示音后，全队状态被莫名刷回了满分。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "删掉的瞬间整个星盘晃了半秒——万幸没崩。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

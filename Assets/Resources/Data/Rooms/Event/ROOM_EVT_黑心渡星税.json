@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_黑心渡星税",
+  "displayName": "黑心渡星税",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 15,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一艘涂满旧封条的渡星驳船横在唯一窄道上，船头喇叭响得令人心烦。",
+  "tags": [
+    "narrative",
+    "annoying",
+    "trap"
+  ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": "THREAD_FROST_MIRROR",
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "黑心渡星商",
+          "portraitKey": null,
+          "text": "“此段星轨是我刚划的私有航道，过路费七十五星尘，不收赊账。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“星轨是恒星钟盘修的，什么时候成你的了？”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "黑心渡星商",
+          "portraitKey": null,
+          "text": "“钟盘停摆四十七年了，现在这儿只有我的炮口说了算。交钱，还是撞门？”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "pay_toll",
+              "label": "憋屈交钱（-75 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -75
+                }
+              ]
+            },
+            {
+              "choiceId": "ram_gate",
+              "label": "硬闯封锁闸门（承受虚无【深空重压】，-30 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_01",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -30
+                }
+              ]
+            },
+            {
+              "choiceId": "argue_in_vain",
+              "label": "据理力争（-50 星尘，承受虚无【失相钝锋】，找零 +5 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -45
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_03",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "黑心渡星商",
+          "portraitKey": null,
+          "text": "“爽快！谢谢惠顾，欢迎下次再来挨宰。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "黑心渡星商",
+          "portraitKey": null,
+          "text": "“哎呀，闸门刮花了。修理费三十星尘自动从你账户划走了啊。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "黑心渡星商",
+          "portraitKey": null,
+          "text": "“吵得我耳朵疼，给你打个折——顺便退你五块星尘当封口费，别哭。”",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

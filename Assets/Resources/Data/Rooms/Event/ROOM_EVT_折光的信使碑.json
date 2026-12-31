@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_折光的信使碑",
+  "displayName": "折光的信使碑",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 10,
+  "weight": 95,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一块镌刻着旧维护守则的石碑被七元余晖烤得发烫。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_OUTPOST_PERIMETER",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "石碑表面浮着一层淡金色的折光，字迹在余温中微微晃动。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“第三条守则被划掉了，只剩下一句：别替前任擦干净误差。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "背板夹层里卡着一块未锈蚀的阻尼衬片。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "rub_inscription",
+              "label": "拓印守则铭文（+35 星尘，获得 1★【starfall_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 35 },
+                { "kind": "GrantBuff", "targetId": "starfall_1_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_baffle",
+              "label": "剥离背板护片（获得 1★遗物【阻尼衬板】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_baffle_sheet", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "rest_by_stele",
+              "label": "依托余温休整（回复 25% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.25 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "铭文里的校验口诀意外合拍，连星阵边缘也随之安静了几分。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "衬板卸下时沉手而扎实，石碑上的折光也暗了一瞬。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "石碑像一盏将熄的炉火，勉强暖透了队尾的霜气。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

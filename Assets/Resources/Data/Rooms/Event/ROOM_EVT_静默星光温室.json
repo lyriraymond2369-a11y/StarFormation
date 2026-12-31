@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_静默星光温室",
+  "displayName": "静默的星光温室",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 12,
+  "weight": 45,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座被穹顶力场完好隔离的微型生态温室，内部依然漂浮着纯净的冷白以太微粒。",
+  "tags": [
+    "narrative",
+    "jackpot",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_STARFIRE_STATION",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "破碎航道尽头浮着一座完好的玻璃穹顶，内部既没有炮火，也没有【虚无】的噪点。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“连时间好像都绕开了这里。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "温室维生日志",
+          "portraitKey": null,
+          "text": "[纯净以太饱和度 98%。可供编队免费校准与休整。]",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "soak_frost_ether",
+              "label": "汲取冷冽霜相以太（回复 50% 生命，获得【霜纹锚定】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.5 },
+                { "kind": "GrantBuff", "targetId": "frost_2_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "soak_resonance_ether",
+              "label": "采集共鸣凝露与星尘（回复 40% 生命，+80 星尘，获得【涟漪信标】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.4 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 80 },
+                { "kind": "GrantBuff", "targetId": "resonance_2_01", "value": 1 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "清冷的以太拂过整条阵列，所有的损耗与疲惫都在这一刻安静褪去。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你收起凝结的星尘与【涟漪信标】协议，在彻底离开前多看了那片安静的微光一眼。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

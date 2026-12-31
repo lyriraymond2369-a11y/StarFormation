@@ -17,20 +17,23 @@
   "eventThreadId": "THREAD_GOLDEN_BASTION",
   "conditionTags": [],
   "event": {
-    "bodyText": "这台停摆的星御单元与前哨重卫同出旧星御铸造炉，内部仍封存着完整的壁垒核心。强行拆解可能触发自毁反噬，但同源原型机或许能直接接管它的防护协议。",
+    "bodyText": "这台停摆的星御单元与前哨重卫同出旧星御铸造炉，内部仍封存着完整的壁垒核心。强行接管或许能剥离出完整遗物与护盾协议，但必然承受能量反噬。",
     "choices": [
       {
         "choiceId": "golden_aegis_resonance",
-        "label": "【磐岩·黄金】接入原型机星御权限（无损获得壁垒之心遗物与前排壁垒祝福）",
+        "label": "强行接入星御核心协议（承受虚无【坍塌护壁】 > 获得【铁穹之心】与【棱镜回弹】Buff）",
         "requirementTag": null,
-        "conditionTags": [
-          "unit_in_party:星灵_磐岩黄金"
-        ],
+        "conditionTags": [],
         "resultTexts": [
-          "磐岩·黄金将重盾抵在残骸胸甲上：同一座星御炉铸出的外壳，可惜你们只剩下死循环。把余辉交给我吧。",
-          "残骸解除戒备，鎏金星御核心完整脱离并并入我方星阵。"
+          "过载的防护频率冲刷着阵线，旧外壳在哀鸣中彻底卸载。",
+          "鎏金星御核心脱离并并入我方星阵，同时刻录了【棱镜回弹】防护协议。"
         ],
         "outcomes": [
+          {
+            "kind": "GrantBuff",
+            "targetId": "void_2_05",
+            "value": 1
+          },
           {
             "kind": "GrantRelic",
             "targetId": "relic_bastion_heart",
@@ -38,14 +41,14 @@
           },
           {
             "kind": "GrantBuff",
-            "targetId": null,
+            "targetId": "bastion_2_01",
             "value": 1
           }
         ]
       },
       {
         "choiceId": "aegis_emergency_siphon",
-        "label": "【濒危星御】低血应急汲取备用生命能量（全队恢复 25% 生命）",
+        "label": "【编队平均血量低于 50%】启动应急救援频段（全队回复 25% 生命）",
         "requirementTag": null,
         "conditionTags": [
           "party_avg_hp_below:0.5"
@@ -64,7 +67,7 @@
       },
       {
         "choiceId": "salvage_shield_core",
-        "label": "强行拆解重甲外壳（回收 +40 星尘，承受 10% 生命反噬）",
+        "label": "强行拆解外壳回收电容（+40 星尘，承受虚无【裂盾蚀纹】）",
         "requirementTag": null,
         "conditionTags": [],
         "resultTexts": [
@@ -78,9 +81,9 @@
             "value": 40
           },
           {
-            "kind": "DamagePercent",
-            "targetId": null,
-            "value": 0.1
+            "kind": "GrantBuff",
+            "targetId": "void_1_09",
+            "value": 1
           }
         ]
       }
@@ -97,13 +100,16 @@
           "choices": [
             {
               "choiceId": "golden_aegis_resonance",
-              "label": "【磐岩·黄金】以星御母机权限接管核心（获得壁垒之心与前排壁垒）",
+              "label": "强行接入星御核心协议（承受虚无【坍塌护壁】 > 获得【铁穹之心】与【棱镜回弹】Buff）",
               "requirementTag": null,
-              "conditionTags": [
-                "unit_in_party:星灵_磐岩黄金"
-              ],
+              "conditionTags": [],
               "nextNodeId": "bastion_golden_res",
               "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_05",
+                  "value": 1
+                },
                 {
                   "kind": "GrantRelic",
                   "targetId": "relic_bastion_heart",
@@ -111,14 +117,14 @@
                 },
                 {
                   "kind": "GrantBuff",
-                  "targetId": null,
+                  "targetId": "bastion_2_01",
                   "value": 1
                 }
               ]
             },
             {
               "choiceId": "aegis_emergency_siphon",
-              "label": "【编队平均血量低于 50%】启动应急救援频段（全队恢复 25% 生命）",
+              "label": "【编队平均血量低于 50%】启动应急救援频段（全队回复 25% 生命）",
               "requirementTag": null,
               "conditionTags": [
                 "party_avg_hp_below:0.5"
@@ -134,7 +140,7 @@
             },
             {
               "choiceId": "salvage_shield_core",
-              "label": "强行拆解外壳回收电容（+40 星尘，承受 10% 生命反噬）",
+              "label": "强行拆解外壳回收电容（+40 星尘，承受虚无【裂盾蚀纹】）",
               "requirementTag": null,
               "conditionTags": [],
               "nextNodeId": "bastion_salvage_res",
@@ -145,9 +151,9 @@
                   "value": 40
                 },
                 {
-                  "kind": "DamagePercent",
-                  "targetId": null,
-                  "value": 0.1
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_09",
+                  "value": 1
                 }
               ]
             }
@@ -155,9 +161,9 @@
         },
         {
           "nodeId": "bastion_golden_res",
-          "speakerName": "磐岩·黄金",
-          "portraitKey": "星灵_磐岩黄金",
-          "text": "权限码匹配。旧星御的重量不该锁死在废墟里——由我们把这面盾带向下一条星轨。",
+          "speakerName": "停摆的护盾单元",
+          "portraitKey": null,
+          "text": "锁死回路被强行撬开，残骸终于停止了重复。铁穹之心与【棱镜回弹】协议一并落入星阵。",
           "nextNodeId": null,
           "choices": []
         },

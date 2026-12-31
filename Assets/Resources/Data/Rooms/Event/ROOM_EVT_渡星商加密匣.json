@@ -17,20 +17,23 @@
   "eventThreadId": "THREAD_FROST_MIRROR",
   "conditionTags": [],
   "event": {
-    "bodyText": "合金匣外壳覆着一层极低温折光屏蔽层。渡星商笑眯眯地表示可以按市价购入，也可以免费盲开——前提是你们承受得住里面的低温防盗陷阱。",
+    "bodyText": "合金匣外壳覆着一层极低温折光屏蔽层。渡星商表示可以按市价购入模组，也可以强行破拆取出里面的光学透镜——前提是你们承受得住里面的低温防盗陷阱。",
     "choices": [
       {
         "choiceId": "frost_swan_unseal",
-        "label": "【霜星·天鹅】识破低温屏蔽层并无损开匣（获得碎晶棱镜遗物）",
+        "label": "硬扛低温陷阱强制破匣（承受虚无【盲域折光】 > 获得【裂星目镜】）",
         "requirementTag": null,
-        "conditionTags": [
-          "unit_in_party:星灵_霜星天鹅"
-        ],
+        "conditionTags": [],
         "resultTexts": [
-          "霜星·天鹅冷眼扫过匣面：渡星商，那只凝着霜晶的合金匣不是本星区产物——把屏蔽层撤掉再开价。",
-          "渡星商讪笑着解除了低温陷阱，把里面的碎晶棱镜拱手奉上以求结个善缘。"
+          "寒霜瞬间爬满手臂，渡星商的防盗陷阱没有丝毫留情。",
+          "屏蔽层应声碎裂，里面确确实实躺着一枚完好的【裂星目镜】。"
         ],
         "outcomes": [
+          {
+            "kind": "GrantBuff",
+            "targetId": "void_2_03",
+            "value": 1
+          },
           {
             "kind": "GrantRelic",
             "targetId": "relic_shatter_lens",
@@ -40,13 +43,13 @@
       },
       {
         "choiceId": "pay_merchant_cipher",
-        "label": "【持有 60 星尘】按市价买断破甲模组（-60 星尘，获得破甲锋芒祝福）",
+        "label": "【至少 60 星尘】按市价买断低温模组（-60 星尘 > 获得【霜纹锚定】Buff）",
         "requirementTag": null,
         "conditionTags": [
           "currency_at_least:60"
         ],
         "resultTexts": [
-          "星尘划转完成，渡星商利落地输入解锁码，将一枚高精破甲战术模组交予编队。"
+          "星尘划转完成，渡星商利落地输入解锁码，将一枚【霜纹锚定】战术模组交予编队。"
         ],
         "outcomes": [
           {
@@ -56,14 +59,14 @@
           },
           {
             "kind": "GrantBuff",
-            "targetId": null,
+            "targetId": "frost_2_01",
             "value": 1
           }
         ]
       },
       {
         "choiceId": "blind_open_cipher",
-        "label": "强行盲开霜晶加密匣（获得 +35 星尘，承受 10% 低温反噬）",
+        "label": "无视警告直接盲开（+35 星尘，承受虚无【晦光盲点】）",
         "requirementTag": null,
         "conditionTags": [],
         "resultTexts": [
@@ -76,9 +79,9 @@
             "value": 35
           },
           {
-            "kind": "DamagePercent",
-            "targetId": null,
-            "value": 0.1
+            "kind": "GrantBuff",
+            "targetId": "void_1_06",
+            "value": 1
           }
         ]
       }
@@ -95,13 +98,16 @@
           "choices": [
             {
               "choiceId": "frost_swan_unseal",
-              "label": "【霜星·天鹅】拆穿屏蔽层来源并无损开启（免费获得碎晶棱镜）",
+              "label": "硬扛低温陷阱强制破匣（承受虚无【盲域折光】 > 获得【裂星目镜】）",
               "requirementTag": null,
-              "conditionTags": [
-                "unit_in_party:星灵_霜星天鹅"
-              ],
+              "conditionTags": [],
               "nextNodeId": "frost_swan_res",
               "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_03",
+                  "value": 1
+                },
                 {
                   "kind": "GrantRelic",
                   "targetId": "relic_shatter_lens",
@@ -111,7 +117,7 @@
             },
             {
               "choiceId": "pay_merchant_cipher",
-              "label": "【至少 60 星尘】按市价买断破甲模组（-60 星尘，获得破甲锋芒）",
+              "label": "【至少 60 星尘】按市价买断低温模组（-60 星尘 > 获得【霜纹锚定】Buff）",
               "requirementTag": null,
               "conditionTags": [
                 "currency_at_least:60"
@@ -125,14 +131,14 @@
                 },
                 {
                   "kind": "GrantBuff",
-                  "targetId": null,
+                  "targetId": "frost_2_01",
                   "value": 1
                 }
               ]
             },
             {
               "choiceId": "blind_open_cipher",
-              "label": "无视警告直接盲开（+35 星尘，承受 10% 低温伤害）",
+              "label": "无视警告直接盲开（+35 星尘，承受虚无【晦光盲点】）",
               "requirementTag": null,
               "conditionTags": [],
               "nextNodeId": "frost_blind_res",
@@ -143,9 +149,9 @@
                   "value": 35
                 },
                 {
-                  "kind": "DamagePercent",
-                  "targetId": null,
-                  "value": 0.1
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_06",
+                  "value": 1
                 }
               ]
             }
@@ -153,9 +159,9 @@
         },
         {
           "nodeId": "frost_swan_res",
-          "speakerName": "霜星·天鹅",
-          "portraitKey": "星灵_霜星天鹅",
-          "text": "低温观测站的光学屏蔽层我有全部密匙。渡星商，下次别拿旧站遗物糊弄识货的人。",
+          "speakerName": "星盘终端",
+          "portraitKey": null,
+          "text": "寒意刺穿了外层防护，但屏蔽层终究被强行剥开。裂星目镜完整落入储备仓。",
           "nextNodeId": null,
           "choices": []
         },
@@ -163,7 +169,7 @@
           "nodeId": "frost_pay_res",
           "speakerName": "渡星商",
           "portraitKey": null,
-          "text": "爽快！这枚破甲锋芒模组在齿轮残墟里绝对值回票价，祝你们星轨顺风。",
+          "text": "爽快！这枚【霜纹锚定】模组在冷寂星域里绝对值回票价，祝你们星轨顺风。",
           "nextNodeId": null,
           "choices": []
         },

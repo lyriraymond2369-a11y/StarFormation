@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_熄灭的灯塔舱",
+  "displayName": "熄灭的灯塔舱",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 12,
+  "weight": 85,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座早已被划出星图的灯塔舱悬在暗处，玻璃窗外只有静止的尘埃。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_OBSERVATORY_FINALE",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "灯塔主透镜已经熄灭，炉膛里却还压着一层微红的余灰。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“以前走夜路的人，大概都会在这里停一下。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "墙角靠着几根完好的舱壁撑杆，炉灰深处透出一点细微热意。",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "scrape_ember",
+              "label": "伸手刮取余温炭灰（承受虚无【失相钝锋】，获得 2★遗物【余温燃料棒】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_03",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_spark_ember",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "take_brace",
+              "label": "回收舱壁撑杆（获得 1★遗物【舱壁支撑栓】，+25 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bulkhead_brace",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 25
+                }
+              ]
+            },
+            {
+              "choiceId": "light_briefly",
+              "label": "临时点亮灯塔一分钟（回复 25% 生命，获得 1★【bastion_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.25
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "bastion_1_01",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "灼痛瞬间爬上掌心，但燃料棒在低温里依旧发着沉稳的微光。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "支撑栓拆下时发出闷响，整座灯塔舱轻轻晃了一下。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "一束冷光切开黑暗，又在一分钟后准时熄灭。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

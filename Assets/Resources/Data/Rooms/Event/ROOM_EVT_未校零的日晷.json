@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_未校零的日晷",
+  "displayName": "未校零的日晷",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 8,
+  "weight": 95,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一座光学日晷悬浮在无风的星尘带中，指针卡在断裂前一秒。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_BEACON_ECHO",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "黄铜晷针一动不动，投影却还在星尘上缓缓拉长。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“光已经迟到了，表却还停在原地。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "日晷维护铭牌",
+          "portraitKey": null,
+          "text": "“如需恢复校时，请手动归零；若光路损毁，请拆取聚焦棱片。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "reset_dial",
+              "label": "手动校准表针（+45 星尘，获得 1★【orbit_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 45 },
+                { "kind": "GrantBuff", "targetId": "orbit_1_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "take_prism",
+              "label": "拆解聚焦棱片（获得 1★遗物【碎光准星】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_focus_shard", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "leave_quietly",
+              "label": "不触碰指针，借微光休整（回复 15% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.15 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "表针发出清脆的一声轻响。一缕微弱的节拍重新汇入星轨。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "棱片边缘仍带着旧日星光的余温，刚好适合嵌进观测槽。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你们绕开晷影继续前行，它依旧停在那一秒里。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

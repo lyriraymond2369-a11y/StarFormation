@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_时间线回档彩蛋",
+  "displayName": "未清空的缓存",
+  "nodeType": "Event",
+  "layerMin": 2,
+  "layerMax": 20,
+  "weight": 8,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "虚空里闪过一帧不属于本次航行的画面，随即留下几样没来得及回收的物件。",
+  "tags": [
+    "narrative",
+    "easter_egg",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_EASTER_EGG",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "空气中突然悬浮起一只半透明的鼠标指针，停顿了两秒后才消失。",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“上一次回档好像没清干净。”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "缓存残影",
+          "portraitKey": null,
+          "text": "“检测到上一轮未发放的测试补贴，请在覆盖前领取。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "claim_cache_buff",
+              "label": "领取残留补贴（+200 星尘，获得 2★【twinstar_2_01】与【涟漪信标】）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                { "kind": "ModifyCurrency", "targetId": null, "value": 200 },
+                { "kind": "GrantBuff", "targetId": "twinstar_2_01", "value": 1 },
+                { "kind": "GrantBuff", "targetId": "resonance_2_01", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "claim_cache_relics",
+              "label": "领走测试遗物箱（获得 2★【慢行时计】与【冷凝以太瓶】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                { "kind": "GrantRelic", "targetId": "relic_drift_chronometer", "value": 1 },
+                { "kind": "GrantRelic", "targetId": "relic_ether_vial", "value": 1 }
+              ]
+            },
+            {
+              "choiceId": "ignore_glitch",
+              "label": "装作没看见（回复 60% 生命，+80 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                { "kind": "HealPercent", "targetId": null, "value": 0.6 },
+                { "kind": "ModifyCurrency", "targetId": null, "value": 80 }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "补贴安静落账，画面重新恢复了深空应有的冷寂。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "两件二星遗物落入手心，像是从未被记录在任何星图里。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你移开视线，那阵异样微光便悄然散去了。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

@@ -17,20 +17,23 @@
   "eventThreadId": "THREAD_BROKEN_SPINDLE",
   "conditionTags": [],
   "event": {
-    "bodyText": "主轴残片内置的旧纪元黑匣仍在向空白星域广播最后一段误差日志。强行抽取能量会触发反噬脉冲，但若队内有前钟盘审计构体或星轨罗盘，或许能无损读取封存的偏差缓存。",
+    "bodyText": "主轴残片内置的旧纪元黑匣仍在向空白星域广播最后一段误差日志。传闻前钟盘审计构体曾在此留有后门，如今任何接入星盘的人都能冒险读取缓存或强行抽取残余出力。",
     "choices": [
       {
         "choiceId": "decode_drift_cache",
-        "label": "【寂灭·时空】读取四十七年前的偏差缓存（免反噬，+25 星尘并获得星轨罗盘）",
+        "label": "冒险读取四十七年前的偏差缓存（承受虚无【静滞钟摆】 > +25 星尘与【星轨罗盘】）",
         "requirementTag": null,
-        "conditionTags": [
-          "unit_in_party:寂灭_时空"
-        ],
+        "conditionTags": [],
         "resultTexts": [
-          "寂灭·时空将指尖贴上主轴断口：这座信标的时钟慢了四十七年——别抹除它，那是主轴断裂前最后的坐标。",
-          "反噬协议在旧仲裁密钥前静默退散，黑匣吐出封存的星尘储罐与一枚仍在微弱指北的星轨罗盘。"
+          "指尖刚贴上主轴断口，陈旧的校准噪声便掠过整条阵列。",
+          "反噬协议在读取完毕后静默退散，黑匣吐出封存的星尘储罐与一枚仍在指北的星轨罗盘。"
         ],
         "outcomes": [
+          {
+            "kind": "GrantBuff",
+            "targetId": "void_2_06",
+            "value": 1
+          },
           {
             "kind": "ModifyCurrency",
             "targetId": null,
@@ -64,17 +67,17 @@
       },
       {
         "choiceId": "force_extract_spindle",
-        "label": "强行抽取主轴残余出力（获得攻击强化与 +30 星尘，承受 10% 生命反噬）",
+        "label": "强行抽取主轴残余出力（获得【抢拍信标】Buff 与 +30 星尘，承受虚无【沉寂迟步】）",
         "requirementTag": null,
         "conditionTags": [],
         "resultTexts": [
           "过载的钟盘齿轮在剥离瞬间迸出炽白电弧，灼伤了编队护甲。",
-          "但高能星核残片成功并入星阵回路，全队火力显著抬升。"
+          "但校准节拍成功并入星阵回路，获得【抢拍信标】强化。"
         ],
         "outcomes": [
           {
             "kind": "GrantBuff",
-            "targetId": null,
+            "targetId": "orbit_2_01",
             "value": 1
           },
           {
@@ -83,15 +86,15 @@
             "value": 30
           },
           {
-            "kind": "DamagePercent",
-            "targetId": null,
-            "value": 0.1
+            "kind": "GrantBuff",
+            "targetId": "void_1_05",
+            "value": 1
           }
         ]
       },
       {
         "choiceId": "leave_spindle",
-        "label": "封存坐标后谨慎撤离（全队微幅休整 10% 生命）",
+        "label": "封存坐标后谨慎撤离（全队回复 10% 生命）",
         "requirementTag": null,
         "conditionTags": [],
         "resultTexts": [
@@ -118,13 +121,16 @@
           "choices": [
             {
               "choiceId": "decode_drift_cache",
-              "label": "【寂灭·时空】读取四十七年前的偏差缓存（免反噬，+25 星尘与星轨罗盘）",
+              "label": "冒险读取四十七年前的偏差缓存（承受虚无【静滞钟摆】 > +25 星尘与【星轨罗盘】）",
               "requirementTag": null,
-              "conditionTags": [
-                "unit_in_party:寂灭_时空"
-              ],
+              "conditionTags": [],
               "nextNodeId": "spindle_oblivion_res",
               "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_06",
+                  "value": 1
+                },
                 {
                   "kind": "ModifyCurrency",
                   "targetId": null,
@@ -155,14 +161,14 @@
             },
             {
               "choiceId": "force_extract_spindle",
-              "label": "强行抽取主轴残余出力（攻击强化 +30 星尘，承受 10% 生命反噬）",
+              "label": "强行抽取主轴残余出力（获得【抢拍信标】Buff 与 +30 星尘，承受虚无【沉寂迟步】）",
               "requirementTag": null,
               "conditionTags": [],
               "nextNodeId": "spindle_force_res",
               "outcomes": [
                 {
                   "kind": "GrantBuff",
-                  "targetId": null,
+                  "targetId": "orbit_2_01",
                   "value": 1
                 },
                 {
@@ -171,15 +177,15 @@
                   "value": 30
                 },
                 {
-                  "kind": "DamagePercent",
-                  "targetId": null,
-                  "value": 0.1
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_05",
+                  "value": 1
                 }
               ]
             },
             {
               "choiceId": "leave_spindle",
-              "label": "封存坐标后平稳撤离（全队恢复 10% 生命）",
+              "label": "封存坐标后平稳撤离（全队回复 10% 生命）",
               "requirementTag": null,
               "conditionTags": [],
               "nextNodeId": "spindle_leave_res",
@@ -195,9 +201,9 @@
         },
         {
           "nodeId": "spindle_oblivion_res",
-          "speakerName": "寂灭·时空",
-          "portraitKey": "寂灭_时空",
-          "text": "这座信标的时钟慢了四十七年——别抹除它，那是主轴断裂前最后的坐标。日志末尾留着上一位执棋人的签名。",
+          "speakerName": "主轴残片黑匣",
+          "portraitKey": null,
+          "text": "缓存强行解密，那段慢了四十七年的坐标被完整刻入星盘。反噬退散后，黑匣吐出了星尘与星轨罗盘。",
           "nextNodeId": null,
           "choices": []
         },
@@ -213,7 +219,7 @@
           "nodeId": "spindle_force_res",
           "speakerName": "主轴残片黑匣",
           "portraitKey": null,
-          "text": "强行剥离引发了短暂的脉冲反噬，但残余出力成功注入星阵核心，全队火力获得永久增幅。",
+          "text": "强行剥离引发了短暂的脉冲反噬，但校准节拍成功注入星阵，全队获得【抢拍信标】增益。",
           "nextNodeId": null,
           "choices": []
         },

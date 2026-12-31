@@ -57,17 +57,29 @@
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "GrantRelic", "targetId": "relic_bearing_ring", "value": 1 }
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bearing_ring",
+                  "value": 1
+                }
               ]
             },
             {
               "choiceId": "take_fuse",
-              "label": "短接拔出保险丝（-6% 生命 > 获得【备燃保险丝】）",
+              "label": "短接拔出保险丝（承受虚无【虚影偏移】 > 获得【备燃保险丝】）",
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.06 },
-                { "kind": "GrantRelic", "targetId": "relic_capacitor_fuse", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_08",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_capacitor_fuse",
+                  "value": 1
+                }
               ]
             },
             {
@@ -76,8 +88,16 @@
               "conditionTags": [],
               "nextNodeId": "n_c",
               "outcomes": [
-                { "kind": "ModifyCurrency", "targetId": null, "value": 30 },
-                { "kind": "HealPercent", "targetId": null, "value": 0.08 }
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 30
+                },
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.08
+                }
               ]
             }
           ]

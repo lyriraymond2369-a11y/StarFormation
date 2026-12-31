@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_空白盲盒",
+  "displayName": "写着“大奖”的盲盒",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 12,
+  "weight": 55,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一只漆着耀眼金漆的方盒飘在真空里，正面歪歪扭扭写着“必出神装”。",
+  "tags": [
+    "narrative",
+    "annoying",
+    "trap"
+  ],
+  "loreTag": "LORE_SUPPLY_DRIFT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "金漆方盒",
+          "portraitKey": null,
+          "text": "“恭喜你，执棋人！你是今日第 9,999 位经过此处的幸运分意识！”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“这字体怎么看着像用激光随便划上去的……”",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "金漆方盒",
+          "portraitKey": null,
+          "text": "“别在意细节，快开箱吧！错过这村可没这店了！”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "open_jackpot_box",
+              "label": "直接开箱（承受虚无【灰噪枷印】，+3 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_07",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 3
+                }
+              ]
+            },
+            {
+              "choiceId": "pay_verify_box",
+              "label": "先交 60 星尘透视验货（-60 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -60
+                }
+              ]
+            },
+            {
+              "choiceId": "kick_the_box",
+              "label": "越看越气，一脚踹飞（承受虚无【虚隙裂甲】 > 获得【倍频微调】Buff 与 +15 星尘）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_01",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "twinstar_1_01",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 15
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "金漆方盒",
+          "portraitKey": null,
+          "text": "盒盖弹开后喷出一股电流，里面只有三粒碎星尘和一行字：“骗你的，【虚无】祝你愉快。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "金漆方盒",
+          "portraitKey": null,
+          "text": "“验货结果：箱子确实是空的。感谢支付 60 星尘验货费，概不退还。”",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你忍无可忍地踹裂了夹层——假盖子飞了出去，真正卡在底部的【倍频微调】和十五点星尘滚了出来。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}

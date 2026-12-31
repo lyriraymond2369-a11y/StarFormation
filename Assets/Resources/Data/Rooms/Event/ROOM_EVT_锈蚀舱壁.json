@@ -57,17 +57,29 @@
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "GrantRelic", "targetId": "relic_bulkhead_brace", "value": 1 }
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bulkhead_brace",
+                  "value": 1
+                }
               ]
             },
             {
               "choiceId": "take_plate",
-              "label": "裁下复合蒙皮（-5% 生命 > 获得【星舰蒙皮片】）",
+              "label": "裁下复合蒙皮（承受虚无【裂盾蚀纹】 > 获得【星舰蒙皮片】）",
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.05 },
-                { "kind": "GrantRelic", "targetId": "relic_alloy_plate", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_09",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_alloy_plate",
+                  "value": 1
+                }
               ]
             },
             {
@@ -76,7 +88,11 @@
               "conditionTags": [],
               "nextNodeId": "n_c",
               "outcomes": [
-                { "kind": "HealPercent", "targetId": null, "value": 0.15 }
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.15
+                }
               ]
             }
           ]

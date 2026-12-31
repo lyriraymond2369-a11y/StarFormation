@@ -61,23 +61,43 @@
           "choices": [
             {
               "choiceId": "pull_fuel_rod",
-              "label": "抽出备用燃料棒（-15% 生命 > 获得【余温燃料棒】）",
+              "label": "抽出备用燃料棒（承受虚无【寂灭缴械】 > 获得【余温燃料棒】）",
               "conditionTags": [],
               "nextNodeId": "n_a",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.15 },
-                { "kind": "GrantRelic", "targetId": "relic_spark_ember", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_02",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_spark_ember",
+                  "value": 1
+                }
               ]
             },
             {
               "choiceId": "strip_bastion",
-              "label": "强拆底层护盾炉心（-20% 生命，-50 星尘 > 获得【铁穹之心】）",
+              "label": "强拆底层护盾炉心（承受虚无【深空重压】，-50 星尘 > 获得【铁穹之心】）",
               "conditionTags": [],
               "nextNodeId": "n_b",
               "outcomes": [
-                { "kind": "DamagePercent", "targetId": null, "value": 0.2 },
-                { "kind": "ModifyCurrency", "targetId": null, "value": -50 },
-                { "kind": "GrantRelic", "targetId": "relic_bastion_heart", "value": 1 }
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_2_01",
+                  "value": 1
+                },
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": -50
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_bastion_heart",
+                  "value": 1
+                }
               ]
             },
             {
@@ -86,7 +106,11 @@
               "conditionTags": [],
               "nextNodeId": "n_c",
               "outcomes": [
-                { "kind": "HealPercent", "targetId": null, "value": 0.25 }
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.25
+                }
               ]
             }
           ]

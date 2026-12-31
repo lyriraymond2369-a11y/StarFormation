@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "roomId": "ROOM_EVT_空转的摆渡船",
+  "displayName": "空转的摆渡船",
+  "nodeType": "Event",
+  "layerMin": 1,
+  "layerMax": 10,
+  "weight": 95,
+  "bgmKey": "bgm_event_echo",
+  "introDialogue": "一艘无人摆渡船仍在两点之间往返，座位上只积着薄薄的星尘。",
+  "tags": [
+    "narrative",
+    "star_sea",
+    "regular",
+    "buff_grant"
+  ],
+  "loreTag": "LORE_STAR_MERCHANT",
+  "eventThreadId": null,
+  "conditionTags": [],
+  "event": {
+    "dialogueTree": {
+      "startNodeId": "n_01",
+      "nodes": [
+        {
+          "nodeId": "n_01",
+          "speakerName": "摆渡船广播",
+          "portraitKey": null,
+          "text": "“本班次正点出发。请携带好随身行李，勿在舱门关闭前跃出。”",
+          "nextNodeId": "n_02",
+          "choices": []
+        },
+        {
+          "nodeId": "n_02",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "舱内空无一人，只有售票机吐出了一叠早已过期的纸质航票。",
+          "nextNodeId": "n_03",
+          "choices": []
+        },
+        {
+          "nodeId": "n_03",
+          "speakerName": "执棋人",
+          "portraitKey": null,
+          "text": "“它还在等乘客回来。”",
+          "nextNodeId": null,
+          "choices": [
+            {
+              "choiceId": "board_supply",
+              "label": "检票登船短歇（+60 星尘，回复 10% 生命）",
+              "conditionTags": [],
+              "nextNodeId": "n_a",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 60
+                },
+                {
+                  "kind": "HealPercent",
+                  "targetId": null,
+                  "value": 0.1
+                }
+              ]
+            },
+            {
+              "choiceId": "salvage_plate",
+              "label": "拆卸船体侧板（承受虚无【空洞蚀壳】，获得 1★遗物【铆接合金板】）",
+              "conditionTags": [],
+              "nextNodeId": "n_b",
+              "outcomes": [
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "void_1_04",
+                  "value": 1
+                },
+                {
+                  "kind": "GrantRelic",
+                  "targetId": "relic_alloy_plate",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "choiceId": "copy_route",
+              "label": "拷贝摆渡航线（+25 星尘，获得 1★【resonance_1_01】Buff）",
+              "conditionTags": [],
+              "nextNodeId": "n_c",
+              "outcomes": [
+                {
+                  "kind": "ModifyCurrency",
+                  "targetId": null,
+                  "value": 25
+                },
+                {
+                  "kind": "GrantBuff",
+                  "targetId": "resonance_1_01",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeId": "n_a",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "你们在空荡的车厢里坐了几分钟，收拢了散落的零钱与补给。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_b",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "合金板松脱时划开了手套，但厚度足够挡下几轮冷箭。",
+          "nextNodeId": null,
+          "choices": []
+        },
+        {
+          "nodeId": "n_c",
+          "speakerName": "星盘观测记录",
+          "portraitKey": null,
+          "text": "航线图里保留着一条极窄的安全偏航角。",
+          "nextNodeId": null,
+          "choices": []
+        }
+      ]
+    }
+  }
+}
